@@ -1,0 +1,17 @@
+{
+ "date": "2026-12-10T18:12:01.359Z",
+ "reason": "P0.4 code review fix pass: row 23 left out of pixels/attrs/attrs2 and recorded as pixels23/attrs23/attrs2_23; cases gain err/code/source",
+ "schemaChange": "p0.4-review-1",
+ "sha256": {
+  "cases": "d30c22e28f4842895e79b55ffc9f48523b24e85303624978aef23cbb6774ac28",
+  "t3c": "f15863b8e8580ebdf8476c428cb77b33058ed89926d34c8b26be28ccd8eb7359",
+  "t3r": "52f98017931c39e2f9f92d7bbda91bfba617d5fa62bf578fccde2033f572ec13"
+ },
+ "rebuilds": [
+  {
+   "date": "2026-12-10T18:12:01.359Z",
+   "reason": "P0.4 code review fix pass: row 23 left out of pixels/attrs/attrs2 and recorded as pixels23/attrs23/attrs2_23; cases gain err/code/source",
+   "schemaChange": "p0.4-review-1"
+  }
+ ]
+}

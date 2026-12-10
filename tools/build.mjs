@@ -1,0 +1,248 @@
+// P0.5: LeapNext's build. src/ (Leap's source, unchanged at P0) -> out/build/, then the T0 checks.
+//   node tools/build.mjs             build, then T0 (exit 1 on any failure)
+//   node tools/build.mjs --verify    recompute T0 over the existing out/build (per-bank CRC included)
+//   node tools/build.mjs --selftest  T0 against planted faults, assembled from tiny sources by the pinned sjasmplus: each must fail its own check only
+// sjasmplus runs from src/ with -I ../out, so INCLUDE "build/v2_crossbank.inc" is found in out/build/ (the include choice of
+// the P0.5 note) and --outprefix puts every SAVEBIN file in out/build/. Nothing is written to src/.
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runT0, bankCrcs, parseListing, BANK_SIZE, MAX_BANKS } from './t0.mjs';
+
+const LN = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const SRC = join(LN, 'src'), OUT = join(LN, 'out', 'build'), WORK = join(LN, 'out', 'build-selftest');
+// The defines of LP Makefile:12 (EXTRA_DEFS, the v2.1.2 release set).
+const DEFS = ['-DV2_MAINT_SOUND0', '-DV2_MAINT_AY_BEEP', '-DV2_MAINT_CHIME_C', '-DV2_MAINT_AYB_PERIOD_HOME', '-DV2_MAINT_SHARED_WAIT', '-DV2_MAINT_AYB_PLAY_HOME'];
+const sha = (b) => createHash('sha256').update(b).digest('hex');
+const fail = (msg) => { console.error('build: STOP: ' + msg); process.exit(1); };
+
+// The listing parser depends on the exact layout of sjasmplus's listing, so the version must be the pinned one [P0.5 code review F7].
+export const versionProblem = (actual, pinned) => (pinned ? (actual === pinned ? null : `sjasmplus is "${actual}" but vendor/PINS.json pins "${pinned}"`) : 'vendor/PINS.json has no sjasmplus version: run node tools/pin.mjs');
+function checkSjasmplus() {
+  const pins = join(LN, 'vendor', 'PINS.json');
+  if (!existsSync(pins)) fail('vendor/PINS.json is missing: run node tools/pin.mjs (it pins the sjasmplus version)');
+  const r = spawnSync('sjasmplus', ['--version'], { encoding: 'utf8' });
+  const actual = ((r.stdout ?? '') + (r.stderr ?? '')).split('\n')[0].trim();   // the banner is printed on stderr
+  const problem = versionProblem(actual, JSON.parse(readFileSync(pins, 'utf8')).versions?.sjasmplus);
+  if (problem) fail(problem);
+}
+
+// The rule of LP tools/sjasmplus_strict.sh: a non-zero exit, or a truncated or overflowed image, fails.
+function sjasmplus(args) {
+  const r = spawnSync('sjasmplus', args, { cwd: SRC, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const text = (r.stdout ?? '') + (r.stderr ?? '');
+  if (r.status !== 0) fail(`sjasmplus ${args.slice(-1)[0]} exited ${r.status}: ${text.trim().split('\n').slice(-6).join(' | ')}`);
+  if (/warning: Negative BLOCK|warning\[shortblock\]/.test(text)) fail(`sjasmplus ${args.slice(-1)[0]}: refusing a truncated or overflowed image`);
+  return text;
+}
+
+// The bank sources are src/banks/bankN-name.asm; N is the bank number and must equal the index, so adding or removing a file cannot
+// renumber the banks silently (the bank constants in HOME's far calls would be wrong without an error) [F8].
+export function bankSources(names) {
+  const bad = names.filter((n) => !/^bank\d+-.+\.asm$/.test(n));
+  if (bad.length) return { error: `src/banks/${bad[0]}: a bank source is named bankN-name.asm (N = bank number)` };
+  const sorted = names.slice().sort((a, b) => Number(/^bank(\d+)/.exec(a)[1]) - Number(/^bank(\d+)/.exec(b)[1]));
+  for (let i = 0; i < sorted.length; i++) {
+    const n = Number(/^bank(\d+)/.exec(sorted[i])[1]);
+    if (n !== i) return { error: `src/banks/${sorted[i]} is bank ${n} but is number ${i} in order: numbers must run 0..${sorted.length - 1} with no gap or repeat` };
+  }
+  return { files: sorted };
+}
+// The date in build.json stays the old one while the images are unchanged, so a rebuild on a new day does not change the file (and rerun the
+// units that read it) [F10]. BUILD_DATE overrides.
+export const stableDate = (old, images, today) => (process.env.BUILD_DATE || (old && old.date && JSON.stringify(old.images) === JSON.stringify(images) ? old.date : today));
+
+function build() {
+  if (!existsSync(join(SRC, 'rom/v2_home.asm'))) fail('src/rom is missing');
+  checkSjasmplus();
+  const bs = bankSources(readdirSync(join(SRC, 'banks')).filter((n) => n.endsWith('.asm')));
+  if (bs.error) fail(bs.error);
+  if (bs.files.length > MAX_BANKS) fail(`${bs.files.length} banks > ${MAX_BANKS} (more would need H3, which is not approved)`);
+  let old = null;
+  try { old = JSON.parse(readFileSync(join(OUT, 'build.json'), 'utf8')); } catch { /* first build */ }
+  rmSync(OUT, { recursive: true, force: true });   // OUT is always <LeapNext>/out/build
+  mkdirSync(OUT, { recursive: true });
+  const prefix = (dir) => `--outprefix=${dir}/`;
+  // 1 HOME
+  sjasmplus([...DEFS, '-I', '../out', prefix('../out/build'), '--sym=../out/build/home.sym', '--lst=../out/build/home.lst', 'rom/v2_home.asm']);
+  // 2 the cross-bank include, from HOME's symbols
+  const py = spawnSync('python3', ['-I', '-B', 'tools/leap/write_v2_crossbank.py', 'out/build/home.sym', 'out/build/v2_crossbank.inc'], { cwd: LN, encoding: 'utf8' });
+  if (py.status !== 0) fail('write_v2_crossbank.py failed: ' + (py.stderr || py.stdout).trim());
+  // 3 EXROM
+  sjasmplus([...DEFS, '-I', '../out', prefix('../out/build'), '--sym=../out/build/exrom.sym', '--lst=../out/build/exrom.lst', 'rom/v2_exrom.asm']);
+  const home = readFileSync(join(OUT, 'v2_home.bin')), ex = readFileSync(join(OUT, 'v2_exrom.bin'));
+  const buildId = sha(home).slice(0, 12);
+  // 4 banks: one 8K bank per src/banks/bankN-*.asm, numbered by N (= index)
+  const parts = [];
+  bs.files.forEach((f, i) => {
+    const dir = join(OUT, 'banks', String(i));
+    mkdirSync(dir, { recursive: true });
+    sjasmplus([`-DBANK_NUMBER=${i}`, `-DBUILD_ID_HI=0x${buildId.slice(0, 2)}`, `-DBUILD_ID_LO=0x${buildId.slice(2, 4)}`, '-I', '../out', prefix(`../out/build/banks/${i}`),
+      `--sym=../out/build/banks/${i}/bank.sym`, `--lst=../out/build/banks/${i}/bank.lst`, `banks/${f}`]);
+    const bin = readFileSync(join(dir, 'bank.bin'));
+    if (bin.length !== BANK_SIZE) fail(`bank ${i} (${f}): bank.bin is ${bin.length} B, not ${BANK_SIZE}`);
+    parts.push(bin);
+  });
+  const banks = Buffer.concat(parts);
+  // 5 the outputs
+  writeFileSync(join(OUT, 'leapnext-0.rom'), home);
+  writeFileSync(join(OUT, 'leapnext-1.rom'), ex);
+  writeFileSync(join(OUT, 'leapnext-banks.bin'), banks);
+  // 6 build.json
+  const images = { home: { size: home.length, sha256: sha(home) }, ex: { size: ex.length, sha256: sha(ex) }, banks: { size: banks.length, sha256: sha(banks) } };
+  const json = {
+    build_id: buildId,
+    date: stableDate(old, images, new Date().toISOString().slice(0, 10)),
+    images,
+    banks: bankCrcs(banks).map((crc32, index) => ({ index, crc32, source: `src/banks/${bs.files[index]}` })),
+    defs: DEFS,
+  };
+  writeFileSync(join(OUT, 'build.json'), JSON.stringify(json, null, 2) + '\n');
+}
+
+export function loadBuild() {
+  const rd = (n) => readFileSync(join(OUT, n));
+  const json = JSON.parse(rd('build.json').toString());
+  const sym = readFileSync(join(OUT, 'home.sym'), 'utf8');
+  const val = (name) => { const m = sym.match(new RegExp(`^${name}: EQU 0x([0-9A-Fa-f]+)`, 'm')); return m ? parseInt(m[1], 16) : null; };
+  const start = val('SHIM_START'), end = val('SHIM_END');
+  return {
+    home: rd('leapnext-0.rom'), ex: rd('leapnext-1.rom'), banks: rd('leapnext-banks.bin'), json,
+    homeLst: rd('home.lst').toString(),
+    bankLsts: json.banks.map((b) => readFileSync(join(OUT, 'banks', String(b.index), 'bank.lst'), 'utf8')),
+    shim: start !== null && end !== null ? { start, end } : null,
+    watched: JSON.parse(readFileSync(join(LN, 'tools', 'watched-addresses.json'), 'utf8')),
+  };
+}
+
+function report(results) {
+  let failed = 0;
+  for (const r of results) { console.log(`T0 ${r.status.padEnd(4)} ${r.name}: ${r.detail}`); if (r.status === 'FAIL') failed++; }
+  return failed;
+}
+
+// ---- --selftest: every planted fault must fail its own check, and no other ----
+// The listings of the planted faults come from the pinned sjasmplus, assembled from tiny sources in out/build-selftest/ [F3]: the parser is
+// tested against what the assembler really writes, not against a layout this file invents.
+function assemble(name, text, extra = {}) {
+  mkdirSync(WORK, { recursive: true });
+  writeFileSync(join(WORK, `${name}.asm`), text);
+  for (const [f, t] of Object.entries(extra)) writeFileSync(join(WORK, f), t);
+  const r = spawnSync('sjasmplus', [`--lst=${name}.lst`, `${name}.asm`], { cwd: WORK, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`planted source ${name} did not assemble: ${((r.stdout ?? '') + (r.stderr ?? '')).trim().split('\n').slice(-4).join(' | ')}`);
+  return readFileSync(join(WORK, `${name}.lst`), 'utf8');
+}
+const HDR = '    DEVICE NOSLOT64K\n';
+const at = (org, ...lines) => `${HDR}    ORG $${org.toString(16)}\n${lines.join('\n')}\n`;
+const comments = (n) => '; filler\n'.repeat(n);
+
+function selftest() {
+  checkSjasmplus();
+  const base = loadBuild();
+  const clone = () => ({ ...base, home: Buffer.from(base.home), banks: Buffer.from(base.banks), json: JSON.parse(JSON.stringify(base.json)), bankLsts: [...base.bankLsts] });
+  const N = { sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP' };
+  let bad = 0;
+  const tally = (ok, line) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${line}`); if (!ok) bad++; };
+  const failing = (b, force) => runT0(b, { force }).filter((r) => r.status === 'FAIL').map((r) => r.name);
+  const plant = (label, want, make, force = []) => {
+    const f = failing(make(clone()), force), ok = f.length === 1 && f[0] === want;
+    tally(ok, `planted: ${label} -> fails [${f.join(', ') || 'nothing'}]${ok ? '' : ` (wanted only "${want}")`}`);
+  };
+  const clean = (label, make, force = []) => {
+    const f = failing(make(clone()), force);
+    tally(f.length === 0, `control: ${label} -> fails [${f.join(', ') || 'nothing'}]`);
+  };
+  // a planted listing from a tiny source, into the HOME listing or into the bank listings
+  const home = (src) => (b) => { b.homeLst = src; return b; };
+  const bank = (src) => (b) => { b.bankLsts = [src]; return b; };
+  const homeAt = (name, org, ...lines) => assemble(name, at(org, ...lines));
+
+  clean('the real build, gates off', (b) => b);
+  plant('a 16,383-byte HOME', N.sizes, (b) => { b.home = b.home.subarray(0, 16383); return b; });
+  plant('a bank header with the wrong bank number', N.headers, (b) => { b.banks[3] = 1; b.json.banks = b.json.banks.map((x, i) => ({ ...x, crc32: bankCrcs(b.banks)[i] })); return b; });
+  plant('a CRC mismatch (a data byte changed, build.json not)', N.crc, (b) => { b.banks[100] ^= 0xFF; return b; });
+  plant('a listing line with an address and bytes in a layout the parser does not know', N.listings, (b) => { b.homeLst += '12*   0055 AA           nop\n'; return b; });
+
+  // $0055: every way an instruction can fetch it (the real Leap listing has `xor d` there too)
+  plant('the real Leap listing: `xor d` at $0055 (check forced on)', N.f55, (b) => b, ['no0055']);
+  const f55 = [
+    ['a 4-space nop at $0055', 0x55, '    nop'], ['a tab-indented ret at $0055', 0x55, '\tret'], ['a tab-indented nop at $0055', 0x55, '\tnop'], ['a 1-space nop at $0055', 0x55, ' nop'],
+    ['READBYTE xor d: a label, then the instruction', 0x55, 'READBYTE xor d'], ['a labelled `lbl: nop`', 0x55, 'lbl: nop'],
+    ['a prefixed `ld ix,0` at $0054 (the byte at $0055 is fetched as an opcode)', 0x54, '    ld ix,0'], ['`rlc b` at $0054 (CB prefix)', 0x54, '    rlc b'],
+    ['`im 1` at $0054 (ED prefix)', 0x54, '    im 1'], ['`halt` at $0054 (a halted CPU fetches the next address)', 0x54, '    halt'],
+  ];
+  f55.forEach(([label, org, line], i) => plant(label + ' (check forced on)', N.f55, home(homeAt(`f55_${i}`, org, line)), ['no0055']));
+  plant('a macro whose body line is a tab-indented ret, expanded at $0055 (check forced on)', N.f55, home(assemble('f55_macro', `${HDR}M0 MACRO\n\tret\n    ENDM\n    ORG $55\n    M0\n`)), ['no0055']);
+  plant('ret at $0055 on line 10,002 of the file (5-digit line numbers; check forced on)', N.f55, home(assemble('f55_long', `${HDR}${comments(9998)}    ORG $55\n\tret\n`)), ['no0055']);
+  plant('ret at $0055 in an included file after 10,000 lines (the `+` mark; check forced on)', N.f55, home(assemble('f55_inc', `${HDR}    ORG $55\n    include "f55_inc.i"\n`, { 'f55_inc.i': `${comments(10001)}\tret\n` })), ['no0055']);
+  [['a DB byte at $0055', 0x55, '    DB $AA'], ['`ld a,$AA` at $0054 (the byte at $0055 is an operand, read not fetched)', 0x54, '    ld a,$AA'], ['a nop at $0056', 0x56, '    nop'],
+    ['`NAME:DEFS 2` at $0055 (label with a colon, then data)', 0x55, 'NAME:DEFS 2'], ['`lbl: DB $AA` at $0055', 0x55, 'lbl: DB $AA'], ['a DW at $0055', 0x55, '    DW $1234'],
+  ].forEach(([label, org, line], i) => clean(`${label} (check forced on)`, home(homeAt(`f55c_${i}`, org, line)), ['no0055']));
+
+  // the watched list against the shim range
+  plant('a shim range containing $0D31 (check forced on)', N.watched, (b) => { b.shim = { start: 0x0D00, end: 0x0D40 }; return b; }, ['watched']);
+  clean('a shim range at $3EF2-$3FFF (check forced on)', (b) => { b.shim = { start: 0x3EF2, end: 0x3FFF }; return b; }, ['watched']);
+
+  // the shim must not leave its range (P1.1 gate), except by its final JP
+  const shimOf = (lst) => (b) => { const ls = lst.split('\n').map((l) => /^ *\d+\+* *([0-9A-F]{4})/.exec(l)).filter(Boolean).map((m) => parseInt(m[1], 16)); b.homeLst = lst; b.shim = { start: 0x3EF2, end: Math.max(...ls) }; return b; };
+  plant('a shim that CALLs outside its range', N.shim, shimOf(assemble('shim_call', at(0x3EF2, '    call $0100', '    nop', '    jp $0100'))), ['shim']);
+  plant('a shim that RSTs $08 (the TRAP address)', N.shim, shimOf(assemble('shim_rst', at(0x3EF2, '    rst $08', '    nop', '    jp $0100'))), ['shim']);
+  plant('a shim with a JR leaving its range', N.shim, shimOf(assemble('shim_jr', at(0x3EF2, '    jr $3F40', '    nop', '    jp $0100'))), ['shim']);
+  plant('a shim that ends in a CALL outside its range', N.shim, shimOf(assemble('shim_end', at(0x3EF2, '    nop', '    call $0100'))), ['shim']);
+  // transfers whose target the listing cannot give, and a conditional final JP [N8]
+  plant('a shim with a RET', N.shim, shimOf(assemble('shim_ret', at(0x3EF2, '    nop', '    ret', '    jp $0100'))), ['shim']);
+  plant('a shim with a conditional RET (RET NZ)', N.shim, shimOf(assemble('shim_retcc', at(0x3EF2, '    nop', '    ret nz', '    jp $0100'))), ['shim']);
+  plant('a shim with a RETI', N.shim, shimOf(assemble('shim_reti', at(0x3EF2, '    nop', '    reti', '    jp $0100'))), ['shim']);
+  plant('a shim with a RETN', N.shim, shimOf(assemble('shim_retn', at(0x3EF2, '    nop', '    retn', '    jp $0100'))), ['shim']);
+  plant('a shim with JP (HL)', N.shim, shimOf(assemble('shim_jphl', at(0x3EF2, '    nop', '    jp (hl)', '    jp $0100'))), ['shim']);
+  plant('a shim with JP (IX)', N.shim, shimOf(assemble('shim_jpix', at(0x3EF2, '    nop', '    jp (ix)', '    jp $0100'))), ['shim']);
+  plant('a shim with JP (IY)', N.shim, shimOf(assemble('shim_jpiy', at(0x3EF2, '    nop', '    jp (iy)', '    jp $0100'))), ['shim']);
+  plant('a shim whose final JP is conditional (JP NZ,nn)', N.shim, shimOf(assemble('shim_jpcc', at(0x3EF2, '    nop', '    jp nz,$0100'))), ['shim']);
+  clean('a shim with inner JR/JP and one final continuation JP', shimOf(assemble('shim_ok', at(0x3EF2, '    jr skip', '    nop', 'skip:', '    jp inner', 'inner: nop', '    jp $0000', '    jp $0100'))), ['shim']);
+
+  // cross-bank transfers: each variant the review found, then the same-bank transfers that must pass
+  const bankHdr = `${HDR}    ORG $2000\nFOREIGN EQU $2013\n`;
+  const cb = [
+    ['JP $2030 with 4 spaces', '    JP $2030'], ['JP $2030 with a tab', '\tJP $2030'], ['JP $2030 with 8 spaces', '        JP $2030'], ['CALL nz,$2030', '    CALL nz,$2030'],
+    ['JP FOREIGN, an EQU of $2013 (a line of this bank sits at $2013)', '    JP FOREIGN\n    ORG $2013\nhere13: nop'], ['JP $2010 (the JP table address)', '    JP $2010'],
+  ];
+  cb.forEach(([label, lines], i) => plant(`${label} in a bank listing (check forced on)`, N.cross, bank(assemble(`cb_${i}`, `${bankHdr}start: nop\n${lines}\n`)), ['crossbank']));
+  // listing lines marked `~` assemble nothing: a macro definition and a skipped IF body must not define labels [N7]
+  plant('JP FOREIGN where FOREIGN is only a label inside a skipped IF 0 body at $2013 (check forced on)', N.cross,
+    bank(assemble('cb_skipif', `${bankHdr}start: nop\n    ORG $2013\n    IF 0\nFOREIGN: nop\n    ENDIF\n    JP FOREIGN\n`)), ['crossbank']);
+  plant('JP FOREIGN where FOREIGN is only a label inside a macro definition at $2013 (check forced on)', N.cross,
+    bank(assemble('cb_macrodef', `${bankHdr}start: nop\n    ORG $2013\nM0 MACRO\nFOREIGN: nop\n    ENDM\n    JP FOREIGN\n`)), ['crossbank']);
+  tally(parseListing(assemble('n7_parse', `${bankHdr}start: nop\nM0 MACRO\nmlab: nop\n    ENDM\n    IF 0\nskip: nop\n    ENDIF\n    M0\n`)).every((l) => l.label !== 'skip' && !(l.label === 'mlab' && l.bytes.length === 0)) , 'listing parser: `~` lines (macro definition, skipped IF body) give no label; the expansion line keeps its label');
+  clean('same-bank transfers: JP/CALL to labels (no colon, colon, .local, cc), JP (HL), JR, DJNZ, JP/CALL outside $2000-$3FFF (check forced on)', bank(assemble('cb_ok',
+    `${bankHdr}start: nop\nentry2 nop\nlbl3:\n    JP start\n    CALL nz,entry2\n\tJP lbl3\n.loc nop\n    JP .loc\n    JP (HL)\n    JR start\n    DJNZ start\n    JP $0100\n    CALL $4000\n`)), ['crossbank']);
+
+  // the version pin, bank numbering, and the build.json date
+  const v = 'SjASMPlus Z80 Cross-Assembler v1.23.1 (https://github.com/z00m128/sjasmplus)';
+  tally(versionProblem(v, v) === null && versionProblem(v.replace('1.23.1', '1.24.0'), v) !== null && versionProblem(v, undefined) !== null, 'sjasmplus version: the pinned one passes; another version and a missing pin are stopped');
+  tally(bankSources(['bank0-a.asm', 'bank1-b.asm']).files?.length === 2 && bankSources(['bank1-b.asm', 'bank10-c.asm', 'bank2-d.asm', 'bank0-a.asm']).error !== undefined
+    && bankSources(['bank0-a.asm', 'bank2-c.asm']).error !== undefined && bankSources(['dummy.asm']).error !== undefined && bankSources(['bank0-a.asm', 'bank0-b.asm']).error !== undefined
+    && JSON.stringify(bankSources(['bank2-c.asm', 'bank10-d.asm', 'bank1-b.asm', 'bank0-a.asm']).error ?? 'ok').includes('bank10'),
+  'bank sources: bankN-name.asm with N = index (numeric order); a gap, a repeat and a plain name are stopped');
+  const oldJson = { date: '2020-01-01', images: { a: 1 } };
+  tally(stableDate(oldJson, { a: 1 }, '2026-12-10') === '2020-01-01' && stableDate(oldJson, { a: 2 }, '2026-12-10') === '2026-12-10' && stableDate(null, { a: 1 }, '2026-12-10') === '2026-12-10',
+    'build.json date: kept while the images are unchanged, today when they change or there is no old file');
+
+  rmSync(WORK, { recursive: true, force: true });
+  console.log(bad ? `selftest: ${bad} FAILED` : 'selftest: all planted faults fail their own check only');
+  return bad === 0;
+}
+
+const arg = process.argv[2];
+if (arg === '--selftest') process.exit(selftest() ? 0 : 1);
+if (arg === '--verify') {
+  if (!existsSync(join(OUT, 'build.json'))) fail('out/build/build.json is missing: run node tools/build.mjs');
+  process.exit(report(runT0(loadBuild())) ? 1 : 0);
+}
+if (arg) fail(`unknown argument ${arg}`);
+build();
+const failed = report(runT0(loadBuild()));
+const b = JSON.parse(readFileSync(join(OUT, 'build.json'), 'utf8'));
+console.log(`build: ${failed ? 'FAILED' : 'ok'}: out/build/leapnext-0.rom ${b.images.home.sha256.slice(0, 12)}, leapnext-1.rom ${b.images.ex.sha256.slice(0, 12)}, build id ${b.build_id}`);
+process.exit(failed ? 1 : 0);

@@ -1,0 +1,127 @@
+# LeapNext test plan
+
+Source: PLAN.md rev 1, section 7 (and 1.3, 1.8, 6). Exact P0 commands and pass criteria are in `docs/parts/P0.n.md`.
+Nothing here exists yet; P0 builds the harness.
+
+## 1. Principles
+- **Only the impacted tests, run once.** A unit is skipped when none of the ROM bytes it read or ran changed (section
+  4).
+- The machine is deterministic: zeroed RAM, a pinned core, a memory disk and pretend hosts (PLAN 7.3).
+- After a run, an agent reads **only** `out/tests/summary.txt`.
+- Never rerun unchanged code (section 6), and never rerun a passing test "to be sure".
+- HW's own later commits never rerun LeapNext tests, because the core is a pinned copy.
+
+## 2. Tiers and commands (PLAN 7.1)
+Names: **T3c** = compile parity, **T3r** = run parity. Plain "parity" is not used.
+
+| Tier | What | Command | Created in |
+|---|---|---|---|
+| T0 | build checks (R9): sizes, headers, CRC; no instruction at `$0055` (from P4.4); no watched address run before the shim (from P1.1); no cross-bank `CALL`/`JP` (from P2.2). Always runs with the build | `node tools/build.mjs` (`--selftest` for the planted faults) | P0.5 |
+| T1 | routine tests: one routine called with registers and memory set | `node tests/run.mjs --tier t1` | runner P0.3; the first T1 test comes with P2.2 |
+| T2 | ROM behaviour: boot, type, run, screen, files, registers. From P1.1, every full-machine unit ends with the **invariant check** (slot 0 is the RAM copy and protected; startups 0; command doors 0; `$0055` count logged, and 0 from P4.4) | `node tests/run.mjs --tier t2` | P0.2 (boot tests), P0.3 (invariant) |
+| T3c | compile parity, one unit per case: compile error code, error line, bytecode (until P6.3) | `node tests/run.mjs --tier t3c --jobs N` | P0.4 |
+| T3r | run parity, one unit per case, run exactly as Leap's `call_routine`: status, run-time error, message, line, screen rows 0-22 (Leap's glyph decoder), attributes, pixel hash (files written: added from P2.5). Equality rules: P0.4 step 3 | `node tests/run.mjs --tier t3r --jobs N` | P0.4 |
+| T4 | torture: an interrupt at every instruction of the gate, mappers and shim; errors and `BREAK` in each bank | `node tests/run.mjs --tier t4` | P2.2 |
+| T5 | speed: PLAN 6.1 (frames at 1x) and 6.2 (remaps, host ms per frame); writes `docs/SPEED.md` | `node tests/speed.mjs` | **P1.2** |
+| T6 | the owner types with real keys and looks at the screens (HW's rule) | by hand | **from the end of P4** (the first phase end after H1), then at every phase end, P11.2 and P12.8 |
+
+| Runner command | Does |
+|---|---|
+| `node tests/run.mjs --all --jobs N` | every tier, skipping what is unchanged |
+| `node tests/run.mjs --why FILE` | what a change would rerun |
+| `node tests/run.mjs --force ... --reason "text"` | reruns regardless; the reason goes in `summary.txt` and `STATUS.md` |
+| `node tests/run.mjs --selftest` | proves the skip rule both ways |
+| result | `out/tests/summary.txt`: one line per unit (PASS / FAIL / SKIP with its reason), then `TOTAL`, `PINS`, `BUILD` |
+
+**Other commands:**
+| Command | Does | Note |
+|---|---|---|
+| `node tools/pin.mjs` (`--verify`) | the pins | P0.1, P0.2 |
+| `python3 -I tools/export_corpus.py vendor/leap` | exports the cases | P0.4 |
+| `node tools/oracle.mjs` (`--rebuild --reason`) | the oracle | P0.4 |
+
+## 3. The baseline (PLAN 7.2)
+Captured **once**, keyed by the Leap image hashes, the case files and `vendor/PINS.json`. It is rebuilt only in the
+cases of section 7.
+
+| Item | Where | How it is pinned |
+|---|---|---|
+| HW core copy | `vendor/hw-core` (`core/`, `roms/`, `tests/lib.mjs`) | `git archive 51796b6` (P0.1); re-pinned only on purpose, as a recorded step that reruns everything |
+| Leap copy and its build | `vendor/leap` | `git archive 29356c7`, then `make build v2-packages` in the copy. The images must equal HW `roms/leap-0/1.rom` |
+| Oracle machine | `plainMachine`: `stock-48k`, `scld`, no command ROM | no new parts, so no doors |
+| Cases | `out/baseline/cases.json` (exported), `excluded.json` | the corpus: **673** cases at the pin, 671 of them in `enhanced` (Leap's "667" is stale); the manual's 282 `run` examples. Excluded: 2 baseline-only corpus cases; the manual's 19 `keys` and 8 `session` examples (T2 units in P3.2) and its 20 `tape` examples (dropped). The 20 corpus `post` checks are exported with `post_lost` and come back as T2 units in P4.2, P5.2, P5.3 and P5.4 |
+| Leap's own results | `vendor/leap-results/` (copied once by P0.2b, hashed in `PINS.json`) | the oracle is cross-checked against them; an unexplained mismatch is a stop |
+| T3c records | `out/baseline/t3c.json` | stop at `V2_COMPILE_RUN.compiled`, a message, the command loop or a key wait `IO_READ_KEY` (200M budget): `ce`, stop, error line, code base, bytecode. Not cross-checked: Leap saved no bytecode |
+| T3r records | `out/baseline/t3r.json` | `call_routine`'s loop (screen taken at the message, a per-segment budget, a return to the command loop ends the run): status, `ce`, `ve`, message, line, rows, attributes, pixel hash |
+| `expected_diffs.json` | repo root | each entry gives the unit (a `*` suffix is a prefix wildcard), field, baseline value, new value (`*` = any), reason and part or decision (B1-B3, removed words, reserved names, lifted limits). The first matching entry wins; an entry that matches no unit is listed as `WARN unused` in `summary.txt` |
+
+**Rules:**
+- The pin hashes are printed in `summary.txt`. A mismatch is a stop (RUNBOOK 7).
+- A difference from the oracle without an `expected_diffs.json` entry is a failure, not a new baseline.
+- The oracle never runs LeapNext code. It holds only Leap's results.
+- Limit tests name their machine: 128K for boot, refusal and out-of-memory; 512K by default; 1,792K for maximums
+  (PLAN 3.3).
+
+## 4. Skip rule: the byte footprint (PLAN 7.3; P0.3 note)
+**What is recorded.** While a unit passes, the harness records every byte it **fetched or read** from a ROM image, as
+(image, offset): HOME, EXROM, bank H and banks 0-7. Bytes reached through the slot-0 RAM copy count as HOME offsets.
+Only the shim's copy loop is excluded.
+
+**A unit reruns only if one of these changed** (full rule: `docs/parts/P0.3.md`):
+- a byte in its footprint (the slot-0 copy bank counts as HOME in any chunk);
+- the length of an image it ran with (`$35` reports the bank count);
+- any input it read through `ctx`: symbol values, files, its case record, its baseline record, its `expected_diffs`
+  entries;
+- its unit file;
+- the harness (`tests/run.mjs`, `tests/lib/`, `tools/machine.mjs`, `package.json`);
+- `PINS.json` `content_sha` (dateless).
+
+A different Node version stops the runner for a re-baseline. Units read no files directly; everything goes through
+`ctx`. A DMA read of the slot-0 copy bank fails the unit.
+
+**Why it is safe:**
+- The machine is deterministic.
+- The same inputs and the same bytes read give the same run, timing included.
+- Boot reads only the bank headers; the full CRC is T0's job.
+
+P0.3's `--selftest` proves both directions for HOME, EXROM and banks, and covers image lengths, recorded inputs, the
+lint, the DMA rule and (from P1.1) the copy loop.
+
+## 5. T3c vs T3r
+| | T3c (compile parity) | T3r (run parity) |
+|---|---|---|
+| Set | every exported case | every exported case |
+| Compares | compile error code, stop and line; bytecode until P6.3 | status, run-time error, message, line, rows 0-22, attributes, pixel hash; files from P2.5. `HUNG`: status only. BREAK, `timing` and `rnd` cases: status and errors only (`timing` is tagged by line content: `PAUSE`, `INKEY$`, `STICK`, `PEEK`, `USR`). Row 23 (status bar): a T2 unit from P3.2 |
+| Ends | the bytecode compare ends at P6.3 (3-byte targets); the error code and line continue | never; differences go to `expected_diffs.json` |
+| Machine | P0.4: plain; from P1.1: full | the same |
+
+## 6. Never rerun unchanged code
+- Run `node tests/run.mjs --all --jobs N` once per change, and trust the SKIP lines.
+- Builder, reviewer and coordinator do not rerun what has passed. There is no `--force` without a recorded reason.
+- A reviewer reads `summary.txt`; it does not rerun tests to check them.
+- A change with no footprint effect (docs only) runs nothing.
+
+## 7. A full re-baseline is allowed only when
+- the core pin changes on purpose (a recorded step that reruns everything), or
+- Node, sjasmplus or Python is upgraded, or
+- the owner asks, or
+- a new oracle input is added (a new case file), which builds only its new records.
+
+Re-baselining never accepts a regression: first show that every difference is an `expected_diffs.json` entry.
+
+## 8. Phase to tier map
+T0 runs with every build. T4 also runs for any part that touches the gate, the mappers, the shim or the interrupt
+rules.
+
+| Phase | Tiers that must pass | Speed check (T5) | Notes |
+|---|---|---|---|
+| P0 | T0 (selftest), runner selftest, T2 boot units, T3c and T3r on Leap's images | - | the oracle exists from P0.4, cross-checked against Leap's own results |
+| P1 | T0, T2 (invariant), T3c, T3r | P1.2 creates T5 and the baseline | doors 0, startups 0 over the whole suite |
+| P2 | T0, T1, T2, T3c, T3r, T4 (P2.2) | P2.6, column P2-P4 | |
+| P3 | T0, T1, T2, T3c, T3r | P3.7, column P2-P4 | P3.1: the pixel hash becomes an expected diff; P3.2: the row-23 T2 unit is added, and the manual's `keys`/`session` examples and `LIST` cases become T2 units; then part H1 (in HW, under HW's own tests) |
+| P4 | T0, T1, T2, T3c, T3r, T4 (P4.4) | P4.6, column P2-P4 | `$0055` check in T0; P4.2 adds T2 units for the 4 `crash.*` `post` checks (that the program store is kept); **first T6** at the end of P4 |
+| P5 | T0, T1, T2, T3c, T3r | P5.6, column P5-P6 | T2 units for the other 16 `post` checks (P5.2, P5.3, P5.4); T6 |
+| P6 | T0, T1, T2, T3c (bytecode ends at P6.3), T3r, T4 (P6.4 unwind) | P6.7, column P5-P6 | the P6.0 spike gives a table, not a test; T6 |
+| P7, P8, P9, P10 | T0, T1, T2, T3c, T3r | P7.3, P8.4, P9.3, P10.4, column Final | one phase at a time; T6 at each end |
+| P11 | everything, plus T6 | P11.1, Final and 6.2 (Pi 400 run by the owner) | first release |
+| P12 | T0, T1, T2, T3c, T3r per design note | P12.8, Final | T6 at P12.8 |

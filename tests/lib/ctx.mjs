@@ -1,0 +1,119 @@
+// P0.3: the `ctx` a unit receives. Every input a unit uses comes through here and is recorded (the skip rule's inputs).
+import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
+import { join } from 'node:path';
+import { fullMachine, plainMachine } from '../../tools/machine.mjs';
+import { createRecorder, addImage, installHooks, hookProblems } from './footprint.mjs';
+import { abs, rel, sha256, testsRoot, imageSet, symPath, readSym, inputNow, caseRecord, baselineRecord, expectedEntries, caseIdList, canon } from './inputs.mjs';
+
+const tag = (bytes, src) => { Object.defineProperty(bytes, 'src', { value: src }); return bytes; };
+
+// list: true for the discovery of a list module's cases(ctx): the ids it asks for are then the unit list itself, not an input of a unit.
+export function makeCtx(unitId, { list = false } = {}) {
+  const rec = createRecorder();
+  const logLines = [];
+  const note = (spec) => {
+    spec.sig = inputNow(spec);
+    if (spec.sig === null) throw new Error(`input ${spec.kind} cannot be evaluated: ${JSON.stringify(spec)}`);
+    const same = (s) => JSON.stringify({ ...s, sig: 0 }) === JSON.stringify({ ...spec, sig: 0 });
+    if (!rec.inputs.some(same)) rec.inputs.push(spec);
+  };
+  rec.note = note;
+  const load = (set) => {
+    const out = { files: [] };
+    note({ kind: 'imageset', set });   // the role -> path map is an input: a dir: set that gains or loses a role reruns the unit [F8]
+    for (const [role, p] of Object.entries(imageSet(set))) { out[role] = tag(new Uint8Array(readFileSync(abs(p))), rel(p)); out.files.push(rel(p)); }
+    return out;
+  };
+  const ctx = {
+    unit: unitId,
+    // kind: 'full' (SCLD 2, added RAM, command ROM `banks`) or 'plain' (the oracle machine).
+    // opts: images: <set> (the machine loads the set's bytes itself, so the unit never holds them and only the footprint is recorded);
+    //       or home/ex/banks (bytes from ctx.images or ctx.file); memory, speed; copyLoop {start, end} (P1.1); forceCopyBank (self-test only).
+    machine(kind, opts = {}) {
+      const { images: set, copyLoop = null, forceCopyBank = false, home: h, ex: e, banks: b, files, ...rest } = opts;
+      const got = set !== undefined ? load(set) : {};
+      const home = h ?? got.home, ex = e ?? got.ex, banks = b ?? got.banks;
+      const m = kind === 'full' ? fullMachine({ home, ex, banks, ...rest })
+        : kind === 'plain' ? plainMachine({ home, ex })
+          : (() => { throw new Error(`unknown machine kind "${kind}"`); })();
+      const imgs = {};
+      for (const [role, bytes] of [['home', home], ['ex', ex], ['banks', banks]]) if (bytes) imgs[role] = { key: addImage(rec, role, bytes), bytes };
+      installHooks(rec, m, imgs, { copyLoop, forceCopyBank });
+      return m;
+    },
+    // set: build | leap | stock | commands | dir:<path>. Returns { home?, ex?, banks?, files }. The bytes are in the unit's hands, so
+    // every file is recorded WHOLE (nm) [P0.3 code review F2]: only ctx.machine(kind, { images: set }) gives a footprint-only record.
+    images(set) {
+      const out = load(set);
+      rec.imagesLoaded = true;
+      for (const p of out.files) note({ kind: 'file', path: p, nm: true });
+      return out;
+    },
+    // file: 'home' | 'exrom' | 'build-home' | 'build-exrom' | 'file:<path>'
+    sym(file, name) {
+      const value = readSym(file, name);
+      if (value === null) throw new Error(`symbol ${name} not found in ${symPath(file)}`);
+      note({ kind: 'sym', file, name });
+      return value;
+    },
+    // The whole symbol table(s), as a Map (for typeKeys and the like): each file is recorded whole. Units may not import syms/leapSyms.
+    syms(...files) {
+      const out = new Map();
+      for (const f of files) {
+        const p = symPath(f);
+        if (!existsSync(abs(p))) throw new Error(`symbol file ${p} is missing`);
+        note({ kind: 'file', path: p, nm: true });
+        for (const line of readFileSync(abs(p), 'utf8').split('\n')) {
+          const t = line.trim().split(/\s+/);
+          if (t.length >= 3 && t[1] === 'EQU') { const n = t[0].replace(/:+$/, ''); if (!out.has(n)) out.set(n, parseInt(t[2], 16)); }
+        }
+      }
+      return out;
+    },
+    file(path) {
+      const p = rel(path), bytes = new Uint8Array(readFileSync(abs(p)));
+      note({ kind: 'file', path: p });
+      return tag(bytes, p);
+    },
+    case(set, id) { const r = caseRecord(set, id); note({ kind: 'case', set, id }); return r; },
+    baseline(tier, key) { const r = baselineRecord(tier, key); note({ kind: 'baseline', tier, key }); return r; },
+    expected(unit = unitId) { const e = expectedEntries(unit); note({ kind: 'expected', unit }); return e; },
+    // For a unit that builds no machine through ctx: declare every file it depends on. Entries are paths or images() results.
+    noMachine(files) {
+      rec.declared = true;
+      for (const f of files) for (const p of (typeof f === 'string' ? [f] : f.files)) note({ kind: 'file', path: rel(p), nm: true });
+    },
+    // The case ids of a set, from the baseline's cases.json. Called from a unit's run(), the id LIST is an input (a case added or removed
+    // reruns the unit) [final fix pass N6]; called from cases(ctx) at discovery it is not (it only makes the unit list).
+    caseIds(set) {
+      const ids = caseIdList(set);
+      if (!list) note({ kind: 'caseids', set: set ?? null });
+      return ids;
+    },
+    log(line) { logLines.push(String(line)); },
+  };
+  return { ctx, rec, logLines };
+}
+
+// What is wrong with the way a unit used ctx, at the end of its run (the footprint's own hook problems included).
+export function ctxProblems(rec) {
+  const out = [...rec.errors, ...hookProblems(rec)];
+  if (rec.imagesLoaded && rec.machines.length === 0 && !rec.declared) {
+    out.push('the unit loaded images with ctx.images but built no machine through ctx.machine and declared nothing with ctx.noMachine');
+  }
+  return out;
+}
+
+// Image bytes are kept by hash, so that a later run can tell which byte changed.
+export function storeImages(rec) {
+  const dir = abs(join(testsRoot(), 'images'));
+  mkdirSync(dir, { recursive: true });
+  for (const img of rec.images.values()) {
+    const p = join(dir, img.sha + '.bin');
+    if (existsSync(p)) continue;
+    const tmp = `${p}.${process.pid}.tmp`;
+    writeFileSync(tmp, img.bytes);
+    renameSync(tmp, p);
+  }
+}
+export { sha256, canon };

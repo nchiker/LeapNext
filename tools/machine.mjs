@@ -1,0 +1,161 @@
+// P0.2: the single library through which every LeapNext tool and test builds and drives a machine.
+// Imports only vendor/hw-core/core/*.js and vendor/hw-core/tests/lib.mjs (pinned by tools/pin.mjs); changes neither.
+import { readFileSync, existsSync } from 'node:fs';
+
+// vendor/ is made by tools/pin.mjs; say so instead of a raw ENOENT (P0.2b).
+for (const d of ['roms', 'core']) {
+  if (!existsSync(new URL(`../vendor/hw-core/${d}`, import.meta.url))) throw new Error('vendor/ is missing: run node tools/pin.mjs');
+}
+const { machineFor, bootsStockRom } = await import('../vendor/hw-core/core/config.js');
+const { createMemoryDisk } = await import('../vendor/hw-core/core/storage-part.js');
+const { leapText } = await import('../vendor/hw-core/tests/lib.mjs');
+
+const roms = (n) => new Uint8Array(readFileSync(new URL(`../vendor/hw-core/roms/${n}`, import.meta.url)));
+export const ROMS = {
+  stock: { home: roms('ts2068-0.rom'), ex: roms('ts2068-1.rom') },
+  commands: roms('commands.bin'),
+  leap: { home: roms('leap-0.rom'), ex: roms('leap-1.rom') },
+};
+
+const RING = 1 << 16; // trace ring size (power of two)
+const rings = new WeakMap(); // machine -> { pcs: Int32Array, n: number } (n = instructions stepped by stepInstruction)
+
+// stepInstruction wrapper: records the PC before each instruction (the trace) and counts instructions.
+function traced(m) {
+  const ring = { pcs: new Int32Array(RING), n: 0 };
+  rings.set(m, ring);
+  const step = m.stepInstruction.bind(m), st = m.cpu.state;
+  m.stepInstruction = () => { ring.pcs[ring.n++ & (RING - 1)] = st.pc; step(); };
+  return m;
+}
+
+export function fullSlots({ speed = 1, memory = 'plus-512k' } = {}) {
+  return { rom: 'stock-commands', speed, contention: 'measured', memory, video: 'scld2', sound: 'ay-8912', extras: 'none' };
+}
+
+// The full machine: SCLD 2, added RAM, command ROM `banks` (a multiple of 8,192 bytes), storage and network parts.
+export function fullMachine({ home, ex, banks, memory = 'plus-512k', speed = 1, disk = createMemoryDisk(), net = null } = {}) {
+  if (!banks || !banks.length) throw new Error('fullMachine: banks (the command ROM) is required');
+  const m = machineFor(fullSlots({ speed, memory }), { home, ex, commands: banks }, { storageHost: disk, netHost: net });
+  return traced(m);
+}
+
+// The oracle machine: no new parts, so no doors (HW core/config.js:128-130).
+export function plainMachine({ home, ex } = {}) {
+  const slots = { rom: 'stock', speed: 1, contention: 'measured', memory: 'stock-48k', video: 'scld', sound: 'ay-8912', extras: 'none' };
+  return traced(machineFor(slots, { home, ex }));
+}
+
+// Does the stock ROM still reach its start-up screen on the full machine fitted with commands.bin? (HW's boot check)
+export function bootsStock(slots = fullSlots()) {
+  return bootsStockRom(slots, { ...ROMS.stock, commands: ROMS.commands });
+}
+
+// sjasmplus .sym files -> Map name -> address. Rule of LP qharness.load_syms: `NAME: EQU 0x...`, first one wins.
+export function syms(...paths) {
+  const out = new Map();
+  for (const p of paths) {
+    for (const line of readFileSync(p, 'utf8').split('\n')) {
+      const t = line.trim().split(/\s+/);
+      if (t.length >= 3 && t[1] === 'EQU') {
+        const name = t[0].replace(/:+$/, '');
+        if (!out.has(name)) out.set(name, parseInt(t[2], 16));
+      }
+    }
+  }
+  return out;
+}
+
+// Steps instructions until pc is in pcSet (checked after each instruction, so at least one is stepped) or the budget is spent.
+export function runUntil(m, pcSet, { maxInstr = 80_000_000 } = {}) {
+  const set = pcSet instanceof Set ? pcSet : new Set(pcSet), st = m.cpu.state;
+  let instr = 0;
+  while (instr < maxInstr) {
+    m.stepInstruction(); instr++;
+    if (set.has(st.pc)) return { pc: st.pc, instr, status: 'HIT' };
+  }
+  return { pc: st.pc, instr, status: 'BUDGET' };
+}
+export function runFrames(m, n) { for (let i = 0; i < n; i++) m.runFrame(); }
+
+function stockRange(addr, n) {
+  if (!(addr >= 0x4000 && n >= 0 && addr + n <= 0x10000)) throw new Error(`address range $${addr.toString(16)}+${n} is outside stock RAM $4000-$FFFF`);
+}
+export function poke(m, addr, bytes) { bytes = Uint8Array.from(bytes); stockRange(addr, bytes.length); m.memory.ram.set(bytes, addr); }
+export function peek(m, addr, n = 1) { stockRange(addr, n); return m.memory.ram.slice(addr, addr + n); }
+export function w16(m, addr) { stockRange(addr, 2); return m.memory.ram[addr] | (m.memory.ram[addr + 1] << 8); }
+
+// What the CPU sees (through the mapper and the bus), n bytes from addr. Costs bus time: use at checkpoints or at the end of a unit.
+export function readMapped(m, addr, n = 1) {
+  const out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) out[i] = m.bus.cpuBus.read((addr + i) & 0xFFFF);
+  return out;
+}
+
+// Sets (down = true) or clears (down = false) keys in the keyboard matrix; 0 bit = down. keys: [[row, bit], ...];
+// CAPS SHIFT = [0, 0], SPACE = [7, 0].
+export function pressKeys(m, keys, down) {
+  for (const [row, bit] of keys) {
+    if (down) m.keyboard.matrix[row] &= ~(1 << bit) & 0xFF; else m.keyboard.matrix[row] |= 1 << bit;
+  }
+}
+
+// As LP qharness.call_routine: the return address goes at retSlot, SP = retSlot, PC = addr.
+export function callRoutine(m, addr, { retSlot = 0xFF00, retTo } = {}) {
+  if (retTo === undefined) throw new Error('callRoutine needs retTo');
+  poke(m, retSlot, [retTo & 255, retTo >> 8]);
+  const s = m.cpu.state;
+  s.sp = retSlot; s.pc = addr; s.halted = 0;
+}
+
+// For each code: run to IO_READ_KEY if not already there, write KBD_LASTK = code and KBD_KEYHIT = 1, then step until the PC
+// has left IO_READ_KEY with KBD_KEYHIT = 0. An interrupt taken at the stop returns to IO_READ_KEY with the key still unread;
+// that is not a new wait. Leap's own ROM on the plain machine only. Matrix typing on the full machine comes later (P3.2).
+export function typeKeys(m, sym, codes, { maxInstr = 60_000_000 } = {}) {
+  const iok = sym.get('IO_READ_KEY'), last = sym.get('KBD_LASTK'), hit = sym.get('KBD_KEYHIT'), st = m.cpu.state, ram = m.memory.ram;
+  if (iok === undefined || last === undefined || hit === undefined) throw new Error('typeKeys: IO_READ_KEY, KBD_LASTK or KBD_KEYHIT missing from the symbols');
+  for (const code of codes) {
+    if (st.pc !== iok && runUntil(m, [iok], { maxInstr }).status !== 'HIT') throw new Error('typeKeys: no key wait reached');
+    poke(m, last, [code]); poke(m, hit, [1]);
+    let n = 0;
+    do {
+      if (++n > maxInstr) throw new Error('typeKeys: the key was not taken within the budget');
+      m.stepInstruction();
+    } while (st.pc === iok || ram[hit] !== 0);
+  }
+}
+
+// Leap's symbols: exrom.sym first, then test_basic.sym (as LP's harness does); dir is a build directory.
+export const leapSyms = (dir) => syms(dir + '/exrom.sym', dir + '/test_basic.sym');
+
+export const screenText = (m) => leapText(m, ROMS.leap.home);
+export function chipText() { throw new Error('not yet (P3.1 defines chipText)'); }
+
+// The last n PCs stepped through stepInstruction (oldest first).
+export function trace(m, n) {
+  const r = rings.get(m), count = Math.min(n, r.n, RING), out = [];
+  for (let i = r.n - count; i < r.n; i++) out.push(r.pcs[i & (RING - 1)]);
+  return out;
+}
+export const instructions = (m) => rings.get(m).n;
+// The bus tick counter: units may not touch `m.bus` (the P0.3 lint), so they read it here.
+export const ticks = (m) => m.bus.ticks;
+
+const hex = (a) => Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
+export function dump(m, { from, len }) { return hex(peek(m, from, len)); }
+export function bankDump(m, bank) {
+  const mem = m.added?.memory;
+  if (!mem) throw new Error('bankDump: no added memory on this machine');
+  if (bank < 0 || bank >= mem.bankCount) throw new Error(`bankDump: bank ${bank} not in 0..${mem.bankCount - 1}`);
+  if (m.onBankDump) m.onBankDump(bank);   // the test runner's footprint hooks (P0.3) learn that added RAM was read outside cpuBus
+  return hex(mem.ram.subarray(bank * 0x2000, (bank + 1) * 0x2000));
+}
+
+// Run at test end only: reading $19 goes through the real port path ($27 selects, $2F reads) and costs bus time.
+export function invariant(m) {
+  const a = m.added;
+  if (!a?.memory) return null;
+  m.bus.cpuBus.out(0x27, 0x19);
+  const protect = m.bus.cpuBus.in(0x2F);
+  return { slot0: a.memory.slots[0], protect, startups: a.doors.seen.startups, entries: a.commands.seen.entries.slice(), errors55: a.commands.seen.errors };
+}

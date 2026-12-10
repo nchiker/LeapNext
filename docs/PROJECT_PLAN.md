@@ -1,0 +1,164 @@
+# LeapNext: project plan (2026-12-10)
+
+Where things are:
+- the state of the work: `docs/STATUS.md`;
+- how a session runs: `docs/RUNBOOK.md`;
+- tests: `docs/TEST_PLAN.md`;
+- the architecture, part list and budgets: `docs/PLAN.md` (**PLAN.md rev 1**, owner-approved 2026-12-10).
+
+This file points into PLAN and does not copy it. Ids follow PLAN 0.1. In particular, H1-H4 are Hardware-IDE changes
+only; review findings are Rev1-xx.
+
+**Paths:** HW = `~/Projects/2068-Hardware-IDE`, LP = `~/2068-Leap`.
+
+## 1. Goal
+A new Leap V2 BASIC ROM, **LeapNext**, for the Hardware-IDE "full machine": SCLD 2, banked ROM and RAM, SD card
+storage as `c:`, packages built in, no tape, no ULAplus. It uses the added memory natively and lifts the limits that
+exist only because of memory.
+
+## 2. Scope and non-goals
+| In scope | Where |
+|---|---|
+| Leap VM, compiler, editor and calculator re-homed into slot 0 plus command ROM banks | PLAN 1.2-1.6 |
+| Slot-0 RAM copy shim that makes the stock doors inert | PLAN 1.3 |
+| Chip text and graphics, modes 1-6, palette, sprites, pictures | PLAN 3.1-3.2, P3, P7 |
+| Files on `c:`/`m:`/`w:`/`n:`, handles, `.BAS` text programs | PLAN 4, P2, P8, P9 |
+| Native arrays, strings up to 255, data space, banked source and code | PLAN 1.5, P5, P6 |
+| Added words (`INSTR`, `ELSEIF`, `ASN ACS ATN EXP LN`, and P12's `REPEAT`, `SELECT ON`, `WHEN ERROR`, `PLAY`, multi-parameter `PROC`, `INPUT "prompt"`) | PLAN 2, P5, P6, P12 |
+| Tests with a pinned core and a byte-footprint skip rule | PLAN 7, `TEST_PLAN.md` |
+| H1: LeapNext as a ROM choice in the HW lab and Pi page (approved) | PLAN 8, part H1 |
+
+| Non-goals | Where |
+|---|---|
+| Any change to LP, or any HW change other than H1 | PLAN 8 |
+| Reading Leap V2 tapes; stock-screen code; printer `LPRINT`/`LLIST`; the package ABI | PLAN 3.1, 4 |
+| New hardware: LeapNext adds none and must stay FPGA-neutral | PLAN 1.3, 10 item 6 |
+| Deliberately dropped stock words and Leap's own design choices (line numbers, `LET`, `GOSUB`, `READ/DATA`, `MERGE`, `DRAW`, `SCREEN$`...) | PLAN 2 |
+| A fallback for machines without the needed hardware (there is a refusal screen only) | PLAN 1.9 |
+
+## 3. Owner decisions (all 2026-12-10; PLAN 0.2 has the full list, OD1-OD18)
+| # | Decision | PLAN |
+|---|---|---|
+| OD1-OD16 | the brief and its updates: native memory, functions, no re-added dropped words, packages built in, HW rules, streamlined tests, lifted memory limits, `*`/`@` features adopted, tape dropped (`c:` only), SCLD 2 only with no fallback, no ULAplus, free layout | 0.2 |
+| OD5 | `COPY`, `DELETE`, `OPEN` and `CLOSE` are reused with new meanings (a deliberate exception; `OPEN` is a function) | 2 |
+| OD6 | items cut only for ROM room are added (`INSTR`, `ELSEIF`, `ASN`/`ACS`/`ATN`, ...). String ordering, the 9 glyphs, bare `NEXT` and the big-float display fix (D11-DISP) are already in Leap and need nothing. **Correction (2026-12-10):** the integral float display (`65535` without decimals) was listed as "cut for room" under the wrong id; it is an optional rule, so the owner is asked to confirm leaving it out (section 6) | 2 |
+| OD10 | Sonnet builds; Haiku does routine work; Opus reviews each part's plan and code (levels F/C/L in PLAN 5.0). Above Opus needs the owner, **except Fable** after the runbook has started, for one problem Opus has called "cannot reasonably fix" in writing (each use recorded in `STATUS.md`) | 5.0 |
+| OD17 | **H1 APPROVED** (do it after P3, P11 at the latest). **Breaks accepted:** B1-B3, old cell-sprite and hi-colour `MODE 1` programs, and words that become reserved. **P12 scope approved** as listed in PLAN 5.1. **`INPUT "prompt"; v`** (one variable): recommended and approved. **The 20 corpus `post` memory-safety checks** become T2 units (P4.2: `crash.*`, which check that the program store is kept; P5.2: `mem.oob_*`, `dim.big.*`; P5.3: `mem.float_store`; P5.4: `mem.strarr_*`, `dim.bigstr.*`), not dropped | 0.2, 1.7, 2, 5.1, 7.2, 8 |
+| OD18 | **H2, H3 and H4 NOT approved** (optional, not needed now) | 8 |
+
+## 4. Parts (status table)
+- Source: PLAN 5.1 (goals, budgets, tests) and 5.2 (P0 steps). Design notes: `docs/parts/Pn.m.md`; P0.1, P0.2, P0.2b,
+  P0.3, P0.4 and P0.5 are written. Review files: `docs/parts/P0.1-P0.2_check.md`, `P0.3_plan_review.md`,
+  `P0.4_plan_review.md`.
+- **Order:** P0.1 -> ... -> P3.7 -> H1 -> P4.1 -> ... -> P10.4 -> P11.1 -> P11.2 -> P12.1 -> ... -> P12.8, one
+  part at a time.
+- **"Lvl"** is the review level (PLAN 5.0):
+  - F = Opus plan review and Opus code review;
+  - C = Opus code review only;
+  - L = a light check by a fresh Sonnet agent.
+- **Review columns:** `-` = not yet; later `ok`, `fix` or `n/a`.
+- **States:** P0.1, P0.2 and P0.2b are built and checked; P0.3 and P0.5 are built with their code-review fixes made (Opus re-check due);
+  P0.4 is built (its row is the P0.4 builder's to update; see `STATUS.md`); the rest are **not started**.
+
+| Id | Name | Lvl | Depends on | Budget (ROM / RAM) | Plan rev | Code rev | State |
+|---|---|---|---|---|---|---|---|
+| P0.1 | Pins | L | - | none | ok | fix (P0.2b) | built, checked |
+| P0.2 | Machine and I/O | L | P0.1 | none | ok | fix (P0.2b) | built, checked |
+| P0.2b | Fixes from the P0 checks | L | P0.2 | none | - | ok | built, checked |
+| P0.3 | Runner | F | P0.2b | none | fix (note rewritten) | fix (done; re-check due) | built |
+| P0.4 | Oracle | F | P0.3 | none | ok | - | not started |
+| P0.5 | Build and T0 | C | P0.1, P0.3 | none | n/a | fix (done; re-check due) | built |
+| P1.1 | Shim (proving step) | F | P0.4, P0.5 | about 40 B of 270 B free | - | - | not started |
+| P1.2 | Speed baseline (creates T5) | L | P1.1 | none | - | - | not started |
+| P2.1 | Room | F | P1.2 | frees about 0.7K + 0.4K + more | - | - | not started |
+| P2.2 | Gate | F | P2.1 | 70 B slot 0 | - | - | not started |
+| P2.3 | Registry (owns names and opcodes) | F | P2.2 | 1.2K bank 2 | - | - | not started |
+| P2.4 | Storage driver | F | P2.3 | 1.2K bank 6 | - | - | not started |
+| P2.5 | Files (`.BAS`, `CODE`) | F | P2.4 | 0.8K bank 6 | - | - | not started |
+| P2.6 | Speed check | L | P2.5 | none | - | - | not started |
+| P3.1 | Text driver | F | P2.6 | 1K bank 4, 0.3K slot 0 | - | - | not started |
+| P3.2 | Editor on the chip | F | P3.1 | 0.5K | - | - | not started |
+| P3.3 | Modes | F | P3.2 | 0.6K bank 5 | - | - | not started |
+| P3.4 | Pixels | F | P3.3 | 0.4K | - | - | not started |
+| P3.5 | Built-in graphics | F | P3.4 | 3K bank 5 | - | - | not started |
+| P3.6 | Stock screen out | F | P3.5 | frees about 0.5K | - | - | not started |
+| P3.7 | Speed check | L | P3.6 | none | - | - | not started |
+| H1 | Lab ROM choice (in HW, **approved**) | F (HW process) | P3.7 | HW: one ROM choice, 3 files | - | - | not started |
+| P4.1 | Re-home census | F | H1 | none | - | - | not started |
+| P4.2 | Fixed RAM | F | P4.1 | slots 5-7 | - | - | not started |
+| P4.3 | Windows | F | P4.2 | 0.2K slot 0 | - | - | not started |
+| P4.4 | Code into banks | F | P4.3 | 0.3K RST rewrite | - | - | not started |
+| P4.5 | Address view | F | P4.4 | 0.2K | - | - | not started |
+| P4.6 | Speed check (then the first T6) | L | P4.5 | none | - | - | not started |
+| P5.1 | Allocator | F | P4.6 | 0.5K slot 0 + bank 0 | - | - | not started |
+| P5.2 | Arrays | F | P5.1 | 1.2K bank 0 | - | - | not started |
+| P5.3 | Elements and Array Store | F | P5.2 | 0.8K | - | - | not started |
+| P5.4 | Strings, `INSTR` | F | P5.3 | 1K bank 0 | - | - | not started |
+| P5.5 | Numbers | F | P5.4 | 1K bank 1 | - | - | not started |
+| P5.6 | Speed check | L | P5.5 | none | - | - | not started |
+| P6.0 | Window spike | L | P5.6 | none | - | - | not started |
+| P6.1 | Source blocks | F | P6.0 | 1K bank 4 | - | - | not started |
+| P6.2 | Compile space | F | P6.1, P6.0 go | 1.5K banks 2-3 | - | - | not started |
+| P6.3 | Code banks | F | P6.2 | 0.5K + 0.1K slot 0 | - | - | not started |
+| P6.4 | Spill | F | P6.3 | 0.4K | - | - | not started |
+| P6.5 | `ELSEIF` | F | P6.4 | 0.2K bank 2 | - | - | not started |
+| P6.6 | Session file, warm start | F | P6.5 | 1K | - | - | not started |
+| P6.7 | Speed check | L | P6.6 | none | - | - | not started |
+| P7.1 | Pictures | F | P6.7 | 0.4K bank 5 | - | - | not started |
+| P7.2 | Sprites | F | P7.1 | 0.8K | - | - | not started |
+| P7.3 | Speed check | L | P7.2 | none | - | - | not started |
+| P8.1 | File words | F | P7.3 | 0.8K bank 6 | - | - | not started |
+| P8.2 | Picture files | F | P8.1 | 0.6K | - | - | not started |
+| P8.3 | Handles | F | P8.2 | 0.8K | - | - | not started |
+| P8.4 | Speed check | L | P8.3 | none | - | - | not started |
+| P9.1 | Web | F | P8.4 | 0.6K | - | - | not started |
+| P9.2 | Link | F | P9.1 | 0.9K | - | - | not started |
+| P9.3 | Speed check | L | P9.2 | none | - | - | not started |
+| P10.1 | Sound | F | P9.3 | 0.3K bank 7 | - | - | not started |
+| P10.2 | Speed words | F | P10.1 | 0.3K | - | - | not started |
+| P10.3 | Keys, `REG`, `MEMCOPY` | F | P10.2 | 0.5K | - | - | not started |
+| P10.4 | Speed check | L | P10.3 | none | - | - | not started |
+| P11.1 | Final speed check, Pi 400 run | L | P10.4 | none | - | - | not started |
+| P11.2 | Release (first) | L | P11.1 | - | - | - | not started |
+| P12.1 | `REPEAT`, named `EXIT` | F | P11.2 | 0.2-0.5K | - | - | not started |
+| P12.2 | `SELECT ON` | F | P12.1 | 0.2-0.5K | - | - | not started |
+| P12.3 | `WHEN ERROR` | F | P12.2 | 0.2-0.5K | - | - | not started |
+| P12.4 | `PLAY` | F | P12.3 | 0.2-0.5K | - | - | not started |
+| P12.5 | `PROC`/`DEF FN` with several parameters and locals | F | P12.4 | 0.2-0.5K | - | - | not started |
+| P12.6 | `INPUT "prompt"; v` | F | P12.5 | 0.2K | - | - | not started |
+| P12.7 | User windows (option, if room) | F | P12.6 | 0.5K | - | - | not started |
+| P12.8 | Speed check and T6 | L | P12.7 | none | - | - | not started |
+
+Notes:
+- **"Depends on"** is the single sequential order of PLAN 5.0. Two rules are explicit: P6.2 needs P6.0's "go", and
+  P2.3 allocates every name and opcode for P2-P12.
+- **Speed budgets** are in PLAN 6.1. Its columns apply as follows: P2-P4 to P2.6, P3.7 and P4.6; P5-P6 to P5.6 and
+  P6.7; Final to P7.3 onwards. A part over budget stops for a fix or an owner ruling.
+- **Recursion:** never below 739 (PLAN 1.4).
+
+## 5. Changes to the existing projects (PLAN 8)
+| # | Project | Change | State |
+|---|---|---|---|
+| H1 | HW | LeapNext as a dev ROM choice (`SLOTS.rom`/`ROM_LABELS`, 3 files in `roms/`, a "needs" rule, the Leap keyboard profile, no video ROM) | **APPROVED 2026-12-10.** Done as part H1 after P3.7, under HW's `CLAUDE.md` rules. Refreshing the 3 ROM files at later phase ends is part of H1 |
+| H2 | HW | doors act only when the stock HOME is fitted | **not approved** (not needed) |
+| H3 | HW docs | FPGA command-ROM budget above 64K | **not approved**. LeapNext stays within 8 banks |
+| H4 | HW docs | fix "Leap V2: slot 5 safe" (`HARDWARE_CONTROL.md:129`) | **not approved**. LeapNext does not rely on it |
+| SIM1-SIM6 | HW | survey 03's simulator changes | not needed |
+| LP1 | LP | none; build from `git archive 29356c7` | none |
+
+## 6. Still needs the owner (PLAN 11)
+- [ ] The Pi 400 speed run, at P11.1 or earlier once H1 is in place.
+- [ ] T6 typed tests at the end of each phase from P4.
+- [ ] Rulings on any speed-budget overrun, or on any later need for H2-H4.
+- [ ] Integral float display: confirm the recommendation to leave it out (PLAN 2, 11).
+
+## 7. Not verified (PLAN 10)
+- host remap cost on a Pi 400;
+- the slot-0 and bank budgets (estimates until P2 and P4.4);
+- T3r coverage (reviewed in P0.4);
+- that Leap's saved results came from exactly the release images (P0.4's cross-check measures it);
+- chip text speed for a 64x48 redraw;
+- how stable HW's picture file format is (P8.2 pins it);
+- FPGA timing;
+- the 49 ms shim copy at boot;
+- that `make build` of the clean `29356c7` tree reproduces the release images (P0.1).

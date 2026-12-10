@@ -1,0 +1,21 @@
+// P0.3 (final fix pass N1): what a UNIT FILE may import. One list, used twice: the lint reads the unit's text (units.mjs) and the child
+// process checks every import the unit file makes while it runs (child.mjs, a resolve hook), so a text trick that fools the lint is stopped
+// at run time. A unit gets every input through `ctx`; it may import only these NAMED harness modules (never tests/lib/{inputs,units,child,
+// footprint,selftest,ctx}.mjs, whose functions read files or make a ctx that records nothing).
+import { relative } from 'node:path';
+
+export const ALLOWED_BARE = new Set(['node:crypto', 'node:url', 'node:path', 'crypto', 'url', 'path']);
+// LeapNext-relative paths. tools/machine.mjs: the machine and its helpers. tests/lib/t3.mjs: P0.4's T3 procedure. tests/lib/standalone.mjs:
+// `standalone`, the "run this unit alone" entry (it is the only thing a unit takes from ctx.mjs, so it lives in its own file).
+export const HARNESS_UNIT_MODULES = new Set(['tools/machine.mjs', 'tests/lib/t3.mjs', 'tests/lib/standalone.mjs']);
+
+// A path relative to LeapNext that a unit may import (a named harness module).
+export const harnessModuleOk = (r) => HARNESS_UNIT_MODULES.has(r);
+
+// The decision for one import of a unit, at run time. specifier: as written; url: what it resolved to; exempt: the unit's LINT_EXEMPT list.
+export function importAllowed(specifier, url, exempt, LN, fileURLToPath) {
+  if (exempt.includes(specifier)) return true;
+  if (url.startsWith('node:')) return ALLOWED_BARE.has(url) || ALLOWED_BARE.has(specifier);
+  if (url.startsWith('file:')) return harnessModuleOk(relative(LN, fileURLToPath(url)));
+  return false;
+}

@@ -1,0 +1,170 @@
+// P0.3: byte-footprint capture (child side) and packing. Installs hooks on one machine, before its first instruction.
+// Recorded: every byte the CPU fetched or read from a ROM image (HOME, EXROM, command banks), as (image key, offset).
+import { sha256 } from './inputs.mjs';
+
+const RAM = 0, IMAGE = 1, COPY = 2, OPEN = 3;
+const CHUNK = 8192;
+// The bank NUMBER of new RAM bank `n` (an index from 0) [R mapper.js:25]; mem.slots holds numbers, not indexes [P0.3 code review F5e].
+const ramBank = (n) => (n < 0xE0 ? n : ((1 + Math.floor((n - 0xE0) / 255)) << 8) | ((n - 0xE0) % 255));
+
+export function createRecorder() {
+  return {
+    images: new Map(),   // key -> { role, sha, length, src, bytes }
+    fp: new Map(),       // key -> Uint8Array(length), 1 = touched
+    flags: new Set(),
+    inputs: [],
+    errors: [],
+    machines: [],        // { m, f, r, counts }
+    imagesLoaded: false, declared: false,   // ctx.images called; ctx.noMachine called
+    ring: new Uint32Array(64), ringPos: 0,   // last 64 M1 fetch addresses, over every machine and every kind of run
+  };
+}
+
+// An image passed to a machine: one key per distinct (role, source file, bytes): `home`, then `home#1` ... Equal bytes from two files
+// are two keys, so each file is checked by `decide` and `--why` [P0.3 code review F1]. Bytes with no source file (not from ctx) key by hash.
+export function addImage(rec, role, bytes) {
+  const sha = sha256(bytes), src = bytes.src ?? null;
+  let n = 0;
+  for (const [key, img] of rec.images) {
+    if (img.role !== role) continue;
+    if (img.sha === sha && img.src === src) return key;
+    n++;
+  }
+  const key = n === 0 ? role : `${role}#${n}`;
+  rec.images.set(key, { role, sha, length: bytes.length, src, bytes });
+  rec.fp.set(key, new Uint8Array(bytes.length));
+  return key;
+}
+
+// imgs: { home, ex, banks } as { key, bytes } or undefined. opts: { copyLoop: {start, end} | null, forceCopyBank }.
+export function installHooks(rec, m, imgs, opts = {}) {
+  const bus = m.bus, cb = bus.cpuBus, map = bus.map, st = m.cpu.state;
+  const mem = m.added?.memory ?? null, dma = m.added?.dma ?? null;
+  const copyBank = mem ? mem.bankCount - 1 : -1;
+  const copyNum = copyBank >= 0 ? ramBank(copyBank) : -1;
+  const copyLoop = opts.copyLoop ?? null;
+  // From the moment a copy loop is declared the copy-bank rules are unconditional: the shim reads the copy bank before slot 0 shows it
+  // (the $12 window) and after slot 0 is changed back, so the slot-0 condition would miss both [F5a].
+  const copyRules = copyLoop !== null || opts.forceCopyBank === true;
+  const homeFp = imgs.home ? rec.fp.get(imgs.home.key) : null;
+
+  // Buffers that are RAM, never recorded.
+  const ram = new Set([m.memory.ram.buffer]);
+  for (const b of [mem?.ram, mem?.system, m.added?.video?.ram]) if (b) ram.add(b.buffer);
+  const bufInfo = new Map(); // buffer -> { role, key } | 'unknown'
+  const unknownSeen = new Set();
+
+  function ofBuffer(buf) {
+    if (bufInfo.has(buf)) return bufInfo.get(buf);
+    let found = 'unknown';
+    const whole = new Uint8Array(buf);
+    for (const role of ['home', 'ex', 'banks']) {
+      const img = imgs[role];
+      if (img && img.bytes.length === whole.length && Buffer.compare(whole, img.bytes) === 0) { found = { role, key: img.key }; break; }
+    }
+    bufInfo.set(buf, found);
+    return found;
+  }
+  function classify(view) {
+    if (view === bus.open) return { kind: OPEN };
+    if (view === bus.sink || ram.has(view.buffer)) {
+      if (mem && view.buffer === mem.ram.buffer && view.byteOffset === copyBank * CHUNK) return { kind: COPY };
+      return { kind: RAM };
+    }
+    const b = ofBuffer(view.buffer);
+    if (b === 'unknown') {
+      if (!unknownSeen.has(view.buffer)) {
+        unknownSeen.add(view.buffer);
+        rec.errors.push(`unidentified memory buffer mapped (${view.buffer.byteLength} bytes, view offset ${view.byteOffset}); a patched copy of a stock chunk means a stock door fired`);
+      }
+      return { kind: RAM };
+    }
+    return { kind: IMAGE, role: b.role, key: b.key, fp: rec.fp.get(b.key), base: view.byteOffset };
+  }
+
+  // The copy-loop exclusion [F5c, F5d]: a data read of HOME chunk 0 is left out only when the loop is the one running: pc in range, the
+  // address is HL, and DE writes into the copy bank at the same offset. A shim bug (wrong bank, wrong offset) or an interrupt vector read
+  // taken with pc still on the LDIR does not qualify.
+  const inCopy = (addr) => {
+    // The core advances pc at fetch, so the data read of an instruction in [start, end) happens with pc in (start, end]: the LDIR's own read at
+    // start+2. pc === start is the instruction BEFORE the loop (or an interrupted LDIR's vector read after stepBack) [final fix pass N3].
+    if (!mem || st.pc <= copyLoop.start || st.pc > copyLoop.end) return false;
+    if (addr !== ((st.h << 8) | st.l)) return false;
+    const de = (st.d << 8) | st.e, w = map.write[de >>> 13];
+    return w.buffer === mem.ram.buffer && w.byteOffset === copyBank * CHUNK && (de & 0x1FFF) === (addr & 0x1FFF);
+  };
+
+  const cv = new Array(8).fill(null), ci = new Array(8).fill(null);
+  let mismatches = 0;
+  function note(addr, value, isFetch) {
+    const c = addr >>> 13, view = map.read[c];
+    let inf;
+    if (view === cv[c]) inf = ci[c]; else { inf = classify(view); cv[c] = view; ci[c] = inf; }
+    const off = addr & 0x1FFF;
+    if (inf.kind === IMAGE) {
+      if (!isFetch && copyLoop !== null && inf.role === 'home' && inf.base === 0 && inCopy(addr)) return;
+      if (view[off] !== value && mismatches++ < 4) rec.errors.push(`footprint attribution: addr $${addr.toString(16)} read $${value.toString(16)}, view holds $${view[off].toString(16)}`);
+      inf.fp[inf.base + off] = 1;
+    } else if (inf.kind === COPY) {
+      // The RAM copy of HOME chunk 0, seen in any chunk, is HOME at `off`: always once a copy loop is declared, else only while slot 0 shows it.
+      if (homeFp !== null && (copyRules || mem.slots[0] === copyNum)) homeFp[off] = 1;
+    } else if (inf.kind === OPEN) {
+      if (c === 1 && mem && mem.command !== null) rec.flags.add('beyond-banks');
+    }
+  }
+
+  const counts = { fetch: 0, read: 0 };
+  const origFetch = cb.fetch, origRead = cb.read;
+  // Both arguments are forwarded, as HW's slot counter does [R z80.js:60].
+  const f = (addr, ir) => { const v = origFetch(addr, ir); counts.fetch++; rec.ring[rec.ringPos++ & 63] = addr; note(addr, v, true); return v; };
+  const r = (addr) => { const v = origRead(addr); counts.read++; note(addr, v, false); return v; };
+  cb.fetch = f; cb.read = r;
+  rec.machines.push({ m, f, r, counts });
+  // bankDump(m, copyBank) reads the added RAM directly [R tools/machine.mjs bankDump]: with the copy rules on, that is a look at all of HOME chunk 0 [F5b].
+  m.onBankDump = (bank) => { if (copyRules && bank === copyBank && homeFp) homeFp.fill(1, 0, CHUNK); };
+
+  // DMA rule: DMA reads of added RAM do not go through cpuBus [R dma.js:43-44], so a read of the copy bank would escape the footprint.
+  if (dma && mem) {
+    const d = new Uint8Array(16); let idx = 0;
+    const wr = dma.write, rd = dma.read, rs = dma.reset;
+    const check = () => {
+      if (!(copyRules || mem.slots[0] === copyNum) || d[0] !== 1) return;
+      const src = d[1] | (d[2] << 8) | (d[3] << 16), len = d[8] | (d[9] << 8) | (d[10] << 16), lo = copyBank * CHUNK;
+      if (len > 0 && src < lo + CHUNK && src + len > lo) {
+        const msg = 'DMA read of the copy bank';
+        rec.errors.push(msg);
+        throw new Error(msg);
+      }
+    };
+    dma.write = (reg, value, tick) => {
+      if (reg === 0xF2) idx = value & 15;
+      else if (reg === 0xF3) { if (idx < 12) d[idx] = value; idx = (idx + 1) & 15; }
+      else if (reg === 0xF1 && value === 1) check();
+      return wr.call(dma, reg, value, tick);
+    };
+    dma.read = (reg, tick) => { if (reg === 0xF3) idx = (idx + 1) & 15; return rd.call(dma, reg, tick); };
+    dma.reset = (...a) => { d.fill(0); idx = 0; return rs.apply(dma, a); };
+  }
+}
+
+// At the end of a unit: the hooks are still ours and were used.
+export function hookProblems(rec) {
+  const out = [];
+  rec.machines.forEach(({ m, f, r, counts }, i) => {
+    if (m.bus.cpuBus.fetch !== f || m.bus.cpuBus.read !== r) out.push(`machine ${i}: footprint hooks were displaced`);
+    if (counts.fetch === 0 || counts.read === 0) out.push(`machine ${i}: footprint hooks saw no ${counts.fetch === 0 ? 'fetch' : 'read'} (the machine never ran?)`);
+  });
+  return out;
+}
+
+// Run-length packing: [[start, end), ...].
+export function pack(arr) {
+  const out = [];
+  for (let i = 0; i < arr.length;) {
+    if (!arr[i]) { i++; continue; }
+    let j = i; while (j < arr.length && arr[j]) j++;
+    out.push([i, j]); i = j;
+  }
+  return out;
+}
+export const footprintBytes = (runs) => runs.reduce((n, [s, e]) => n + (e - s), 0);

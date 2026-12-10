@@ -1,0 +1,302 @@
+// P0.4 steps 2-3: the ONE procedure that records and compares T3c (compile) and T3r (run) results. tools/oracle.mjs (the baseline)
+// and the T3 units both call it, so the two can never differ. It reads no files: the caller gives `read(path)` (LeapNext-relative).
+// It follows LP tools/qual/qharness.py (call_routine, install_package, put_store, screen_rows, load_syms), qbytecode.py (compile_only)
+// and manual_tapes.py (call_routine_break); see docs/parts/P0.4.md steps 2 and 3.
+import { createHash } from 'node:crypto';
+import { runUntil, poke, peek, w16, callRoutine, pressKeys, readMapped } from '../../tools/machine.mjs';
+
+const BOOT_BUDGET = 80_000_000, COMPILE_BUDGET = 200_000_000, PACKAGE_BUDGET = 3_000_000, GLYPH_BUDGET = 5_000_000;
+export const SYM_FILES = ['vendor/leap/build/exrom.sym', 'vendor/leap/build/test_basic.sym'];   // first wins, as qharness.load_syms
+const hex = (u8) => Buffer.from(u8).toString('hex');
+const sha = (u8) => createHash('sha256').update(u8).digest('hex');
+export const imageKey = (home, ex) => createHash('sha256').update(home).update(ex).digest('hex').slice(0, 12);
+export const glyphPath = (key) => `out/cache/glyphs-${key}.json`;
+
+// The ONE .sym parser of the oracle and the T3 units: sjasmplus `NAME: EQU 0x...` lines, the first definition wins (LP qharness.load_syms).
+// texts = the file texts in priority order. -> { S: Map(name -> value), order: [names in first-seen order] }.
+export function parseSyms(texts) {
+  const S = new Map(), order = [];
+  for (const text of texts) {
+    for (const line of String(text).split('\n')) {
+      const t = line.trim().split(/\s+/);
+      if (t.length >= 3 && t[1] === 'EQU') { const n = t[0].replace(/:+$/, ''); if (!S.has(n)) { S.set(n, parseInt(t[2], 16)); order.push(n); } }
+    }
+  }
+  return { S, order };
+}
+export const symLookup = (S) => (n) => { const v = S.get(n); if (v === undefined) throw new Error(`symbol ${n} not found`); return v; };
+
+// env: { newMachine(), sym(name), msgNames: Map(address -> name after V2_MSG_), glyphs: Map(hex of 8 cell bytes -> char), pkg(name) -> bytes }
+export function makeEnv({ read, newMachine, images }) {
+  const { S, order } = parseSyms(SYM_FILES.map((f) => Buffer.from(read(f)).toString('utf8')));
+  const sym = symLookup(S);
+  const msgNames = new Map();
+  for (const n of order) if (n.startsWith('V2_MSG_')) msgNames.set(S.get(n), n.slice(7));   // later wins, as the dict comprehension in LP
+  const glyphs = new Map(Object.entries(JSON.parse(Buffer.from(read(glyphPath(imageKey(images.home, images.ex)))).toString('utf8'))));
+  return { newMachine, sym, msgNames, glyphs, pkg: (n) => read(`vendor/leap/build/v2_package_${n}.bin`) };
+}
+
+// ---- Leap's screen reader (qharness.cell_from / screen_rows) ----
+export function cellFrom(scr, row, col) {
+  const y0 = row * 8, base = ((y0 & 0xC0) << 5) | ((y0 & 0x38) << 2) | col, out = new Uint8Array(8);
+  for (let k = 0; k < 8; k++) out[k] = scr[base + 0x100 * k];
+  return out;
+}
+const isAlpha = (ch) => /\p{L}/u.test(ch);
+export function leapScreen(glyphs, scr, nrows = 24) {
+  const rows = [];
+  for (let r = 0; r < nrows; r++) {
+    let s = '';
+    for (let col = 0; col < 32; col++) {
+      const cell = cellFrom(scr, r, col);
+      let ch = glyphs.get(hex(cell));
+      if (ch === undefined) {
+        const inv = glyphs.get(hex(cell.map((b) => 255 - b)));
+        ch = inv === undefined ? '~' : isAlpha(inv) ? inv.toLowerCase() : inv;
+      }
+      s += ch;
+    }
+    rows.push(s.replace(/\s+$/, ''));
+  }
+  return rows;
+}
+// ---- Leap's glyph table (qharness._glyph_table): render chars 32..143 with the real GFX_PUTCHAR and read the cells back ----
+// Reusable by any part that needs the table for another image set (P1.1: the out/build images). No file access here: the caller
+// assembles the program (sjasmplus) and stores the result. gfxPutchar = the address of GFX_PUTCHAR in that image set.
+export const GLYPH_ORG = 0xF400;
+export function glyphProgramText(gfxPutchar) {
+  return ['    DEVICE ZXSPECTRUM48', '    ORG $F400', '    ld d,32', '    ld b,0', '    ld c,0', 'loop:', '    push de', '    push bc', '    ld a,d',
+    `    call $${gfxPutchar.toString(16).toUpperCase().padStart(4, '0')}`, '    pop bc', '    pop de', '    inc d', '    inc c', '    ld a,c', '    cp 32',
+    '    jr nz,nx', '    ld c,0', '    inc b', 'nx: ld a,d', '    cp 144', '    jr nz,loop', 'done: jr done'].join('\n') + '\n';
+}
+export const glyphProgramId = (text) => createHash('sha256').update(Buffer.from(text)).digest('hex').slice(0, 12);
+// bin = the assembled program (ends with `jr done`); newMachine() = a fresh machine for the image set; sym = name -> address.
+// -> { 'hex of 8 cell bytes': char }, the first character wins; the all-zero cell is a space.
+export function buildGlyphTable({ newMachine, sym, bin }) {
+  const m = newMachine();
+  if (runUntil(m, [sym('IO_READ_KEY')], { maxInstr: BOOT_BUDGET }).status !== 'HIT') throw new Error('boot for the glyph table failed');
+  const done = GLYPH_ORG + bin.length - 2;           // `done: jr done` is the last instruction
+  poke(m, GLYPH_ORG, bin);
+  callRoutine(m, GLYPH_ORG, { retTo: done });
+  if (runUntil(m, [done], { maxInstr: GLYPH_BUDGET }).status !== 'HIT') throw new Error('glyph render did not finish');
+  const scr = Uint8Array.from(m.memory.ram.subarray(0x4000, 0x4000 + 6144)), table = {};
+  for (let i = 0; i < 112; i++) {
+    const ch = 32 + i, h = hex(cellFrom(scr, i >> 5, i & 31));
+    if (!(h in table)) table[h] = ch < 128 ? String.fromCharCode(ch) : String.fromCodePoint(0x2580 + ch - 128);
+  }
+  table['0000000000000000'] = ' ';
+  return table;
+}
+
+// What Leap's code makes of the rows: joined, trailing empty rows dropped (Result.text); n = only the first n rows (manual `rows=`).
+export function rowsText(rows, n) {
+  const out = (n ? rows.slice(0, n) : rows.slice());
+  while (out.length && !out[out.length - 1]) out.pop();
+  return out.join('\n');
+}
+
+const st = (m) => m.cpu.state;
+const poke16 = (m, addr, v) => poke(m, addr, [v & 255, (v >> 8) & 255]);
+const snap = (m) => Uint8Array.from(m.memory.ram.subarray(0x4000, 0x5B00));
+
+export function boot(env) {
+  const m = env.newMachine();
+  const r = runUntil(m, [env.sym('IO_READ_KEY')], { maxInstr: BOOT_BUDGET });
+  if (r.status !== 'HIT') throw new Error('boot did not reach IO_READ_KEY');
+  return m;
+}
+// qharness.install_package: the blob at EXTENSION_MODULE_BASE, its length at V2_PACKAGE_LEN, call it, carry clear on return.
+function installPackage(m, env, name) {
+  const blob = env.pkg(name);
+  poke(m, env.sym('EXTENSION_MODULE_BASE'), blob);
+  poke16(m, env.sym('V2_PACKAGE_LEN'), blob.length);
+  poke(m, 0xFE00, [0x18, 0xFE]);
+  callRoutine(m, env.sym('EXTENSION_MODULE_BASE'), { retTo: 0xFE00 });
+  const r = runUntil(m, [0xFE00], { maxInstr: PACKAGE_BUDGET });
+  if (r.status !== 'HIT' || (st(m).f & 1)) throw new Error(`package install failed: ${name}`);
+}
+// qharness.put_store: u16le(len + 1) + latin-1 text + CR per line at PROG_AREA_START; PROG_END = ARRAYS_END = the end.
+function putStore(m, env, lines) {
+  const blob = Buffer.concat(lines.map((l) => { const b = Buffer.from(l, 'latin1'); return Buffer.concat([Buffer.from([(b.length + 1) & 255, (b.length + 1) >> 8]), b, Buffer.from([0x0D])]); }));
+  const start = env.sym('PROG_AREA_START');
+  poke(m, start, blob);
+  poke16(m, env.sym('PROG_END'), start + blob.length);
+  poke16(m, env.sym('ARRAYS_END'), start + blob.length);
+}
+function prepare(env, kase) {
+  const m = boot(env);
+  for (const p of kase.packages ?? []) installPackage(m, env, p);
+  putStore(m, env, kase.lines);
+  return m;
+}
+function messageOf(m, env, withText) {
+  const hl = (st(m).h << 8) | st(m).l, name = env.msgNames.get(hl);
+  if (name || !withText) return name ?? null;
+  const b = readMapped(m, hl, 24), nul = b.indexOf(0);
+  return Buffer.from(nul < 0 ? b : b.subarray(0, nul)).toString('latin1');
+}
+
+// ---- T3c: qbytecode.compile_only, plus the key wait as a fourth stop [r2-1] ----
+function t3c(m, env, budget) {
+  const S = env.sym, stops = new Map([[S('V2_COMPILE_RUN.compiled'), 'compiled'], [S('V2_SHOW_MESSAGE'), 'message'], [S('V2_COMMAND_LOOP.loop'), 'loop'], [S('IO_READ_KEY'), 'keywait']]);
+  callRoutine(m, S('V2_RUN_STORED'), { retTo: S('V2_COMMAND_LOOP.loop') });
+  const r = runUntil(m, new Set(stops.keys()), { maxInstr: budget });
+  const stop = r.status === 'HIT' ? stops.get(r.pc) : 'budget';
+  const base = S('VM_CODE_BASE'), end = w16(m, S('EMIT_PTR'));
+  const bytecode = stop === 'compiled' && base <= end && end < base + 8192 ? hex(peek(m, base, end - base)) : '';
+  return { rec: { ce: peek(m, S('COMPILE_ERROR_CODE'))[0], stop, line: w16(m, S('LEX_LINE')) & 0x7FFF, base, bytecode }, instr: r.instr };
+}
+
+// Row 23 (the status bar: the version text and package messages) is NOT part of the compared fields [P0.4 code review 1]. The bitmap byte
+// at offset i of the 6144 belongs to character row 23 when i is in the third (i >> 11 = 2) and (i >> 5) & 7 = 7: 0x10E0 + 0x100 k, 32 bytes, k = 0-7.
+const inRow23 = (i) => (i >> 11) === 2 && ((i >> 5) & 7) === 7;
+// A 6144-byte bitmap-layout area -> { main: rows 0-22, status: row 23 } (each the bytes in ascending order).
+export function splitBitmap(u8) {
+  const main = [], status = [];
+  for (let i = 0; i < 6144; i++) (inRow23(i) ? status : main).push(u8[i]);
+  return { main: Uint8Array.from(main), status: Uint8Array.from(status) };
+}
+// The screen-derived fields of a record from the 6912 bytes at $4000 (message-time screen or the end screen) and the 6144 bytes at $6000.
+//   pixels = SHA-256 of the bitmap of rows 0-22; attrs = hex of the attribute bytes of rows 0-22 (scr[6144..6880));
+//   attrs2 = SHA-256 of the extended-colour area (8 x 1 attributes, laid out like the bitmap) for rows 0-22, or null when not in that mode.
+//   pixels23, attrs23, attrs2_23 = the same for row 23: RECORDED, never compared (P3.2's status-row unit uses them).
+export function screenFields(s, attr8x1) {
+  const px = splitBitmap(s), a2 = attr8x1 ? splitBitmap(attr8x1) : null;
+  return {
+    attrs: hex(s.subarray(6144, 6880)), attrs23: hex(s.subarray(6880, 6912)),
+    attrs2: a2 ? sha(a2.main) : null, attrs2_23: a2 ? sha(a2.status) : null,
+    pixels: sha(px.main), pixels23: sha(px.status),
+  };
+}
+// Leap's PNG renderer (manual_run.render_screen, scale 2): the raw (unfiltered, uncompressed) image data of a screenshot, for the cross-check
+// against the committed PNGs. Flash is shown steady. attr8x1 = the 6144 bytes at $6000 in extended-colour mode, else null.
+const PALETTE = [[0, 0, 0], [0, 0, 0xCD], [0xCD, 0, 0], [0xCD, 0, 0xCD], [0, 0xCD, 0], [0, 0xCD, 0xCD], [0xCD, 0xCD, 0], [0xCD, 0xCD, 0xCD]];
+const BRIGHT = [[0, 0, 0], [0, 0, 0xFF], [0xFF, 0, 0], [0xFF, 0, 0xFF], [0, 0xFF, 0], [0, 0xFF, 0xFF], [0xFF, 0xFF, 0], [0xFF, 0xFF, 0xFF]];
+export function renderRaw(scr, attr8x1 = null, scale = 2) {
+  const out = [];
+  for (let y = 0; y < 192; y++) {
+    const base = ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2), arow = 6144 + (y >> 3) * 32, px = [0];
+    for (let cx = 0; cx < 32; cx++) {
+      const b = scr[base + cx], at = attr8x1 ? attr8x1[base + cx] : scr[arow + cx], pal = at & 0x40 ? BRIGHT : PALETTE, ink = pal[at & 7], paper = pal[(at >> 3) & 7];
+      for (let bit = 7; bit >= 0; bit--) for (let s = 0; s < scale; s++) px.push(...((b >> bit) & 1 ? ink : paper));
+    }
+    for (let s = 0; s < scale; s++) out.push(...px);
+  }
+  return Uint8Array.from(out);
+}
+
+// `want`: { end: true } also returns the screen at the end of the run (for the screenshot cross-check), outside the record.
+function finish(m, env, status, msg, scr, line, want) {
+  const S = env.sym, s = scr ?? snap(m);
+  // attrs2 is read at the END of the run (the 8 x 1 area is not copied at the message), while rows, attrs and pixels come from the message-time screen `s`.
+  const ext = (peek(m, S('PORT_FF_SHADOW'))[0] & 7) === 2 ? Uint8Array.from(peek(m, 0x6000, 6144)) : null;
+  const rec = {
+    status, ce: peek(m, S('COMPILE_ERROR_CODE'))[0], ve: peek(m, S('VM_ERROR_CODE'))[0], msg, line: line ?? (w16(m, S('LEX_LINE')) & 0x7FFF),
+    rows: leapScreen(env.glyphs, s), ...screenFields(s, ext),
+  };
+  // want.legacy (the schema-change probe): the pre-review-1 definitions of pixels and attrs over the same screen `s`, outside the record.
+  const legacy = want?.legacy ? { pixels: sha(s.subarray(0, 6144)), attrs: hex(s.subarray(6144, 6912)), attrs2: ext ? sha(ext) : null } : undefined;
+  return want?.end || legacy ? { rec, end: { scr: snap(m), attr8x1: ext }, legacy } : { rec };
+}
+
+// ---- T3r: qharness.call_routine, continuing the machine T3c left (the compile is not run twice) ----
+function t3r(m, env, kase, c, want) {
+  const S = env.sym, iok = S('IO_READ_KEY'), msgAt = S('V2_SHOW_MESSAGE'), loop = S('V2_COMMAND_LOOP.loop'), maxi = kase.maxi;
+  let stops = new Set([iok, msgAt, loop]);
+  const keys = [...(kase.keys ?? [])];
+  // HUNG when Leap's first call_routine segment (maxi instructions) would already be spent: at a T3c budget stop only if instr >= maxi
+  // (a case with maxi above the compile budget carries on with maxi - instr [code review 4]); at any other T3c stop if instr > maxi [r2-1].
+  let msg = null, scr = null, status = (c.rec.stop === 'budget' ? c.instr >= maxi : c.instr > maxi) ? 'HUNG' : null, first = true;
+  let pending = status === null && c.rec.stop !== 'compiled' && c.rec.stop !== 'budget' ? st(m).pc : null;   // T3c stopped at one of the call_routine stops: handle it where it is [r2-2]
+  while (status === null) {
+    let pc;
+    if (pending !== null) { pc = pending; pending = null; first = false; } else {
+      const r = runUntil(m, stops, { maxInstr: first ? maxi - c.instr : maxi });   // the budget is per segment, as LP's self.run(budget)
+      first = false;
+      if (r.status !== 'HIT') { status = 'HUNG'; break; }
+      pc = r.pc;
+    }
+    if (pc === msgAt && stops.has(msgAt)) {
+      msg = messageOf(m, env, true);
+      scr = snap(m);
+      stops = new Set([iok, loop]);
+      m.stepInstruction();
+    } else if (pc === loop) status = 'OK';
+    else if (pc === iok) {
+      if (w16(m, st(m).sp) === loop) status = 'OK';                                         // V2_COMPILE_RUN's final jp IO_READ_KEY
+      else if (peek(m, S('KBD_KEYHIT'))[0] !== 0) m.stepInstruction();                       // interrupt taken at the stop: the key is still unread
+      else if (keys.length) { poke(m, S('KBD_LASTK'), [keys.shift()]); poke(m, S('KBD_KEYHIT'), [1]); m.stepInstruction(); }
+      else status = 'WAIT';
+    } else status = 'HUNG';
+  }
+  return finish(m, env, status, msg, scr, undefined, want);
+}
+
+// ---- BREAK: manual_tapes.call_routine_break, CAPS SHIFT + SPACE pressed in the keyboard matrix after `brk` instructions ----
+// Packages: prepare() installs the case's packages first. Leap's BREAK path does too, in effect: manual_run.run_case swaps a case with packages
+// to its package machine (the packages LOADed from tape, then snapshotted) before m.restore(). Same install-versus-tape difference as every package case.
+function t3rBreak(env, kase, want) {
+  const m = prepare(env, kase), S = env.sym, iok = S('IO_READ_KEY'), msgAt = S('V2_SHOW_MESSAGE'), loop = S('V2_COMMAND_LOOP.loop');
+  const stops = new Set([iok, msgAt, loop]), after = kase.brk, KEYS = [[0, 0], [7, 0]];
+  callRoutine(m, S('V2_RUN_STORED'), { retTo: loop });
+  if (runUntil(m, stops, { maxInstr: after }).status === 'HIT') throw new Error(`${kase.id}: the program stopped by itself before BREAK was pressed`);
+  pressKeys(m, KEYS, true);
+  runUntil(m, stops, { maxInstr: after });
+  pressKeys(m, KEYS, false);
+  for (let i = 0; i < 40 && !stops.has(st(m).pc); i++) runUntil(m, stops, { maxInstr: after });   // the PC is tested first [r2-2]
+  let msg = null, scr = null;
+  if (st(m).pc === msgAt) {
+    msg = messageOf(m, env, false);
+    scr = snap(m);
+    m.stepInstruction();
+    runUntil(m, new Set([iok, loop]), { maxInstr: kase.maxi });
+  }
+  return finish(m, env, 'OK', msg, scr, 0, want);
+}
+
+// One case on one fresh machine. phase 'compile': the T3c record only; 'run': both.
+// opts.legacy: also return the old pixels/attrs definitions (schema-change probe). opts.compileBudget: the T3c budget (default 200M; a probe lowers it to test the carry-on path). opts.end: also return `end`, the end-of-run screen (the oracle asks for it for `shot` cases).
+export function runCase(env, kase, phase = 'run', opts = {}) {
+  const m = prepare(env, kase), c = t3c(m, env, opts.compileBudget ?? COMPILE_BUDGET), want = opts.end || opts.legacy ? { end: !!opts.end, legacy: !!opts.legacy } : null;
+  if (phase === 'compile') return { t3c: c.rec };
+  const r = kase.brk ? t3rBreak(env, kase, want) : t3r(m, env, kase, c, want);   // BREAK: the T3c record is from this separate plain run
+  return want ? { t3c: c.rec, t3r: r.rec, end: r.end, legacy: r.legacy } : { t3c: c.rec, t3r: r.rec };
+}
+
+// ---- what "equal" means ----
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export function fieldsFor(tier, kase, base, got) {
+  if (tier === 't3c') return ['ce', 'stop', 'line', 'bytecode'];
+  if (base.status === 'HUNG' || got.status === 'HUNG') return ['status'];
+  if (kase.brk) return ['status', 've', 'msg'];
+  if ((kase.tags ?? []).some((t) => t === 'timing' || t === 'rnd')) return ['status', 'ce', 've', 'msg', 'line'];
+  return ['status', 'ce', 've', 'msg', 'line', ...Array.from({ length: 23 }, (_, i) => `rows[${i}]`), 'attrs', 'attrs2', 'pixels'];   // row 23 (text, pixels23, attrs23, attrs2_23) is recorded, never compared
+}
+const get = (rec, f) => { const m = /^rows\[(\d+)\]$/.exec(f); return m ? rec.rows?.[Number(m[1])] : rec[f]; };
+const unitMatches = (pat, unit) => (pat.endsWith('*') ? unit.startsWith(pat.slice(0, -1)) : pat === unit);
+const wild = (pattern, v) => pattern === '*' || same(pattern, v);
+// The first expected_diffs entry that excuses `field` of `unit` (want -> have), or undefined. The oracle uses it for its rebuild diff too.
+export const excusedBy = (entries, unit, field, want, have) => entries.find((e) => unitMatches(e.unit, unit) && e.field === field && wild(e.want, want) && wild(e.got, have));
+// -> { pass, diffs: [{field, want, got}], excused: [{field, entry}] }. expected = expected_diffs.json entries for the unit; first match wins.
+export function compare(tier, kase, base, got, unit, expected = []) {
+  const diffs = [], excused = [];
+  for (const f of fieldsFor(tier, kase, base, got)) {
+    const want = get(base, f), have = get(got, f);
+    if (same(want, have)) continue;
+    const entry = excusedBy(expected, unit, f, want, have);
+    if (entry) excused.push({ field: f, entry }); else diffs.push({ field: f, want, got: have });
+  }
+  return { pass: diffs.length === 0, diffs, excused };
+}
+export const describe = (diffs) => diffs.slice(0, 3).map((d) => `${d.field}: want ${JSON.stringify(d.want)} got ${JSON.stringify(d.got)}`).join('; ') + (diffs.length > 3 ? ` (+${diffs.length - 3} more)` : '');
+
+// The shared body of a T3 unit: the case, its baseline, one run, the comparison.
+export function unitRun(ctx, tier, id) {
+  const [set, ...rest] = id.split(':'), cid = rest.join(':');
+  const kase = ctx.case(set, cid), base = ctx.baseline(tier, id), images = ctx.images('leap');
+  const env = makeEnv({ read: (p) => ctx.file(p), newMachine: () => ctx.machine('plain', images), images });
+  const got = runCase(env, kase, tier === 't3c' ? 'compile' : 'run')[tier];
+  const unit = `${tier}:${id}`, res = compare(tier, kase, base, got, unit, ctx.expected(unit));
+  const note = res.excused.length ? ` (${res.excused.length} field(s) excused by expected_diffs: ${res.excused.map((e) => `${e.field} [${e.entry.part ?? ''} ${e.entry.reason ?? ''}]`).join(', ')})` : '';
+  return { pass: res.pass, detail: res.pass ? `${tier} equal to baseline${note}` : describe(res.diffs) };
+}
