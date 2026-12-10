@@ -2,15 +2,18 @@
 import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { fullMachine, plainMachine } from '../../tools/machine.mjs';
-import { createRecorder, addImage, installHooks, hookProblems } from './footprint.mjs';
+import { createRecorder, addImage, installHooks, hookProblems, invariantProblems } from './footprint.mjs';
 import { abs, rel, sha256, testsRoot, imageSet, symPath, readSym, inputNow, caseRecord, baselineRecord, expectedEntries, caseIdList, canon } from './inputs.mjs';
 
+// P1.1: HOME read from this file is LeapNext's; on a machine with added RAM it turns the end-of-unit invariant and the shim's copy-loop rule on by itself.
+export const BUILD_HOME = 'out/build/leapnext-0.rom';
 const tag = (bytes, src) => { Object.defineProperty(bytes, 'src', { value: src }); return bytes; };
 
 // list: true for the discovery of a list module's cases(ctx): the ids it asks for are then the unit list itself, not an input of a unit.
 export function makeCtx(unitId, { list = false } = {}) {
   const rec = createRecorder();
   const logLines = [];
+  rec.logLines = logLines;
   const note = (spec) => {
     spec.sig = inputNow(spec);
     if (spec.sig === null) throw new Error(`input ${spec.kind} cannot be evaluated: ${JSON.stringify(spec)}`);
@@ -28,9 +31,15 @@ export function makeCtx(unitId, { list = false } = {}) {
     unit: unitId,
     // kind: 'full' (SCLD 2, added RAM, command ROM `banks`) or 'plain' (the oracle machine).
     // opts: images: <set> (the machine loads the set's bytes itself, so the unit never holds them and only the footprint is recorded);
-    //       or home/ex/banks (bytes from ctx.images or ctx.file); memory, speed; copyLoop {start, end} (P1.1); forceCopyBank (self-test only).
+    //       or home/ex/banks (bytes from ctx.images or ctx.file); memory, speed; copyLoop {start, end}; forceCopyBank (self-test only).
+    //       P1.1: when HOME comes from out/build/leapnext-0.rom (by `images: 'build'` or by bytes read with ctx.file) and the machine has added RAM, the
+    //       shim's copy loop (SHIM_COPY_START/END from build-home) and the end-of-unit invariant are on by themselves. The only way out is
+    //       `invariant: { off: '<reason>' }`, which is logged (a machine without added RAM needs none).
     machine(kind, opts = {}) {
-      const { images: set, copyLoop = null, forceCopyBank = false, home: h, ex: e, banks: b, files, ...rest } = opts;
+      const { images: set, copyLoop = null, forceCopyBank = false, invariant: invOpt, home: h, ex: e, banks: b, files, ...rest } = opts;
+      const off = invOpt === undefined || invOpt === true ? null : (typeof invOpt?.off === 'string' && invOpt.off.trim() ? invOpt.off.trim() : undefined);
+      if (off === undefined) throw new Error('ctx.machine: invariant is only ever given as { off: "<reason>" }');
+      if (off !== null) logLines.push(`invariant: off (${off})`);
       const got = set !== undefined ? load(set) : {};
       const home = h ?? got.home, ex = e ?? got.ex, banks = b ?? got.banks;
       const m = kind === 'full' ? fullMachine({ home, ex, banks, ...rest })
@@ -38,7 +47,9 @@ export function makeCtx(unitId, { list = false } = {}) {
           : (() => { throw new Error(`unknown machine kind "${kind}"`); })();
       const imgs = {};
       for (const [role, bytes] of [['home', home], ['ex', ex], ['banks', banks]]) if (bytes) imgs[role] = { key: addImage(rec, role, bytes), bytes };
-      installHooks(rec, m, imgs, { copyLoop, forceCopyBank });
+      const armed = home?.src === BUILD_HOME && (m.added?.memory?.bankCount ?? 0) > 0;
+      const loop = copyLoop ?? (armed ? { start: ctx.sym('build-home', 'SHIM_COPY_START'), end: ctx.sym('build-home', 'SHIM_COPY_END') } : null);
+      installHooks(rec, m, imgs, { copyLoop: loop, forceCopyBank, invariant: armed && off === null });
       return m;
     },
     // set: build | leap | stock | commands | dir:<path>. Returns { home?, ex?, banks?, files }. The bytes are in the unit's hands, so
@@ -97,7 +108,7 @@ export function makeCtx(unitId, { list = false } = {}) {
 
 // What is wrong with the way a unit used ctx, at the end of its run (the footprint's own hook problems included).
 export function ctxProblems(rec) {
-  const out = [...rec.errors, ...hookProblems(rec)];
+  const out = [...rec.errors, ...hookProblems(rec), ...invariantProblems(rec)];
   if (rec.imagesLoaded && rec.machines.length === 0 && !rec.declared) {
     out.push('the unit loaded images with ctx.images but built no machine through ctx.machine and declared nothing with ctx.noMachine');
   }

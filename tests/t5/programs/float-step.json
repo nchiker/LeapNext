@@ -1,0 +1,15 @@
+{
+ "id": "float-step",
+ "class": "float",
+ "oracle": true,
+ "lines": [
+  "f = 0",
+  "FOR x = 0 TO 20 STEP 0.05",
+  "f = f + x * 0.5",
+  "NEXT x",
+  "PRINT f",
+  "END"
+ ],
+ "expect": "2005.0000",
+ "note": "FOR with a float step (401 iterations in JS)"
+}

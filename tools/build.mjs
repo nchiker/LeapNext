@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runT0, bankCrcs, parseListing, BANK_SIZE, MAX_BANKS } from './t0.mjs';
+import { runT0, bankCrcs, parseListing, BANK_SIZE, MAX_BANKS, ACTIVE } from './t0.mjs';
 
 const LN = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(LN, 'src'), OUT = join(LN, 'out', 'build'), WORK = join(LN, 'out', 'build-selftest');
@@ -107,12 +107,13 @@ export function loadBuild() {
   const json = JSON.parse(rd('build.json').toString());
   const sym = readFileSync(join(OUT, 'home.sym'), 'utf8');
   const val = (name) => { const m = sym.match(new RegExp(`^${name}: EQU 0x([0-9A-Fa-f]+)`, 'm')); return m ? parseInt(m[1], 16) : null; };
-  const start = val('SHIM_START'), end = val('SHIM_END');
+  const start = val('SHIM_START'), end = val('SHIM_END'), copyStart = val('SHIM_COPY_START'), copyEnd = val('SHIM_COPY_END');
   return {
     home: rd('leapnext-0.rom'), ex: rd('leapnext-1.rom'), banks: rd('leapnext-banks.bin'), json,
     homeLst: rd('home.lst').toString(),
     bankLsts: json.banks.map((b) => readFileSync(join(OUT, 'banks', String(b.index), 'bank.lst'), 'utf8')),
-    shim: start !== null && end !== null ? { start, end } : null,
+    shim: start !== null && end !== null ? { start, end, ...(copyStart !== null && copyEnd !== null ? { copyStart, copyEnd } : {}) } : null,
+    coldStart: val('V2_COLD_START'),
     watched: JSON.parse(readFileSync(join(LN, 'tools', 'watched-addresses.json'), 'utf8')),
   };
 }
@@ -141,8 +142,9 @@ const comments = (n) => '; filler\n'.repeat(n);
 function selftest() {
   checkSjasmplus();
   const base = loadBuild();
-  const clone = () => ({ ...base, home: Buffer.from(base.home), banks: Buffer.from(base.banks), json: JSON.parse(JSON.stringify(base.json)), bankLsts: [...base.bankLsts] });
-  const N = { sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP' };
+  for (const k of Object.keys(ACTIVE)) ACTIVE[k] = false;   // the gates of the real build are off here: a plant forces the one check it is about
+  const clone = () => ({ ...base, home: Buffer.from(base.home), banks: Buffer.from(base.banks), json: JSON.parse(JSON.stringify(base.json)), bankLsts: [...base.bankLsts], shim: base.shim ? { ...base.shim } : null });
+  const N = { wiring: 'shim wiring', sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP' };
   let bad = 0;
   const tally = (ok, line) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${line}`); if (!ok) bad++; };
   const failing = (b, force) => runT0(b, { force }).filter((r) => r.status === 'FAIL').map((r) => r.name);
@@ -160,6 +162,7 @@ function selftest() {
   const homeAt = (name, org, ...lines) => assemble(name, at(org, ...lines));
 
   clean('the real build, gates off', (b) => b);
+  clean('the real shim with the P1.1 gates (watched, shim containment, shim wiring) forced on', (b) => b, ['watched', 'shim', 'wiring']);
   plant('a 16,383-byte HOME', N.sizes, (b) => { b.home = b.home.subarray(0, 16383); return b; });
   plant('a bank header with the wrong bank number', N.headers, (b) => { b.banks[3] = 1; b.json.banks = b.json.banks.map((x, i) => ({ ...x, crc32: bankCrcs(b.banks)[i] })); return b; });
   plant('a CRC mismatch (a data byte changed, build.json not)', N.crc, (b) => { b.banks[100] ^= 0xFF; return b; });
@@ -201,6 +204,18 @@ function selftest() {
   plant('a shim with JP (IY)', N.shim, shimOf(assemble('shim_jpiy', at(0x3EF2, '    nop', '    jp (iy)', '    jp $0100'))), ['shim']);
   plant('a shim whose final JP is conditional (JP NZ,nn)', N.shim, shimOf(assemble('shim_jpcc', at(0x3EF2, '    nop', '    jp nz,$0100'))), ['shim']);
   clean('a shim with inner JR/JP and one final continuation JP', shimOf(assemble('shim_ok', at(0x3EF2, '    jr skip', '    nop', 'skip:', '    jp inner', 'inner: nop', '    jp $0000', '    jp $0100'))), ['shim']);
+
+  // the shim wiring (P1.1): bytes of the real image or of the real listing changed, then the check forced on
+  plant('shim wiring: HOME $0002 changed (the JP at $0001 no longer goes to SHIM_START)', N.wiring, (b) => { b.home[2] ^= 0x01; return b; }, ['wiring']);
+  plant('shim wiring: the copy loop is LDDR (ED B8), not LDIR', N.wiring, (b) => { b.home[b.shim.copyStart + 1] = 0xB8; return b; }, ['wiring']);
+  plant('shim wiring: SHIM_COPY_END is not SHIM_COPY_START + 2', N.wiring, (b) => { b.shim.copyEnd += 1; return b; }, ['wiring']);
+  plant('shim wiring: SHIM_END above $3FFF', N.wiring, (b) => { b.shim.end = 0x4000; return b; }, ['wiring']);
+  plant('shim wiring: the final JP goes to $0200, not V2_COLD_START', N.wiring, (b) => {
+    const re = /(C3 00 01 +jp V2_COLD_START)/;
+    if (!re.test(b.homeLst)) throw new Error('the listing has no `jp V2_COLD_START` line to plant in');
+    b.homeLst = b.homeLst.replace(re, (x) => x.replace('C3 00 01', 'C3 00 02')); return b;
+  }, ['wiring']);
+  plant('shim wiring: the symbols are missing (SHIM_COPY_START)', N.wiring, (b) => { delete b.shim.copyStart; return b; }, ['wiring']);
 
   // cross-bank transfers: each variant the review found, then the same-bank transfers that must pass
   const bankHdr = `${HDR}    ORG $2000\nFOREIGN EQU $2013\n`;

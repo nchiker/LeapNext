@@ -1,0 +1,17 @@
+{
+ "id": "str-slice",
+ "class": "strings",
+ "oracle": true,
+ "lines": [
+  "s$ = \"The quick brown fox jumps\"",
+  "n = 0",
+  "FOR i = 1 TO 300",
+  "t$ = LEFT$(s$, 9) + MID$(s$, 11, 5)",
+  "n = n + LEN(t$)",
+  "NEXT i",
+  "PRINT n",
+  "END"
+ ],
+ "expect": "4200",
+ "note": "LEFT$ / MID$ and concatenate"
+}

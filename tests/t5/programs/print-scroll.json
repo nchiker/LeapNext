@@ -1,0 +1,13 @@
+{
+ "id": "print-scroll",
+ "class": "print",
+ "oracle": true,
+ "lines": [
+  "FOR i = 1 TO 200",
+  "PRINT \"LINE \"; i",
+  "NEXT i",
+  "END"
+ ],
+ "expect": "LINE 200",
+ "note": "200 PRINT lines; the screen scrolls about 177 times"
+}

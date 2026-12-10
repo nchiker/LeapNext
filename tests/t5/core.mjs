@@ -1,0 +1,257 @@
+// P1.2 (T5): the pure logic of tests/speed.mjs and its self-test: paths, program list, the lock and its guard, the compare, and the text of
+// out/speed/summary.txt and docs/SPEED.md. No machine here (so the self-test can plant faults without running anything), and not a unit.
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, renameSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { createHash } from 'node:crypto';
+import { abs, rel, sha256, canon } from '../lib/inputs.mjs';
+
+export const TICKS_PER_FRAME = 469504;   // [HW core/clock.js:11]
+export const CLASS_ORDER = ['loops', 'float', 'strings', 'arrays', 'print', 'compile'];
+
+// ---- paths (redirected by the self-test) ----
+export const speedDir = () => rel(process.env.LN_SPEED_DIR ?? 'out/speed');
+export const lockFile = () => rel(process.env.LN_SPEED_LOCK ?? 'speed.lock.json');
+export const docFile = () => rel(process.env.LN_SPEED_DOC ?? 'docs/SPEED.md');
+export const summaryFile = () => join(speedDir(), 'summary.txt');
+export const dataFile = (side, id) => join(speedDir(), 'data', `${side}.${id}.json`);
+export const leapFile = () => join(speedDir(), 'leap.json');
+export const lnFile = () => join(speedDir(), 'ln.json');
+export const logFile = (unitId) => join(speedDir(), 'log', unitId.replace(/[^A-Za-z0-9._-]/g, '_') + '.log');
+
+export class Stop extends Error {}
+export const stop = (msg) => { throw new Stop(msg); };
+
+// ---- small io ----
+export const readJson = (p) => JSON.parse(readFileSync(abs(p), 'utf8'));
+export function writeAtomic(p, text) {
+  mkdirSync(dirname(abs(p)), { recursive: true });
+  const tmp = abs(p) + '.tmp';
+  writeFileSync(tmp, text);
+  renameSync(tmp, abs(p));
+}
+export const writeJson = (p, o) => writeAtomic(p, JSON.stringify(o, null, 1) + '\n');
+const fileSha = (p) => (existsSync(abs(p)) ? sha256(readFileSync(abs(p))) : null);
+
+// ---- the programs: tests/t5/programs/<id>.json, one file per benchmark (no index, no whole-set hash) ----
+export const PROGRAM_DIR = 'tests/t5/programs';
+export function readPrograms() {
+  const out = [];
+  for (const name of readdirSync(abs(PROGRAM_DIR)).filter((n) => n.endsWith('.json'))) {
+    const file = `${PROGRAM_DIR}/${name}`, prog = readJson(file);
+    if (prog.id + '.json' !== name) stop(`${file}: id ${prog.id} does not match the file name`);
+    out.push({ ...prog, file, sha: fileSha(file) });
+  }
+  const rank = (p) => CLASS_ORDER.indexOf(p.class);
+  return out.sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1));
+}
+export const readBudgets = () => readJson('tests/t5/budgets.json');
+
+// ---- records ----
+// A record: benchmark { side, id, compile, run, instr, framesSysvar, screenSha }; boot { side, id: 'boot', ticks, instr, screenSha }.
+export const recordFields = (id) => (id === 'boot' ? ['ticks', 'instr', 'screenSha'] : ['compile', 'run', 'instr', 'framesSysvar', 'screenSha']);
+export function lockedRecord(rec) {   // what is locked and compared: no side
+  const o = {};
+  for (const k of recordFields(rec.id)) o[k] = rec[k];
+  return o;
+}
+export const recordSha = (rec) => sha256(canon(lockedRecord(rec)));
+// The unit's detail is one JSON line on a PASS (failure text may follow ' | ').
+export function parseDetail(detail) {
+  try { return JSON.parse(String(detail).split(' | ')[0]); } catch { return null; }
+}
+export const saveData = (rec) => writeJson(dataFile(rec.side, rec.id), rec);
+export const loadData = (side, id) => (existsSync(abs(dataFile(side, id))) ? readJson(dataFile(side, id)) : null);
+
+// ---- pins and images (for the lock) ----
+export function pinsNow() {
+  const p = abs('vendor/PINS.json');
+  if (!existsSync(p)) return null;
+  const j = JSON.parse(readFileSync(p, 'utf8'));
+  return { content_sha: j.content_sha, hw: j.hw.commit, lp: j.lp.commit, node: j.versions?.node };
+}
+export const leapImages = () => ({ home: fileSha('vendor/hw-core/roms/leap-0.rom'), ex: fileSha('vendor/hw-core/roms/leap-1.rom') });
+
+// ---- the lock and the guard (each failure is a STOP: RUNBOOK 7 "baseline mismatch") ----
+// leap.json: { ticksPerFrame, images, records: { id: record } }.  speed.lock.json: see makeLock.
+export function makeLock({ records, programs, reason, history = [], date }) {
+  const benchmarks = {};
+  for (const id of Object.keys(records).sort()) benchmarks[id] = { program_sha: programs.find((p) => p.id === id)?.sha ?? null, record_sha: recordSha(records[id]) };
+  return { version: 1, date, reason, pins: pinsNow(), ticksPerFrame: TICKS_PER_FRAME, leapImages: leapImages(), benchmarks, history };
+}
+export const writeLeap = (records) => writeJson(leapFile(), { ticksPerFrame: TICKS_PER_FRAME, images: leapImages(), records: Object.fromEntries(Object.keys(records).sort().map((k) => [k, records[k]])) });
+
+// Rules 1-3 of the guard. programs: the current program files (readPrograms). Returns { lock, leap }.
+export function loadLocked(programs) {
+  if (!existsSync(abs(lockFile()))) stop(`no ${lockFile()}: run node tests/speed.mjs --baseline first`);
+  const lock = readJson(lockFile());
+  if (!existsSync(abs(leapFile()))) stop(`${leapFile()} is missing while ${lockFile()} exists (the Leap baseline record): restore it; it is never regenerated silently`);
+  const leap = readJson(leapFile());
+  const now = pinsNow();
+  for (const k of ['content_sha', 'hw', 'lp', 'node']) {
+    if (lock.pins?.[k] !== now?.[k]) stop(`the lock was made with ${k} ${lock.pins?.[k]} and the pins now have ${now?.[k]}: core re-pin or Node change, so --rebuild-baseline (TEST_PLAN 7)`);
+  }
+  const img = leapImages();
+  for (const k of ['home', 'ex']) if (lock.leapImages?.[k] !== img[k]) stop(`Leap image ${k} differs from the lock`);
+  if (lock.ticksPerFrame !== TICKS_PER_FRAME) stop(`TICKS_PER_FRAME ${TICKS_PER_FRAME} differs from the lock's ${lock.ticksPerFrame}`);
+  for (const [id, b] of Object.entries(lock.benchmarks)) {
+    const rec = leap.records?.[id];
+    if (!rec) stop(`${leapFile()} has no record for ${id}, which the lock has`);
+    if (recordSha(rec) !== b.record_sha) stop(`Leap record ${id} in ${leapFile()} does not match the lock (record_sha): the file was changed`);
+    if (id !== 'boot') {
+      const p = programs.find((q) => q.id === id);
+      if (!p) stop(`the lock has benchmark ${id} but ${PROGRAM_DIR}/${id}.json does not exist`);
+      if (p.sha !== b.program_sha) stop(`program ${id} changed since the lock (program_sha): use --rebuild-baseline with a reason`);
+    }
+  }
+  for (const p of programs) if (p.oracle !== false && !lock.benchmarks[p.id]) stop(`benchmark ${p.id} has no locked Leap record: run node tests/speed.mjs --add-benchmark ${p.id} --reason "..."`);
+  return { lock, leap };
+}
+// Rule 4: a Leap unit that ran again must give exactly the locked record. fresh: { id: record }.
+export function checkFreshLeap(leap, fresh) {
+  for (const [id, rec] of Object.entries(fresh)) {
+    const locked = leap.records[id];
+    for (const k of recordFields(id)) if (locked[k] !== rec[k]) stop(`Leap unit ${id} reran and ${k} is ${rec[k]}, the locked record has ${locked[k]} (baseline mismatch)`);
+  }
+}
+
+// ---- the compare (PLAN 6.1) ----
+const frames = (t) => (t / TICKS_PER_FRAME).toFixed(2);
+const pct = (v) => (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
+// One check: ln <= leap * (1 + (budget + allowance) / 100), exact on integers (hundredths of a percent, BigInt).
+export function check(leapTicks, lnTicks, budgetPct, { allowancePct = 0.01, edgePct = 0.1 } = {}) {
+  const bp = BigInt(Math.round((budgetPct + allowancePct) * 100)), L = BigInt(leapTicks), N = BigInt(lnTicks);
+  const limit = L * (10000n + bp);                      // compared with N * 10000
+  const pass = N * 10000n <= limit;
+  const edge = pass && N * 10000n * 1000n >= limit * BigInt(Math.round((100 - edgePct) * 10));   // within edgePct of the limit
+  return { pass, edge, delta: (lnTicks - leapTicks) / leapTicks * 100, limit: budgetPct + allowancePct };
+}
+// leap, ln: { id: record }; programs: [{id, class}]; budgets: budgets.json; column: name; info: report only.
+// Rows: the run of each non-compile benchmark, compile-long.compile, compile-sum, then boot (INFO, no budget).
+export function compare({ leap, ln, programs, budgets, column, info = false }) {
+  const col = budgets.columns[column];
+  if (!col) stop(`unknown column ${column}`);
+  const opt = { allowancePct: budgets.allowancePct, edgePct: budgets.edgePct };
+  const rows = [];
+  const add = (id, phase, cls, l, n, budget) => {
+    const c = check(l, n, budget, opt);
+    rows.push({ id: `${id}.${phase}`, cls, leap: l, ln: n, delta: c.delta, limit: c.limit, pass: c.pass, edge: c.edge });
+  };
+  for (const p of programs) {
+    if (p.oracle === false) continue;
+    const l = leap[p.id], n = ln[p.id];
+    if (!l || !n) stop(`no ${!l ? 'Leap' : 'LN'} record for ${p.id}`);
+    if (p.class === 'compile') add(p.id, 'compile', 'compile', l.compile, n.compile, col.compile);
+    else add(p.id, 'run', p.class, l.run, n.run, col[p.class]);
+  }
+  const sum = (r, k) => programs.filter((p) => p.oracle !== false).reduce((s, p) => s + r[p.id][k], 0);
+  rows.push((() => { const c = check(sum(leap, 'compile'), sum(ln, 'compile'), col.compile, opt); return { id: 'compile-sum', cls: 'compile', leap: sum(leap, 'compile'), ln: sum(ln, 'compile'), delta: c.delta, limit: c.limit, pass: c.pass, edge: c.edge }; })());
+  const passed = rows.filter((r) => r.pass).length, total = rows.length;
+  const lines = rows.map((r) => {
+    const verdict = r.pass ? 'PASS' : 'OVER';
+    return `${info ? 'INFO' : verdict} ${r.id} ${r.cls} leap=${frames(r.leap)} ln=${frames(r.ln)} delta=${pct(r.delta)} limit=${pct(r.limit)}${r.edge ? ' EDGE' : ''}${info ? ` would=${verdict}` : ''}`;
+  });
+  if (leap.boot && ln.boot) {
+    const d = (ln.boot.ticks - leap.boot.ticks) / leap.boot.ticks * 100;
+    lines.push(`INFO boot.ticks boot leap=${frames(leap.boot.ticks)} ln=${frames(ln.boot.ticks)} delta=${pct(d)} (no budget; owner question)`);
+  }
+  const ok = passed === total;
+  return { rows, lines, ok, passed, total, check: (part) => `CHECK ${part} column=${column} ${info ? `INFO would=${ok ? 'PASS' : 'OVER'}` : ok ? 'PASS' : 'OVER'} n=${passed}/${total}` };
+}
+
+// Exit code of a speed check: 0 PASS or information, 1 OVER (a RUNBOOK 7 stop for the part), 2 is a Stop.
+export const exitFor = (ok, info, hostBad = false) => (info || (ok && !hostBad) ? 0 : 1);
+
+// ---- the exact answer match (the same rule as bench.mjs findExact, kept here for the self-test of the rule's two readings) ----
+export function tokenMatch(row, text) {
+  const esc = String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^| )${esc}( |$)`).test(row.trimEnd());
+}
+
+// ---- summary.txt (comparison lines only: no unit status, no times) ----
+export function tailLines(pins) {
+  const rom = abs('out/build/leapnext-0.rom');
+  return [
+    `PINS ${pins ? `hw-core=${pins.hw.slice(0, 7)} leap=${pins.lp.slice(0, 7)} content=${pins.content_sha.slice(0, 12)}` : 'none'} node=${process.version}`,
+    `BUILD ${existsSync(rom) ? createHash('sha256').update(readFileSync(rom)).digest('hex').slice(0, 12) : 'none'}`,
+  ];
+}
+export const flat = (t, max = 400) => { t = String(t).replace(/\s*\n\s*/g, ' | ').trim(); return t.length > max ? t.slice(0, max - 3) + '...' : t; };
+export const writeSummary = (lines) => writeAtomic(summaryFile(), lines.join('\n') + '\n');
+
+// ---- docs/SPEED.md: hand-written text outside the markers, generated text between them (no dates) ----
+const BEGIN = (k) => `<!-- T5:${k}:begin -->`, END = (k) => `<!-- T5:${k}:end -->`;
+const SKELETON = `# LeapNext speed (T5)
+
+Generated by \`node tests/speed.mjs\` (part P1.2 created it). Only the text between the \`<!-- T5:... -->\` markers is written by the tool; a rerun with
+nothing to measure leaves this file byte-identical (no dates inside the blocks). Method and numbers: \`docs/parts/P1.2.md\`. Budgets: PLAN 6.1 and 6.2,
+as data in \`tests/t5/budgets.json\`.
+
+## How it is measured
+- **Metric:** bus ticks of the pinned core (emulated time, never wall-clock) from the call of \`V2_RUN_STORED\` to the stop at the end of the program, in
+  two phases: compile (to \`V2_COMPILE_RUN.compiled\`) and run. Frames = ticks / 469,504 at 1x. All comparisons are on integer ticks.
+- **Machines:** Leap V2.1.2 on the plain oracle machine; LeapNext on the full machine (SCLD 2, 512K, command ROM), both at 1x.
+- **Start:** every run starts at a frame interrupt, after the interrupt routine has returned, so interrupts are on during the run.
+- **Rule:** per benchmark, \`LN ticks <= Leap ticks * (1 + (budget + 0.01) / 100)\`; the class budgets apply to run ticks; the compile class is checked
+  on \`compile-long\` and on the sum of all compile ticks. \`EDGE\` = within 0.1% of the limit. \`boot\` is information only.
+- **Pi 400:** not tried on a Pi 400.
+
+## Leap V2.1.2 baseline (locked in \`speed.lock.json\`)
+${BEGIN('leap')}
+${END('leap')}
+
+## Results by part
+${BEGIN('parts')}
+${END('parts')}
+
+## Host time (PLAN 6.2)
+${BEGIN('host')}
+${END('host')}
+`;
+const between = (text, k) => {
+  const a = text.indexOf(BEGIN(k)), b = text.indexOf(END(k));
+  if (a < 0 || b < 0) stop(`${docFile()} lacks the markers for ${k}`);
+  return [a + BEGIN(k).length, b];
+};
+export function setBlock(text, k, body) { const [a, b] = between(text, k); return text.slice(0, a) + '\n' + body.replace(/\n+$/, '') + '\n' + text.slice(b); }
+export const readDoc = () => (existsSync(abs(docFile())) ? readFileSync(abs(docFile()), 'utf8') : SKELETON);
+export const writeDoc = (text) => { if (text !== (existsSync(abs(docFile())) ? readFileSync(abs(docFile()), 'utf8') : null)) writeAtomic(docFile(), text); };
+
+const table = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.join(' | ')} |`)].join('\n');
+export function leapBlock(leap, programs) {
+  const rows = programs.filter((p) => leap.records[p.id]).map((p) => {
+    const r = leap.records[p.id];
+    return [`\`${p.id}\``, p.class, r.compile, frames(r.compile), r.run, frames(r.run), r.instr];
+  });
+  const b = leap.records.boot;
+  return `Ticks per frame ${TICKS_PER_FRAME.toLocaleString('en-US')}. Leap image SHA-256: HOME \`${leap.images.home.slice(0, 8)}\`, EXROM \`${leap.images.ex.slice(0, 8)}\`.\n\n`
+    + table(['benchmark', 'class', 'compile ticks', 'compile frames', 'run ticks', 'run frames', 'run instructions'], rows)
+    + (b ? `\n\n\`boot\` (reset to the first key wait, information): ${b.ticks} ticks = ${frames(b.ticks)} frames, ${b.instr} instructions.` : '');
+}
+export function partBlock(part, column, result, info) {
+  const rows = result.rows.map((r) => [part, column, `\`${r.id}\``, r.cls, frames(r.leap), frames(r.ln), pct(r.delta), pct(r.limit), (info ? 'info: ' : '') + (r.pass ? 'PASS' : 'OVER') + (r.edge ? ' EDGE' : '')]);
+  return table(['part', 'column', 'benchmark', 'class', 'Leap frames', 'LN frames', 'delta', 'limit', 'result'], rows)
+    + (info ? '\n\nInformation only (P1.2 has no column of its own; the numbers are checked against the `P2-P4` limits for reading).' : '');
+}
+const partKey = (s) => s.replace(/^P/, '').split('.').map((n) => Number(n.replace(/\D/g, '') || 0)).reduce((a, n) => a * 1000 + n, 0);
+export function setPart(text, part, body) {
+  const [a, b] = between(text, 'parts');
+  const region = text.slice(a, b);
+  const blocks = new Map();
+  for (const m of region.matchAll(/<!-- T5:part:([^ ]+):begin -->\n([\s\S]*?)\n<!-- T5:part:\1:end -->/g)) blocks.set(m[1], m[2]);
+  blocks.set(part, body);
+  const out = [...blocks.keys()].sort((x, y) => partKey(x) - partKey(y)).map((k) => `### ${k}\n<!-- T5:part:${k}:begin -->\n${blocks.get(k)}\n<!-- T5:part:${k}:end -->`).join('\n\n');
+  return text.slice(0, a) + '\n' + out + '\n' + text.slice(b);
+}
+export function hostBlock(hosts) {
+  if (!hosts.length) return 'No host run yet (`node tests/speed.mjs --host`). Pi 400: not tried on a Pi 400.';
+  const out = [];
+  for (const h of hosts) {
+    const rows = h.benchmarks.map((r) => [`\`${r.id}\``, r.leapMs.toFixed(3), r.lnMs.toFixed(3), (r.lnMs / r.leapMs).toFixed(3), r.leapFullMs === null ? 'n/a' : r.leapFullMs.toFixed(3), r.leapFullMs === null ? 'n/a' : (r.leapFullMs / r.leapMs).toFixed(3), r.remapsLeap, r.remapsLn]);
+    out.push(`**${h.host}** (Node ${h.node}, ${h.runs} runs, median host ms per simulated frame of the run phase):\n\n`
+      + table(['benchmark', 'Leap ms/frame', 'LN ms/frame', 'LN/Leap', 'Leap on full machine', 'full/plain (info)', 'remaps Leap', 'remaps LN'], rows)
+      + `\n\nTotal over the benchmarks: LN/Leap = ${h.totalRatio.toFixed(3)} (rule: OVER above 1.100; recorded only in P1.2); Leap on the full machine / plain = ${h.totalFullRatio.toFixed(3)} (information${h.leapFullNa?.length ? `; n/a for ${h.leapFullNa.join(', ')}: Leap without the shim stops at a message on the full machine, cause not traced` : ''}). `
+      + `Remaps in the run phase: Leap ${h.remapsPerFrameLeap.toFixed(2)}, LN ${h.remapsPerFrameLn.toFixed(2)} per frame (budget 200). Far calls with a bank switch: n/a before P2.2 (budget 100). `
+      + (h.pi400 ? 'Pi 400 run.' : 'Pi 400: not tried on a Pi 400.'));
+  }
+  return out.join('\n\n');
+}

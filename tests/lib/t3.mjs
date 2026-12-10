@@ -27,12 +27,13 @@ export function parseSyms(texts) {
 export const symLookup = (S) => (n) => { const v = S.get(n); if (v === undefined) throw new Error(`symbol ${n} not found`); return v; };
 
 // env: { newMachine(), sym(name), msgNames: Map(address -> name after V2_MSG_), glyphs: Map(hex of 8 cell bytes -> char), pkg(name) -> bytes }
-export function makeEnv({ read, newMachine, images }) {
+// glyphFile (P1.1, optional): the LeapNext-relative path of a glyph table to read instead of the one keyed by `images` (then `images` is not needed).
+export function makeEnv({ read, newMachine, images, glyphFile }) {
   const { S, order } = parseSyms(SYM_FILES.map((f) => Buffer.from(read(f)).toString('utf8')));
   const sym = symLookup(S);
   const msgNames = new Map();
   for (const n of order) if (n.startsWith('V2_MSG_')) msgNames.set(S.get(n), n.slice(7));   // later wins, as the dict comprehension in LP
-  const glyphs = new Map(Object.entries(JSON.parse(Buffer.from(read(glyphPath(imageKey(images.home, images.ex)))).toString('utf8'))));
+  const glyphs = new Map(Object.entries(JSON.parse(Buffer.from(read(glyphFile ?? glyphPath(imageKey(images.home, images.ex)))).toString('utf8'))));
   return { newMachine, sym, msgNames, glyphs, pkg: (n) => read(`vendor/leap/build/v2_package_${n}.bin`) };
 }
 
@@ -293,8 +294,11 @@ export const describe = (diffs) => diffs.slice(0, 3).map((d) => `${d.field}: wan
 // The shared body of a T3 unit: the case, its baseline, one run, the comparison.
 export function unitRun(ctx, tier, id) {
   const [set, ...rest] = id.split(':'), cid = rest.join(':');
-  const kase = ctx.case(set, cid), base = ctx.baseline(tier, id), images = ctx.images('leap');
-  const env = makeEnv({ read: (p) => ctx.file(p), newMachine: () => ctx.machine('plain', images), images });
+  // P1.1: LeapNext's images on the full machine (the machine loads them itself: a unit holds no image bytes, so only its footprint decides a rerun).
+  // The glyph table is the oracle's own (Leap's font is unchanged until P3.1): its name is the image key recorded in out/baseline/meta.json.
+  const kase = ctx.case(set, cid), base = ctx.baseline(tier, id);
+  const glyphFile = glyphPath(JSON.parse(Buffer.from(ctx.file('out/baseline/meta.json')).toString('utf8')).images.key);
+  const env = makeEnv({ read: (p) => ctx.file(p), newMachine: () => ctx.machine('full', { images: 'build' }), glyphFile });
   const got = runCase(env, kase, tier === 't3c' ? 'compile' : 'run')[tier];
   const unit = `${tier}:${id}`, res = compare(tier, kase, base, got, unit, ctx.expected(unit));
   const note = res.excused.length ? ` (${res.excused.length} field(s) excused by expected_diffs: ${res.excused.map((e) => `${e.field} [${e.entry.part ?? ''} ${e.entry.reason ?? ''}]`).join(', ')})` : '';

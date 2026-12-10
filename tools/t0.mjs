@@ -4,8 +4,8 @@ import { crc32 } from 'node:zlib';
 
 export const HOME_SIZE = 16384, EX_SIZE = 8192, BANK_SIZE = 8192, MAX_BANKS = 8;
 // A check becomes a gate in the part named here. `force` (selftest) turns one on early.
-export const ACTIVE_FROM = { no0055: 'P4.4', watched: 'P1.1', shim: 'P1.1', crossbank: 'P2.2' };
-export const ACTIVE = { no0055: false, watched: false, shim: false, crossbank: false };
+export const ACTIVE_FROM = { no0055: 'P4.4', watched: 'P1.1', shim: 'P1.1', wiring: 'P1.1', crossbank: 'P2.2' };
+export const ACTIVE = { no0055: false, watched: true, shim: true, wiring: true, crossbank: false };   // P1.1: the shim checks are gates
 const HEX = (n, w = 4) => '$' + n.toString(16).toUpperCase().padStart(w, '0');
 
 // ---- the sjasmplus listing (layout of sjasmplus 1.23.1, the pinned version; tools/build.mjs refuses any other) ----
@@ -149,6 +149,31 @@ export function checkShimContainment(b, force) {
   const detail = bad.length ? bad.slice(0, 3).map((x) => `${HEX(x.l.addr)} ${x.why ?? `${x.l.mnemonic} -> ${HEX(x.to)} leaves the shim`}`).join('; ') : `${moves.length} transfer(s) in the shim stay inside it${lastNote}`;
   return { name: 'shim containment', status: bad.length ? (active ? 'FAIL' : 'INFO') : 'PASS', detail: bad.length && !active ? `${detail} (gate from ${ACTIVE_FROM.shim})` : detail };
 }
+// P1.1: the shim is wired as the note says. HOME starts `DI; JP SHIM_START`; the copy loop is exactly one `LDIR` (ED B0) so the footprint rule's
+// range (start, end] is right; the shim ends inside HOME chunk 1 (<= $3FFF); and its last JP is an unconditional `JP V2_COLD_START` [P1.1 plan review finding 10].
+export function checkShimWiring(b, force) {
+  const active = force || ACTIVE.wiring, s = b.shim;
+  const status = (bad) => (bad.length ? (active ? 'FAIL' : 'INFO') : 'PASS');
+  if (!s || s.copyStart === undefined || s.copyEnd === undefined || b.coldStart === undefined || b.coldStart === null) {
+    return { name: 'shim wiring', status: active ? 'FAIL' : 'INFO', detail: `no SHIM_START/SHIM_END/SHIM_COPY_START/SHIM_COPY_END/V2_COLD_START symbols (gate from ${ACTIVE_FROM.wiring})` };
+  }
+  const h = b.home, bad = [];
+  if (h[0] !== 0xF3 || h[1] !== 0xC3 || (h[2] | (h[3] << 8)) !== s.start) bad.push(`HOME $0000-$0003 is ${[...h.subarray(0, 4)].map((x) => x.toString(16).toUpperCase().padStart(2, '0')).join(' ')}, not DI; JP ${HEX(s.start)} (SHIM_START)`);
+  if (h[s.copyStart] !== 0xED || h[s.copyStart + 1] !== 0xB0) bad.push(`the copy loop at ${HEX(s.copyStart)} is not ED B0 (LDIR)`);
+  if (s.copyEnd !== s.copyStart + 2) bad.push(`SHIM_COPY_END ${HEX(s.copyEnd)} is not SHIM_COPY_START + 2`);
+  if (s.end > 0x3FFF) bad.push(`SHIM_END ${HEX(s.end)} is above $3FFF`);
+  if (s.start > s.end || s.copyStart < s.start || s.copyEnd > s.end + 1) bad.push('SHIM_START..SHIM_END does not hold the copy loop');
+  const jps = parseListing(b.homeLst).filter((l) => l.isInstr && l.addr >= s.start && l.addr <= s.end && l.mnemonic === 'JP' && l.bytes.length === 3 && !l.operand.startsWith('(')).sort((x, y) => x.addr - y.addr);
+  const last = jps[jps.length - 1];
+  if (!last) bad.push('no JP in the shim');
+  else {
+    const to = last.bytes[1] | (last.bytes[2] << 8);
+    if (last.operand.includes(',')) bad.push(`the last JP (${HEX(last.addr)}) is conditional (${last.operand})`);
+    else if (to !== b.coldStart) bad.push(`the last JP (${HEX(last.addr)}) goes to ${HEX(to)}, not V2_COLD_START ${HEX(b.coldStart)}`);
+    else if (h[last.addr] !== 0xC3 || (h[last.addr + 1] | (h[last.addr + 2] << 8)) !== to) bad.push(`the HOME image at ${HEX(last.addr)} is not the listed JP ${HEX(to)}`);
+  }
+  return { name: 'shim wiring', status: status(bad), detail: bad.length ? bad.slice(0, 3).join('; ') + (active ? '' : ` (gate from ${ACTIVE_FROM.wiring})`) : `DI; JP ${HEX(s.start)}; LDIR at ${HEX(s.copyStart)}; shim ${HEX(s.start)}-${HEX(s.end)}; final JP to V2_COLD_START ${HEX(b.coldStart)}` };
+}
 // A CALL or JP nn in a bank listing whose nn is in $2000-$3FFF must target the same bank (banks reach each other only through the gate, R3).
 // A direct transfer into $2000-$3FFF always lands in the bank that is running, so the danger is a name that belongs to ANOTHER bank's layout:
 // every bank has the same JP table at $2010+3k (PLAN 1.2). So the operand must be a name defined as a LABEL in this bank's listing (EQU, DEFL
@@ -185,5 +210,5 @@ export function checkCrossBank(b, force) {
 }
 export function runT0(b, { force = [] } = {}) {
   return [checkSizes(b), checkHeaders(b), checkCrc(b), checkListings(b), check0055(b, force.includes('no0055')), checkWatched(b, force.includes('watched')),
-    checkShimContainment(b, force.includes('shim')), checkCrossBank(b, force.includes('crossbank'))];
+    checkShimContainment(b, force.includes('shim')), checkShimWiring(b, force.includes('wiring')), checkCrossBank(b, force.includes('crossbank'))];
 }

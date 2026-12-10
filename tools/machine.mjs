@@ -1,6 +1,7 @@
 // P0.2: the single library through which every LeapNext tool and test builds and drives a machine.
 // Imports only vendor/hw-core/core/*.js and vendor/hw-core/tests/lib.mjs (pinned by tools/pin.mjs); changes neither.
 import { readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 // vendor/ is made by tools/pin.mjs; say so instead of a raw ENOENT (P0.2b).
 for (const d of ['roms', 'core']) {
@@ -159,3 +160,28 @@ export function invariant(m) {
   const protect = m.bus.cpuBus.in(0x2F);
   return { slot0: a.memory.slots[0], protect, startups: a.doors.seen.startups, entries: a.commands.seen.entries.slice(), errors55: a.commands.seen.errors };
 }
+
+// ---- P1.1: state straight from the parts (no port traffic, no bus time), for the shim's tests and the invariant ----
+const hwPorts = (m) => m.bus.devices.find((d) => d.name === 'hardware registers');
+// What the added-memory part shows now: { slots: [8 bank numbers, $FF = stock], protect: $19, selected: the register $27 selects }.
+export function slotState(m) {
+  const mem = m.added?.memory;
+  if (!mem) throw new Error('slotState: no added memory on this machine');
+  return { slots: Array.from(mem.slots), protect: mem.read(0x19), selected: hwPorts(m).portRead(0x27, 0) };
+}
+// Reset, as the Reset button does (CPU, every device's reset(); stock RAM and added RAM are kept).
+export function resetMachine(m) { m.reset(); }
+// fn(addr) before each instruction fetch from one of addrs (bus.watchFetches: the call comes before the byte is read).
+export function watchFetches(m, addrs, fn) { m.bus.watchFetches(addrs, fn); }
+// SHA-256 (hex) of all added RAM except bank `bank` (an index from 0): to show that nothing else was written.
+export function addedRamHashExcept(m, bank) {
+  const mem = m.added?.memory;
+  if (!mem) throw new Error('addedRamHashExcept: no added memory on this machine');
+  return createHash('sha256').update(mem.ram.subarray(0, bank * 0x2000)).update(mem.ram.subarray((bank + 1) * 0x2000)).digest('hex');
+}
+// The door counters (the invariant's "doors seen = 0").
+export function doorCounts(m) {
+  const a = m.added;
+  return a?.doors ? { startups: a.doors.seen.startups, vectors: a.doors.seen.vectors, entries: a.commands ? a.commands.seen.entries.slice() : [], errors: a.commands ? a.commands.seen.errors : 0, command: a.memory ? a.memory.command : null } : null;
+}
+

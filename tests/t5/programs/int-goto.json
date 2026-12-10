@@ -1,0 +1,17 @@
+{
+ "id": "int-goto",
+ "class": "loops",
+ "oracle": true,
+ "lines": [
+  "i = 0",
+  "n = 0",
+  "top:",
+  "i = i + 1",
+  "n = n + i",
+  "IF i < 2000 THEN GOTO top",
+  "PRINT n",
+  "END"
+ ],
+ "expect": "2001000.0000",
+ "note": "GOTO loop"
+}

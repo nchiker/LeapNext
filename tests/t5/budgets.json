@@ -1,0 +1,19 @@
+{
+ "source": "Copied from PLAN.md rev 1 section 6.1 (speed against Leap V2.1.2) and 6.2 (host budget). If PLAN's budgets change, the owner changes this file.",
+ "unit": "percent over Leap's ticks; a column gives one number per benchmark class",
+ "allowancePct": 0.01,
+ "edgePct": 0.1,
+ "classes": ["loops", "float", "strings", "arrays", "print", "compile"],
+ "columns": {
+  "P2-P4": { "loops": 3, "float": 3, "strings": 3, "arrays": 3, "print": 0, "compile": 10 },
+  "P5-P6": { "loops": 8, "float": 5, "strings": 10, "arrays": 10, "print": 0, "compile": 25 },
+  "Final": { "loops": 8, "float": 5, "strings": 10, "arrays": 10, "print": 0, "compile": 25 }
+ },
+ "parts": {
+  "P2.6": "P2-P4", "P3.7": "P2-P4", "P4.6": "P2-P4",
+  "P5.6": "P5-P6", "P6.7": "P5-P6",
+  "P7.3": "Final", "P8.4": "Final", "P9.3": "Final", "P10.4": "Final", "P11.1": "Final", "P12.8": "Final"
+ },
+ "infoParts": { "P1.2": "P2-P4" },
+ "host": { "totalOverPct": 10, "watchPct": 10, "remapsPerFrame": 200, "farCallsPerFrame": 100 }
+}

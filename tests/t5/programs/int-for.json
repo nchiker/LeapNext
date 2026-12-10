@@ -1,0 +1,15 @@
+{
+ "id": "int-for",
+ "class": "loops",
+ "oracle": true,
+ "lines": [
+  "n = 0",
+  "FOR i = 1 TO 2000",
+  "n = n + i",
+  "NEXT i",
+  "PRINT n",
+  "END"
+ ],
+ "expect": "2001000.0000",
+ "note": "FOR loop, integer-valued float arithmetic"
+}

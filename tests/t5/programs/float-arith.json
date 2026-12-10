@@ -1,0 +1,15 @@
+{
+ "id": "float-arith",
+ "class": "float",
+ "oracle": true,
+ "lines": [
+  "f = 0.5",
+  "FOR i = 1 TO 500",
+  "f = f * 1.001 + 0.25",
+  "NEXT i",
+  "PRINT f",
+  "END"
+ ],
+ "expect": "162.9015",
+ "note": "float multiply and add (JS double 162.9015...)"
+}

@@ -1,0 +1,21 @@
+{
+ "id": "arr-str",
+ "class": "arrays",
+ "oracle": true,
+ "lines": [
+  "DIM w$(50)",
+  "FOR i = 0 TO 49",
+  "w$(i) = \"w\" + STR$(i)",
+  "NEXT i",
+  "n = 0",
+  "FOR k = 1 TO 8",
+  "FOR i = 0 TO 49",
+  "n = n + LEN(w$(i))",
+  "NEXT i",
+  "NEXT k",
+  "PRINT n",
+  "END"
+ ],
+ "expect": "1120",
+ "note": "string array fill and 8 read passes"
+}

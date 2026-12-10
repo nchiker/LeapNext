@@ -1,0 +1,24 @@
+{
+ "id": "proc-fib",
+ "class": "loops",
+ "oracle": true,
+ "lines": [
+  "x = 0",
+  "DIM hold(30)",
+  "CALL fib(14)",
+  "PRINT x",
+  "END",
+  "PROC fib(n):",
+  "IF n < 2 THEN",
+  "x = n",
+  "ELSE",
+  "CALL fib(n - 1)",
+  "hold(n) = x",
+  "CALL fib(n - 2)",
+  "x = x + hold(n)",
+  "ENDIF",
+  "ENDP"
+ ],
+ "expect": "377",
+ "note": "recursive PROC (Leap's own fib shape)"
+}

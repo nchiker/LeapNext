@@ -3,7 +3,7 @@
 import { sha256 } from './inputs.mjs';
 
 const RAM = 0, IMAGE = 1, COPY = 2, OPEN = 3;
-const CHUNK = 8192;
+const CHUNK = 8192, MOST_FIRST_BANKS = 224;   // register $18 reports at most 224 [R mapper.js read()]: the copy bank is `min(bankCount, 224) - 1` [P1.1 review finding 8]
 // The bank NUMBER of new RAM bank `n` (an index from 0) [R mapper.js:25]; mem.slots holds numbers, not indexes [P0.3 code review F5e].
 const ramBank = (n) => (n < 0xE0 ? n : ((1 + Math.floor((n - 0xE0) / 255)) << 8) | ((n - 0xE0) % 255));
 
@@ -36,11 +36,11 @@ export function addImage(rec, role, bytes) {
   return key;
 }
 
-// imgs: { home, ex, banks } as { key, bytes } or undefined. opts: { copyLoop: {start, end} | null, forceCopyBank }.
+// imgs: { home, ex, banks } as { key, bytes } or undefined. opts: { copyLoop: {start, end} | null, forceCopyBank, invariant (P1.1: the end-of-unit invariant is on) }.
 export function installHooks(rec, m, imgs, opts = {}) {
   const bus = m.bus, cb = bus.cpuBus, map = bus.map, st = m.cpu.state;
   const mem = m.added?.memory ?? null, dma = m.added?.dma ?? null;
-  const copyBank = mem ? mem.bankCount - 1 : -1;
+  const copyBank = mem ? Math.min(mem.bankCount, MOST_FIRST_BANKS) - 1 : -1;
   const copyNum = copyBank >= 0 ? ramBank(copyBank) : -1;
   const copyLoop = opts.copyLoop ?? null;
   // From the moment a copy loop is declared the copy-bank rules are unconditional: the shim reads the copy bank before slot 0 shows it
@@ -113,13 +113,16 @@ export function installHooks(rec, m, imgs, opts = {}) {
     }
   }
 
-  const counts = { fetch: 0, read: 0 };
+  const counts = { fetch: 0, read: 0, f55: 0 };
   const origFetch = cb.fetch, origRead = cb.read;
   // Both arguments are forwarded, as HW's slot counter does [R z80.js:60].
   const f = (addr, ir) => { const v = origFetch(addr, ir); counts.fetch++; rec.ring[rec.ringPos++ & 63] = addr; note(addr, v, true); return v; };
   const r = (addr) => { const v = origRead(addr); counts.read++; note(addr, v, false); return v; };
   cb.fetch = f; cb.read = r;
-  rec.machines.push({ m, f, r, counts });
+  // The $0055 fetch count (P1.1 review finding 7): a second watcher on a fetch address the doors already watch, on a machine that has doors. The
+  // fetch wrapper above is not touched.
+  if (m.added?.doors) bus.watchFetches([0x0055], () => { counts.f55++; });
+  rec.machines.push({ m, f, r, counts, inv: opts.invariant === true });
   // bankDump(m, copyBank) reads the added RAM directly [R tools/machine.mjs bankDump]: with the copy rules on, that is a look at all of HOME chunk 0 [F5b].
   m.onBankDump = (bank) => { if (copyRules && bank === copyBank && homeFp) homeFp.fill(1, 0, CHUNK); };
 
@@ -155,6 +158,36 @@ export function hookProblems(rec) {
     if (counts.fetch === 0 || counts.read === 0) out.push(`machine ${i}: footprint hooks saw no ${counts.fetch === 0 ? 'fetch' : 'read'} (the machine never ran?)`);
   });
   return out;
+}
+
+// P1.1: the slot-0 invariant at the end of a unit (PLAN 1.3, 7.1), for each machine that has it on. Reads the parts directly (no port traffic, no footprint).
+// -> [{ check, text }]; check is one of slot0, protect, startups, vectors, entries, errors, command.
+export function invariantFaults(rec) {
+  const out = [];
+  rec.machines.forEach(({ m, inv }, i) => {
+    if (!inv) return;
+    const mem = m.added.memory, d = m.added.doors, c = m.added.commands;
+    const want = ramBank(Math.min(mem.bankCount, MOST_FIRST_BANKS) - 1), got = mem.slots[0];
+    const add = (check, text) => out.push({ check, text: `machine ${i}: invariant: ${text}` });
+    if (got !== want) add('slot0', `slot 0 shows $${got.toString(16)}, not the RAM copy $${want.toString(16)}`);
+    if ((mem.read(0x19) & 1) === 0) add('protect', 'slot 0 is not write-protected ($19 bit 0 clear)');
+    if (d && d.seen.startups !== 0) add('startups', `doors.seen.startups = ${d.seen.startups}`);
+    if (d && d.seen.vectors !== 0) add('vectors', `doors.seen.vectors = ${d.seen.vectors}`);
+    if (c && c.seen.entries.some((n) => n !== 0)) add('entries', `commands.seen.entries = [${c.seen.entries.join(',')}]`);
+    if (c && c.seen.errors !== 0) add('errors', `commands.seen.errors = ${c.seen.errors}`);
+    if (mem.command !== null) add('command', `a command bank (${mem.command}) is shown over slot 1`);
+  });
+  return out;
+}
+// The problems for ctxProblems, and one log line per machine with the counts (the $0055 fetch count included).
+export function invariantProblems(rec) {
+  rec.machines.forEach(({ m, counts, inv }, i) => {
+    if (!inv || rec.invLogged) return; // one log line per machine, even if this runs twice
+    const mem = m.added.memory, d = m.added.doors, c = m.added.commands;
+    rec.logLines?.push(`invariant: machine ${i}: slot0=${mem.slots[0]} protect=${mem.read(0x19)} startups=${d?.seen.startups} vectors=${d?.seen.vectors} entries=${c ? c.seen.entries.reduce((a, b) => a + b, 0) : 0} errors=${c?.seen.errors} fetch55=${counts.f55}`);
+  });
+  rec.invLogged = true;
+  return invariantFaults(rec).map((f) => f.text);
 }
 
 // Run-length packing: [[start, end), ...].

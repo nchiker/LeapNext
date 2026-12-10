@@ -1,0 +1,18 @@
+{
+ "id": "proc-call",
+ "class": "loops",
+ "oracle": true,
+ "lines": [
+  "n = 0",
+  "FOR i = 1 TO 500",
+  "CALL inc(i)",
+  "NEXT i",
+  "PRINT n",
+  "END",
+  "PROC inc(v):",
+  "n = n + v",
+  "ENDP"
+ ],
+ "expect": "125250.0000",
+ "note": "500 PROC calls"
+}

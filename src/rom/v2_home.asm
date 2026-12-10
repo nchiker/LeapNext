@@ -11,7 +11,7 @@
     DEVICE NOSLOT64K
     ORG $0000
     di
-    jp V2_COLD_START
+    jp SHIM_START               ; P1.1: the boot shim (rom/ln_shim.asm), which ends with jp V2_COLD_START
     INCLUDE "rom/v2_rst_vectors.inc"
     jp V2_CALC_ENTRY
     INCLUDE "rom/v2_rst30.inc"
@@ -138,5 +138,6 @@ AY_BEEP EQU V2_EXROM_AY_BEEP_ADDR        ; MAINT (AY BEEP)
     INCLUDE "rom/v2_lowrom_fill.asm"        ; RC shrink: small routines in the RST-slot padding
     PKG_CONST_LIST
     PKG_PIN_LIST
+    INCLUDE "rom/ln_shim.asm"               ; P1.1: LeapNext's boot shim in the free run at $3EF2 (PLAN 1.3)
     DS V2_HOME_IMAGE_END - $, $FF
     SAVEBIN "v2_home.bin", $0000, V2_HOME_IMAGE_END

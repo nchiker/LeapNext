@@ -1,0 +1,73 @@
+; LeapNext boot shim (PLAN 1.3, part P1.1). Reached by the JP at $0001. Interrupts are off (the DI at $0000). No stack use.
+; Exits: only the final JP (T0 shim containment and shim wiring). SHIM_START, SHIM_HALT, SHIM_COPY_START/END, SHIM_GO and SHIM_END are read by
+; T0 and the tests. Order (P1.1 plan review, finding 3): $19 is written before $10, so slot 0 is never writable RAM.
+    ASSERT $ == $3EF2           ; PLAN 1.1: the free run at the end of HOME chunk 1
+SHIM_START:
+    xor a
+    out ($27),a              ; select register 0: the only write before the check (HARDWARE_CONTROL.md:41)
+    in a,($2F)
+    cp $4C                   ; signature "L"
+    jr nz,SHIM_GO            ; no register pair: plain Leap
+    in a,($27)               ; the selected register reads back 0
+    or a
+    jr nz,SHIM_GO
+    ld c,$A5                 ; scratch test, values $A5 then $5A ($5A = $A5 xor $FF)
+SHIM_SCRATCH:
+    ld a,2
+    out ($27),a
+    ld a,c
+    out ($2F),a              ; scratch := C
+    in a,($2F)
+    cp c
+    jr nz,SHIM_GO
+    ld a,3
+    out ($27),a
+    in a,($2F)               ; register 3 = scratch inverted
+    xor c
+    inc a                    ; A = 0 only if (inverted xor C) = $FF
+    jr nz,SHIM_GO
+    ld a,c
+    cpl
+    ld c,a
+    cp $A5
+    jr nz,SHIM_SCRATCH       ; second pass with $5A; after it C = $A5 again
+    ld a,$18
+    out ($27),a
+    in a,($2F)               ; banks fitted (at most 224)
+    or a
+    jr nz,SHIM_BANKS
+SHIM_HALT:
+    halt                     ; pair present, no added RAM: unsupported, doors would be live (review finding 4)
+SHIM_BANKS:
+    dec a                    ; the copy bank = the last fitted bank
+    ex af,af'                ; park it in A' (no stack, and BC is needed for the LDIR)
+    ld a,$12
+    out ($27),a
+    ex af,af'
+    out ($2F),a              ; slot 2 shows the copy bank
+    ex af,af'
+    ld hl,0
+    ld de,$4000
+    ld bc,$2000
+SHIM_COPY_START:
+    ldir                     ; ED B0: HOME $0000-$1FFF -> copy bank
+SHIM_COPY_END:
+    ex af,af'                ; A = copy bank
+    ld c,a
+    ld a,$19
+    out ($27),a
+    ld a,1
+    out ($2F),a              ; slot 0 write-protected (dormant: slot 0 is still stock)
+    ld a,$10
+    out ($27),a
+    ld a,c
+    out ($2F),a              ; slot 0 := the RAM copy, already protected
+    ld a,$12
+    out ($27),a
+    ld a,$FF
+    out ($2F),a              ; slot 2 stock again
+SHIM_GO:
+    xor a
+    out ($27),a              ; leave register 0 selected, as Reset does (review finding 9)
+    jp V2_COLD_START
+SHIM_END EQU $ - 1

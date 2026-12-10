@@ -1,0 +1,16 @@
+{
+ "id": "str-concat",
+ "class": "strings",
+ "oracle": true,
+ "lines": [
+  "n = 0",
+  "FOR i = 1 TO 300",
+  "a$ = \"ab\" + STR$(i)",
+  "n = n + LEN(a$)",
+  "NEXT i",
+  "PRINT n",
+  "END"
+ ],
+ "expect": "1392",
+ "note": "concatenate and STR$"
+}

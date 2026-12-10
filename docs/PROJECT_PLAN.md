@@ -57,19 +57,18 @@ exist only because of memory.
   - C = Opus code review only;
   - L = a light check by a fresh Sonnet agent.
 - **Review columns:** `-` = not yet; later `ok`, `fix` or `n/a`.
-- **States:** P0.1, P0.2 and P0.2b are built and checked; P0.3 and P0.5 are built with their code-review fixes made (Opus re-check due);
-  P0.4 is built (its row is the P0.4 builder's to update; see `STATUS.md`); the rest are **not started**.
+- **States:** P0 is closed (every part built, reviewed, fixes made; see `STATUS.md`); P1.1 is done (built, tested, Opus code review APPROVE WITH CHANGES, fix pass done); P1.2 is built (tested; the level-L code check is next; tree uncommitted); the rest are **not started**.
 
 | Id | Name | Lvl | Depends on | Budget (ROM / RAM) | Plan rev | Code rev | State |
 |---|---|---|---|---|---|---|---|
-| P0.1 | Pins | L | - | none | ok | fix (P0.2b) | built, checked |
-| P0.2 | Machine and I/O | L | P0.1 | none | ok | fix (P0.2b) | built, checked |
-| P0.2b | Fixes from the P0 checks | L | P0.2 | none | - | ok | built, checked |
-| P0.3 | Runner | F | P0.2b | none | fix (note rewritten) | fix (done; re-check due) | built |
-| P0.4 | Oracle | F | P0.3 | none | ok | - | not started |
-| P0.5 | Build and T0 | C | P0.1, P0.3 | none | n/a | fix (done; re-check due) | built |
-| P1.1 | Shim (proving step) | F | P0.4, P0.5 | about 40 B of 270 B free | - | - | not started |
-| P1.2 | Speed baseline (creates T5) | L | P1.1 | none | - | - | not started |
+| P0.1 | Pins | L | - | none | ok | fix (P0.2b) | done |
+| P0.2 | Machine and I/O | L | P0.1 | none | ok | fix (P0.2b) | done |
+| P0.2b | Fixes from the P0 checks | L | P0.2 | none | - | ok | done |
+| P0.3 | Runner | F | P0.2b | none | fix (note rewritten) | fix (done; re-check due) | done |
+| P0.4 | Oracle | F | P0.3 | none | ok | fix (done) | done |
+| P0.5 | Build and T0 | C | P0.1, P0.3 | none | n/a | fix (done; re-check due) | done |
+| P1.1 | Shim (proving step) | F | P0.4, P0.5 | about 40 B of 270 B free (measured: 107 B, 163 B left) | ok | fix (done) | done |
+| P1.2 | Speed baseline (creates T5) | L | P1.1 | none | ok | ok (check: PASS WITH FIXES, fixed) | done |
 | P2.1 | Room | F | P1.2 | frees about 0.7K + 0.4K + more | - | - | not started |
 | P2.2 | Gate | F | P2.1 | 70 B slot 0 | - | - | not started |
 | P2.3 | Registry (owns names and opcodes) | F | P2.2 | 1.2K bank 2 | - | - | not started |

@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { abs, LN } from './inputs.mjs';
-import { makeCtx } from './ctx.mjs';
+import { makeCtx, ctxProblems } from './ctx.mjs';
+import { invariantFaults } from './footprint.mjs';
 import { processUnit, decide, currentOf, loadState, lintUnit, discover, harnessHash, resetCaches, why, unusedExpected, LINT_EXEMPT, NodeChanged } from './units.mjs';
 
 const W = 'out/tests/selftest';
@@ -463,6 +464,89 @@ export default async function (ctx) {
     check(10, 'the real condition: slot 0 showing the copy bank (bank number vs index) makes the DMA read fail', isErr(ten.slot0), ten.slot0.text.slice(0, 160));
     check(10, 'with a copy loop declared the DMA rule needs no slot 0 condition', isErr(ten.loop), ten.loop.text.slice(0, 160));
     check(10, 'without a copy loop and with slot 0 not showing it, the copy bank is ordinary RAM: passes', ten.plain.status === 'PASS', ten.plain.text);
+
+    // ---- step 11 (P1.1): the invariant, the real shim's copy loop, and the $0055 fetch counter ----
+    // (a) The invariant is on by itself for LeapNext's HOME on a machine with added RAM, and each planted fault fails its own check only. The machines are
+    // built in this process through a real ctx (the plants poke the parts directly, which a unit may not do).
+    const bootedBuild = (opts = {}) => {
+      const c = makeCtx('selftest:inv'), m = c.ctx.machine('full', { images: 'build', ...opts }), st = m.cpu.state;
+      let n = 0;
+      while (st.pc !== 0x100 && n++ < 30000) m.stepInstruction();
+      return { ...c, m, booted: st.pc === 0x100 };
+    };
+    const base = bootedBuild();
+    const checksOf = (b) => invariantFaults(b.rec).map((f) => f.check);
+    check(11, 'a booted LeapNext machine (HOME from out/build) has the invariant on by itself and passes it (control)', base.booted && base.rec.machines[0].inv === true && checksOf(base).length === 0 && ctxProblems(base.rec).filter((x) => /invariant/.test(x)).length === 0, checksOf(base).join(','));
+    check(11, 'the invariant adds its counts to the unit log, with the $0055 fetch count', base.logLines.some((l) => /^invariant: machine 0: slot0=63 protect=1 startups=0 vectors=0 entries=0 errors=0 fetch55=\d+$/.test(l)), base.logLines.filter((l) => /invariant/.test(l)).join(' / '));
+    const planted = [
+      ['slot 0 put back to stock', 'slot0', (b) => b.m.added.memory.show(0, 0xFF)],
+      ['$19 cleared', 'protect', (b) => b.m.added.memory.write(0x19, 0)],
+      ['a start-up door entered (doors.seen.startups)', 'startups', (b) => { b.m.added.doors.seen.startups = 1; }],
+      ['a vector door seen (doors.seen.vectors)', 'vectors', (b) => { b.m.added.doors.seen.vectors = 1; }],
+      ['a command door entered (commands.seen.entries[3])', 'entries', (b) => { b.m.added.commands.seen.entries[3] = 1; }],
+      ['a door error counted (commands.seen.errors)', 'errors', (b) => { b.m.added.commands.seen.errors = 1; }],
+      ['a command bank left over slot 1', 'command', (b) => b.m.added.memory.showCommand(0)],
+    ];
+    for (const [name, want, plant] of planted) {
+      const b = bootedBuild();
+      plant(b);
+      const got = checksOf(b);
+      check(11, `invariant planted fault: ${name} fails "${want}" only`, JSON.stringify(got) === JSON.stringify([want]) && ctxProblems(b.rec).some((x) => /invariant/.test(x)), got.join(','));
+    }
+    const off = bootedBuild({ invariant: { off: 'selftest reason' } });
+    off.m.added.memory.show(0, 0xFF);
+    check(11, '`invariant: { off: reason }` turns it off and the log says so', off.rec.machines[0].inv === false && checksOf(off).length === 0 && off.logLines.includes('invariant: off (selftest reason)'), off.logLines.join(' / '));
+    let badOpt = null; try { bootedBuild({ invariant: false }); } catch (e) { badOpt = e.message; }
+    check(11, '`invariant: false` (no reason) is refused', badOpt !== null && /invariant is only ever given as/.test(badOpt), String(badOpt));
+    const byFile = (() => { const c = makeCtx('selftest:invfile'); const m = c.ctx.machine('full', { home: c.ctx.file('out/build/leapnext-0.rom'), ex: c.ctx.file('out/build/leapnext-1.rom'), banks: c.ctx.file('out/build/leapnext-banks.bin') }); return c.rec.machines[0].inv && m !== null; })();
+    check(11, 'the key is the HOME file, not the images: route: bytes read with ctx.file from out/build/leapnext-0.rom turn it on too', byFile === true);
+    const leapImg = (() => { const c = makeCtx('selftest:invleap'); c.ctx.machine('full', { images: 'leap', banks: c.ctx.file('out/build/leapnext-banks.bin') }); return c.rec.machines[0].inv; })();
+    const plainImg = (() => { const c = makeCtx('selftest:invplain'); c.ctx.machine('plain', { images: 'build' }); return c.rec.machines[0].inv; })();
+    check(11, 'Leap\'s HOME on the full machine and LeapNext\'s HOME on the plain machine have no invariant', leapImg === false && plainImg === false, `${leapImg} ${plainImg}`);
+
+    // (b) the real symbols: a HOME byte read only by the shim's copy loop gives SKIP; a byte Leap's code reads through slot 0 gives RUN (P0.3 step 9, real shim)
+    const lsym = (n) => { const t = readFileSync(abs('out/build/home.sym'), 'utf8').match(new RegExp(`^${n}: EQU 0x([0-9A-Fa-f]+)`, 'm')); return t ? parseInt(t[1], 16) : null; };
+    const cs = lsym('SHIM_COPY_START'), ce = lsym('SHIM_COPY_END');
+    check(11, 'the build\'s home.sym has SHIM_COPY_START and SHIM_COPY_END', cs !== null && ce === cs + 2, `${cs} ${ce}`);
+    if (cs !== null) {
+      for (const [f, to] of [['home.rom', 'out/build/leapnext-0.rom'], ['ex.rom', 'out/build/leapnext-1.rom'], ['banks.bin', 'out/build/leapnext-banks.bin']]) copy(to, `${W}/s11/${f}`);
+      const boot = (name, loop) => unitOf(name, `
+import { runUntil } from '${MACHINE}';
+export default async function (ctx) {
+  const m = ctx.machine('full', { images: 'dir:${W}/s11'${loop ? `, copyLoop: { start: ${cs}, end: ${ce} }` : ''} });
+  const r = runUntil(m, [0x100], { maxInstr: 20000 });
+  for (let i = 0; i < 30; i++) m.stepInstruction();
+  return { pass: r.status === 'HIT', detail: r.status + ' after ' + r.instr };
+}
+`);
+      const withLoop = await proc(boot('shimloop', true)), noLoop = await proc(boot('shimnoloop', false));
+      check(11, 'the real-shim boot units ran', withLoop.status === 'PASS' && noLoop.status === 'PASS', `${withLoop.status} ${noLoop.status}`);
+      if (withLoop.status === 'PASS' && noLoop.status === 'PASS') {
+        const fpL = fpOf({ id: 'selftest:shimloop' }, 'home'), fpN = fpOf({ id: 'selftest:shimnoloop' }, 'home');
+        check(11, 'with the copy loop declared, HOME $1500 (read only by the loop) is not in the footprint; $0100 (run through slot 0 after the shim) is', !inRuns(fpL, 0x1500) && inRuns(fpL, 0x100) && inRuns(fpL, 0x0003), JSON.stringify(fpL.slice(0, 6)));
+        check(11, 'without it, the loop reads all of $0000-$1FFF', inRuns(fpN, 0x1500) && inRuns(fpN, 0x1FFF), JSON.stringify(fpN.slice(0, 4)));
+        flip(`${W}/s11/home.rom`, 0x1500); v = verdict({ id: 'selftest:shimloop', file: `${W}/units/shimloop.mjs` });
+        check(11, 'a byte only the copy loop reads ($1500): SKIP', v.run === false, v.reason);
+        v = verdict({ id: 'selftest:shimnoloop', file: `${W}/units/shimnoloop.mjs` });
+        check(11, 'the same byte without the copy-loop rule: RUN', v.run === true && /^home\+\$1500 changed/.test(v.reason), v.reason);
+        flip(`${W}/s11/home.rom`, 0x1500);
+        flip(`${W}/s11/home.rom`, 0x0100); v = verdict({ id: 'selftest:shimloop', file: `${W}/units/shimloop.mjs` });
+        check(11, 'a byte Leap\'s code runs through slot 0 after the shim ($0100): RUN', v.run === true && /^home\+\$0100 changed/.test(v.reason), v.reason);
+        flip(`${W}/s11/home.rom`, 0x0100);
+        check(11, 'both restored: SKIP', verdict({ id: 'selftest:shimloop', file: `${W}/units/shimloop.mjs` }).run === false);
+      }
+    }
+
+    // (c) the $0055 fetch count: a second watcher on the bus (not the footprint wrapper); it counts fetches at $0055 and nothing else
+    {
+      const c = makeCtx('selftest:f55'), m = c.ctx.machine('full', { images: 'leap', banks: c.ctx.file('out/build/leapnext-banks.bin') }), st = m.cpu.state, k = () => c.rec.machines[0].counts.f55;
+      st.pc = 0x55; m.stepInstruction(); const one = k();
+      st.pc = 0x56; m.stepInstruction(); const still = k();
+      st.pc = 0x55; m.stepInstruction(); const two = k();
+      const pc = makeCtx('selftest:f55plain'), mp = pc.ctx.machine('plain', { images: 'leap' });
+      mp.cpu.state.pc = 0x55; mp.stepInstruction();
+      check(11, 'the $0055 fetch counter counts a fetch at $0055 (1), not at $0056 (still 1), and again at $0055 (2); a machine with no doors has none', one === 1 && still === 1 && two === 2 && pc.rec.machines[0].counts.f55 === 0, `${one} ${still} ${two} ${pc.rec.machines[0].counts.f55}`);
+    }
   } finally {
     for (const [k, e] of [['t', 'LN_TESTS_ROOT'], ['b', 'LN_BASELINE_DIR'], ['e', 'LN_EXPECTED_FILE'], ['l', 'LN_LIB_DIR']]) { if (saved[k] === undefined) delete process.env[e]; else process.env[e] = saved[k]; }
     resetCaches();
