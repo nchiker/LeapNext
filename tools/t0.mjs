@@ -4,8 +4,8 @@ import { crc32 } from 'node:zlib';
 
 export const HOME_SIZE = 16384, EX_SIZE = 8192, BANK_SIZE = 8192, MAX_BANKS = 8;
 // A check becomes a gate in the part named here. `force` (selftest) turns one on early.
-export const ACTIVE_FROM = { no0055: 'P2.1', watched: 'P1.1', shim: 'P1.1', wiring: 'P1.1', crossbank: 'P2.2', removed: 'P2.1' };
-export const ACTIVE = { no0055: true, watched: true, shim: true, wiring: true, crossbank: false, removed: true };   // P1.1: the shim checks are gates; P2.1: no0055 (nothing is at $0055) and removed
+export const ACTIVE_FROM = { no0055: 'P2.1', watched: 'P1.1', shim: 'P1.1', wiring: 'P1.1', crossbank: 'P2.2', r3: 'P2.2', removed: 'P2.1' };
+export const ACTIVE = { no0055: true, watched: true, shim: true, wiring: true, crossbank: true, r3: true, removed: true };   // P1.1: the shim checks are gates; P2.1: no0055 (nothing is at $0055) and removed; P2.2: crossbank and r3
 const HEX = (n, w = 4) => '$' + n.toString(16).toUpperCase().padStart(w, '0');
 
 // ---- the sjasmplus listing (layout of sjasmplus 1.23.1, the pinned version; tools/build.mjs refuses any other) ----
@@ -206,41 +206,139 @@ export function checkShimWiring(b, force) {
   }
   return { name: 'shim wiring', status: status(bad), detail: bad.length ? bad.slice(0, 3).join('; ') + (active ? '' : ` (gate from ${ACTIVE_FROM.wiring})`) : `DI; JP ${HEX(s.start)}; LDIR at ${HEX(s.copyStart)}; shim ${HEX(s.start)}-${HEX(s.end)}; final JP to V2_COLD_START ${HEX(b.coldStart)}` };
 }
-// A CALL or JP nn in a bank listing whose nn is in $2000-$3FFF must target the same bank (banks reach each other only through the gate, R3).
+// ---- crossbank (R9, PLAN 1.6; P2.2 gate): three parts over the listings ----
+// (0) A CALL or JP nn in a bank listing whose nn is in $2000-$3FFF must target the same bank (banks reach each other only through the gate, R3).
 // A direct transfer into $2000-$3FFF always lands in the bank that is running, so the danger is a name that belongs to ANOTHER bank's layout:
 // every bank has the same JP table at $2010+3k (PLAN 1.2). So the operand must be a name defined as a LABEL in this bank's listing (EQU, DEFL
 // and `=` constants excluded; `.local` names resolve under the last non-local label), and that label's address must be nn. Number literals fail.
 // JR/DJNZ cannot leave the bank; RST targets slot 0; JP (HL)/(IX)/(IY) cannot be checked statically.
-// TBD (the far-call code, PLAN 1.6, does not exist yet): a `CALL FARCALL` followed by `DB b` and `DW a` (and the `RST $30` form of P4) must have
-// `a` in bank b's entry table, taken from bank b's .sym. It is added with the far-call macro, in the part that creates it.
+// (a) Site form [P2.2 note, T0 crossbank (a)]: in the HOME, EXROM and bank listings every byte-bearing line that names FARCALL as a whole word (outside a
+//     comment or string) is an unconditional `CALL FARCALL` followed by a DB line and a DW line. `CALL cc,FARCALL`, `JP FARCALL`, `LD HL,FARCALL` fail.
+// (b) Site values, from the bytes: bank < N (the number of bank listings) or $FF. A command bank's target is an entry-table address of that bank
+//     ($2010 + 3k whose bytes are `JP nn`, nn the value of a label of that bank); target $FF is the address of a code LABEL of HOME (a label of home.lst
+//     that is not an EQU/DEFL/= constant, below $4000; code review L2b: not a RAM address or a constant that merely equals a symbol value).
+//     Code review L2a: a line whose CALL/JP/LD/DW operand EQUALS FARCALL's value is a site whatever name it uses (`FCALIAS EQU FARCALL` / `CALL Z,FCALIAS`).
+// (c) No `RST $00 $08 $10 $18 $20 $30` in a bank listing (G2, G2b); `RST $28` and `RST $38` are not rejected (G2b: a review item).
+const FARCALL_WORD = /(?<![A-Za-z0-9_.])FARCALL(?![A-Za-z0-9_])/;
+const codeOf = (l) => { let c = l.src.replace(/"[^"]*"|'[^']*'/g, '""').replace(/;.*$/, ''); if (l.label) c = c.slice(c.indexOf(l.label) + l.label.length).replace(/^:+/, ''); return c; };
+const symValue = (text, name) => { for (const line of String(text ?? '').split('\n')) { const m = /^(\S+?):* EQU 0x([0-9A-Fa-f]+)/.exec(line.trim()); if (m && m[1] === name) return parseInt(m[2], 16); } return undefined; };
+// a CALL/JP/LD whose 16-bit operand, or a DW word, equals `v` (the value of FARCALL), under any name
+const holdsWord = (l, v) => v !== undefined && l.bytes.length >= 2 && (
+  (l.isInstr && ['CALL', 'JP', 'LD'].includes(l.mnemonic) && ((l.bytes.length === 3 && (l.bytes[1] | (l.bytes[2] << 8)) === v) || (l.bytes.length === 4 && (l.bytes[2] | (l.bytes[3] << 8)) === v)))
+  || ((l.mnemonic === 'DW' || l.mnemonic === 'DEFW') && l.bytes.some((_, k) => k % 2 === 0 && (l.bytes[k] | ((l.bytes[k + 1] ?? 0) << 8)) === v)));
+const symValues = (text) => { const out = new Set(); for (const line of String(text).split('\n')) { const m = /^\S+?:* EQU 0x([0-9A-Fa-f]+)/.exec(line.trim()); if (m) out.add(parseInt(m[1], 16)); } return out; };
+const BANNED_RST = new Set([0x00, 0x08, 0x10, 0x18, 0x20, 0x30]);
+// the labels of one bank listing (name -> address, .local resolved) and its JP instructions by address
+function bankLayout(lines) {
+  const defined = new Map(), jps = new Map();
+  let parent = '';
+  for (const l of lines) {
+    if (l.label !== null && !l.constant) { if (l.label.startsWith('.')) defined.set(parent + l.label, l.addr); else { parent = l.label; defined.set(l.label, l.addr); } }
+    if (l.isInstr && l.mnemonic === 'JP' && l.bytes.length === 3 && l.bytes[0] === 0xC3) jps.set(l.addr, l.bytes[1] | (l.bytes[2] << 8));
+  }
+  return { defined, jps };
+}
 export function checkCrossBank(b, force) {
-  const bad = [];
-  (b.bankLsts ?? []).forEach((text, i) => {
-    const lines = parseListing(text);
-    const defined = new Map();   // full label name -> address
+  const bad = [], banks = b.bankLsts ?? [];
+  const parsedBanks = banks.map((t) => parseListing(t)), layouts = parsedBanks.map(bankLayout);
+  parsedBanks.forEach((lines, i) => {
+    const { defined } = layouts[i];
     let parent = '';
     for (const l of lines) {
-      if (l.label === null || l.constant) continue;
-      if (l.label.startsWith('.')) defined.set(parent + l.label, l.addr);
-      else { parent = l.label; defined.set(l.label, l.addr); }
-    }
-    parent = '';
-    for (const l of lines) {
       if (l.label !== null && !l.constant && !l.label.startsWith('.')) parent = l.label;
+      if (l.isInstr && l.mnemonic === 'RST' && BANNED_RST.has(l.bytes[0] & 0x38)) { bad.push(`bank ${i} line ${l.line}: RST ${HEX(l.bytes[0] & 0x38, 2)} is not allowed in a bank (c)`); continue; }
       if (!l.isInstr || (l.mnemonic !== 'CALL' && l.mnemonic !== 'JP')) continue;
       const op = l.operand.split(',').pop().trim();
       if (op.startsWith('(') || l.bytes.length !== 3) continue;               // JP (HL), JP (IX): no nn
       const nn = l.bytes[1] | (l.bytes[2] << 8);
       if (nn < 0x2000 || nn > 0x3FFF) continue;
+      if (op === 'FARCALL') continue;                                           // the site check below judges it
       const name = op.startsWith('.') ? parent + op : op;
       if (!defined.has(name) || defined.get(name) !== nn) bad.push(`bank ${i} line ${l.line}: ${l.mnemonic} ${op} (${HEX(nn)}) is not a label of this bank`);
     }
   });
+  // (a) and (b): every FARCALL site
+  const farVal = symValue(b.homeSym, 'FARCALL');
+  // the $FF targets: the address of a code label of HOME (not a constant, not RAM), taken from home.lst
+  const homeVals = new Set(b.homeLst ? [...bankLayout(parseListing(b.homeLst)).defined.values()].filter((a) => a < 0x4000) : []);
+  const counts = { HOME: 0, EXROM: 0, banks: 0 };
+  const scan = (name, lines, key) => {
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      if (!l.bytes.length || !(FARCALL_WORD.test(codeOf(l)) || holdsWord(l, farVal))) continue;
+      const where = `${name} line ${l.line}`;
+      const unconditional = l.isInstr && l.mnemonic === 'CALL' && l.operand.trim() === 'FARCALL';
+      if (!unconditional) { bad.push(`${where}: "${l.src.slice(0, 40)}" names FARCALL but is not an unconditional CALL FARCALL (a)`); continue; }
+      const rest = []; for (let j = i + 1; j < lines.length && rest.length < 2; j++) if (lines[j].bytes.length) rest.push(lines[j]);
+      if (rest.length < 2 || rest[0].mnemonic !== 'DB' || rest[0].bytes.length !== 1 || rest[1].mnemonic !== 'DW' || rest[1].bytes.length !== 2) { bad.push(`${where}: CALL FARCALL is not followed by a DB line and a DW line (a)`); continue; }
+      counts[key]++;
+      const bank = rest[0].bytes[0], target = rest[1].bytes[0] | (rest[1].bytes[1] << 8);
+      if (bank === 0xFF) { if (!homeVals.has(target)) bad.push(`${where}: bank $FF target ${HEX(target)} is not the address of a code label of HOME (b)`); }
+      else if (bank >= banks.length) bad.push(`${where}: bank ${bank} but there are ${banks.length} bank listings (b)`);
+      else {
+        const { defined, jps } = layouts[bank], to = jps.get(target);
+        if (target < 0x2010 || (target - 0x2010) % 3 !== 0 || to === undefined) bad.push(`${where}: target ${HEX(target)} is not an entry-table address (JP nn at $2010+3k) of bank ${bank} (b)`);
+        else if (![...defined.values()].includes(to)) bad.push(`${where}: entry ${HEX(target)} of bank ${bank} jumps to ${HEX(to)}, not a label of that bank (b)`);
+      }
+    }
+  };
+  scan('HOME', parseListing(b.homeLst ?? ''), 'HOME');
+  scan('EXROM', parseListing(b.exromLst ?? ''), 'EXROM');
+  parsedBanks.forEach((lines, i) => scan(`bank ${i}`, lines, 'banks'));
   const active = force || ACTIVE.crossbank;
-  const none = (b.bankLsts ?? []).length === 0;
-  return { name: 'no cross-bank CALL/JP', status: bad.length ? (active ? 'FAIL' : 'INFO') : 'PASS', detail: bad.length ? bad.slice(0, 3).join('; ') + (active ? '' : ` (gate from ${ACTIVE_FROM.crossbank})`) : none ? 'no bank listings' : `${b.bankLsts.length} bank listings, no cross-bank transfer` };
+  const none = banks.length === 0;
+  return { name: 'no cross-bank CALL/JP', status: bad.length ? (active ? 'FAIL' : 'INFO') : 'PASS', detail: bad.length ? bad.slice(0, 3).join('; ') + (bad.length > 3 ? ` (+${bad.length - 3} more)` : '') + (active ? '' : ` (gate from ${ACTIVE_FROM.crossbank})`) : none ? 'no bank listings' : `${banks.length} bank listings, no cross-bank transfer; FARCALL sites: ${counts.banks} in banks, ${counts.HOME} in HOME, ${counts.EXROM} in EXROM; no banned RST` };
+}
+
+// ---- r3 (PLAN 1.8 R3, P2.2): the register pair ($27 select, $2F data) is written only by slot 0 and the shim ----
+// Matched at the instruction's opcode position on instruction lines (data lines are skipped), not as raw byte pairs.
+// (A) immediate forms: `out ($27),a` / `out ($2F),a` (D3 27 / D3 2F), `ld c,$27|$2F` (0E 27 / 0E 2F), `ld bc,nn` with C = $27|$2F (01 27 xx / 01 2F xx):
+//     only at HOME addresses < $2000 or in SHIM_START..SHIM_END; never in EXROM, the banks, or HOME chunk 1 outside the shim.
+// (B) run-time forms: every `out (c),r` (ED 41/49/51/59/61/69/71/79) and OUT block instruction (OUTI ED A3, OTIR ED B3, OUTD ED AB, OTDR ED BB) in
+//     EXROM, the banks and HOME chunk 1 must be in a named allowance (listing, enclosing top-level label, exact count, reason, the part that removes
+//     or guards it). An allowance must also show `ld a,n` with n != $32 directly before each `out ($27),a` inside it (A-forms in an allowance included).
+// `ld a,$32` alone is not flagged (it occurs in HOME chunk 1 for other reasons). A run-time port built by `ld a,n / ld c,a` is not seen (Risk 6).
+export const R3_ALLOW = [
+  { listing: 'home', label: 'AY_BEEP_PLAY', count: 5, reason: 'AY data port (PORT_AY_DATA) in the beep player', part: 'none planned (not the register pair)' },
+  { listing: 'home', label: 'BUILTIN_FN_STICK', count: 1, reason: 'AY data port (PORT_AY_DATA) read of the joystick', part: 'none planned (not the register pair)' },
+  { listing: 'home', label: 'OP_OUT', count: 1, reason: 'the BASIC OUT statement: a run-time user port, so OUT 39,n / OUT 47,n can reach the pair', part: 'P4.5 (PLAN 1.7: an error for a port whose low byte is $27 or $2F)' },
+];
+const OUT_C = new Set([0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x71, 0x79]), OUT_BLK = new Set([0xA3, 0xB3, 0xAB, 0xBB]);
+export function checkR3(b, force) {
+  const active = force || ACTIVE.r3, bad = [], allow = b.r3Allow ?? R3_ALLOW, used = allow.map(() => 0);
+  const s = b.shim, inShim = (a) => s && a >= s.start && a <= s.end;
+  const lists = [['home', 'HOME', b.homeLst ?? ''], ['exrom', 'EXROM', b.exromLst ?? ''], ...(b.bankLsts ?? []).map((t, i) => [`bank${i}`, `bank ${i}`, t])];
+  let sitesA = 0, sitesB = 0;
+  for (const [kind, name, text] of lists) {
+    const lines = parseListing(text);
+    let parent = '', prev = null;
+    for (const l of lines) {
+      if (l.label !== null && !l.constant && !l.label.startsWith('.')) parent = l.label;
+      if (!l.isInstr) continue;
+      const by = l.bytes, where = `${name} line ${l.line} (${HEX(l.addr)} ${l.src.slice(0, 30)})`;
+      const idx = allow.findIndex((x) => x.listing === (kind.startsWith('bank') ? 'banks' : kind) && x.label === parent);
+      const isOutN = (by[0] === 0xD3 && (by[1] === 0x27 || by[1] === 0x2F)), isLdC = (by[0] === 0x0E && (by[1] === 0x27 || by[1] === 0x2F)), isLdBC = (by[0] === 0x01 && (by[1] === 0x27 || by[1] === 0x2F));
+      const slot0 = kind === 'home' && (l.addr < 0x2000 || inShim(l.addr));
+      if (isOutN || isLdC || isLdBC) {
+        sitesA++;
+        if (!slot0 && idx < 0) bad.push(`${where}: writes or loads the register pair outside slot 0 and the shim (A)`);
+        if (isOutN && by[1] === 0x27 && !slot0 && idx >= 0) {
+          const p = prev, ok = p && p.bytes.length === 2 && p.bytes[0] === 0x3E && p.bytes[1] !== 0x32;
+          if (!ok) bad.push(`${where}: an allowance's out ($27),a is not directly preceded by ld a,n with n != $32`);
+        }
+      }
+      const isOutC = by[0] === 0xED && (OUT_C.has(by[1]) || OUT_BLK.has(by[1]));
+      if (isOutC && !slot0 && !(kind === 'home' && l.addr < 0x2000)) {
+        sitesB++;
+        if (idx < 0) bad.push(`${where}: OUT (C)/OUT block outside a named allowance (B)`); else used[idx]++;
+      }
+      prev = l;
+    }
+  }
+  allow.forEach((x, i) => { if (used[i] !== x.count) bad.push(`allowance ${x.listing}:${x.label} expects ${x.count} OUT (C)/block site(s), found ${used[i]}`); });
+  return { name: 'R3 register pair', status: bad.length ? (active ? 'FAIL' : 'INFO') : 'PASS', detail: bad.length ? bad.slice(0, 3).join('; ') + (bad.length > 3 ? ` (+${bad.length - 3} more)` : '') + (active ? '' : ` (gate from ${ACTIVE_FROM.r3})`) : `register-pair writes only in slot 0 and the shim; ${sitesB} OUT (C)/block site(s) in ${allow.length} named allowances` };
 }
 export function runT0(b, { force = [] } = {}) {
   return [checkSizes(b), checkHeaders(b), checkCrc(b), checkListings(b), check0055(b, force.includes('no0055')), checkWatched(b, force.includes('watched')),
-    checkShimContainment(b, force.includes('shim')), checkShimWiring(b, force.includes('wiring')), checkCrossBank(b, force.includes('crossbank')), checkRemoved(b, force.includes('removed'))];
+    checkShimContainment(b, force.includes('shim')), checkShimWiring(b, force.includes('wiring')), checkCrossBank(b, force.includes('crossbank')), checkR3(b, force.includes('r3')), checkRemoved(b, force.includes('removed'))];
 }

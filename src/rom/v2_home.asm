@@ -6,6 +6,7 @@
     DEFINE V2_PRODUCTION
     DEFINE V2_KTAB_HOME
     INCLUDE "include/v2_ktab.inc"
+    INCLUDE "include/ln_gate.inc"
     DEVICE NOSLOT64K
     ORG $0000
     di
@@ -22,6 +23,7 @@ V2_RST_38:
 ; Nothing runs here: the zone is $FF (no instruction at $0055, PLAN 1.3 R9) except the HOME/EXROM pairing byte.
     DS V2_KTAB_MAGIC_ADDR - $, $FF
     DB V2_KTAB_MAGIC
+    INCLUDE "rom/ln_gate.asm"      ; P2.2: the gate, room 1
     ASSERT $ <= $0100
     DS $0100 - $, $FF
 

@@ -250,7 +250,7 @@ export function hostBlock(hosts) {
     out.push(`**${h.host}** (Node ${h.node}, ${h.runs} runs, median host ms per simulated frame of the run phase):\n\n`
       + table(['benchmark', 'Leap ms/frame', 'LN ms/frame', 'LN/Leap', 'Leap on full machine', 'full/plain (info)', 'remaps Leap', 'remaps LN'], rows)
       + `\n\nTotal over the benchmarks: LN/Leap = ${h.totalRatio.toFixed(3)} (rule: OVER above 1.100; recorded only in P1.2); Leap on the full machine / plain = ${h.totalFullRatio.toFixed(3)} (information${h.leapFullNa?.length ? `; n/a for ${h.leapFullNa.join(', ')}: Leap without the shim stops at a message on the full machine, cause not traced` : ''}). `
-      + `Remaps in the run phase: Leap ${h.remapsPerFrameLeap.toFixed(2)}, LN ${h.remapsPerFrameLn.toFixed(2)} per frame (budget 200). Far calls with a bank switch: n/a before P2.2 (budget 100). `
+      + `Remaps in the run phase: Leap ${h.remapsPerFrameLeap.toFixed(2)}, LN ${h.remapsPerFrameLn.toFixed(2)} per frame (budget 200). Far calls with a bank switch: ${h.farCallsPerFrameLn === undefined ? 'n/a (old record)' : h.farCallsPerFrameLn.toFixed(2)} per frame LN (budget 100). `
       + (h.pi400 ? 'Pi 400 run.' : 'Pi 400: not tried on a Pi 400.'));
   }
   return out.join('\n\n');

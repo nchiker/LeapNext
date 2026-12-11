@@ -18,7 +18,7 @@ export default async function run(ctx) {
   const problems = [], notes = [];
   for (const [memory, bank] of [['plus-128k', 15], ['plus-512k', 63], ['plus-1792k', 223]]) {
     const m = ctx.machine('full', { images: 'build', memory }), st = m.cpu.state, tag = `${memory}`;
-    const zeroHex = '00'.repeat(0x2000), ram0 = sha(peek(m, 0x4000, 0xC000)), others0 = addedRamHashExcept(m, bank), sp0 = st.sp;
+    const zeroHex = '00'.repeat(0x2000), ramB = peek(m, 0x4000, 0xC000).slice(), ram0 = (() => { ramB[ctx.sym('build-home', 'GATE_SHOWN') - 0x4000] = 0xFF; ramB[ctx.sym('build-home', 'GATE_JP') - 0x4000] = 0xC3; return sha(ramB); })(), others0 = addedRamHashExcept(m, bank), sp0 = st.sp;
     const hits = [];
     watchFetches(m, watched, (addr) => hits.push({ addr, slot0: slotState(m).slots[0] }));
     let phase = 0, n = 0, wr = 0;   // phase 0: before the loop; 1: in the loop; 2: after it

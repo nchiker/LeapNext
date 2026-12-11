@@ -237,7 +237,7 @@ function hostLines(budgets) {
   const out = [`HOST ${h.totalRatio > 1 + budgets.host.totalOverPct / 100 ? 'OVER' : 'PASS'} total LN/Leap=${h.totalRatio.toFixed(3)} limit=${(1 + budgets.host.totalOverPct / 100).toFixed(3)} (${h.host}, ${h.runs} runs)`];
   for (const b of h.benchmarks) if (b.lnMs / b.leapMs > 1 + budgets.host.watchPct / 100) out.push(`HOST WATCH ${b.id} LN/Leap=${(b.lnMs / b.leapMs).toFixed(3)}`);
   out.push(`HOST ${h.remapsPerFrameLn > budgets.host.remapsPerFrame ? 'OVER' : 'PASS'} remaps per frame LN=${h.remapsPerFrameLn.toFixed(2)} limit=${budgets.host.remapsPerFrame}`);
-  out.push('HOST far calls with a bank switch: n/a before P2.2 (limit 100 per frame)');
+  out.push(`HOST ${h.farCallsPerFrameLn > budgets.host.farCallsPerFrame ? 'OVER' : 'PASS'} far calls with a bank switch: ${h.farCallsPerFrameLn === undefined ? 'n/a (old record)' : h.farCallsPerFrameLn.toFixed(2)} per frame LN limit=${budgets.host.farCallsPerFrame}`);
   return out;
 }
 async function cmdHost() {
@@ -253,7 +253,7 @@ async function cmdHost() {
   } else {
     const M = await import('../tools/machine.mjs'), B = await import('./t5/bench.mjs');
     const rd = (p) => new Uint8Array(readFileSync(abs(p)));
-    const S1 = M.syms(abs('vendor/leap/build/exrom.sym')), S2 = M.syms(abs('out/build/exrom.sym'));
+    const S1 = M.syms(abs('vendor/leap/build/exrom.sym')), S2 = M.syms(abs('out/build/exrom.sym')), S3 = M.syms(abs('out/build/home.sym')), S4 = M.syms(abs('out/build/banks/0/bank.sym'));
     const leapImgs = { home: M.ROMS.leap.home, ex: M.ROMS.leap.ex };
     const build = { home: rd('out/build/leapnext-0.rom'), ex: rd('out/build/leapnext-1.rom'), banks: rd('out/build/leapnext-banks.bin') };
     const kinds = {
@@ -263,16 +263,36 @@ async function cmdHost() {
     };
     const once = (kind, prog) => {   // one bare run: { compile, run, ms (run phase), remaps (run phase) }
       const k = kinds[kind], m = k.mk();
-      let remaps = 0, all = 0, t = 0, ms = 0, count = false;
+      let remaps = 0, all = 0, t = 0, ms = 0, count = false, far = 0;
       const orig = m.bus.remap;
       m.bus.remap = function remapCounted(...a) { all++; if (count) remaps++; return orig.apply(this, a); };
-      const r = B.measure(m, k.S, prog, { mark: (name) => { if (name === 'compiled') { t = performance.now(); count = true; remaps = 0; } else if (name === 'end') { ms = performance.now() - t; count = false; } } });
+      // P2.2: far calls with a bank switch = instruction fetches at FARCALL_FAR (home.sym), counted in the run phase on the LeapNext machine only
+      if (kind === 'ln') m.bus.watchFetches([S3.get('FARCALL_FAR')], () => { if (count) far++; });
+      const r = B.measure(m, k.S, prog, { mark: (name) => { if (name === 'compiled') { t = performance.now(); count = true; remaps = 0; far = 0; } else if (name === 'end') { ms = performance.now() - t; count = false; } } });
       // Leap without the shim on the full machine is an information column only: a program that does not finish there (the two PROC
       // benchmarks stop at a message, cause not traced) is recorded as n/a. LN and Leap on the plain machine must finish.
       if (!r.ok) { if (kind === 'leapFull') return { failed: r.why }; C.stop(`host: ${kind}:${prog.id}: ${r.why}`); }
       if (!B.findExact(r.rows, prog.expect)) { if (kind === 'leapFull') return { failed: 'wrong answer' }; C.stop(`host: ${kind}:${prog.id}: the answer ${prog.expect} is not on the screen`); }
-      return { compile: r.compile, run: r.run, ms, remaps, remapsAll: all };
+      return { compile: r.compile, run: r.run, ms, remaps, remapsAll: all, farCalls: far };
     };
+    // P2.2 control: with nothing converted the real far-call count is 0, which a mis-wired watch would also print. So a stub far call (bank 0) and a stub near
+    // call (bank H, already shown) run first on a fresh LeapNext machine: the counter must read 1 and 0, the remap counter 2 and 0.
+    const control = (bank, target) => {
+      const m = kinds.ln.mk(), st = m.cpu.state, STUB = 0xF600;
+      let far = 0, remaps = 0;
+      const orig = m.bus.remap;
+      m.bus.remap = function remapCounted(...a) { remaps++; return orig.apply(this, a); };
+      m.bus.watchFetches([S3.get('FARCALL_FAR')], () => { far++; });
+      if (M.runUntil(m, [S3.get('IO_READ_KEY')], { maxInstr: 80_000_000 }).status !== 'HIT') C.stop('host control: the LeapNext machine did not reach IO_READ_KEY');
+      M.poke(m, STUB, [0xCD, S3.get('FARCALL') & 255, S3.get('FARCALL') >> 8, bank, target & 255, target >> 8, 0x18, 0xFE]);
+      Object.assign(st, { iff1: 0, iff2: 0, halted: 0, prefix: 0, sp: 0xFF00, pc: STUB });
+      far = 0; remaps = 0;
+      for (let n = 0; st.pc !== STUB + 6; n++) { if (n > 100000) C.stop('host control: the stub did not return'); m.stepInstruction(); }
+      return { far, remaps };
+    };
+    const cFar = control(0, S4.get('E_RET')), cNear = control(0xFF, S3.get('CHUNK_REFILL.done'));
+    if (cFar.far !== 1 || cFar.remaps !== 2 || cNear.far !== 0 || cNear.remaps !== 0) C.stop(`host control: the far-call counter is mis-wired: stub far call counted ${cFar.far} far / ${cFar.remaps} remaps (want 1 / 2), stub near call ${cNear.far} / ${cNear.remaps} (want 0 / 0)`);
+    console.log(`host control: stub far call = ${cFar.far} far call, ${cFar.remaps} remaps; stub near call = ${cNear.far}, ${cNear.remaps}`);
     const warm = programs.find((p) => p.id === 'proc-call') ?? programs[0];
     for (const k of Object.keys(kinds)) once(k, warm);   // warm-up (JIT) before anything is timed
     const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
@@ -301,6 +321,7 @@ async function cmdHost() {
         id: p.id, run: got.leap[0].run, leapMs: f('leap').med, leapSlow: f('leap').slow, lnMs: f('ln').med, lnSlow: f('ln').slow, leapFullMs: f('leapFull').med, leapFullFailed,
         leapFullTicksEqual: p.leapFullTicksEqual !== false, remapsLeap: median(got.leap.map((g) => g.remaps)), remapsLn: median(got.ln.map((g) => g.remaps)), remapsPerFrameLn: median(got.ln.map((g) => g.remaps)) / run0,
         remapsPerFrameLeap: median(got.leap.map((g) => g.remaps)) / run0,
+        farCallsLn: median(got.ln.map((g) => g.farCalls)), farCallsPerFrameLn: median(got.ln.map((g) => g.farCalls)) / run0,
       });
       console.log(`host ${p.id}: Leap ${f('leap').med.toFixed(3)} LN ${f('ln').med.toFixed(3)} Leap-full ${f('leapFull').med === null ? 'n/a (' + leapFullFailed + ')' : f('leapFull').med.toFixed(3)} ms/frame`);
     }
@@ -311,7 +332,7 @@ async function cmdHost() {
       totalRatio: sum('lnMs') / sum('leapMs'),
       totalFullRatio: benchmarks.filter((b) => b.leapFullMs !== null).reduce((s, b) => s + b.leapFullMs, 0) / benchmarks.filter((b) => b.leapFullMs !== null).reduce((s, b) => s + b.leapMs, 0),
       leapFullNa: benchmarks.filter((b) => b.leapFullMs === null).map((b) => b.id),
-      remapsPerFrameLn: mean('remapsPerFrameLn'), remapsPerFrameLeap: mean('remapsPerFrameLeap'),
+      remapsPerFrameLn: mean('remapsPerFrameLn'), farCallsPerFrameLn: mean('farCallsPerFrameLn'), remapsPerFrameLeap: mean('remapsPerFrameLeap'),
       note: 'ms are host wall-clock for this computer on this day; ticks equal the unit records (checked). Not tried on a Pi 400.',
     };
     C.writeJson(file, rec);

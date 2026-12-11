@@ -7,6 +7,9 @@ from pathlib import Path
 
 
 NAMES = (
+    "FARCALL",
+    "GATE_ERR",
+    "GATE_SHOWN",
     "SRC_PTR",
     "EMIT_PTR",
     "CMP_END",              # 5.4: the compiler's combined-opcode peepholes (rom/exrom_v2_fuse.asm)
@@ -91,6 +94,7 @@ NAMES = (
     "GFX_SET_ATTR",
     "GFX_CLEAR_ROW_TEXT",
     "CHUNK_REFILL",
+    "CHUNK_REFILL.done",
     # 5.9: the float built-ins in the EXROM (rom/exrom_v2_float_fn.asm)
     "TAG_FLOAT",
     "BFN_ABS_IDX_TMP",
@@ -122,7 +126,7 @@ OPTIONAL = ("AY_BEEP_PERIOD", "AY_BEEP_PLAY", "AY_WAIT_FRAMES", "SOUND_EXROM")
 def main() -> None:
     symbols = {}
     for line in Path(sys.argv[1]).read_text().splitlines():
-        match = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*): EQU 0x([0-9A-Fa-f]+)", line)
+        match = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_.]*): EQU 0x([0-9A-Fa-f]+)", line)
         if match:
             symbols[match.group(1)] = int(match.group(2), 16)
     missing = set(NAMES) - symbols.keys()

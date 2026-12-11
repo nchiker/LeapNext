@@ -50,7 +50,7 @@ Then check, before touching anything:
 | **L** | fresh Sonnet: checks the note | fresh Sonnet: checks the output against the note's pass criteria |
 
 Level L parts: P0.1, P0.2, P0.2b, P1.2, every speed check (P2.6, P3.7, P4.6, P5.6, P6.7, P7.3, P8.4, P9.3, P10.4, P11.1,
-P12.8), P6.0 and P11.2. Level C: P0.5. Every other part, H1 included, is level F.
+P12.8), P6.0 and P11.2. Level C: P0.5 and P2.5 (P2.5 by the owner's say-so, 2026-12-10). Every other part, H1 included, is level F.
 
 **Exception for Fable.** Only once the runbook has started (the first part has begun), and only when Opus has given a
 **written "cannot reasonably fix" verdict for a specific problem**, Fable may be used for that problem alone.
@@ -86,6 +86,14 @@ reviewer checks the note's pass criteria and says what it checked.
 - Parts run in PROJECT_PLAN order, one at a time: P0 ... P3.7, H1, P4 ... P10.4, P11, then P12.
 - P2.3 allocates every word and opcode of P2-P12 once; later parts only fill handlers.
 - Only one builder works at a time. A parallel Haiku sweep may read source, but not write it.
+- **Speed-ups (owner's say-so, 2026-12-10):**
+  1. A design note measures its own sizes in a scratch copy and runs a few targeted checks; it does **not** run the
+     full suite in scratch (step 5 runs it once, on the built tree).
+  2. When a plan review has no owner decision, steps 3 and 4 may be one Sonnet run: answer the findings in the
+     note, then build. Stop (section 7) if a finding needs the owner.
+  3. Design notes (documents only, no code) for the next one or two parts may be written, and their plan reviews
+     run, while the current part is built or tested. A note cites names and interfaces, not addresses that the
+     current part has not fixed yet, and is re-checked against the current part's "As built" before its own build.
 - Each phase's speed check (P2.6, P3.7, P4.6, P5.6, P6.7, P7.3, P8.4, P9.3, P10.4, P11.1, P12.8) must meet its
   PLAN 6.1 column before the next part starts.
 - **T6:** from the end of P4 on, ask the owner for the typed test at each phase end (PLAN 7.1). Record the result in
@@ -142,6 +150,49 @@ Stop, write the state into STATUS.md, and tell the owner when any of these happe
 - [ ] Nothing committed or pushed unless the owner said so; say in STATUS.md that the tree is uncommitted.
 
 ---
+
+## 9. Autonomous run: P2.2 through P3.7 (owner's order, 2026-12-10)
+Applies until P3.7 is done. The owner may be away; do not wait for them except at a stop in this section.
+
+**Order of parts:** P2.2, P2.3, P2.4, P2.5 (level C), P2.6 (L), P3.1, P3.2, P3.3, P3.4, P3.5, P3.6, P3.7 (L). Then **stop**.
+Do not start H1 (it is in the HW repo and needs its own say-so) or P4.
+
+**Per part**, follow section 4 with the speed-ups of section 4:
+1. Design note by Sonnet (sizes measured in a scratch copy; no full suite in scratch). A note for the next one or two
+   parts may be written while the current part builds; it reads committed source (`git show HEAD:...`), not the live
+   tree, and never runs the build or the tests (one builder owns `out/`).
+2. Plan review by level (F: Opus; C and L: a fresh Sonnet). Name the model in every call; no fork.
+3. Answer the findings in the note, then build (one Sonnet run if no finding needs the owner).
+4. Haiku runs `node tests/run.mjs --all --jobs 8` once, reads only `out/tests/summary.txt`. T5 speed check at each
+   phase end (P2.6, P3.7).
+5. Code review by level; Sonnet fixes; rerun only what the runner says is impacted.
+6. Close: note State `done`, the STATUS.md part-log line, the PROJECT_PLAN row, the START HERE block in STATUS.md
+   (what is done, what is next, what is uncommitted). Then **commit in LeapNext** (standing order, STATUS.md) with a
+   message in the style of the earlier commits and the attribution line the harness gives. Never push.
+   A part is committed only when: the full run shows 0 FAIL, review findings are fixed, the build is clean and the tree
+   holds nothing half-written. Commit the part's files and its docs together; never `.claude/`, `out/` or `vendor/`.
+7. Continue with the next part without waiting.
+
+**Review depth for P3.x:** these parts change the screen and the chip; for each, the plan reviewer checks the chip
+state ownership and the R1-R9 rules (PLAN 1.8) first, and the code reviewer checks every exit path and every
+interrupt-latch case. A part that moves the pixel hash or row 23 gets its `expected_diffs.json` lines made by a
+generator, as P2.1 did, never by hand.
+
+**Stop, write the state into STATUS.md START HERE, and wait for the owner when:**
+- any stop rule of section 7 fires (an owner decision, a test failing twice, a baseline mismatch, a need to change
+  `~/2068-Leap` or `~/Projects/2068-Hardware-IDE`, more than 8 command banks, a speed budget overrun, a finding needing
+  the owner, a hardware behaviour that an FPGA or a Pi 400 could not do);
+- a P2.6 or P3.7 speed check is over the PLAN 6.1 column (fix once; if still over, stop for a ruling);
+- a PLAN.md edit is needed beyond the owner's say-sos so far (P2.5 level C, the speed-ups; the list under each note's
+  "Changes to PLAN" waits for the owner and is only collected, not applied);
+- an Opus review says "cannot reasonably fix" (section 3 Fable exception applies: record it in the Fable use log);
+- the context or the session cannot continue: write START HERE first.
+Do not loop on a failure and do not skip a review to save time. A skipped step is a stop.
+
+**Finish line (P3.7 done and committed):** write the START HERE block (parts done, commit ids, free ROM by image,
+speed figures, the open owner questions collected in STATUS.md, the list of "Changes to PLAN" waiting for the owner),
+say H1 is next and needs the owner (HW repo, its own `CLAUDE.md`, two Opus reviews there), say T6 and the Pi 400 run
+come at the end of P4, and stop.
 
 ## Appendix A: design note template (`docs/parts/Pn.m.md`)
 ```

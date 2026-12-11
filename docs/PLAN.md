@@ -475,8 +475,8 @@ P2.1 removes Leap's tape `SAVE ... ALL`, so P2-P6 have no session file. This gap
 
 | Level | Plan (design note) | Code | Used for |
 |---|---|---|---|
-| **F** full | Opus review | Opus review | every part that changes ROM code or a file format, and the test parts everything rests on (P0.3 skip rule, P0.4 oracle) |
-| **C** code-only | a fresh Sonnet agent checks the note against the template | Opus review | P0.5 (the T0 checks guard the slot-0 invariant) |
+| **F** full | Opus review | Opus review | every part that changes ROM code or a file format, and the test parts everything rests on (P0.3 skip rule, P0.4 oracle), except the parts listed under C |
+| **C** code-only | a fresh Sonnet agent checks the note against the template | Opus review | P0.5 (the T0 checks guard the slot-0 invariant); P2.5 (owner's say-so 2026-12-10: the formats are fixed in section 4 and the driver under it gets the full F review in P2.4) |
 | **L** light | a fresh Sonnet agent (not the builder) checks the note | the same agent checks the output against the pass criteria and writes `Pn.m.review.md` | P0.1, P0.2, P0.2b, P1.2, every speed check, P6.0 (its go/no-go is then read by Opus in P6.2's plan review), P11.2 docs |
 
 A part is **done** when its acceptance tests pass and its review findings are fixed.
@@ -511,7 +511,7 @@ Budgets are [G]. "Tests" are acceptance tests; "T3c, T3r" means both tiers pass 
 | **P2.2** Gate | F | `CALL FARCALL` gate, fast path, `CTX_BANK`, error-path bank reset | 70 B in slot 0 | T4: an interrupt at every gate instruction; errors and `BREAK` inside a bank; 8-deep nesting | register and flag contract / every exit path |
 | **P2.3** Registry | F | the single name table in bank 2: every keyword, function and opcode of P2-P12; the `NOT YET` error | 1.2K bank 2 | all names lex; T3c equal apart from names now reserved (`expected_diffs.json`, e.g. a variable named `files`) | full word list and token map / lexer |
 | **P2.4** Storage driver | F | `$C0-$CF` driver: handles, BUSY/ERROR/EOF loops, ABORT, DISCARD | 1.2K bank 6 | media off (error 1), disk full (4), slow host (x100); a failed handle never loops [R STORAGE.md:33-35] | error mapping / every loop exit |
-| **P2.5** Files | F | `SAVE`/`LOAD`/`VERIFY` of programs (`.BAS`) and `CODE` (`.TAP`) on `c:` and `m:`; 8.3 names | 0.8K bank 6 | round trips; a `.BAS` written on the host loads; a `CODE` file from stock + `*` commands loads and goes back | format (section 4) / name rules |
+| **P2.5** Files | C | `SAVE`/`LOAD`/`VERIFY` of programs (`.BAS`) and `CODE` (`.TAP`) on `c:` and `m:`; 8.3 names | 0.8K bank 6 | round trips; a `.BAS` written on the host loads; a `CODE` file from stock + `*` commands loads and goes back | format (section 4) / name rules |
 | **P2.6** Speed check | L | T5 for P2 | none | within 6.1, column P2-P4 | - / numbers vs 6.1 |
 | **P3.1** Text driver | F | mode 2: 32x24 letters by command 10, scroll, `CLS`, colours, `FLASH`/`BRIGHT`/`OVER`/`INVERSE` | 1K bank 4, 0.3K slot 0 | T3r equals the oracle (the pixel hash moves to `expected_diffs.json` here) | chip state ownership (register set) / letter cost |
 | **P3.2** Editor on the chip | F | editor and status row; native keys (`$24`, `$20-$23`, ISR latch R1) | 0.5K | typed editing cases, a T2 unit compares status row 23 (the row-23 unit moved here from P3.1); including the manual's 19 `keys` and 8 `session` examples as T2 units; `LIST` text cases; a tap during a long `LIST` is not lost | key model / ISR `$27` save |

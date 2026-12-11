@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runT0, bankCrcs, parseListing, BANK_SIZE, MAX_BANKS, ACTIVE } from './t0.mjs';
+import { runT0, bankCrcs, parseListing, R3_ALLOW, BANK_SIZE, MAX_BANKS, ACTIVE } from './t0.mjs';
 
 const LN = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(LN, 'src'), OUT = join(LN, 'out', 'build'), WORK = join(LN, 'out', 'build-selftest');
@@ -146,7 +146,7 @@ function selftest() {
   const base = loadBuild();
   for (const k of Object.keys(ACTIVE)) ACTIVE[k] = false;   // the gates of the real build are off here: a plant forces the one check it is about
   const clone = () => ({ ...base, home: Buffer.from(base.home), banks: Buffer.from(base.banks), json: JSON.parse(JSON.stringify(base.json)), bankLsts: [...base.bankLsts], shim: base.shim ? { ...base.shim } : null });
-  const N = { wiring: 'shim wiring', sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP', removed: 'removed names' };
+  const N = { wiring: 'shim wiring', sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP', r3: 'R3 register pair', removed: 'removed names' };
   let bad = 0;
   const tally = (ok, line) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${line}`); if (!ok) bad++; };
   const failing = (b, force) => runT0(b, { force }).filter((r) => r.status === 'FAIL').map((r) => r.name);
@@ -249,6 +249,35 @@ function selftest() {
   tally(parseListing(assemble('n7_parse', `${bankHdr}start: nop\nM0 MACRO\nmlab: nop\n    ENDM\n    IF 0\nskip: nop\n    ENDIF\n    M0\n`)).every((l) => l.label !== 'skip' && !(l.label === 'mlab' && l.bytes.length === 0)) , 'listing parser: `~` lines (macro definition, skipped IF body) give no label; the expansion line keeps its label');
   clean('same-bank transfers: JP/CALL to labels (no colon, colon, .local, cc), JP (HL), JR, DJNZ, JP/CALL outside $2000-$3FFF (check forced on)', bank(assemble('cb_ok',
     `${bankHdr}start: nop\nentry2 nop\nlbl3:\n    JP start\n    CALL nz,entry2\n\tJP lbl3\n.loc nop\n    JP .loc\n    JP (HL)\n    JR start\n    DJNZ start\n    JP $0100\n    CALL $4000\n`)), ['crossbank']);
+
+  // P2.2: the FARCALL site form and values, the RST ban (crossbank a, b, c), and R3 (the register pair only in slot 0 and the shim)
+  const XB = ['crossbank'], R3 = ['r3'];
+  const bankSrc = (name, ...lines) => assemble(name, `${HDR}FARCALL EQU $56\n    ORG $2010\n    JP lab0\n    ORG $2030\nlab0: ret\n${lines.join('\n')}\n`);
+  const site = (bk, tg) => ['    CALL FARCALL', `    DB ${bk}`, `    DW ${tg}`];
+  clean('a valid site in a bank listing: CALL FARCALL / DB 0 / DW $2010 (the entry-table address of bank 0)', bank(bankSrc('xb_ok', ...site(0, '$2010'))), XB);
+  clean('a valid $FF site: the target is a code label of HOME (CHUNK_REFILL.done $29B3)', bank(bankSrc('xb_okff', ...site('$FF', '$29B3'))), XB);
+  clean('RST $28 and RST $38 in a bank listing are not rejected (G2b: a review item)', bank(bankSrc('xb_rstok', '    RST $28', '    RST $38')), XB);
+  plant('CALL FARCALL with bank 9 (only 1 bank listing)', N.cross, bank(bankSrc('xb_b9', ...site(9, '$2010'))), XB);
+  plant('CALL FARCALL to $2011 (not an entry-table address)', N.cross, bank(bankSrc('xb_2011', ...site(0, '$2011'))), XB);
+  plant('CALL Z,FARCALL (a not-taken call runs the record as code)', N.cross, bank(bankSrc('xb_z', '    CALL Z,FARCALL', '    DB 0', '    DW $2010')), XB);
+  plant('JP FARCALL (the caller\'s return address would be read as the record)', N.cross, bank(bankSrc('xb_jp', '    JP FARCALL', '    DB 0', '    DW $2010')), XB);
+  plant('a bad site (bank 9) in an EXROM listing', N.cross, (b) => { b.exromLst = assemble('xb_exrom', `${HDR}FARCALL EQU $56\n    ORG $C000\n${site(9, '$2010').join('\n')}\n`); return b; }, XB);
+  plant('CALL FARCALL / DB $FF / DW $1234 ($1234 is not a HOME code label)', N.cross, bank(bankSrc('xb_ff', ...site('$FF', '$1234'))), XB);
+  // code review L2: an EQU alias of FARCALL, and $FF targets that are constants or RAM, not code labels
+  plant('an EQU alias of FARCALL used as CALL Z,FCALIAS (the site is found by value)', N.cross, bank(bankSrc('xb_alias', 'FCALIAS EQU FARCALL', '    CALL Z,FCALIAS', '    DB 0', '    DW $2010')), XB);
+  plant('an EQU alias of FARCALL used as JP FCALIAS', N.cross, bank(bankSrc('xb_aliasjp', 'FCALIAS EQU FARCALL', '    JP FCALIAS', '    DB 0', '    DW $2010')), XB);
+  plant('DW FARCALL (its address stored as data)', N.cross, bank(bankSrc('xb_dw', '    DW FARCALL')), XB);
+  plant('CALL FARCALL / DB $FF / DW $F500 (GATE_SHOWN: a RAM constant, not a code label)', N.cross, bank(bankSrc('xb_ffram', ...site('$FF', '$F500'))), XB);
+  plant('CALL FARCALL / DB $FF / DW $0032 (GATE_REG: a constant, not a code label)', N.cross, bank(bankSrc('xb_ffconst', ...site('$FF', '$0032'))), XB);
+  for (const v of ['00', '08', '10', '18', '20', '30']) plant(`RST $${v} in a bank listing`, N.cross, bank(bankSrc(`xb_rst${v}`, `    RST $${v}`)), XB);
+  clean('ld a,$32 alone in a bank listing is not flagged by R3', bank(bankSrc('r3_ld32', '    ld a,$32')), R3);
+  plant('ld a,$32 / out ($27),a in a bank listing', N.r3, bank(bankSrc('r3_a', '    ld a,$32', '    out ($27),a')), R3);
+  plant('ld bc,$0027 in a bank listing', N.r3, bank(bankSrc('r3_bc', '    ld bc,$0027')), R3);
+  plant('out (c),a in a bank listing', N.r3, bank(bankSrc('r3_outc', '    out (c),a')), R3);
+  plant('otir in an EXROM listing', N.r3, (b) => { b.exromLst = assemble('r3_otir', at(0xC000, '    otir')); return b; }, R3);
+  const allowAL = (n) => (b) => { b.exromLst = assemble(`r3_al${n}`, at(0xC000, 'AL:', `    ld a,${n}`, '    out ($27),a', '    out (c),a')); b.r3Allow = [...R3_ALLOW, { listing: 'exrom', label: 'AL', count: 1 }]; return b; };
+  clean('an allowance whose out ($27),a has ld a,$10 directly before it', allowAL('$10'), R3);
+  plant('an allowance whose out ($27),a has ld a,$32 directly before it', N.r3, allowAL('$32'), R3);
 
   // the version pin, bank numbering, and the build.json date
   const v = 'SjASMPlus Z80 Cross-Assembler v1.23.1 (https://github.com/z00m128/sjasmplus)';

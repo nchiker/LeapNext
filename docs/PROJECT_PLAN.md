@@ -57,7 +57,7 @@ exist only because of memory.
   - C = Opus code review only;
   - L = a light check by a fresh Sonnet agent.
 - **Review columns:** `-` = not yet; later `ok`, `fix` or `n/a`.
-- **States:** P0 is closed (every part built, reviewed, fixes made; see `STATUS.md`); P1.1 is done (built, tested, Opus code review APPROVE WITH CHANGES, fix pass done); P1.2 is done (level-L check PASS WITH FIXES, fixed; committed); P2.1 is done (census, design note, Opus plan review APPROVE WITH CHANGES, build, tests, Opus code review APPROVE WITH CHANGES, fix pass; **uncommitted** until the owner says so); the rest are **not started**. Next: P2.2.
+- **States:** P0 is closed (every part built, reviewed, fixes made; see `STATUS.md`); P1.1 is done (built, tested, Opus code review APPROVE WITH CHANGES, fix pass done); P1.2 is done (level-L check PASS WITH FIXES, fixed; committed); P2.1 is done (census, design note, Opus plan review APPROVE WITH CHANGES, build, tests, Opus code review APPROVE WITH CHANGES, fix pass; committed `62769de`); P2.2 is done (note, Opus plan review APPROVE WITH CHANGES, build, `--all`, Opus code review APPROVE WITH CHANGES, fix pass; uncommitted until the coordinator commits); the rest are **not started**. Next: P2.3 (note written, with P2.4's, under Opus plan review).
 
 | Id | Name | Lvl | Depends on | Budget (ROM / RAM) | Plan rev | Code rev | State |
 |---|---|---|---|---|---|---|---|
@@ -69,11 +69,11 @@ exist only because of memory.
 | P0.5 | Build and T0 | C | P0.1, P0.3 | none | n/a | fix (done; re-check due) | done |
 | P1.1 | Shim (proving step) | F | P0.4, P0.5 | about 40 B of 270 B free (measured: 107 B, 163 B left) | ok | fix (done) | done |
 | P1.2 | Speed baseline (creates T5) | L | P1.1 | none | ok | ok (check: PASS WITH FIXES, fixed) | done |
-| P2.1 | Room | F | P1.2 | frees about 0.7K + 0.4K + more (measured: HOME +1,737 B, EXROM +2,370 B; 4,304 B free in both images) | fix (done) | fix (done) | done (uncommitted) |
-| P2.2 | Gate | F | P2.1 | 70 B slot 0 | - | - | not started |
+| P2.1 | Room | F | P1.2 | frees about 0.7K + 0.4K + more (measured: HOME +1,737 B, EXROM +2,370 B; 4,304 B free in both images) | fix (done) | fix (done) | done |
+| P2.2 | Gate | F | P2.1 | 70 B slot 0 (measured 87 B + 8 B shim) | fix (done) | fix (done) | done |
 | P2.3 | Registry (owns names and opcodes) | F | P2.2 | 1.2K bank 2 | - | - | not started |
 | P2.4 | Storage driver | F | P2.3 | 1.2K bank 6 | - | - | not started |
-| P2.5 | Files (`.BAS`, `CODE`) | F | P2.4 | 0.8K bank 6 | - | - | not started |
+| P2.5 | Files (`.BAS`, `CODE`) | C | P2.4 | 0.8K bank 6 | - | - | not started |
 | P2.6 | Speed check | L | P2.5 | none | - | - | not started |
 | P3.1 | Text driver | F | P2.6 | 1K bank 4, 0.3K slot 0 | - | - | not started |
 | P3.2 | Editor on the chip | F | P3.1 | 0.5K | - | - | not started |
