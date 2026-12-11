@@ -195,27 +195,28 @@ KBD_ISR_TICK:
     push de
     push hl
 
-    ld   hl, (FRAMES)                  ; unconditional, first thing —
-    inc  hl                            ; every real interrupt counts
-    ld   (FRAMES), hl                  ; once, before any of this
-                                      ; routine's own early-exit paths
+    call NK_TICK                       ; P3.2 (was: ld hl,(FRAMES) / inc hl / ld (FRAMES),hl): unconditional, first thing --
+                                      ; every real interrupt counts once, before any early exit; then the native keys are
+                                      ; sampled ($20-$23; R1: $27 read and put back). The size of this file is pinned (bank.asm follows)
 
     ld   a, (KBD_CUR_ROW)              ; v2.1.1: Leap-C delta D27 (2068-Forth v2.0's interrupt). With no
     inc  a                             ; key tracked ($FF + 1 = 0 selects every row at once), one read
     jr   nz, .tracked                  ; of the keyboard ends an idle frame: bits 0-4 all set = no key
-    in   a, (PORT_ULA)                 ; down (it scanned all 8 rows every frame: about 2,000 T).
-    or   $E0                           ; IO_SCAN_TABLE is then not refreshed: only this routine's
-    inc  a                             ; IO_FIND_KEY, IO_KEY_STILL_DOWN and IO_DECODE_KEY read it,
-    jr   z, .done                      ; each after a scan.
-    call IO_KEY_SCAN_ALL
+    call NK_IDLE                       ; down (it scanned all 8 rows every frame: about 2,000 T). P3.2: NK_IDLE reads the ULA port as before
+                                      ; (bits 0-4 all set = no matrix key) and also asks NK_ANY (no mapped native key held): Z = all idle.
+                                      ; IO_SCAN_TABLE is then not refreshed: only this routine's
+                                      ; IO_FIND_KEY, IO_KEY_STILL_DOWN and IO_DECODE_KEY read it, each after a scan.
+    jr   z, .done
+    call NK_KSCAN                      ; P3.2: IO_KEY_SCAN_ALL plus right Ctrl as SYMBOL SHIFT
     jr   .look_for_new
+    DS   6, $FF                        ; P3.2: the three calls above are 6 B shorter than the code they replace; the labels after this keep Leap's addresses (pinned: t2:p21-layout (3))
 .tracked:                              ; something is tracked: the rows, then ONLY that key
-    call IO_KEY_SCAN_ALL
+    call NK_KSCAN
     ld   a, (KBD_CUR_ROW)
     ld   b, a
     ld   a, (KBD_CUR_BIT)
     ld   c, a
-    call IO_KEY_STILL_DOWN
+    call NK_KSTILL                     ; P3.2: IO_KEY_STILL_DOWN, or a native key (B >= 8)
     jr   c, .still_down
 
     ; released -- stop tracking, then fall through to look for a
@@ -224,7 +225,7 @@ KBD_ISR_TICK:
     ld   (KBD_CUR_ROW), a
 
 .look_for_new:
-    call IO_FIND_KEY
+    call NK_KFIND                      ; P3.2: IO_FIND_KEY, else the lowest native key held
     jr   nc, .done                  ; nothing new (or ambiguous) found
     jr   .new_key                   ; B = row, C = bit
 
@@ -239,7 +240,7 @@ KBD_ISR_TICK:
     jr   nz, .done                    ; not time to accept yet
 
     ; debounce just reached 0 -- accept and latch, start repeat timer
-    call IO_DECODE_KEY
+    call NK_KDEC                       ; P3.2: IO_DECODE_KEY, or a native key
     ld   (KBD_LASTK), a
     IFDEF V2_PRODUCTION
     cp   KEY_BREAK                     ; STUDY (D5): BREAK halts a running
@@ -263,7 +264,7 @@ KBD_ISR_TICK:
     jr   nz, .done
 
     ; repeat fires
-    call IO_DECODE_KEY
+    call NK_KDEC                       ; P3.2: IO_DECODE_KEY, or a native key
     ld   (KBD_LASTK), a
     ld   a, $FF
     ld   (KBD_KEYHIT), a

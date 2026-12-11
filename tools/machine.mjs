@@ -486,3 +486,41 @@ export function stockTrace(m) {
   raw.write = function (addr, value) { ev.push({ pc: ring.pcs[(ring.n - 1) & (RING - 1)], addr, held: (m.added.video.link & 8) !== 0 }); return w0.call(this, addr, value); };
   return { ev, stop() { raw.write = w0; } };
 }
+
+// ---- P3.2: native keys ($20-$23 of the SCLD 2 keyboard part) ----
+// Holds (down = true) or releases native key n (0-27: the part's numbering, key n = bit n & 7 of register $20 + (n >> 3)). Like a real key, it stays until released.
+export function nativeKey(m, n, down) {
+  const k = m.keyboard.newKeys, i = n >> 3, bit = 1 << (n & 7);
+  k[i] = down ? (k[i] | bit) : (k[i] & ~bit & 0xFF);
+}
+// A machine that did not boot yet is made to read $04 bit 3 as 0 (no keyboard part), the way a machine without the part would; the part's own registers are left alone.
+// Returns a function that puts the real reading back.
+export function hideKeysPart(m) {
+  const hw = hwPorts(m), r0 = hw.portRead;
+  hw.portRead = (port, tick) => { const v = r0(port, tick); return (port & 0xFF) === 0x2F && r0(0x27, 0) === 0x04 ? v & ~8 & 0xFF : v; };
+  return () => { hw.portRead = r0; };
+}
+// A spin loop with interrupts on, for tests that need the frame interrupt to run while the foreground does nothing (the PC leaves IO_READ_KEY, so the latch is not read).
+export function spinLoop(m, at = 0xF800) {
+  poke(m, at, [0x18, 0xFE]);
+  const s = m.cpu.state; s.pc = at; s.iff1 = 1; s.iff2 = 1; s.halted = 0;
+}
+// A log of every access the CPU makes to the chip's register pair: { w: 1 write / 0 read, port: 0x27 or 0x2F, v: the value, sel: the register selected (for $2F) }. stop() puts the device back.
+export function isrTrace(m) {
+  const hw = hwPorts(m), r0 = hw.portRead, w0 = hw.portWrite, ev = [];
+  hw.portRead = (port, tick) => { const v = r0(port, tick); ev.push({ w: 0, port: port & 0xFF, v, sel: r0(0x27, 0) }); return v; };
+  hw.portWrite = (port, value, tick) => { ev.push({ w: 1, port: port & 0xFF, v: value, sel: r0(0x27, 0) }); w0(port, value, tick); };
+  return { ev, stop() { hw.portRead = r0; hw.portWrite = w0; } };
+}
+// $27 as the chip has it now, and a way to set it as a program would (the same two accesses the CPU makes).
+export const chipSelect = (m, reg) => { hwPorts(m).portWrite(0x27, reg, m.bus.ticks); };
+// Steps until n frame interrupts have been TAKEN (the CPU at $0038) and returned (RETI): the length of a tap counted in interrupts, not in time. -> { taken, instr }.
+export function runInterrupts(m, n, { maxInstr = 200_000_000 } = {}) {
+  const st = m.cpu.state; let taken = 0, instr = 0, spIn = null;
+  while (taken < n || spIn !== null) {
+    m.stepInstruction(); instr++;
+    if (spIn === null && st.pc === 0x38) { taken++; spIn = st.sp; } else if (spIn !== null && st.sp > spIn) spIn = null;
+    if (instr > maxInstr) throw new Error(`runInterrupts: only ${taken} of ${n} interrupts in ${maxInstr} instructions`);
+  }
+  return { taken, instr };
+}

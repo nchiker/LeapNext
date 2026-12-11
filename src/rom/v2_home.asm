@@ -10,6 +10,7 @@
     INCLUDE "include/ln_gate.inc"
     INCLUDE "include/ln_fs.inc"           ; P2.4: bank 6 entry addresses that HOME names (FS_E_UNWIND)
     INCLUDE "include/ln_fs_cells.inc"     ; P2.4: the storage driver's RAM cells (HOME only)
+    INCLUDE "include/ln_keys.inc"         ; P3.2: the native keys' RAM cells (HOME only)
     DEVICE NOSLOT64K
     ORG $0000
     di
@@ -39,7 +40,7 @@ V2_COLD_START:
     call MEM_INIT
     ld hl, V2_SOURCE_END
     ld (VARS_START), hl
-    call KBD_ISR_INIT
+    call NK_INIT                     ; P3.2: the native keys (kernel/interrupt/ln_keys.asm): the cells, and $24 bit 0 when the keyboard part is fitted; then KBD_ISR_INIT (same size as the call it replaces)
     im 1
     ei
     ld a,2
@@ -96,6 +97,7 @@ AY_BEEP EQU V2_EXROM_AY_BEEP_ADDR        ; MAINT (AY BEEP)
     INCLUDE "kernel/interrupt/interrupt.asm"
     INCLUDE "kernel/bank/bank.asm"
 ; P2.1 room 3 (slot 0): the package registry (ext_registry.asm, $0EDB-$1012 in Leap) is gone; the VM resumes at its Leap address.
+    INCLUDE "kernel/interrupt/ln_keys.asm"      ; P3.2: the native keys in the interrupt (room 3)
     ASSERT $ <= $1013
     DS $1013 - $, $FF
     INCLUDE "rom/exrom_v2_vm_core.asm"

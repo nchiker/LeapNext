@@ -66,6 +66,32 @@ export function leapScreen(glyphs, scr, nrows = 24) {
   }
   return rows;
 }
+// P3.2 (plan review finding 4): Leap's `screen_rows_bold` (manual_run.py:112-132), the ONE decoder of the manual's `keys` examples, used by the recorder (plain machine, stock memory) and by every
+// P3.2 unit (the chip's picture in the stock layout), so the two sides are decoded the same way by construction. Three steps in Leap's order: (1) the glyph table; (2) a bold cell, a glyph with each
+// byte b read as b | b >> 1 (the editor draws a keyword so); (3) a cell inverted in its pixels: the bytes inverted and looked up again, a letter in lower case; an unknown cell is `~`.
+export function leapScreenBold(glyphs, scr, nrows = 24) {
+  const bold = new Map();
+  for (const [h, ch] of glyphs) {
+    const cell = Buffer.from(h, 'hex'), key = hex(cell.map((b) => b | (b >> 1)));
+    if (!bold.has(key)) bold.set(key, ch);   // setdefault: the first character wins
+  }
+  const rows = [];
+  for (let r = 0; r < nrows; r++) {
+    let s = '';
+    for (let col = 0; col < 32; col++) {
+      const cell = cellFrom(scr, r, col);
+      let ch = glyphs.get(hex(cell));
+      if (ch === undefined) ch = bold.get(hex(cell));
+      if (ch === undefined) {
+        const inv = glyphs.get(hex(cell.map((b) => 255 - b)));
+        ch = inv === undefined ? '~' : isAlpha(inv) ? inv.toLowerCase() : inv;
+      }
+      s += ch;
+    }
+    rows.push(s.replace(/\s+$/, ''));
+  }
+  return rows;
+}
 // ---- Leap's glyph table (qharness._glyph_table): render chars 32..143 with the real GFX_PUTCHAR and read the cells back ----
 // Reusable by any part that needs the table for another image set (P1.1: the out/build images). No file access here: the caller
 // assembles the program (sjasmplus) and stores the result. gfxPutchar = the address of GFX_PUTCHAR in that image set.
@@ -298,12 +324,10 @@ export function compare(tier, kase, base, got, unit, expected = []) {
 }
 export const describe = (diffs) => diffs.slice(0, 3).map((d) => `${d.field}: want ${JSON.stringify(d.want)} got ${JSON.stringify(d.got)}`).join('; ') + (diffs.length > 3 ? ` (+${diffs.length - 3} more)` : '');
 
-// The shared body of a T3 unit: the case, its baseline, one run, the comparison.
-export function unitRun(ctx, tier, id) {
-  const [set, ...rest] = id.split(':'), cid = rest.join(':');
+// P3.2: the env of a T3 procedure on LeapNext's images (unitRun's, now also t2:p32-row23's): the build's symbols one name at a time through ctx, Leap's glyph table, the message names.
+export function ctxEnv(ctx) {
   // P1.1: LeapNext's images on the full machine (the machine loads them itself: a unit holds no image bytes, so only its footprint decides a rerun).
   // The glyph table is the oracle's own (Leap's font is unchanged until P3.1): its name is the image key recorded in out/baseline/meta.json.
-  const kase = ctx.case(set, cid), base = ctx.baseline(tier, id);
   const glyphFile = glyphPath(JSON.parse(Buffer.from(ctx.file('out/baseline/meta.json')).toString('utf8')).images.key);
   // P2.1: LeapNext's symbols, one name at a time (a unit records only the names it uses; exrom.sym first, then home.sym, as Leap's SYM_FILES order).
   // The V2_MSG_* names come from Leap's unchanging .sym files; a name LeapNext no longer has (the tape messages) is simply absent.
@@ -311,10 +335,17 @@ export function unitRun(ctx, tier, id) {
   const msgNames = new Map();
   for (const n of parseSyms(SYM_FILES.map((f) => Buffer.from(ctx.file(f)).toString('utf8'))).order) if (n.startsWith('V2_MSG_')) { try { msgNames.set(sym(n), n.slice(7)); } catch { /* removed */ } }
   try { msgNames.set(sym('V2_MSG_NOTYET'), 'NOTYET'); } catch { /* before P2.3 */ }   // P2.3: LeapNext's own message (compile error 72), not in Leap's .sym files
-  const env = makeEnv({ read: (p) => ctx.file(p), newMachine: () => ctx.machine('full', { images: 'build' }), glyphFile, symbols: { sym, msgNames } });
+  return makeEnv({ read: (p) => ctx.file(p), newMachine: () => ctx.machine('full', { images: 'build' }), glyphFile, symbols: { sym, msgNames } });
+}
+
+// The shared body of a T3 unit: the case, its baseline, one run, the comparison.
+export function unitRun(ctx, tier, id) {
+  const [set, ...rest] = id.split(':'), cid = rest.join(':');
+  const kase = ctx.case(set, cid), base = ctx.baseline(tier, id), env = ctxEnv(ctx);
   const got = runCase(env, { ...kase, packages: [] }, tier === 't3c' ? 'compile' : 'run')[tier];   // P2.1: no package registry; the case runs without its packages
   const unit = `${tier}:${id}`, res = compare(tier, kase, base, got, unit, ctx.expected(unit));
   const note = res.excused.length ? ` (${res.excused.length} field(s) excused by expected_diffs: ${res.excused.map((e) => `${e.field} [${e.entry.part ?? ''} ${e.entry.reason ?? ''}]`).join(', ')})` : '';
   return { pass: res.pass, detail: res.pass ? `${tier} equal to baseline${note}` : describe(res.diffs) };
 }
+export { putStore, snap as snapScreen };   // P3.2: the manual-example procedure (tests/lib/manual-ex.mjs) uses them
 export { classify, classReason, CLASSES } from './classes.mjs';   // P3.1: the expected-difference classes (the generator and t2:p31-excused-count use the same function)
