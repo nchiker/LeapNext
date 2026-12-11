@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { abs, rel, sha256, canon } from '../lib/inputs.mjs';
 
 export const TICKS_PER_FRAME = 469504;   // [HW core/clock.js:11]
-export const CLASS_ORDER = ['loops', 'float', 'strings', 'arrays', 'print', 'compile'];
+export const CLASS_ORDER = ['loops', 'float', 'strings', 'arrays', 'print', 'compile', 'info'];   // P3.7: 'info' = oracle:false programs, recorded, never compared
 
 // ---- paths (redirected by the self-test) ----
 export const speedDir = () => rel(process.env.LN_SPEED_DIR ?? 'out/speed');
@@ -206,6 +206,10 @@ ${END('parts')}
 ## Host time (PLAN 6.2)
 ${BEGIN('host')}
 ${END('host')}
+
+## Information programs (P3.7; no budget, no Leap baseline)
+${BEGIN('gfx')}
+${END('gfx')}
 `;
 const between = (text, k) => {
   const a = text.indexOf(BEGIN(k)), b = text.indexOf(END(k));
@@ -254,4 +258,48 @@ export function hostBlock(hosts) {
       + (h.pi400 ? 'Pi 400 run.' : 'Pi 400: not tried on a Pi 400.'));
   }
   return out.join('\n\n');
+}
+
+// ---- P3.7: information programs (class "info", "oracle": false) at SPEED 1 and SPEED 8: recorded, never a pass or a fail ----
+// One rule: PLAN 6.2's 100 far calls / 200 remaps a frame are tested by `--host` on the mean of the 12 budget programs at SPEED 1 (HOST PASS/OVER).
+// An information program is only recorded at both speeds; a figure above the ceiling is flagged `above-ceiling` (owner ruling 2026-12-11: not applied at
+// SPEED 8) and goes to the owner; it never changes an exit code. Only a wiring fault is a Stop (gfxValidate).
+export const GFX_CEILING = { far: 100, remaps: 200 };
+export const gfxFrames = (run) => run / TICKS_PER_FRAME;
+// rec: { s1, s8, s8again: { compile, run, framesSysvar, far, remaps }, control: { s1: ok, s8: ok } }; unit: the ln unit record (SPEED 1 ticks must equal it).
+export function checkControl(cFar, cNear, what) {
+  if (cFar.far !== 1 || cFar.remaps !== 2 || cNear.far !== 0 || cNear.remaps !== 0) stop(`${what}: the far-call counter is mis-wired: stub far call counted ${cFar.far} far / ${cFar.remaps} remaps (want 1 / 2), stub near call ${cNear.far} / ${cNear.remaps} (want 0 / 0)`);
+}
+// rec: { s1, s8, s8again: { compile, run, framesSysvar, far, remaps }, control: { s1: ok, s8: ok } }; unit: the ln unit
+export function gfxValidate(id, rec, unit) {
+  if (!unit) stop(`gfx ${id}: no unit record: run node tests/speed.mjs --part first`);
+  if (rec.s1.compile !== unit.compile || rec.s1.run !== unit.run) stop(`gfx ${id}: SPEED 1 ticks ${rec.s1.compile}/${rec.s1.run} differ from the unit record ${unit.compile}/${unit.run}`);
+  for (const k of ['s1', 's8']) if (!(rec[k].far > 0)) stop(`gfx ${id}: no far call counted at ${k === 's1' ? 'SPEED 1' : 'SPEED 8'}: the watch is mis-wired or the program does not run the statement`);
+  if (rec.s8.run !== rec.s8again.run || rec.s8.compile !== rec.s8again.compile || rec.s8.far !== rec.s8again.far) stop(`gfx ${id}: two fresh SPEED 8 machines differ (determinism)`);
+  const d1 = Math.abs(rec.s1.framesSysvar - gfxFrames(rec.s1.compile + rec.s1.run));
+  if (d1 > 1.5) stop(`gfx ${id}: SPEED 1 FRAMES delta ${rec.s1.framesSysvar} is more than 1.5 from ticks/${TICKS_PER_FRAME}`);
+}
+export function gfxFigures(rec) {
+  const f = (r) => { const fr = gfxFrames(r.run); return { frames: fr, sysvar: r.framesSysvar, far: r.far, farPerFrame: r.far / fr, remapsPerFrame: r.remaps / fr }; };
+  const a = f(rec.s1), b = f(rec.s8);
+  const over = (x) => x.farPerFrame > GFX_CEILING.far || x.remapsPerFrame > GFX_CEILING.remaps;
+  return { s1: { ...a, over: over(a) }, s8: { ...b, over: over(b) } };
+}
+const gf = (x) => x.toFixed(2);
+export function gfxLines(g) {
+  if (!g) return ['INFO gfx n/a: no gfx record for this computer and build: run node tests/speed.mjs --gfx'];
+  const out = [];
+  for (const [id, r] of Object.entries(g.programs)) {
+    const f = gfxFigures(r);
+    out.push(`INFO ${id} frames S1=${gf(f.s1.frames)} S8=${gf(f.s8.frames)} far/frame S1=${gf(f.s1.farPerFrame)} S8=${gf(f.s8.farPerFrame)} remaps/frame S1=${gf(f.s1.remapsPerFrame)} S8=${gf(f.s8.remapsPerFrame)}${f.s1.over ? ' above-ceiling-at-SPEED-1 (recorded, to the owner)' : ''}${f.s8.over ? ' above-ceiling-at-SPEED-8 (recorded, owner ruling 2026-12-11)' : ''}`);
+  }
+  return out;
+}
+export function gfxBlock(g) {
+  if (!g) return 'No gfx run yet (`node tests/speed.mjs --gfx`). Not tried on a Pi 400.';
+  const rows = Object.entries(g.programs).map(([id, r]) => { const f = gfxFigures(r); return [`\`${id}\``, gf(f.s1.frames), f.s1.sysvar, r.s1.far, gf(f.s1.farPerFrame), gf(f.s1.remapsPerFrame), gf(f.s8.frames), f.s8.sysvar, r.s8.far, gf(f.s8.farPerFrame), gf(f.s8.remapsPerFrame), (f.s1.over ? 'S1 over ' : '') + (f.s8.over ? 'S8 over (ruling: not held)' : '')]; });
+  return `Information programs (class \`info\`, \`oracle: false\`): no Leap baseline, no budget, never a pass or a fail. Run phase only; frame = run ticks / ${TICKS_PER_FRAME.toLocaleString('en-US')} at every CPU speed. SPEED 1 is the default machine; SPEED 8 is the machine's CPU speed slot 8 (\`fullSlots({ speed: 8 })\`; the \`SPEED\` statement is P10.2). `
+    + `Far calls = fetches at \`FARCALL_FAR\` from the end of the compile to the end of the run (control: stub far call = 1 far, 2 remaps, at both speeds). PLAN 6.2's 100 far calls / 200 remaps are tested on the 12 budget programs at SPEED 1 only (HOST lines); a figure above them here is flagged, not failed (owner ruling 2026-12-11).\n\n`
+    + table(['program', 'S1 frames', 'S1 FRAMES', 'S1 far calls', 'S1 far/frame', 'S1 remaps/frame', 'S8 frames', 'S8 FRAMES', 'S8 far calls', 'S8 far/frame', 'S8 remaps/frame', 'flag'], rows)
+    + `\n\nBuild ${g.build}, ${g.host}. Not tried on a Pi 400.`;
 }

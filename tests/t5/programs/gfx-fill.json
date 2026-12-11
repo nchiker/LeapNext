@@ -1,0 +1,17 @@
+{
+ "id": "gfx-fill",
+ "class": "info",
+ "oracle": false,
+ "lines": [
+  "INK 1",
+  "FRAME 100,100,120,120",
+  "FOR i = 1 TO 3",
+  "FILL 110,110",
+  "INVERT 101,101,119,119",
+  "NEXT i",
+  "PRINT \"DONE\"",
+  "END"
+ ],
+ "expect": "DONE",
+ "note": "information, no budget, no Leap baseline: FILL of a 20x20 box drawn with FRAME and cleared with INVERT, 3 fills (P3.5: 1.82 M T each, 0.03 far calls a frame at SPEED 1)"
+}

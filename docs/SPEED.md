@@ -139,6 +139,25 @@ Information only (P1.2 has no column of its own; the numbers are checked against
 
 Information only (P1.2 has no column of its own; the numbers are checked against the `P2-P4` limits for reading).
 <!-- T5:part:P3.1:end -->
+
+### P3.7
+<!-- T5:part:P3.7:begin -->
+| part | column | benchmark | class | Leap frames | LN frames | delta | limit | result |
+|---|---|---|---|---|---|---|---|---|
+| P3.7 | P2-P4 | `int-for.run` | loops | 248.99 | 247.57 | -0.57% | +3.01% | PASS |
+| P3.7 | P2-P4 | `int-goto.run` | loops | 262.30 | 260.96 | -0.51% | +3.01% | PASS |
+| P3.7 | P2-P4 | `proc-call.run` | loops | 74.64 | 72.03 | -3.50% | +3.01% | PASS |
+| P3.7 | P2-P4 | `proc-fib.run` | loops | 177.93 | 176.05 | -1.06% | +3.01% | PASS |
+| P3.7 | P2-P4 | `float-arith.run` | float | 166.15 | 164.21 | -1.17% | +3.01% | PASS |
+| P3.7 | P2-P4 | `float-step.run` | float | 214.38 | 212.73 | -0.77% | +3.01% | PASS |
+| P3.7 | P2-P4 | `str-concat.run` | strings | 76.08 | 73.56 | -3.31% | +3.01% | PASS |
+| P3.7 | P2-P4 | `str-slice.run` | strings | 73.05 | 70.54 | -3.44% | +3.01% | PASS |
+| P3.7 | P2-P4 | `arr-num.run` | arrays | 80.45 | 77.90 | -3.16% | +3.01% | PASS |
+| P3.7 | P2-P4 | `arr-str.run` | arrays | 57.83 | 55.11 | -4.70% | +3.01% | PASS |
+| P3.7 | P2-P4 | `print-scroll.run` | print | 507.43 | 93.94 | -81.49% | +0.01% | PASS |
+| P3.7 | P2-P4 | `compile-long.compile` | compile | 255.44 | 109.71 | -57.05% | +10.01% | PASS |
+| P3.7 | P2-P4 | `compile-sum` | compile | 317.35 | 142.47 | -55.11% | +10.01% | PASS |
+<!-- T5:part:P3.7:end -->
 <!-- T5:parts:end -->
 
 ## Host time (PLAN 6.2)
@@ -147,18 +166,39 @@ Information only (P1.2 has no column of its own; the numbers are checked against
 
 | benchmark | Leap ms/frame | LN ms/frame | LN/Leap | Leap on full machine | full/plain (info) | remaps Leap | remaps LN |
 |---|---|---|---|---|---|---|---|
-| `int-for` | 0.907 | 0.954 | 1.051 | 0.974 | 1.074 | 0 | 2 |
-| `int-goto` | 0.916 | 0.937 | 1.024 | 1.260 | 1.376 | 0 | 2 |
-| `proc-call` | 0.902 | 0.931 | 1.031 | n/a | n/a | 0 | 2 |
-| `proc-fib` | 0.889 | 0.943 | 1.060 | n/a | n/a | 0 | 2 |
-| `float-arith` | 0.881 | 0.917 | 1.041 | 0.948 | 1.076 | 0 | 2 |
-| `float-step` | 0.883 | 0.932 | 1.055 | 0.962 | 1.089 | 0 | 2 |
-| `str-concat` | 0.908 | 0.966 | 1.064 | 0.940 | 1.036 | 0 | 2 |
-| `str-slice` | 0.899 | 0.946 | 1.053 | 0.936 | 1.042 | 0 | 2 |
-| `arr-num` | 0.891 | 0.940 | 1.056 | 0.931 | 1.045 | 0 | 2 |
-| `arr-str` | 0.889 | 0.946 | 1.064 | 0.925 | 1.041 | 0 | 2 |
-| `print-scroll` | 1.124 | 1.217 | 1.083 | 1.148 | 1.022 | 0 | 356 |
-| `compile-long` | 1.060 | 1.100 | 1.038 | 1.132 | 1.068 | 0 | 36 |
+| `int-for` | 0.724 | 0.764 | 1.056 | 0.797 | 1.101 | 0 | 2 |
+| `int-goto` | 0.720 | 0.762 | 1.059 | 1.019 | 1.415 | 0 | 2 |
+| `proc-call` | 0.721 | 0.771 | 1.069 | n/a | n/a | 0 | 2 |
+| `proc-fib` | 0.719 | 0.755 | 1.050 | n/a | n/a | 0 | 2 |
+| `float-arith` | 0.716 | 0.759 | 1.060 | 0.785 | 1.097 | 0 | 2 |
+| `float-step` | 0.712 | 0.761 | 1.069 | 0.780 | 1.096 | 0 | 2 |
+| `str-concat` | 0.737 | 0.771 | 1.046 | 0.766 | 1.039 | 0 | 2 |
+| `str-slice` | 0.733 | 0.768 | 1.048 | 0.770 | 1.051 | 0 | 2 |
+| `arr-num` | 0.724 | 0.758 | 1.046 | 0.758 | 1.046 | 0 | 2 |
+| `arr-str` | 0.723 | 0.763 | 1.055 | 0.757 | 1.048 | 0 | 2 |
+| `print-scroll` | 0.909 | 0.848 | 0.933 | 0.929 | 1.021 | 0 | 356 |
+| `compile-long` | 0.866 | 0.812 | 0.938 | 0.939 | 1.084 | 0 | 36 |
 
-Total over the benchmarks: LN/Leap = 1.052 (rule: OVER above 1.100; recorded only in P1.2); Leap on the full machine / plain = 1.086 (information; n/a for proc-call, proc-fib: Leap without the shim stops at a message on the full machine, cause not traced). Remaps in the run phase: Leap 0.00, LN 0.37 per frame (budget 200). Far calls with a bank switch: 0.19 per frame LN (budget 100). Pi 400: not tried on a Pi 400.
+Total over the benchmarks: LN/Leap = 1.032 (rule: OVER above 1.100; recorded only in P1.2); Leap on the full machine / plain = 1.097 (information; n/a for proc-call, proc-fib: Leap without the shim stops at a message on the full machine, cause not traced). Remaps in the run phase: Leap 0.00, LN 0.42 per frame (budget 200). Far calls with a bank switch: 0.21 per frame LN (budget 100). Pi 400: not tried on a Pi 400.
 <!-- T5:host:end -->
+
+## Information programs (P3.7; no budget, no Leap baseline)
+<!-- T5:gfx:begin -->
+Information programs (class `info`, `oracle: false`): no Leap baseline, no budget, never a pass or a fail. Run phase only; frame = run ticks / 469,504 at every CPU speed. SPEED 1 is the default machine; SPEED 8 is the machine's CPU speed slot 8 (`fullSlots({ speed: 8 })`; the `SPEED` statement is P10.2). Far calls = fetches at `FARCALL_FAR` from the end of the compile to the end of the run (control: stub far call = 1 far, 2 remaps, at both speeds). PLAN 6.2's 100 far calls / 200 remaps are tested on the 12 budget programs at SPEED 1 only (HOST lines); a figure above them here is flagged, not failed (owner ruling 2026-12-11).
+
+| program | S1 frames | S1 FRAMES | S1 far calls | S1 far/frame | S1 remaps/frame | S8 frames | S8 FRAMES | S8 far calls | S8 far/frame | S8 remaps/frame | flag |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `gfx-attr` | 39.46 | 40 | 601 | 15.23 | 30.46 | 5.09 | 5 | 601 | 118.14 | 236.28 | S8 over (ruling: not held) |
+| `gfx-block` | 47.58 | 48 | 251 | 5.27 | 10.55 | 6.00 | 6 | 251 | 41.84 | 83.68 |  |
+| `gfx-circle` | 64.03 | 66 | 213 | 3.33 | 6.65 | 7.98 | 8 | 213 | 26.68 | 53.35 |  |
+| `gfx-cplot` | 50.56 | 51 | 301 | 5.95 | 11.91 | 6.38 | 6 | 301 | 47.17 | 94.34 |  |
+| `gfx-fill` | 89.37 | 92 | 8 | 0.09 | 0.31 | 11.66 | 11 | 8 | 0.69 | 2.40 |  |
+| `gfx-line` | 23.01 | 24 | 201 | 8.73 | 17.47 | 2.91 | 3 | 201 | 69.18 | 138.35 |  |
+| `gfx-plot` | 44.53 | 45 | 601 | 13.50 | 26.99 | 5.57 | 5 | 601 | 107.82 | 215.65 | S8 over (ruling: not held) |
+| `gfx-plot-recolour` | 51.29 | 53 | 501 | 9.77 | 19.54 | 6.52 | 6 | 501 | 76.81 | 153.62 |  |
+| `gfx-point` | 43.63 | 45 | 601 | 13.78 | 27.55 | 5.46 | 5 | 601 | 110.03 | 220.06 | S8 over (ruling: not held) |
+| `mode-switch` | 14.95 | 16 | 81 | 5.42 | 10.84 | 8.70 | 8 | 81 | 9.31 | 18.61 |  |
+| `print-wide` | 39.58 | 41 | 102 | 2.58 | 5.15 | 11.79 | 12 | 102 | 8.65 | 17.30 |  |
+
+Build 96e2d4985e6c, pop-os. Not tried on a Pi 400.
+<!-- T5:gfx:end -->

@@ -1,0 +1,14 @@
+{
+ "id": "gfx-line",
+ "class": "info",
+ "oracle": false,
+ "lines": [
+  "FOR i = 1 TO 200",
+  "LINE 0,0 TO 20,0",
+  "NEXT i",
+  "PRINT \"DONE\"",
+  "END"
+ ],
+ "expect": "DONE",
+ "note": "information, no budget, no Leap baseline: LINE 0,0 TO 20,0, 200 passes (P3.4: 8.7 a frame at SPEED 1)"
+}

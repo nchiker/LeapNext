@@ -1,0 +1,14 @@
+{
+ "id": "gfx-cplot",
+ "class": "info",
+ "oracle": false,
+ "lines": [
+  "FOR i = 1 TO 300",
+  "CPLOT 5,5",
+  "NEXT i",
+  "PRINT \"DONE\"",
+  "END"
+ ],
+ "expect": "DONE",
+ "note": "information, no budget, no Leap baseline: CPLOT 5,5, 300 passes (P3.5: 6.4 a frame at SPEED 1)"
+}

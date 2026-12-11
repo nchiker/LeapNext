@@ -1,0 +1,14 @@
+{
+ "id": "gfx-point",
+ "class": "info",
+ "oracle": false,
+ "lines": [
+  "FOR i = 1 TO 600",
+  "a = POINT(100,100)",
+  "NEXT i",
+  "PRINT \"DONE\"",
+  "END"
+ ],
+ "expect": "DONE",
+ "note": "information, no budget, no Leap baseline: a=POINT(100,100), 600 passes (P3.4: 13.9 a frame at SPEED 1)"
+}

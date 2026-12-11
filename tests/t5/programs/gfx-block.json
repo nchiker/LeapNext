@@ -1,0 +1,14 @@
+{
+ "id": "gfx-block",
+ "class": "info",
+ "oracle": false,
+ "lines": [
+  "FOR i = 1 TO 250",
+  "BLOCK 8,8,15,15",
+  "NEXT i",
+  "PRINT \"DONE\"",
+  "END"
+ ],
+ "expect": "DONE",
+ "note": "information, no budget, no Leap baseline: BLOCK 8,8,15,15 (one cell), 250 passes (P3.5: 5.5 a frame at SPEED 1)"
+}

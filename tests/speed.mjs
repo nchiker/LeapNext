@@ -4,6 +4,7 @@
 //   node tests/speed.mjs --rebuild-baseline --reason "text" [--cause repin|upgrade|owner]   the only way to change a locked Leap record
 //   node tests/speed.mjs --add-benchmark ID --reason "text"     lock the Leap record of one new benchmark only
 //   node tests/speed.mjs --host [--runs 5] [--force --reason "text"]   PLAN 6.2: host ms per frame and remaps; cached by key
+//   node tests/speed.mjs --gfx [--force --reason "text"]      P3.7: information programs (oracle:false) at SPEED 1 and 8: far calls, remaps; cached; no pass or fail
 //   node tests/speed.mjs --force ID... --reason "text"          rerun named units regardless (ID = ln:int-for, t5:leap:boot, ...)
 //   node tests/speed.mjs --selftest                             planted faults for the compare, guard, alignment and match logic
 // Exit: 0 PASS (or information), 1 OVER, 2 STOP. An agent reads only out/speed/summary.txt and docs/SPEED.md.
@@ -149,7 +150,7 @@ async function cmdPart() {
   C.writeJson(C.lnFile(), { ticksPerFrame: C.TICKS_PER_FRAME, records: ln });
   const res = C.compare({ leap: leap.records, ln, programs, budgets, column, info });
   const lines = [...(has('--force') ? [`FORCED reason: ${flatText(opt('--reason'))}`] : []), ...res.lines];
-  if (!info) lines.push(...hostLines(budgets));
+  if (!info) lines.push(...hostLines(budgets), ...(programs.some((p) => p.oracle === false) ? C.gfxLines(gfxRecord(programs)) : []));
   lines.push(res.check(part));
   let doc = C.readDoc();
   doc = C.setBlock(doc, 'leap', C.leapBlock(leap, programs));
@@ -240,6 +241,21 @@ function hostLines(budgets) {
   out.push(`HOST ${h.farCallsPerFrameLn > budgets.host.farCallsPerFrame ? 'OVER' : 'PASS'} far calls with a bank switch: ${h.farCallsPerFrameLn === undefined ? 'n/a (old record)' : h.farCallsPerFrameLn.toFixed(2)} per frame LN (LeapNext's own frames) limit=${budgets.host.farCallsPerFrame}` + (h.farCallsPerFrameLnMax === undefined ? '' : `; busiest ${h.farCallsPerFrameLnMaxId} ${h.farCallsPerFrameLnMax.toFixed(2)}`));
   return out;
 }
+// P2.2 control: with nothing converted the real far-call count is 0, which a mis-wired watch would also print. So a stub far call (bank 0) and a stub near
+// call (bank H, already shown) run first on a fresh LeapNext machine (mk): the counter must read 1 and 0, the remap counter 2 and 0. P3.7: shared with --gfx (SPEED 8 too).
+function farControl(M, S3, S4, mk, bank, target) {
+  const m = mk(), st = m.cpu.state, STUB = 0xF600;
+  let far = 0, remaps = 0;
+  const orig = m.bus.remap;
+  m.bus.remap = function remapCounted(...a) { remaps++; return orig.apply(this, a); };
+  m.bus.watchFetches([S3.get('FARCALL_FAR')], () => { far++; });
+  if (M.runUntil(m, [S3.get('IO_READ_KEY')], { maxInstr: 80_000_000 }).status !== 'HIT') C.stop('host control: the LeapNext machine did not reach IO_READ_KEY');
+  M.poke(m, STUB, [0xCD, S3.get('FARCALL') & 255, S3.get('FARCALL') >> 8, bank, target & 255, target >> 8, 0x18, 0xFE]);
+  Object.assign(st, { iff1: 0, iff2: 0, halted: 0, prefix: 0, sp: 0xFF00, pc: STUB });
+  far = 0; remaps = 0;
+  for (let n = 0; st.pc !== STUB + 6; n++) { if (n > 100000) C.stop('host control: the stub did not return'); m.stepInstruction(); }
+  return { far, remaps };
+}
 async function cmdHost() {
   checkPins({ node: false });
   const programs = C.readPrograms(), budgets = C.readBudgets();
@@ -275,23 +291,9 @@ async function cmdHost() {
       if (!B.findExact(r.rows, prog.expect)) { if (kind === 'leapFull') return { failed: 'wrong answer' }; C.stop(`host: ${kind}:${prog.id}: the answer ${prog.expect} is not on the screen`); }
       return { compile: r.compile, run: r.run, ms, remaps, remapsAll: all, farCalls: far };
     };
-    // P2.2 control: with nothing converted the real far-call count is 0, which a mis-wired watch would also print. So a stub far call (bank 0) and a stub near
-    // call (bank H, already shown) run first on a fresh LeapNext machine: the counter must read 1 and 0, the remap counter 2 and 0.
-    const control = (bank, target) => {
-      const m = kinds.ln.mk(), st = m.cpu.state, STUB = 0xF600;
-      let far = 0, remaps = 0;
-      const orig = m.bus.remap;
-      m.bus.remap = function remapCounted(...a) { remaps++; return orig.apply(this, a); };
-      m.bus.watchFetches([S3.get('FARCALL_FAR')], () => { far++; });
-      if (M.runUntil(m, [S3.get('IO_READ_KEY')], { maxInstr: 80_000_000 }).status !== 'HIT') C.stop('host control: the LeapNext machine did not reach IO_READ_KEY');
-      M.poke(m, STUB, [0xCD, S3.get('FARCALL') & 255, S3.get('FARCALL') >> 8, bank, target & 255, target >> 8, 0x18, 0xFE]);
-      Object.assign(st, { iff1: 0, iff2: 0, halted: 0, prefix: 0, sp: 0xFF00, pc: STUB });
-      far = 0; remaps = 0;
-      for (let n = 0; st.pc !== STUB + 6; n++) { if (n > 100000) C.stop('host control: the stub did not return'); m.stepInstruction(); }
-      return { far, remaps };
-    };
-    const cFar = control(0, S4.get('E_RET')), cNear = control(0xFF, S3.get('CHUNK_REFILL.done'));
-    if (cFar.far !== 1 || cFar.remaps !== 2 || cNear.far !== 0 || cNear.remaps !== 0) C.stop(`host control: the far-call counter is mis-wired: stub far call counted ${cFar.far} far / ${cFar.remaps} remaps (want 1 / 2), stub near call ${cNear.far} / ${cNear.remaps} (want 0 / 0)`);
+    // P2.2 control (now farControl, shared with --gfx): a stub far call and a stub near call must read 1 far / 2 remaps and 0 / 0.
+    const cFar = farControl(M, S3, S4, kinds.ln.mk, 0, S4.get('E_RET')), cNear = farControl(M, S3, S4, kinds.ln.mk, 0xFF, S3.get('CHUNK_REFILL.done'));
+    C.checkControl(cFar, cNear, 'host control');
     console.log(`host control: stub far call = ${cFar.far} far call, ${cFar.remaps} remaps; stub near call = ${cNear.far}, ${cNear.remaps}`);
     const warm = programs.find((p) => p.id === 'proc-call') ?? programs[0];
     for (const k of Object.keys(kinds)) once(k, warm);   // warm-up (JIT) before anything is timed
@@ -346,13 +348,67 @@ async function cmdHost() {
     'HOST Pi 400: not tried on a Pi 400'], 0);
 }
 
+// ---- --gfx (P3.7): the information programs at SPEED 1 and SPEED 8, far calls and remaps in the run phase; in-process, cached by key; never a pass or fail ----
+const gfxFileOf = () => C.speedDir() + '/gfx.json';
+function gfxKey(programs) {
+  const f = (p) => (existsSync(abs(p)) ? sha256(readFileSync(abs(p))) : 'none');
+  return sha256(JSON.stringify({ build: ['out/build/leapnext-0.rom', 'out/build/leapnext-1.rom', 'out/build/leapnext-banks.bin'].map(f), programs: programs.filter((p) => p.oracle === false).map((p) => [p.id, p.sha]), bench: f(BENCH), speed: f('tests/speed.mjs'), core: f('tests/t5/core.mjs'), node: process.version }));
+}
+function gfxRecord(programs) {   // the cached record if it is for this build and these programs, else null
+  try { const g = JSON.parse(readFileSync(abs(gfxFileOf()), 'utf8')); return g.key === gfxKey(programs) ? g : null; } catch { return null; }
+}
+async function cmdGfx() {
+  checkPins({ node: false });
+  const programs = C.readPrograms().filter((p) => p.oracle === false);
+  if (!programs.length) C.stop('no information programs (oracle:false) in tests/t5/programs');
+  const key = gfxKey(C.readPrograms());
+  const old = gfxRecord(C.readPrograms());
+  if (old && !has('--force')) console.log(`gfx: SKIP (same key, ${gfxFileOf()})`);
+  else {
+    if (has('--force') && !opt('--reason')) C.stop('--force needs --reason "text"');
+    const M = await import('../tools/machine.mjs'), B = await import('./t5/bench.mjs');
+    const rd = (p) => new Uint8Array(readFileSync(abs(p)));
+    const S2 = M.syms(abs('out/build/exrom.sym')), S3 = M.syms(abs('out/build/home.sym')), S4 = M.syms(abs('out/build/banks/0/bank.sym'));
+    const build = { home: rd('out/build/leapnext-0.rom'), ex: rd('out/build/leapnext-1.rom'), banks: rd('out/build/leapnext-banks.bin') };
+    const mk = (speed) => () => M.fullMachine({ ...build, speed });
+    const control = {};
+    for (const speed of [1, 8]) { C.checkControl(farControl(M, S3, S4, mk(speed), 0, S4.get('E_RET')), farControl(M, S3, S4, mk(speed), 0xFF, S3.get('CHUNK_REFILL.done')), `gfx control (SPEED ${speed})`); control['s' + speed] = true; }
+    console.log('gfx control: stub far call = 1 far call, 2 remaps; stub near call = 0, 0 (SPEED 1 and SPEED 8)');
+    const once = (speed, prog) => {
+      const m = mk(speed)();
+      let remaps = 0, far = 0, count = false;
+      const orig = m.bus.remap;
+      m.bus.remap = function remapCounted(...a) { if (count) remaps++; return orig.apply(this, a); };
+      m.bus.watchFetches([S3.get('FARCALL_FAR')], () => { if (count) far++; });
+      const r = B.measure(m, (n) => S2.get(n), prog, { mark: (name) => { if (name === 'compiled') { count = true; far = 0; remaps = 0; } else if (name === 'end') count = false; } });
+      if (!r.ok) C.stop(`gfx ${prog.id} at SPEED ${speed}: ${r.why}`);
+      if (!B.findExact(r.rows, prog.expect)) C.stop(`gfx ${prog.id} at SPEED ${speed}: the answer ${prog.expect} is not on the screen`);
+      return { compile: r.compile, run: r.run, framesSysvar: r.framesSysvar, far, remaps };
+    };
+    const progs = {};
+    for (const p of programs) {
+      const rec = { s1: once(1, p), s8: once(8, p), s8again: once(8, p), control };
+      C.gfxValidate(p.id, rec, C.loadData('ln', p.id));
+      progs[p.id] = { s1: rec.s1, s8: rec.s8 };
+      console.log(`gfx ${p.id}: ${C.gfxLines({ programs: { [p.id]: progs[p.id] } })[0].replace(/^INFO /, '')}`);
+    }
+    C.writeJson(gfxFileOf(), { host: hostname(), node: process.version, key, build: createHash('sha256').update(readFileSync(abs('out/build/leapnext-0.rom'))).digest('hex').slice(0, 12), programs: progs, note: 'ticks, far calls and remaps are emulated and equal on every computer; information only. Not tried on a Pi 400.' });
+  }
+  const g = JSON.parse(readFileSync(abs(gfxFileOf()), 'utf8'));
+  let doc = C.readDoc();
+  doc = C.setBlock(doc, 'gfx', C.gfxBlock(g));
+  C.writeDoc(doc);
+  finish([...(has('--force') ? [`FORCED reason: ${flatText(opt('--reason'))}`] : []), ...C.gfxLines(g), 'INFO gfx: recorded only, no pass or fail; Pi 400: not tried on a Pi 400'], 0);
+}
+
 try {
   if (has('--baseline')) await cmdBaseline();
   else if (has('--rebuild-baseline')) await cmdRebuild();
   else if (has('--add-benchmark')) await cmdAdd();
   else if (has('--host')) await cmdHost();
+  else if (has('--gfx')) await cmdGfx();
   else if (has('--part') || has('--column') || (has('--force') && positional.length)) await cmdPart();
-  else die('usage: node tests/speed.mjs --part Pn.m | --baseline | --rebuild-baseline | --add-benchmark ID | --host | --force ID... --reason "text" | --selftest');
+  else die('usage: node tests/speed.mjs --part Pn.m | --baseline | --rebuild-baseline | --add-benchmark ID | --host | --gfx | --force ID... --reason "text" | --selftest');
 } catch (e) {
   if (e instanceof C.Stop) die(e.message);
   throw e;

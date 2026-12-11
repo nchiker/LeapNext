@@ -1,0 +1,14 @@
+{
+ "id": "gfx-plot",
+ "class": "info",
+ "oracle": false,
+ "lines": [
+  "FOR i = 1 TO 600",
+  "PLOT 100,100",
+  "NEXT i",
+  "PRINT \"DONE\"",
+  "END"
+ ],
+ "expect": "DONE",
+ "note": "information, no budget, no Leap baseline: PLOT of a cell whose attribute does not change, 600 passes (P3.4: 13.6 far calls a frame at SPEED 1)"
+}

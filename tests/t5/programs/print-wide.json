@@ -1,0 +1,16 @@
+{
+ "id": "print-wide",
+ "class": "info",
+ "oracle": false,
+ "lines": [
+  "MODE 3",
+  "FOR i = 1 TO 60",
+  "PRINT \"ABCDEFGHIJKLMNOPQRSTUVWXYZABCDE\"",
+  "NEXT i",
+  "MODE 2",
+  "PRINT \"DONE\"",
+  "END"
+ ],
+ "expect": "DONE",
+ "note": "information, no budget, no Leap baseline: MODE 3, 60 PRINT lines of 31 letters that scroll, then MODE 2 (P3.3: wide letter 889 T against 450 T narrow)"
+}

@@ -1,0 +1,14 @@
+{
+ "id": "gfx-attr",
+ "class": "info",
+ "oracle": false,
+ "lines": [
+  "FOR i = 1 TO 600",
+  "a = ATTR(5,5)",
+  "NEXT i",
+  "PRINT \"DONE\"",
+  "END"
+ ],
+ "expect": "DONE",
+ "note": "information, no budget, no Leap baseline: a=ATTR(5,5), 600 passes (P3.4: 15.4 a frame at SPEED 1)"
+}

@@ -28,7 +28,7 @@ const stops = (fn, re, what) => {   // fn must throw a Stop whose text matches r
 // ---- synthetic data ----
 const programsReal = () => C.readPrograms();
 const rec = (side, id, i) => (id === 'boot' ? { side, id, ticks: 31857624, instr: 831471, screenSha: 'b' } : { side, id, compile: 100_000_000, run: 200_000_000, instr: 1000 + i, framesSysvar: 1, screenSha: 's' + i });
-const synth = (side, programs) => Object.fromEntries([...programs.map((p) => p.id), 'boot'].map((id, i) => [id, rec(side, id, i)]));
+const synth = (side, programs) => Object.fromEntries([...programs.filter((p) => side === 'ln' || p.oracle !== false).map((p) => p.id), 'boot'].map((id, i) => [id, rec(side, id, i)]));
 const scale = (r, k, f) => ({ ...r, [k]: Math.round(r[k] * f) });
 
 export async function selftest() {
@@ -123,6 +123,56 @@ export async function selftest() {
     return 'ok';
   });
 
+  // P3.7: information programs (class info, oracle:false): recorded, never compared, and a wiring fault is a Stop
+  const infoProgs = programs.filter((p) => p.oracle === false);
+  t('speed-info: information programs are never compared (a huge LN record gives no OVER and no row); control: the same inflation of a budget program is OVER; they sort after the budget classes', () => {
+    need(infoProgs.length >= 1 && infoProgs.every((p) => p.class === 'info'), 'there are information programs of class info');
+    const ln = synth('ln', programs);
+    for (const p of infoProgs) ln[p.id] = { ...ln[p.id], compile: 9e12, run: 9e12 };
+    const res = C.compare({ leap: leapRecs, ln, programs, budgets, column: 'P2-P4' });
+    need(res.ok && res.rows.length === 13 && !res.lines.some((l) => infoProgs.some((p) => l.includes(p.id))), `information programs leaked into the compare: ${res.rows.length} rows`);
+    const bad = synth('ln', programs); bad['int-for'] = scale(bad['int-for'], 'run', 1.05);
+    need(!C.compare({ leap: leapRecs, ln: bad, programs, budgets, column: 'P2-P4' }).ok, 'control: +5% on int-for is OVER');
+    need(programs.slice(-infoProgs.length).every((p) => p.class === 'info'), 'information programs sort last');
+    return `${infoProgs.length} information programs, 13 rows`;
+  });
+  t('speed-gfx: gfxValidate stops for a mis-wired watch at SPEED 8 (no far call), a SPEED 1 tick change, a non-deterministic SPEED 8 run and a FRAMES gap; control: good data passes; a ceiling overrun is a flag, not a Stop', () => {
+    const r = (o = {}) => ({ compile: 100_000, run: 469_504 * 10, framesSysvar: 10, far: 50, remaps: 100, ...o });
+    const good = () => ({ s1: r(), s8: r({ far: 1500, remaps: 3000 }), s8again: r({ far: 1500, remaps: 3000 }) });
+    const unit = { compile: 100_000, run: 469_504 * 10 };
+    C.gfxValidate('gfx-x', good(), unit);   // control
+    stops(() => C.gfxValidate('gfx-x', { ...good(), s8: r({ far: 0 }), s8again: r({ far: 0 }) }, unit), /no far call counted at SPEED 8/, 'zero far calls at SPEED 8');
+    stops(() => C.gfxValidate('gfx-x', { ...good(), s1: r({ far: 0 }) }, unit), /no far call counted at SPEED 1/, 'zero far calls at SPEED 1');
+    stops(() => C.gfxValidate('gfx-x', { ...good(), s1: r({ run: 469_504 * 10 + 1 }) }, unit), /differ from the unit record/, 'SPEED 1 ticks differ from the unit');
+    stops(() => C.gfxValidate('gfx-x', { ...good(), s8again: r({ far: 1501 }) }, unit), /two fresh SPEED 8 machines differ/, 'SPEED 8 not deterministic');
+    stops(() => C.gfxValidate('gfx-x', { ...good(), s1: r({ framesSysvar: 13 }) }, unit), /FRAMES delta/, 'FRAMES gap');
+    stops(() => C.gfxValidate('gfx-x', good(), null), /no unit record/, 'no unit record');
+    const f = C.gfxFigures(good());
+    need(f.s8.over && !f.s1.over && Math.abs(f.s8.farPerFrame - 150) < 1e-9, `figures: S8 far/frame ${f.s8.farPerFrame}, over ${f.s8.over}`);
+    const lines = C.gfxLines({ programs: { 'gfx-x': good() } });
+    need(lines.length === 1 && /^INFO gfx-x /.test(lines[0]) && /above-ceiling-at-SPEED-8/.test(lines[0]) && !/above-ceiling-at-SPEED-1/.test(lines[0]) && !/^(PASS|OVER)/.test(lines[0]), `gfx line: ${lines[0]}`);
+    need(C.exitFor(true, false, false) === 0 && C.gfxLines(null)[0].startsWith('INFO gfx n/a'), 'an INFO line has no pass or fail and no exit effect');
+    return 'six Stops + control + flag';
+  });
+  t('speed-control: checkControl stops for each mis-wired counter reading (far call 0 or 2, remaps 1, near call 1 far or 1 remap); control: 1/2 and 0/0 pass', () => {
+    const ok = [{ far: 1, remaps: 2 }, { far: 0, remaps: 0 }];
+    C.checkControl(...ok, 'selftest control');   // control
+    stops(() => C.checkControl({ far: 0, remaps: 2 }, ok[1], 'x'), /mis-wired/, 'stub far call counted 0');
+    stops(() => C.checkControl({ far: 2, remaps: 2 }, ok[1], 'x'), /mis-wired/, 'stub far call counted 2');
+    stops(() => C.checkControl({ far: 1, remaps: 1 }, ok[1], 'x'), /mis-wired/, 'far call remaps 1');
+    stops(() => C.checkControl(ok[0], { far: 1, remaps: 0 }, 'x'), /mis-wired/, 'near call counted as far');
+    stops(() => C.checkControl(ok[0], { far: 0, remaps: 1 }, 'x'), /mis-wired/, 'near call remapped');
+    return 'five Stops + control';
+  });
+  t('speed-doc: the gfx block is in the skeleton, is rewritten without duplicates and a second write is byte-identical', () => {
+    const doc = C.readDoc();
+    need(doc.includes('<!-- T5:gfx:begin -->') && doc.includes('<!-- T5:gfx:end -->'), 'the doc has the gfx markers');
+    const g = { host: 'h', build: 'b', programs: { 'gfx-x': { s1: { compile: 1, run: 469504 * 10, framesSysvar: 10, far: 50, remaps: 100 }, s8: { compile: 1, run: 469504 * 5, framesSysvar: 5, far: 500, remaps: 1000 } } } };
+    const d1 = C.setBlock(doc, 'gfx', C.gfxBlock(g)), d2 = C.setBlock(d1, 'gfx', C.gfxBlock(g));
+    need(d1 === d2 && d1.split('gfx-x').length === 2, 'identical on a second write, one row');
+    return 'ok';
+  });
+
   // 6. speed-lock-guard
   const writeScratch = (recs = leapRecs, progs = programs, lockOpts = {}) => {
     rmSync(abs(SCRATCH + '/speed'), { recursive: true, force: true });
@@ -134,7 +184,7 @@ export async function selftest() {
   t('speed-lock-guard: the guard stops for each fault; control: unmutated data passes', () => {
     writeScratch();
     const { leap } = C.loadLocked(programs);   // control
-    need(Object.keys(leap.records).length === programs.length + 1, 'control: unmutated lock and leap.json pass');
+    need(Object.keys(leap.records).length === programs.filter((p) => p.oracle !== false).length + 1, 'control: unmutated lock and leap.json pass');
     // 1. one tick in leap.json
     const mutated = JSON.parse(JSON.stringify(leapRecs)); mutated['int-for'].run += 1;
     C.writeLeap(mutated);

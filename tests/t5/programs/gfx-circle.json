@@ -1,0 +1,17 @@
+{
+ "id": "gfx-circle",
+ "class": "info",
+ "oracle": false,
+ "lines": [
+  "FOR i = 1 TO 200",
+  "CIRCLE 100,100,0",
+  "NEXT i",
+  "FOR i = 1 TO 12",
+  "CIRCLE 100,100,20",
+  "NEXT i",
+  "PRINT \"DONE\"",
+  "END"
+ ],
+ "expect": "DONE",
+ "note": "information, no budget, no Leap baseline: CIRCLE 100,100,0 and CIRCLE 100,100,20, 200 passes each (P3.5: r=0 11.1 a frame at SPEED 1)"
+}

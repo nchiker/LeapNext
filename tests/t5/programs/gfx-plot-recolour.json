@@ -1,0 +1,17 @@
+{
+ "id": "gfx-plot-recolour",
+ "class": "info",
+ "oracle": false,
+ "lines": [
+  "FOR i = 1 TO 250",
+  "INK 1",
+  "PLOT 100,100",
+  "INK 2",
+  "PLOT 100,100",
+  "NEXT i",
+  "PRINT \"DONE\"",
+  "END"
+ ],
+ "expect": "DONE",
+ "note": "information, no budget, no Leap baseline: PLOT that changes the cell attribute every pass (INK 1/2), 250 pairs (P3.4: 9.7 a frame at SPEED 1)"
+}
