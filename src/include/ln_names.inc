@@ -5,7 +5,7 @@ NAME_KW_ADDR EQU $2010
 NAME_FN_ADDR EQU $2013
 NOT_YET_CODE EQU 72
 TOK_NEW_FIRST EQU 68
-BANKS_NEEDED EQU 3
+BANKS_NEEDED EQU 7
 OPC_POOL_FIRST EQU 106   ; helper opcodes of P4-P6 and the opcodes of P12 come from here in build order (allocation rule b/c/g)
 ; new keyword tokens (reserved; NY until the part named builds the word)
 TOK_KW_MODE EQU 68   ; P3.3

@@ -116,7 +116,15 @@ NAMES = (
     "MATH_MOD16",
     "V2_VER_STATUS",        # VER: the version on the status row at power-on (rom/v2_version.asm)
     "V2_VER_SCOPE",
+    # P2.4: the storage driver's RAM cells (include/ln_fs_cells.inc, HOME only) and its BREAK flag
+    "FS_OWN",
+    "FS_WR",
+    "FS_H",
+    "FS_G",
+    "FS_T0",
 )
+# P2.4: names exported under another name. FRAMES is a sysvars.inc label that the EXROM defines itself, so exporting it as FRAMES would be a duplicate label there.
+ALIASES = (("LN_FRAMES", "FRAMES"),)
 # MAINT (AY BEEP): exported only when the HOME build has them as HOME code (rom/v2_ay_beep.asm placement;
 # v2.1.2 G2: SOUND_EXROM is HOME code in the V2_MAINT_AY_HOME build, else an EQU of its EXROM slot).
 OPTIONAL = ("AY_BEEP_PERIOD", "AY_BEEP_PLAY", "AY_WAIT_FRAMES", "SOUND_EXROM")
@@ -128,14 +136,14 @@ def main() -> None:
         match = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_.]*): EQU 0x([0-9A-Fa-f]+)", line)
         if match:
             symbols[match.group(1)] = int(match.group(2), 16)
-    missing = set(NAMES) - symbols.keys()
+    missing = (set(NAMES) | {src for _, src in ALIASES}) - symbols.keys()
     if missing:
         raise SystemExit(f"missing HOME exports: {sorted(missing)}")
     out = Path(sys.argv[2])
     out.write_text("; Generated from assembled V2 HOME symbols. Do not edit.\n" + "".join(
         f"{name} EQU ${symbols[name]:04X}\n" for name in NAMES + tuple(n for n in OPTIONAL
                                                                     if n in symbols and symbols[n] < 0x4000)
-    ))
+    ) + "".join(f"{alias} EQU ${symbols[src]:04X}\n" for alias, src in ALIASES))
 
 
 if __name__ == "__main__":

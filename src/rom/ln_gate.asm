@@ -53,5 +53,14 @@ GATE_ERR:                     ; jp here from a bank routine with A = error code 
     ld (GATE_SHOWN),a
     out ($2F),a
     ld a,b
+    push af                   ; P2.4 R6 step 8: keep the error code on the stack (FS_UNWIND loses A, B, C, D)
+    ld a,(FS_OWN)
+    or a
+    jr z,.skip                ; no statement-owned storage handle: the 5 instructions above are the whole cost
+    CALL FARCALL
+    DB 6
+    DW FS_E_UNWIND            ; bank 6 FS_UNWIND: DISCARD every owned handle (entry-table address $2022, ln_fs.inc)
+.skip:
+    pop af
     jp VM_ERR_COMMON
 GATE_END:

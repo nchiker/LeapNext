@@ -11,6 +11,7 @@ V2_RD_NEWH      EQU $BEC5
     INCLUDE "include/v2_layout.inc"
     INCLUDE "include/ln_names.inc"
     INCLUDE "build/v2_crossbank.inc"
+    INCLUDE "include/ln_fs.inc"          ; P2.4: FS_E_RESET (the NEW hook)
     INCLUDE "include/keys.inc"
     INCLUDE "include/v2_ktab.inc"
     V2_KTAB_LIST

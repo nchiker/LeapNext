@@ -165,16 +165,17 @@ function selftest() {
   };
   // a planted listing from a tiny source, into the HOME listing or into the bank listings
   const home = (src) => (b) => { b.homeLst = src; return b; };
-  // P2.3: HOME now has real FARCALL sites (to bank 2's entry table), so a planted bank listing keeps the real bank 2 at index 2 and an empty bank 1 (the sites of the real test banks are dropped, as before)
+  // P2.3: HOME now has real FARCALL sites (to bank 2's entry table), so a planted bank listing keeps the real bank 2 at index 2 and an empty bank 1 (the sites of the real test banks are dropped, as before).
+  // P2.4: it also keeps the real banks 3-6 (HOME and the EXROM far-call bank 6's entry table; bank 6 carries the port-pair allowances)
   let emptyBank = null;
-  const bank = (src) => (b) => { emptyBank ??= assemble('xb_empty', `${HDR}    ORG $2000\n    nop\n`); b.bankLsts = [src, emptyBank, base.bankLsts[2]]; return b; };
+  const bank = (src) => (b) => { emptyBank ??= assemble('xb_empty', `${HDR}    ORG $2000\n    nop\n`); b.bankLsts = [src, emptyBank, ...base.bankLsts.slice(2)]; return b; };
   const homeAt = (name, org, ...lines) => assemble(name, at(org, ...lines));
 
   clean('the real build, gates off', (b) => b);
   clean('the real shim with the P1.1 gates (watched, shim containment, shim wiring) forced on', (b) => b, ['watched', 'shim', 'wiring']);
   plant('a 16,383-byte HOME', N.sizes, (b) => { b.home = b.home.subarray(0, 16383); return b; });
   plant('a bank header with the wrong bank number', N.headers, (b) => { b.banks[3] = 1; b.json.banks = b.json.banks.map((x, i) => ({ ...x, crc32: bankCrcs(b.banks)[i] })); return b; });
-  plant('BANKS_NEEDED (the shim\'s floor) is not the number of bank sources: 4 in home.sym, 3 banks', N.headers, (b) => { b.homeSym = b.homeSym.replace(/^(BANKS_NEEDED: EQU 0x)0*3$/m, '$1' + '00000004'); return b; });
+  plant('BANKS_NEEDED (the shim\'s floor) is not the number of bank sources: 8 in home.sym, 7 banks', N.headers, (b) => { b.homeSym = b.homeSym.replace(/^(BANKS_NEEDED: EQU 0x)0*7$/m, '$1' + '00000008'); return b; });
   plant('BANKS_NEEDED missing from home.sym', N.headers, (b) => { b.homeSym = b.homeSym.replace(/^BANKS_NEEDED: EQU .*$/m, ''); return b; });
   plant('make-names --check fails (a registry file differs from names.json)', N.registry, (b) => { b.registry = { code: 1, text: 'src/include/ln_names.inc: differs from what tools/names.json generates' }; return b; });
   plant('a CRC mismatch (a data byte changed, build.json not)', N.crc, (b) => { b.banks[100] ^= 0xFF; return b; });
@@ -288,6 +289,15 @@ function selftest() {
   const allowAL = (n) => (b) => { b.exromLst = assemble(`r3_al${n}`, at(0xC000, 'AL:', `    ld a,${n}`, '    out ($27),a', '    out (c),a')); b.r3Allow = [...R3_ALLOW, { listing: 'exrom', label: 'AL', count: 1 }]; return b; };
   clean('an allowance whose out ($27),a has ld a,$10 directly before it', allowAL('$10'), R3);
   plant('an allowance whose out ($27),a has ld a,$32 directly before it', N.r3, allowAL('$32'), R3);
+
+  // P2.4: the bank-6 allowance rows (one per enclosing label). The plants are appended to the real bank 6 listing, so only the planted lines differ from the real build.
+  const plusBank6 = (name, ...lines) => (b) => { b.bankLsts[6] = base.bankLsts[6] + assemble(name, at(0x3000, ...lines)); return b; };
+  clean('the real bank 6 against its 14 allowance rows', (b) => b, R3);
+  plant('bank 6: out ($27),a under a label that has no allowance row', N.r3, plusBank6('r3_norow', 'FS_NOROW:', '    ld a,$C1', '    out ($27),a'), R3);
+  plant('bank 6: ld bc,$002F under a label that has no allowance row', N.r3, plusBank6('r3_norowbc', 'FS_NOROW2:', '    ld bc,$002F'), R3);
+  plant('bank 6: a second otir under FS_WRITE (count 2, the row says 1)', N.r3, plusBank6('r3_otir2', 'FS_WRITE:', '    otir'), R3);
+  plant('bank 6: out (c),a under FS_READ (count 1, the row says 0)', N.r3, plusBank6('r3_outc6', 'FS_READ:', '    out (c),a'), R3);
+  plant('bank 6: an out ($27),a with ld a,$32 directly before it, under a row label', N.r3, plusBank6('r3_32in6', 'FS_PRESENT:', '    ld a,$32', '    out ($27),a'), R3);
 
   // the version pin, bank numbering, and the build.json date
   const v = 'SjASMPlus Z80 Cross-Assembler v1.23.1 (https://github.com/z00m128/sjasmplus)';

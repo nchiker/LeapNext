@@ -13,7 +13,7 @@ const LN = join(dirname(fileURLToPath(import.meta.url)), '..');
 const txt = (p) => readFileSync(join(LN, p), 'utf8');
 const num = (x) => (x.startsWith('$') ? parseInt(x.slice(1), 16) : parseInt(x, 10));
 export const RANGES = { tok: [68, 103], fn: [32, 48], op: [78, 255] };   // tokens 68-103 (100-103 spare), fn_index 32-48 used, opcodes from 78
-export const CONST = { BANK_NAMES: 2, NAME_KW_ADDR: 0x2010, NAME_FN_ADDR: 0x2013, NOT_YET_CODE: 72, TOK_NEW_FIRST: 68, BANKS_NEEDED: 3 };
+export const CONST = { BANK_NAMES: 2, NAME_KW_ADDR: 0x2010, NAME_FN_ADDR: 0x2013, NOT_YET_CODE: 72, TOK_NEW_FIRST: 68, BANKS_NEEDED: 7 };
 
 export function generate() {
   const d = JSON.parse(txt('tools/names.json')), problems = [];

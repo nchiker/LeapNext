@@ -857,6 +857,9 @@ V2_DISPATCH:
     ld hl,ARR2_BASE
     ld (PAS_END),hl              ; NEW (only) clears the Array Store
     call MEM_INIT_V2
+    CALL FARCALL                 ; P2.4: NEW closes every storage handle (PLAN 1.9; bank 6 FS_RESET, entry $2025)
+    DB 6
+    DW FS_E_RESET
     call V2_RESET_EDIT
     or a
     ret

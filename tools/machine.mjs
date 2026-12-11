@@ -8,7 +8,7 @@ for (const d of ['roms', 'core']) {
   if (!existsSync(new URL(`../vendor/hw-core/${d}`, import.meta.url))) throw new Error('vendor/ is missing: run node tools/pin.mjs');
 }
 const { machineFor, bootsStockRom } = await import('../vendor/hw-core/core/config.js');
-const { createMemoryDisk } = await import('../vendor/hw-core/core/storage-part.js');
+const { createMemoryDisk, createSlowDisk, createFailingDisk, PENDING } = await import('../vendor/hw-core/core/storage-part.js');
 const { leapText } = await import('../vendor/hw-core/tests/lib.mjs');
 
 const roms = (n) => new Uint8Array(readFileSync(new URL(`../vendor/hw-core/roms/${n}`, import.meta.url)));
@@ -185,3 +185,90 @@ export function doorCounts(m) {
   return a?.doors ? { startups: a.doors.seen.startups, vectors: a.doors.seen.vectors, entries: a.commands ? a.commands.seen.entries.slice() : [], errors: a.commands ? a.commands.seen.errors : 0, command: a.memory ? a.memory.command : null } : null;
 }
 
+
+// ---- P2.4: the storage driver's test harness (bank 6, docs/parts/P2.4.md "Acceptance tests") ----
+// diskHost: the host behind the storage part, built from the part's own memory / slow / failing disks, plus what the memory host lacks:
+//   files { name: bytes }, capacity (bytes), mediaOn, readOnly,
+//   flush: 'record'  the host gets a flush() that logs the size the host holds for the file it is asked to keep (the browser and Pi hosts keep a file there)
+//   hangAfter { method, after }  that method answers PENDING for ever from its (after+1)th call (a host that stops answering part-way)
+//   setHung(true)  read, write, close and discard answer PENDING until setHung(false) (a host that stops answering after the open); open, info, erase and flush still answer:
+//                  hangAfter reaches those (used by t2:p24-hung-host for a hung second OPEN)
+//   fail { method, after, code }  createFailingDisk;  slow: master ticks a call waits (createSlowDisk; 1500 * 100 * 8 = a host 100 times slower, 1e12 = hung)
+// Returns { host (pass as ctx.machine's `disk`), get(name), names(), setMedia(on), setReadOnly(on), setHung(on), kept (the flush log) }.
+export function diskHost({ files = {}, capacity, mediaOn = true, readOnly = false, flush = null, hangAfter = null, fail = null, slow = 0 } = {}) {
+  const inner = createMemoryDisk(files, capacity === undefined ? {} : { capacity });
+  inner.setMedia(mediaOn); inner.setReadOnly(readOnly);
+  const kept = [];
+  let base = { status: () => inner.status(), reset: () => inner.reset(), abort: () => inner.abort?.(), setMedia: (on) => inner.setMedia(on), setReadOnly: (on) => inner.setReadOnly(on) };
+  let hung = false;
+  for (const name of ['open', 'read', 'write', 'close', 'discard', 'erase', 'dir', 'info']) {
+    let n = 0;
+    base[name] = (...a) => ((hangAfter && hangAfter.method === name && ++n > hangAfter.after) || (hung && ['read', 'write', 'close', 'discard'].includes(name)) ? PENDING : inner[name](...a));
+  }
+  if (flush === 'record') base.flush = (file) => { kept.push(inner.get(file.name)?.length ?? 0); return true; };
+  let host = base;
+  if (fail) host = createFailingDisk(host, fail);
+  if (slow) host = createSlowDisk(host, slow);
+  return { host, setHung: (on) => { hung = !!on; }, get: (n) => inner.get(n), names: () => inner.names(), setMedia: (on) => inner.setMedia(on), setReadOnly: (on) => inner.setReadOnly(on), kept };
+}
+const storagePart = (m) => { const p = m.added?.storage; if (!p) throw new Error('no storage part on this machine'); return p; };
+// The part's registers, read or written directly (no port traffic, no select-register change): part(m, 0xC1) reads, part(m, 0xC2, 9) writes.
+export function part(m, reg, value) {
+  const p = storagePart(m);
+  if (value === undefined) return p.read(reg, m.bus.ticks);
+  p.write(reg, value, m.bus.ticks); return undefined;
+}
+// What the part holds for handle n: { state, err, opening, closing } (copied).
+export function partHandle(m, n) { const h = storagePart(m).handles[n]; return { state: h.state, err: h.err, opening: !!h.opening, closing: !!h.closing, name: h.nameText }; }
+// R1 method (P2.4 note): the handler of an interrupt that changes register select $27 to `reg`; mode 'restore' puts the saved value back (an R1-keeping handler), mode 'leave'
+// does not (the control, which breaks any driver pair that an interrupt falls into). Call it at the ISR's RETI boundary. The saved value is read from the hardware-registers device.
+export function selDisturb(m, mode, reg = 0xC1) {
+  const hw = hwPorts(m), saved = hw.portRead(0x27, 0);
+  hw.portWrite(0x27, reg, m.bus.ticks);
+  if (mode === 'restore') hw.portWrite(0x27, saved, m.bus.ticks);
+  else if (mode !== 'leave') throw new Error(`selDisturb: mode "${mode}" is neither restore nor leave`);
+  return saved;
+}
+// The register `$27` selects now.
+export const selected = (m) => hwPorts(m).portRead(0x27, 0);
+
+// The driver kit: calls bank 6's entry table through the gate (CALL FARCALL / DB 6 / DW entry from an 8-byte RAM stub) and counts frames and instructions.
+// S(name) gives a HOME symbol value (ctx.sym('build-home', name) in a unit). Registers in and out as the note's table: { carry, a, bc, de, hl, frames, instr }.
+export const FS_ENTRY = { open: 0x2010, close: 0x2013, discard: 0x2016, read: 0x2019, write: 0x201C, erase: 0x201F, unwind: 0x2022, reset: 0x2025, tobasic: 0x2028, present: 0x202B };
+export function storageKit(m, S) {
+  const st = m.cpu.state, FARCALL = S('FARCALL'), FRAMES = S('FRAMES'), HALT = S('VM_HALTED'), ERRC = S('VM_ERROR_CODE'), OWN = S('FS_OWN'), WR = S('FS_WR');
+  const STUB = 0xFA00, NAME = 0xF900, BUF = 0xE000, BUF2 = 0xEC00;   // $C000-$DFFF shows the EXROM; BUF is 3,072 B (5,376 B if BUF2 is not used), BUF2 is 2,304 B; the gate cells are $F500-$F504
+  const frames = () => w16(m, FRAMES);
+  const bytes = (n, k = 1) => Uint8Array.from({ length: n }, (_, i) => (i * 7 + k) & 255);
+  const boot = () => {
+    const r = runUntil(m, [S('IO_READ_KEY')], { maxInstr: 80_000_000 });
+    if (r.status !== 'HIT') throw new Error('the machine did not reach IO_READ_KEY');
+    poke(m, OWN, [0, 0, 0, 0, 0, 0, 0, 0]);
+    return m;
+  };
+  // one driver call. each(n, pc): before every instruction (may step the machine itself); breakAfterFrames sets VM_HALTED that many frames in.
+  function call(entry, regs = {}, { maxInstr = 40_000_000, breakAfterFrames = null, each = null, iff = 1 } = {}) {
+    poke(m, STUB, [0xCD, FARCALL & 255, FARCALL >> 8, 6, entry & 255, entry >> 8, 0x18, 0xFE]);
+    const end = STUB + 6;
+    for (const [k, v] of Object.entries(regs)) st[k] = v;
+    Object.assign(st, { sp: 0xFF00, pc: STUB, halted: 0, iff1: iff, iff2: iff });
+    const f0 = frames(); let n = 0, brk = breakAfterFrames;
+    while (st.pc !== end) {
+      if (each) each(n, st.pc);
+      m.stepInstruction(); n++;
+      if (n > maxInstr) throw new Error(`the call to $${entry.toString(16)} did not return`);
+      if (brk !== null && ((frames() - f0) & 0xFFFF) >= brk) { poke(m, HALT, [1]); brk = null; }
+    }
+    return { carry: (st.f & 1) === 1, a: st.a, bc: (st.b << 8) | st.c, de: (st.d << 8) | st.e, hl: (st.h << 8) | st.l, frames: (frames() - f0) & 0xFFFF, instr: n };
+  }
+  const name = (s) => poke(m, NAME, [...Buffer.from(s, 'latin1'), 0]);
+  const open = (mode, nm, { vol = 0, owned = true, h = 0 } = {}, o = {}) => { name(nm); return call(FS_ENTRY.open, { a: mode, b: vol | (owned ? 0x80 : 0), c: h, h: NAME >> 8, l: NAME & 255 }, o); };
+  const rdwr = (which, h, buf, n, o = {}) => call(which === 'read' ? FS_ENTRY.read : FS_ENTRY.write, { c: h, h: buf >> 8, l: buf & 255, d: n >> 8, e: n & 255 }, o);
+  const close = (h, o = {}) => call(FS_ENTRY.close, { c: h }, o);
+  const erase = (nm, h, vol = 0, o = {}) => { name(nm); return call(FS_ENTRY.erase, { b: vol, c: h, h: NAME >> 8, l: NAME & 255 }, o); };
+  // run the machine idle (a spin at STUB+6) for n frames, interrupts on
+  const idle = (n) => { poke(m, STUB + 6, [0x18, 0xFE]); Object.assign(st, { pc: STUB + 6, sp: 0xFF00, halted: 0, iff1: 1, iff2: 1 }); const f0 = frames(); let k = 0; while (((frames() - f0) & 0xFFFF) < n) { m.stepInstruction(); if (++k > 20_000_000) throw new Error('idle: no frame'); } };
+  const setHalt = (v) => poke(m, HALT, [v]), setErr = (v) => poke(m, ERRC, [v]);
+  return { st, S, FS_ENTRY, STUB, NAME, BUF, BUF2, OWN, WR, frames, bytes, boot, call, name, open, rdwr, close, erase, idle, setHalt, setErr,
+    own: () => peek(m, OWN, 1)[0], wr: () => peek(m, WR, 1)[0], cell: (sym, n = 1) => peek(m, S(sym), n), HALT, ERRC };
+}

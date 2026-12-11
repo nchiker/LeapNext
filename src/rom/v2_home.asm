@@ -8,6 +8,8 @@
     DEFINE V2_KTAB_HOME
     INCLUDE "include/v2_ktab.inc"
     INCLUDE "include/ln_gate.inc"
+    INCLUDE "include/ln_fs.inc"           ; P2.4: bank 6 entry addresses that HOME names (FS_E_UNWIND)
+    INCLUDE "include/ln_fs_cells.inc"     ; P2.4: the storage driver's RAM cells (HOME only)
     DEVICE NOSLOT64K
     ORG $0000
     di

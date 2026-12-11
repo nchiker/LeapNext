@@ -311,6 +311,11 @@ export const R3_ALLOW = [
   { listing: 'home', label: 'AY_BEEP_PLAY', count: 5, reason: 'AY data port (PORT_AY_DATA) in the beep player', part: 'none planned (not the register pair)' },
   { listing: 'home', label: 'BUILTIN_FN_STICK', count: 1, reason: 'AY data port (PORT_AY_DATA) read of the joystick', part: 'none planned (not the register pair)' },
   { listing: 'home', label: 'OP_OUT', count: 1, reason: 'the BASIC OUT statement: a run-time user port, so OUT 39,n / OUT 47,n can reach the pair', part: 'P4.5 (PLAN 1.7: an error for a port whose low byte is $27 or $2F)' },
+  // P2.4: the storage driver (bank 6) is the one user of the pair outside slot 0: one row per enclosing top-level label (the check keys an allowance by listing kind and label,
+  // so one row cannot carry the counts). `banks` matches every bank, not bank 6 alone: banks 0-5 hold no port code (a known limit). Count = OUT (C)/block sites: only FS_WRITE's OTIR.
+  // The register numbers ($C0-$CD) of each out ($27),a are checked by t1:p24-loops (checkR3 tests only ld a,n with n != $32).
+  ...['FS_RD_STAT', 'FS_RD_ERR', 'FS_WR_CMD', 'FS_SELH', 'FS_NAME', 'FS_VOL', 'FS_OPEN', 'FS_AVAIL', 'FS_READ', 'FS_WRITE', 'FS_PRESENT'].map((label) => ({
+    listing: 'banks', label, count: label === 'FS_WRITE' ? 1 : 0, reason: 'the storage part registers $C0-$CF (select $27, data $2F); the only driver', part: 'none (P2.4 driver; P4.5 keeps the OUT guard)' })),
 ];
 const OUT_C = new Set([0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x71, 0x79]), OUT_BLK = new Set([0xA3, 0xB3, 0xAB, 0xBB]);
 export function checkR3(b, force) {
