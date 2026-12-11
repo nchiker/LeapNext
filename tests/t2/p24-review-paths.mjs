@@ -79,7 +79,7 @@ export default async function run(ctx) {
   {   // (10)
     const { m, K } = mk({ files: { 'S.DAT': new Uint8Array(3000).fill(1) }, slow: 1500 * 100 * 8 });
     K.open(1, 'S.DAT', { owned: false, h: 0 });
-    const r = K.rdwr('read', 0, K.BUF, 100, { breakAfterFrames: 1 }); K.setHalt(0);
+    const r = K.rdwr('read', 0, K.BUF, 2500, { breakAfterFrames: 1 }); K.setHalt(0);   // P3.1: 2500 bytes (was 100): the read must wait for a queued refill whatever the boot phase
     part(m, 0xC2, 9); K.idle(5);                                 // an ABORT while the refill of handle 0 is queued
     const r2 = K.rdwr('read', 0, K.BUF, 100);
     if (r.a !== 66 || !r2.carry || r2.a !== 9) bad.push(`(10) read after an ABORT of its queued work ${R(r2)} (the first read ${r.a})`);

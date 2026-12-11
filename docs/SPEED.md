@@ -118,6 +118,27 @@ Information only (P1.2 has no column of its own; the numbers are checked against
 | P2.6 | P2-P4 | `compile-long.compile` | compile | 255.44 | 108.91 | -57.36% | +10.01% | PASS |
 | P2.6 | P2-P4 | `compile-sum` | compile | 317.35 | 141.48 | -55.42% | +10.01% | PASS |
 <!-- T5:part:P2.6:end -->
+
+### P3.1
+<!-- T5:part:P3.1:begin -->
+| part | column | benchmark | class | Leap frames | LN frames | delta | limit | result |
+|---|---|---|---|---|---|---|---|---|
+| P3.1 | P2-P4 | `int-for.run` | loops | 248.99 | 245.96 | -1.21% | +3.01% | info: PASS |
+| P3.1 | P2-P4 | `int-goto.run` | loops | 262.30 | 259.32 | -1.14% | +3.01% | info: PASS |
+| P3.1 | P2-P4 | `proc-call.run` | loops | 74.64 | 71.60 | -4.08% | +3.01% | info: PASS |
+| P3.1 | P2-P4 | `proc-fib.run` | loops | 177.93 | 175.01 | -1.64% | +3.01% | info: PASS |
+| P3.1 | P2-P4 | `float-arith.run` | float | 166.15 | 163.20 | -1.78% | +3.01% | info: PASS |
+| P3.1 | P2-P4 | `float-step.run` | float | 214.38 | 211.43 | -1.38% | +3.01% | info: PASS |
+| P3.1 | P2-P4 | `str-concat.run` | strings | 76.08 | 73.21 | -3.78% | +3.01% | info: PASS |
+| P3.1 | P2-P4 | `str-slice.run` | strings | 73.05 | 70.20 | -3.90% | +3.01% | info: PASS |
+| P3.1 | P2-P4 | `arr-num.run` | arrays | 80.45 | 77.51 | -3.65% | +3.01% | info: PASS |
+| P3.1 | P2-P4 | `arr-str.run` | arrays | 57.83 | 54.76 | -5.31% | +3.01% | info: PASS |
+| P3.1 | P2-P4 | `print-scroll.run` | print | 507.43 | 110.74 | -78.18% | +0.01% | info: PASS |
+| P3.1 | P2-P4 | `compile-long.compile` | compile | 255.44 | 108.91 | -57.36% | +10.01% | info: PASS |
+| P3.1 | P2-P4 | `compile-sum` | compile | 317.35 | 141.48 | -55.42% | +10.01% | info: PASS |
+
+Information only (P1.2 has no column of its own; the numbers are checked against the `P2-P4` limits for reading).
+<!-- T5:part:P3.1:end -->
 <!-- T5:parts:end -->
 
 ## Host time (PLAN 6.2)
@@ -126,18 +147,18 @@ Information only (P1.2 has no column of its own; the numbers are checked against
 
 | benchmark | Leap ms/frame | LN ms/frame | LN/Leap | Leap on full machine | full/plain (info) | remaps Leap | remaps LN |
 |---|---|---|---|---|---|---|---|
-| `int-for` | 0.741 | 0.768 | 1.037 | 0.816 | 1.102 | 0 | 0 |
-| `int-goto` | 0.736 | 0.768 | 1.044 | 1.048 | 1.424 | 0 | 0 |
-| `proc-call` | 0.732 | 0.760 | 1.039 | n/a | n/a | 0 | 0 |
-| `proc-fib` | 0.736 | 0.764 | 1.039 | n/a | n/a | 0 | 0 |
-| `float-arith` | 0.728 | 0.766 | 1.052 | 0.798 | 1.096 | 0 | 0 |
-| `float-step` | 0.727 | 0.758 | 1.042 | 0.802 | 1.103 | 0 | 0 |
-| `str-concat` | 0.753 | 0.775 | 1.029 | 0.775 | 1.029 | 0 | 0 |
-| `str-slice` | 0.747 | 0.771 | 1.032 | 0.778 | 1.041 | 0 | 0 |
-| `arr-num` | 0.737 | 0.772 | 1.047 | 0.768 | 1.042 | 0 | 0 |
-| `arr-str` | 0.730 | 0.766 | 1.050 | 0.771 | 1.057 | 0 | 0 |
-| `print-scroll` | 0.918 | 0.942 | 1.026 | 0.936 | 1.020 | 0 | 0 |
-| `compile-long` | 0.871 | 0.902 | 1.036 | 0.942 | 1.082 | 0 | 0 |
+| `int-for` | 0.907 | 0.954 | 1.051 | 0.974 | 1.074 | 0 | 2 |
+| `int-goto` | 0.916 | 0.937 | 1.024 | 1.260 | 1.376 | 0 | 2 |
+| `proc-call` | 0.902 | 0.931 | 1.031 | n/a | n/a | 0 | 2 |
+| `proc-fib` | 0.889 | 0.943 | 1.060 | n/a | n/a | 0 | 2 |
+| `float-arith` | 0.881 | 0.917 | 1.041 | 0.948 | 1.076 | 0 | 2 |
+| `float-step` | 0.883 | 0.932 | 1.055 | 0.962 | 1.089 | 0 | 2 |
+| `str-concat` | 0.908 | 0.966 | 1.064 | 0.940 | 1.036 | 0 | 2 |
+| `str-slice` | 0.899 | 0.946 | 1.053 | 0.936 | 1.042 | 0 | 2 |
+| `arr-num` | 0.891 | 0.940 | 1.056 | 0.931 | 1.045 | 0 | 2 |
+| `arr-str` | 0.889 | 0.946 | 1.064 | 0.925 | 1.041 | 0 | 2 |
+| `print-scroll` | 1.124 | 1.217 | 1.083 | 1.148 | 1.022 | 0 | 356 |
+| `compile-long` | 1.060 | 1.100 | 1.038 | 1.132 | 1.068 | 0 | 36 |
 
-Total over the benchmarks: LN/Leap = 1.039 (rule: OVER above 1.100; recorded only in P1.2); Leap on the full machine / plain = 1.097 (information; n/a for proc-call, proc-fib: Leap without the shim stops at a message on the full machine, cause not traced). Remaps in the run phase: Leap 0.00, LN 0.00 per frame (budget 200). Far calls with a bank switch: 0.00 per frame LN (budget 100). Pi 400: not tried on a Pi 400.
+Total over the benchmarks: LN/Leap = 1.052 (rule: OVER above 1.100; recorded only in P1.2); Leap on the full machine / plain = 1.086 (information; n/a for proc-call, proc-fib: Leap without the shim stops at a message on the full machine, cause not traced). Remaps in the run phase: Leap 0.00, LN 0.37 per frame (budget 200). Far calls with a bank switch: 0.19 per frame LN (budget 100). Pi 400: not tried on a Pi 400.
 <!-- T5:host:end -->

@@ -3,7 +3,7 @@
 // It follows LP tools/qual/qharness.py (call_routine, install_package, put_store, screen_rows, load_syms), qbytecode.py (compile_only)
 // and manual_tapes.py (call_routine_break); see docs/parts/P0.4.md steps 2 and 3.
 import { createHash } from 'node:crypto';
-import { runUntil, poke, peek, w16, callRoutine, pressKeys, readMapped } from '../../tools/machine.mjs';
+import { runUntil, poke, peek, w16, callRoutine, pressKeys, readMapped, chipPicture } from '../../tools/machine.mjs';
 
 const BOOT_BUDGET = 80_000_000, COMPILE_BUDGET = 200_000_000, PACKAGE_BUDGET = 3_000_000, GLYPH_BUDGET = 5_000_000;
 export const SYM_FILES = ['vendor/leap/build/exrom.sym', 'vendor/leap/build/test_basic.sym'];   // first wins, as qharness.load_syms
@@ -103,7 +103,8 @@ export function rowsText(rows, n) {
 
 const st = (m) => m.cpu.state;
 const poke16 = (m, addr, v) => poke(m, addr, [v & 255, (v >> 8) & 255]);
-const snap = (m) => Uint8Array.from(m.memory.ram.subarray(0x4000, 0x5B00));
+// P3.1: a machine with SCLD 2 in mode 2 (LeapNext's text driver) is read from the chip's picture (chipPicture, in the stock layout); any other machine, as before.
+const snap = (m) => (m.added?.video ? chipPicture(m) : Uint8Array.from(m.memory.ram.subarray(0x4000, 0x5B00)));
 
 export function boot(env) {
   const m = env.newMachine();
@@ -199,6 +200,7 @@ function finish(m, env, status, msg, scr, line, want) {
   const rec = {
     status, ce: peek(m, S('COMPILE_ERROR_CODE'))[0], ve: peek(m, S('VM_ERROR_CODE'))[0], msg, line: line ?? (w16(m, S('LEX_LINE')) & 0x7FFF),
     rows: leapScreen(env.glyphs, s), ...screenFields(s, ext),
+    ...(s.purity === undefined ? {} : { purity: s.purity }),   // P3.1: the chip picture's cell-purity count; the oracle has none
   };
   // want.legacy (the schema-change probe): the pre-review-1 definitions of pixels and attrs over the same screen `s`, outside the record.
   const legacy = want?.legacy ? { pixels: sha(s.subarray(0, 6144)), attrs: hex(s.subarray(6144, 6912)), attrs2: ext ? sha(ext) : null } : undefined;
@@ -276,7 +278,7 @@ export function fieldsFor(tier, kase, base, got) {
   if (base.status === 'HUNG' || got.status === 'HUNG') return ['status'];
   if (kase.brk) return ['status', 've', 'msg'];
   if ((kase.tags ?? []).some((t) => t === 'timing' || t === 'rnd')) return ['status', 'ce', 've', 'msg', 'line'];
-  return ['status', 'ce', 've', 'msg', 'line', ...Array.from({ length: 23 }, (_, i) => `rows[${i}]`), 'attrs', 'attrs2', 'pixels'];   // row 23 (text, pixels23, attrs23, attrs2_23) is recorded, never compared
+  return ['status', 'ce', 've', 'msg', 'line', ...Array.from({ length: 23 }, (_, i) => `rows[${i}]`), 'attrs', 'attrs2', 'pixels', ...(got.purity === undefined ? [] : ['purity'])];   // P3.1: purity is compared on the chip picture only, against 0   // row 23 (text, pixels23, attrs23, attrs2_23) is recorded, never compared
 }
 const get = (rec, f) => { const m = /^rows\[(\d+)\]$/.exec(f); return m ? rec.rows?.[Number(m[1])] : rec[f]; };
 const unitMatches = (pat, unit) => (pat.endsWith('*') ? unit.startsWith(pat.slice(0, -1)) : pat === unit);
@@ -287,7 +289,7 @@ export const excusedBy = (entries, unit, field, want, have) => entries.find((e) 
 export function compare(tier, kase, base, got, unit, expected = []) {
   const diffs = [], excused = [];
   for (const f of fieldsFor(tier, kase, base, got)) {
-    const want = get(base, f), have = get(got, f);
+    const want = f === 'purity' ? 0 : get(base, f), have = get(got, f);   // the oracle has no cell records: its purity is 0 by construction, so it is not a baseline column
     if (same(want, have)) continue;
     const entry = excusedBy(expected, unit, f, want, have);
     if (entry) excused.push({ field: f, entry }); else diffs.push({ field: f, want, got: have });
@@ -315,3 +317,4 @@ export function unitRun(ctx, tier, id) {
   const note = res.excused.length ? ` (${res.excused.length} field(s) excused by expected_diffs: ${res.excused.map((e) => `${e.field} [${e.entry.part ?? ''} ${e.entry.reason ?? ''}]`).join(', ')})` : '';
   return { pass: res.pass, detail: res.pass ? `${tier} equal to baseline${note}` : describe(res.diffs) };
 }
+export { classify, classReason, CLASSES } from './classes.mjs';   // P3.1: the expected-difference classes (the generator and t2:p31-excused-count use the same function)

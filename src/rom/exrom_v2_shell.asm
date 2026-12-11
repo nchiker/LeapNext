@@ -1440,26 +1440,7 @@ V2_RD_CLEAR_ROWS:
     push af
     push bc
     ld b,a
-    call KTAB_GFX_CLEAR_ROW_TEXT
-    pop bc
-    pop af
-    push af
-    push bc
-    ld l,a
-    ld h,0
-    add hl,hl
-    add hl,hl
-    add hl,hl
-    add hl,hl
-    add hl,hl                    ; row * 32
-    ld de,ATTR_ADDR
-    add hl,de
-    ld d,h
-    ld e,l
-    inc de
-    ld (hl),%00111000
-    ld bc,31
-    ldir
+    call KTAB_GFX_CLEAR_ROW      ; P3.1: the driver blanks the row on the chip and keeps the stock attribute shadow right ($38 under it)
     pop bc
     pop af
     inc a
@@ -1715,19 +1696,8 @@ V2_DRAW_STATUS:
     ld hl,(V2_LINE_COUNT)
     call V2_STATUS_NUM        ; m
 .show:
-    ld b,23
-    call KTAB_GFX_CLEAR_ROW_TEXT    ; R10.7: bitmap-only clear -- leaves
-                                      ; the status-bar attribute (set by
-                                      ; V2_STATUS_SET_BAR_ATTR below) in
-                                      ; place instead of resetting it to
-                                      ; ATTR_DEFAULT and back, same anti-
-                                      ; flicker reasoning as GFX_CLEAR_
-                                      ; ROW_TEXT's own header
     ld hl,V2_STATUS_BUF
-    ld b,23
-    ld c,0
-    call KTAB_GFX_PRINT_STRING
-    jr V2_STATUS_SET_BAR_ATTR
+    jp KTAB_GFX_STATUS_BAR         ; P3.1: row 23 cleared, the text drawn, the bar colours and the swatches set, by the driver in one call
 
 ; Copies a null-terminated string at (hl) into (de), advancing de past
 ; the copied bytes (not including the terminator -- callers append
@@ -1754,60 +1724,7 @@ V2_STATUS_NUM:
 
 V2_STATUS_PREFIX: DB "LINE ",0
 
-; Local aliases for kernel/graphics/graphics.asm's own canonical attribute
-; constants (ATTR_STATUS_BAR = $07, ATTR_SWATCH_RED/_GREEN/_BLUE) -- EXROM
-; doesn't INCLUDE graphics.asm (only Home does), so these values aren't
-; otherwise visible here. EQUs, not data -- zero byte cost, and values are
-; cross-checked against graphics.asm's own comments (PAPER/INK bit layout)
-; rather than re-derived.
-V2_ATTR_STATUS_BAR   EQU $07   ; PAPER 0 (black), INK 7 (white)
-V2_ATTR_SWATCH_RED   EQU $10   ; PAPER 2 (red),   INK 0
-V2_ATTR_SWATCH_GREEN EQU $20   ; PAPER 4 (green), INK 0
-V2_ATTR_SWATCH_BLUE  EQU $08   ; PAPER 1 (blue),  INK 0
-
-; ============================================================================
-; V2_STATUS_SET_BAR_ATTR -- R10.7: restores V1's persistent black/white
-; inverse status-bar treatment plus the three-cell RGB branding swatch
-; (echoing the real TS2068's "PERSONAL COLOR COMPUTER" logo) on top of
-; V2's own existing status/message routing (V2_DRAW_STATUS/V2_SHOW_
-; MESSAGE), per docs/R10_7_UX_PARITY_INVESTIGATION.md's Option C.
-;
-; RGB design note (per that investigation's own preference order): a
-; single character cell has exactly ONE attribute byte -- PAPER and INK,
-; two colors total, confirmed from GFX_SET_ATTR/GFX_ATTR_SWAP's own bit
-; layout (kernel/graphics/graphics.asm) -- not three independent colors,
-; so a one-cell three-line red/green/blue mark is not something standard
-; TS2068 attribute hardware can show at all, cheaply or otherwise. A
-; thin-line multi-cell version would still need new font glyph bitmap
-; data (FONT_TABLE growth) for no functional gain over the original
-; design, which needs none -- V1's three solid-color blocks (PAPER-only
-; cells, applied to blank space characters already drawn by GFX_PUTCHAR/
-; GFX_CLEAR_ROW_TEXT) are already the cheapest option and are what's
-; restored here, unchanged, still columns 29-31, never more.
-;
-; Called from both V2_DRAW_STATUS and V2_SHOW_MESSAGE, always AFTER
-; their own GFX_CLEAR_ROW_TEXT (bitmap-only) + GFX_PRINT_STRING -- never
-; GFX_CLEAR_ROW, which would reset the attribute back to ATTR_DEFAULT
-; first, same anti-flicker ordering V1's own BASIC_PRINT_STATUS_TEXT
-; used. Idempotent and cheap enough to call unconditionally every time
-; rather than tracking whether it's already set.
-; Writes row 23's attribute bytes directly (GFX_SET_ATTR is a plain
-; ATTR_ADDR + row*32 + col store; 32 calls through the KTAB cost 25 B more).
-; In: none  Out: none  Destroys: B, HL
-; ============================================================================
-V2_STATUS_SET_BAR_ATTR:
-    ld   hl, ATTR_ADDR + 23*32
-    ld   b, 29
-.bar_loop:
-    ld   (hl), V2_ATTR_STATUS_BAR
-    inc  l
-    djnz .bar_loop
-    ld   (hl), V2_ATTR_SWATCH_RED
-    inc  l
-    ld   (hl), V2_ATTR_SWATCH_GREEN
-    inc  l
-    ld   (hl), V2_ATTR_SWATCH_BLUE
-    ret
+; P3.1: the status bar's colours and the RGB swatch are the text driver's (GFX_STATUS_BAR, include/ln_text.inc); V2_STATUS_SET_BAR_ATTR and V2_ATTR_* are gone.
 
 ; R10 correction: previously cleared the WHOLE screen before showing an
 ; error/status message, hiding the program view (compile-time errors)
@@ -1823,20 +1740,7 @@ V2_STATUS_SET_BAR_ATTR:
 V2_SHOW_MESSAGE:
     xor a
     ld (V2_REDRAW_SCOPE),a       ; STUDY: row 23 is about to be overwritten -> the next redraw must be a full one
-    push hl
-    ld b,23
-    call KTAB_GFX_CLEAR_ROW_TEXT    ; R10.7: bitmap-only, same reasoning
-                                      ; as V2_DRAW_STATUS's own comment --
-                                      ; preserves the status-bar attribute
-                                      ; instead of flashing back to
-                                      ; ATTR_DEFAULT first
-    pop hl
-    ld b,23
-    ld c,0
-    call KTAB_GFX_PRINT_STRING
-    call V2_STATUS_SET_BAR_ATTR      ; idempotent -- also covers the case
-                                      ; a message is shown before any
-                                      ; V2_DRAW_STATUS call has set it
+    call KTAB_GFX_STATUS_BAR         ; P3.1: HL = the message; the driver clears row 23, draws it and sets the bar colours
     jp KTAB_IO_READ_KEY
 
 V2_KW_RUN: DB "RUN",0

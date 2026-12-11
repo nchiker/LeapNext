@@ -9,7 +9,7 @@ export default async function run(ctx) {
   const S = (n) => ctx.sym('build-home', n), bad = [], notes = [], files = { 'A.BIN': new Uint8Array(100).fill(6) };
   const d = diskHost({ files }), m = ctx.machine('full', { images: 'build', disk: d.host }), K = storageKit(m, S), st = K.st;
   K.boot();
-  const GERR = S('GATE_ERR'), GEND = S('GATE_END'), RUNSP = S('VM_RUN_SP'), SHOWN = S('GATE_SHOWN'), STUB = 0xFA20, END = 0xFA40, SP0 = 0xFE00, RSP = 0xFF00;
+  const GERR = S('GATE_ERR'), GEND = S('CHIP_ERR_RESET') /* P3.1: CHIP_ERR_RESET follows GATE_ERR's code in the gate file; it is not among the 14 counted instructions */, RUNSP = S('VM_RUN_SP'), SHOWN = S('GATE_SHOWN'), STUB = 0xFA20, END = 0xFA40, SP0 = 0xFE00, RSP = 0xFF00;
   const raise = (code) => {
     poke(m, STUB, [0x3E, code, 0xC3, GERR & 255, GERR >> 8]); poke(m, END, [0x18, 0xFE]);
     poke(m, RUNSP, [RSP & 255, RSP >> 8]); poke(m, RSP, [END & 255, END >> 8]);

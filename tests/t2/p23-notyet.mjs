@@ -5,7 +5,7 @@
 //  - NOT YET inside an open FOR, an IF block and a PROC body, and typed as an immediate statement at the prompt.
 import { pathToFileURL } from 'node:url';
 import { makeEnv, runCase, parseSyms, SYM_FILES, glyphPath } from '../lib/t3.mjs';
-import { typeKeys, runUntil, peek, screenText } from '../../tools/machine.mjs';
+import { typeKeys, runUntil, peek, chipText } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 // [program lines, expected line of the error (0-based) or null for a clean compile and run, expected screen row 0 text or null]
@@ -47,13 +47,13 @@ export default async function run(ctx) {
     const type = (s) => { typeKeys(m, S, [...Buffer.from(s, 'latin1'), 13], { maxInstr: 200_000_000 }); if (runUntil(m, [iok], { maxInstr: 200_000_000 }).status !== 'HIT') throw new Error(`no key wait after ${s}`); };
     if (runUntil(m, [iok], { maxInstr: 80_000_000 }).status !== 'HIT') throw new Error('boot did not reach IO_READ_KEY');
     type(':CIRCLE 1,2,3');
-    const ce = peek(m, S.get('COMPILE_ERROR_CODE'))[0], text = screenText(m).join('\n'), end = peek(m, S.get('PROG_END'), 2), start = S.get('PROG_AREA_START');
+    const ce = peek(m, S.get('COMPILE_ERROR_CODE'))[0], text = chipText(m).join('\n'), end = peek(m, S.get('PROG_END'), 2), start = S.get('PROG_AREA_START');
     if (ce !== 72) problems.push(`typed :CIRCLE 1,2,3: compile error ${ce}, not 72`);
     if (!/NOT YET/.test(text)) problems.push('typed :CIRCLE 1,2,3: the screen does not show NOT YET');
     if ((end[0] | (end[1] << 8)) !== start) problems.push('typed :CIRCLE 1,2,3: the immediate statement was stored');
     typeKeys(m, S, [32], { maxInstr: 200_000_000 }); runUntil(m, [iok], { maxInstr: 200_000_000 });   // the first key after a message only dismisses it
     type(':PRINT 7*6');
-    if (!screenText(m).some((r) => r.trim() === '42')) problems.push('after NOT YET at the prompt, :PRINT 7*6 does not run (the session is not clean)');
+    if (!chipText(m).some((r) => r.trim() === '42')) problems.push('after NOT YET at the prompt, :PRINT 7*6 does not run (the session is not clean)');
   }
   return { pass: problems.length === 0, detail: problems.length ? problems.slice(0, 3).join('; ') + (problems.length > 3 ? ` (+${problems.length - 3} more)` : '') : `${ERR.length} programs stop at the expected compile error and line (ce 72 NOT YET, and the ce 32 / ce 2 that come first), ${OK.length} compile and run as expected, typed :CIRCLE gives 72 and the session stays usable` };
 }

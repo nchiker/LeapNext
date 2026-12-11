@@ -316,6 +316,10 @@ export const R3_ALLOW = [
   // The register numbers ($C0-$CD) of each out ($27),a are checked by t1:p24-loops (checkR3 tests only ld a,n with n != $32).
   ...['FS_RD_STAT', 'FS_RD_ERR', 'FS_WR_CMD', 'FS_SELH', 'FS_NAME', 'FS_VOL', 'FS_OPEN', 'FS_AVAIL', 'FS_READ', 'FS_WRITE', 'FS_PRESENT'].map((label) => ({
     listing: 'banks', label, count: label === 'FS_WRITE' ? 1 : 0, reason: 'the storage part registers $C0-$CF (select $27, data $2F); the only driver', part: 'none (P2.4 driver; P4.5 keeps the OUT guard)' })),
+  // P3.1: the text driver's cold half (bank 4): one row per enclosing top-level label that selects or writes the video registers ($41-$57), by constant only (t1:p31-regs checks the numbers).
+  // No OUT (C) or block-out site: the pattern bytes go out by `outi` only in slot 0 (exempt); bank 4 reads the answer with INIR, which is not an output.
+  ...['B4_INIT', 'B4_SETMODE', 'B4_WINCOL', 'B4_CLS', 'B4_SCROLL', 'B4_CELL', 'B4_ROWFILL', 'B4_STATUS'].map((label) => ({
+    listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 (select $27, data $2F); the text driver', part: 'none (P3.1 driver; P4.5 keeps the OUT guard)' })),
 ];
 const OUT_C = new Set([0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x71, 0x79]), OUT_BLK = new Set([0xA3, 0xB3, 0xAB, 0xBB]);
 export function checkR3(b, force) {

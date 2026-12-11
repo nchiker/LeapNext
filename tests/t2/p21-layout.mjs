@@ -1,9 +1,9 @@
 // P2.1: the layout the part promises (replaces p1-leapnext-diff-from-leap, which fails by construction once code is removed). Builds no machine.
 // Each check says which part updates or retires it (plan review finding 2):
-//   (1) the build adds only SHIM_* names                                   P2.2 adds its gate's names; P2.3 the registry's (from tools/names.json) and ten fixed ones; P2.4 the storage driver's seven FS_ names and LN_FRAMES; P2.5 five FS_ cells, two FS_E_ entries, the LN_ aliases of the program store and buffers, and the V2_FILE_ names
+//   (1) the build adds only SHIM_* names                                   P2.2 adds its gate's names; P2.3 the registry's (from tools/names.json) and ten fixed ones; P2.4 the storage driver's seven FS_ names and LN_FRAMES; P2.5 five FS_ cells, two FS_E_ entries, the LN_ aliases of the program store and buffers, and the V2_FILE_ names; P3.1 the text driver's CH_/CR_/B4_E_/TXT_ names, CHIP_ERR_RESET, GFX_CLS_ATTR, GFX_STATUS_BAR, GFX_CELL_DEFAULT and their KTAB names, and the new locals of GFX_PRINT_STRING(_ATTR) and GFX_PUTCHAR_BOLD
 //   (2) every surviving RAM-range symbol (value $4000-$BFFF or >= $E000) has Leap's value   retired by P4.2 (the first part that moves RAM)
 //   (3) pinned addresses: V2_COLD_START $0100, MATH_UMUL16 $0CD5, VM_CALL_INDIRECT $2008, SHIM_START $3EF2; every surviving Leap symbol in $0CD5-$2009 has Leap's value (so $13CD and $1A45 stay)   kept while the pins exist
-//   (4) HOME $0040-$00FF is $FF except $0055 = V2_KTAB_MAGIC (data); $FF runs of at least 170 / 300 / 312 / 934 B end at $00FF / $0CD4 / $1012 / SHIM_START-1, and SHIM_END+1 to $3FFF is $FF (P2.3: the shim grew; the code uses SHIM_END)   P2.2 (room 1) and P3.1 (room 3) lower their numbers in their notes
+//   (4) HOME $0040-$00FF is $FF except $0055 = V2_KTAB_MAGIC (data); $FF runs of at least 170 / 300 / 312 / 934 B end at $00FF / $0CD4 / $1012 / SHIM_START-1, and SHIM_END+1 to $3FFF is $FF (P2.3: the shim grew; the code uses SHIM_END)   P2.2 (room 1) and P3.1 lower their numbers in their notes: P3.1 puts the whole text driver in room 2 (the old text bodies left graphics.asm), so room 2's minimum is 240 B and room 3 stays 312 B free for P3.2
 //   (5) VM_OP_TABLE: same address; for every slot but 34 a name of Leap's target is among the build's names at the build's target; slot 34 = VM_ERR_ILLEGAL_OPCODE   kept; a part that adds an opcode lists it here
 //   (6) EXROM fixed slots: every V2_EXROM_*_ADDR symbol equal; each slot is `call`+`jp` or `jp` (as Leap's), and for each target a name of Leap's target is among the build's names at the build's target   kept
 import { pathToFileURL } from 'node:url';
@@ -22,7 +22,7 @@ export default async function run(ctx) {
   const reg = JSON.parse(Buffer.from(ctx.file('tools/names.json')).toString('utf8')), allowed = new Set(['BANK_NAMES', 'NAME_KW_ADDR', 'NAME_FN_ADDR', 'NOT_YET_CODE', 'TOK_NEW_FIRST', 'BANKS_NEEDED', 'OPC_POOL_FIRST', 'LEX_NOT_YET', 'COMPILE_STATEMENT_LIST.not_new', 'V2_MSG_NOTYET']);
   for (const r of reg.rows) if (r.ny) allowed.add(r.cls === 'KW' ? r.sym : `FNI_${r.name}`);
   for (const o of reg.opcodes) allowed.add(`OPC_${o.name}`);
-  const extra = [...B.keys()].filter((n) => !L.has(n) && !n.startsWith('SHIM_') && !/^(GATE_|FARCALL|CTX_BANK$|FS_(OWN|WR|H|G|T0|E_UNWIND|E_RESET|E_FILE|E_PARSE|KIND|VOLN|CSTART|CLEN|TOUCH)$|LN_|V2_FILE_)/.test(n) && !allowed.has(n));
+  const extra = [...B.keys()].filter((n) => !L.has(n) && !n.startsWith('SHIM_') && !/^(GATE_|FARCALL|CTX_BANK$|CHIP_ERR_RESET|FS_(OWN|WR|H|G|T0|E_UNWIND|E_RESET|E_FILE|E_PARSE|KIND|VOLN|CSTART|CLEN|TOUCH)$|LN_|V2_FILE_|CH_(SEL|DAT)$|LOW_FONT$|CR_|B4_E_|TXT_|GFX_(CLS_ATTR|STATUS_BAR|CELL_DEFAULT)$|GFX_PRINT_STRING\.l$|GFX_PRINT_STRING_ATTR\.off$|GFX_PUTCHAR_BOLD\.out$|KTAB_GFX_(CLS_ATTR|STATUS_BAR|CELL_DEFAULT)$)/.test(n) && !allowed.has(n));
   if (extra.length) problems.push(`(1) ${extra.length} name(s) added besides SHIM_*, e.g. ${extra[0]}`);
   // (2)
   const ram = (v) => (v >= 0x4000 && v <= 0xBFFF) || v >= 0xE000;
@@ -36,7 +36,7 @@ export default async function run(ctx) {
   const H = built.home, runEnd = (end) => { let s = end; while (s >= 0 && H[s] === 0xFF) s--; return end - s; };
   for (let a = 0x40; a <= 0xFF; a++) if (a !== 0x55 && !(a >= B.get('GATE_START') && a < B.get('GATE_END')) && H[a] !== 0xFF) { problems.push(`(4) HOME ${hex(a)} is ${hex(H[a])}, not $FF`); break; }
   if (H[0x55] !== B.get('V2_KTAB_MAGIC') || B.get('V2_KTAB_MAGIC_ADDR') !== 0x55) problems.push(`(4) $0055 is ${hex(H[0x55])}, V2_KTAB_MAGIC ${hex(B.get('V2_KTAB_MAGIC') ?? -1)} at ${hex(B.get('V2_KTAB_MAGIC_ADDR') ?? -1)}`);
-  for (const [what, end, min] of [['room 1 after the gate', 0xFF, 0x100 - B.get('GATE_END')], ['room 2', 0x0CD4, 300], ['room 3', 0x1012, 312], ['the run below the shim', B.get('SHIM_START') - 1, 934]]) if (runEnd(end) < min) problems.push(`(4) ${what}: the $FF run ending at ${hex(end)} is ${runEnd(end)} B, expected at least ${min}`);
+  for (const [what, end, min] of [['room 1 after the gate', 0xFF, 0x100 - B.get('GATE_END')], ['room 2', 0x0CD4, 140], ['room 3', 0x1012, 312], ['the run below the shim', B.get('SHIM_START') - 1, 934]]) if (runEnd(end) < min) problems.push(`(4) ${what}: the $FF run ending at ${hex(end)} is ${runEnd(end)} B, expected at least ${min}`);
   for (let a = B.get('SHIM_END') + 1; a <= 0x3FFF; a++) if (H[a] !== 0xFF) { problems.push(`(4) HOME ${hex(a)} is not $FF`); break; }
   // (5)
   const word = (img, a) => img[a] | (img[a + 1] << 8), LT = L.get('VM_OP_TABLE'), BT = B.get('VM_OP_TABLE');

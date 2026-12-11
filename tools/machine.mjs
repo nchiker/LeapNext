@@ -130,7 +130,47 @@ export function typeKeys(m, sym, codes, { maxInstr = 60_000_000 } = {}) {
 export const leapSyms = (dir) => syms(dir + '/exrom.sym', dir + '/test_basic.sym');
 
 export const screenText = (m) => leapText(m, ROMS.leap.home);
-export function chipText() { throw new Error('not yet (P3.1 defines chipText)'); }
+// P3.1: the chip picture. The text driver draws on the SCLD 2 chip (mode 2), not in stock memory, so the screen is read from the chip's picture RAM and cell records,
+// and given back in the stock layout (the 6,912 bytes of $4000-$5AFF: bitmap, then attributes), so that every reader of a stock screen (leapScreen, splitBitmap,
+// screenFields, the glyph matcher) reads it unchanged. A pixel is SET when it is not its cell's paper colour (the rule of question $81, "set = not paper"; BRIGHT
+// shades colours 0-7 to 8-15); the attribute byte is ink | paper << 3 | BRIGHT (flags bit 2) << 4 | FLASH (flags bit 3) << 4. First it draws the watch's pending marks
+// (video.freeAt: a flush without a stall), because the simulator draws marked cells once a frame or before the next command. `purity` (a property of the image) counts the
+// pixels of rows 0-22 whose colour is neither the cell record's ink nor its paper (the compared field of PLAN 3.1's colour rule). A machine without SCLD 2 in mode 2
+// (the oracle's plain machine, or a full machine before the first CLS) gives its stock memory as it is.
+export function chipPicture(m) {
+  const v = m.added?.video, img = new Uint8Array(6912);
+  if (!v || v.mode !== 2) { img.set(m.memory.ram.subarray(0x4000, 0x5B00)); return img; }
+  v.freeAt(m.bus.ticks);
+  const base = v.drawn * 196608, vram = v.ram;
+  let purity = 0;
+  for (let row = 0; row < 24; row++) {
+    for (let col = 0; col < 32; col++) {
+      const r = v.record(row * 32 + col), bright = (r.flags & 4) !== 0;
+      const ink = bright && r.ink < 8 ? r.ink + 8 : r.ink, paper = bright && r.paper < 8 ? r.paper + 8 : r.paper;
+      img[6144 + row * 32 + col] = (r.ink & 7) | ((r.paper & 7) << 3) | ((r.flags & 4) << 4) | ((r.flags & 8) << 4);
+      for (let k = 0; k < 8; k++) {
+        const y = row * 8 + k, at = ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | col, line = base + y * 256 + col * 8;
+        let byte = 0;
+        for (let b = 0; b < 8; b++) {
+          const c = vram[line + b];
+          if (c !== paper) byte |= 0x80 >> b;
+          if (row < 23 && c !== paper && c !== ink) purity++;
+        }
+        img[at] = byte;
+      }
+    }
+  }
+  Object.defineProperty(img, 'purity', { value: purity });
+  return img;
+}
+// True for the full machine (the boot shim's device is on it; the oracle's plain machine has none): its text is on the chip.
+export const chipMachine = (m) => !!m.added?.startup;
+// The text of the screen on a full machine (the chip's), as screenText gives it for stock memory: 24 rows, trailing blanks cut.
+export function chipText(m) {
+  const ram = new Uint8Array(0x10000);
+  ram.set(chipPicture(m), 0x4000);
+  return leapText({ memory: { ram } }, ROMS.leap.home);
+}
 
 // The last n PCs stepped through stepInstruction (oldest first).
 export function trace(m, n) {
@@ -283,7 +323,7 @@ export function fileKit(m, SY) {
   const boot = () => { if (runUntil(m, [iok], { maxInstr: 80_000_000 }).status !== 'HIT') throw new Error('boot did not reach IO_READ_KEY'); return m; };
   const type = (s) => { typeKeys(m, SY, [...Buffer.from(s, 'latin1'), 13], { maxInstr }); wait(); };
   const dismiss = () => { typeKeys(m, SY, [32], { maxInstr }); wait(); };
-  const rows = () => screenText(m).map((r) => r.trimEnd());
+  const rows = () => chipText(m).map((r) => r.trimEnd());   // P3.1: the text driver draws on the chip
   const row23 = () => (rows()[23] ?? '').trim();
   const cmd = (line) => { type(line); const t = row23(); dismiss(); return t; };
   const end = () => w16(m, PEND);
@@ -378,4 +418,71 @@ export function partPut(m, vol, nm, bytes) {
     for (let k = 0; k < avail && i < bytes.length; k++) part(m, 0xC7, bytes[i++]);
   }
   command(m, 4, 'close');
+}
+
+// ---- P3.1: the text driver kit (docs/parts/P3.1.md section 8) ----
+// Chip state a unit may read: mode, link ($45), register set ($4A), the engine's counters (letters, waits, redraws), a cell's record. Reads the device object, not the bus.
+export const chipState = (m) => { const v = m.added.video; return { mode: v.mode, link: v.link, regset: v.regset, seen: { ...v.seen } }; };
+export const chipRecord = (m, row, col) => { const r = m.added.video.record(row * 32 + col); return { ink: r.ink, paper: r.paper, flags: r.flags }; };
+// A write to a chip register through the real port path ($27 selects, $2F writes): the way a unit disturbs the chip (a poke of $4A = 0 before an error).
+export const chipPort = (m, reg, value) => { const hw = hwPorts(m); hw.portWrite(0x27, reg, m.bus.ticks); hw.portWrite(0x2F, value, m.bus.ticks); };
+// Calls a slot-0 routine (S gives HOME symbols): the return address is a spin loop at $FA00, interrupts off unless iff is given; each(n, pc) runs before every instruction.
+// Out: instruction count, bus ticks and the registers.
+export function textKit(m, S) {
+  const st = m.cpu.state, SPIN = 0xFA00, STR = 0xF900;
+  const boot = () => { if (runUntil(m, [S('IO_READ_KEY')], { maxInstr: 80_000_000 }).status !== 'HIT') throw new Error('the machine did not reach IO_READ_KEY'); return m; };
+  function call(entry, regs = {}, { maxInstr = 20_000_000, each = null, iff = 0 } = {}) {
+    const addr = typeof entry === 'string' ? S(entry) : entry;
+    poke(m, SPIN, [0x18, 0xFE]); poke(m, 0xFEFE, [SPIN & 255, SPIN >> 8]);
+    for (const [k, v] of Object.entries(regs)) st[k] = v;
+    Object.assign(st, { sp: 0xFEFE, pc: addr, halted: 0, iff1: iff, iff2: iff });
+    const t0 = m.bus.ticks; let n = 0, minSp = st.sp;
+    while (st.pc !== SPIN) {
+      if (each) each(n, st.pc);
+      m.stepInstruction(); n++; if (st.sp < minSp) minSp = st.sp;
+      if (n > maxInstr) throw new Error(`the call to ${entry} did not return`);
+    }
+    return { instr: n, ticks: m.bus.ticks - t0, minSp, a: st.a, b: st.b, c: st.c, d: st.d, e: st.e, h: st.h, l: st.l, f: st.f };
+  }
+  // PRINT_STRING_ATTR of a latin-1 string: row, col, attribute, OVER (0/1)
+  const put = (text, row, col, attr = 0x38, over = 0, o = {}) => { poke(m, STR, [...Buffer.from(text, 'latin1'), 0]); return call('GFX_PRINT_STRING_ATTR', { h: STR >> 8, l: STR & 255, b: row, c: col, a: attr, d: over }, o); };
+  const rows = () => chipText(m);
+  const shadow = () => peek(m, 0x5800, 768);
+  // I1: the 768 stock attribute bytes against the chip's records read back; returns the number of cells that differ
+  const i1 = () => { const img = chipPicture(m), sh = shadow(); let bad = 0; for (let i = 0; i < 768; i++) if (img[6144 + i] !== sh[i]) bad++; return bad; };
+  return { boot, call, put, rows, shadow, i1, STR, SPIN };
+}
+
+// P3.1 code review (finding 3): a log of the register traffic. Wraps the hardware-registers device's portRead/portWrite; each event is
+// { w: 1 for a write, sel: the register $27 selected, v: the value (a write) or the value read, d: 1 for the data port $2F, 0 for the select port $27 }.
+// stop() puts the device back. The CPU's own accesses go through the same two methods (core/bus.js:171,178).
+export function portTrace(m) {
+  const hw = hwPorts(m), r0 = hw.portRead, w0 = hw.portWrite, ev = [];
+  hw.portRead = (port, tick) => { const v = r0(port, tick); if ((port & 0xFF) === 0x2F) ev.push({ w: 0, d: 1, sel: hw.selectedNow(), v }); return v; };
+  hw.portWrite = (port, value, tick) => { if ((port & 0xFF) === 0x2F) ev.push({ w: 1, d: 1, sel: hw.selectedNow(), v: value }); w0(port, value, tick); };
+  hw.selectedNow = () => r0(0x27, 0);
+  return { ev, stop() { hw.portRead = r0; hw.portWrite = w0; delete hw.selectedNow; } };
+}
+// R8 (PLAN 1.8) from the traffic: after a command write (register $52) the next write to any chip register but the link ($45) and the gate's bank window ($32, a far call's own register) must follow a status read of $52 (a poll). At the start a poll is
+// also required first (the previous command may still run). Returns { bad: [descriptions], polls, commands, writes }.
+export function pollCheck(ev, { exempt = [0x45, 0x32] } = {}) {
+  let need = true; const bad = []; let polls = 0, commands = 0, writes = 0;
+  ev.forEach((e, i) => {
+    if (!e.w) { if (e.sel === 0x52) { need = false; polls++; } return; }
+    if (exempt.includes(e.sel)) return;
+    writes++;
+    if (need) bad.push(`write #${i} to $${e.sel.toString(16)} (value $${e.v.toString(16)}) without a status poll since the last command`);
+    if (e.sel === 0x52) { need = true; commands++; }
+  });
+  return { bad, polls, commands, writes };
+}
+
+// P3.1 code review (finding 9): the static census by PC. Records every CPU write to the display file the chip's watch sees (the follower hook of core/scld.js:83), with the PC of the writing instruction
+// and whether the hold ($45 bit 3) was on. { ev: [{ pc, addr, held }], stop() }.
+export function stockTrace(m) {
+  const d = m.bus.devices.find((x) => x.name === 'scld'), raw = d.follower, ring = rings.get(m), ev = [];
+  if (!raw) throw new Error('stockTrace: the chip watch is off (no follower to wrap)');
+  const w0 = raw.write;
+  raw.write = function (addr, value) { ev.push({ pc: ring.pcs[(ring.n - 1) & (RING - 1)], addr, held: (m.added.video.link & 8) !== 0 }); return w0.call(this, addr, value); };
+  return { ev, stop() { raw.write = w0; } };
 }

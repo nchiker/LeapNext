@@ -3720,14 +3720,12 @@ VM_CLAMP_COORD:                 ; HL -> A = 0..255 (negative -> 0)
         ret
 
 OP_CLS:
-        call GFX_CLS
-        call VM_COMPUTE_PRINT_ATTR   ; A = attr — used immediately below,
-                                      ; no intervening call, so no memory
-                                      ; scratch needed for it here
-        call GFX_PAINT_ATTR
+        call VM_COMPUTE_PRINT_ATTR   ; A = attr (P3.1: one call clears every cell to it; GFX_PAINT_ATTR is gone)
+        call GFX_CLS_ATTR
         ld hl,0                  ; QUAL (Q-14): CLS homes the PRINT position (it kept the old row/column)
         ld (VM_OUTPUT_ROW),hl    ; (VM_OUTPUT_ROW, VM_OUTPUT_COL are adjacent)
         jp (iy)
+        DS 3, $FF                ; P3.1: the dropped GFX_PAINT_ATTR call (3 bytes) stays a pad: every address up to VM_CALL_INDIRECT ($2008) is pinned (t2:p21-layout (3))
 
 OP_BORDER:
         rst $18                 ; HL = value (QUAL Q-30) (any numeric value
@@ -5416,6 +5414,7 @@ VM_MUL_CHECKED:
 
 VM_ERR_COMMON:
         ld (VM_ERROR_CODE),a
+        call CHIP_ERR_RESET          ; P3.1 (PLAN 1.8 R6 step 4): the chip's engine idle, the ROM's register set back; every error path comes here
         ld a,1
         ld (VM_HALTED),a
         ld sp,(VM_RUN_SP)       ; QUAL (Q-03/Q-18): unwind. An error used to return into whatever

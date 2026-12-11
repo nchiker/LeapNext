@@ -4,7 +4,7 @@
 // stock RAM and the other added banks as at reset. Then on to IO_READ_KEY (row 23 shows LEAP V2).
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { runUntil, screenText, instructions, slotState, watchFetches, addedRamHashExcept, bankDump, peek, readMapped } from '../../tools/machine.mjs';
+import { runUntil, chipText, instructions, slotState, watchFetches, addedRamHashExcept, bankDump, peek, readMapped } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const hex = (u8) => Buffer.from(u8).toString('hex');
@@ -44,7 +44,7 @@ export default async function run(ctx) {
     const instrShim = instructions(m);
     const r = runUntil(m, [iok], { maxInstr: 80_000_000 });
     const instrKey = instructions(m);
-    const rows = r.status === 'HIT' ? screenText(m) : [];
+    const rows = r.status === 'HIT' ? chipText(m) : [];   // P3.1: on the chip (row 23's banner is drawn by the status entry)
     if (r.status !== 'HIT' || !rows[23]?.includes('LEAP V2')) problems.push(`${tag}: IO_READ_KEY ${r.status}, row 23 ${JSON.stringify(rows[23])}`);
     // readMapped costs bus time (196,608 ticks), so it runs after the IO_READ_KEY run: the logged counts are the real ones (P1.1 code review, finding 1)
     if (hex(readMapped(m, 0, 0x2000)) !== homeHex) problems.push(`${tag}: what the CPU sees at $0000-$1FFF is not HOME`);

@@ -9,18 +9,26 @@
 // Output: expected_diffs.json, one entry per differing (unit, field): { unit, field, want: baseline value, got: new value, reason, part }, part "P2.1" for a P2.1 package case that stays at its
 // P2.1 error (ULAPLUS 2, LPRINT 32, LLIST 64), "P2.3" for every case that is NOT YET (ce 72) or newly caught; and tools/p23-reserved-cases.json (ids, pins with the word and the owning part,
 // the cases that mention a reserved word and stay equal). It prints, per class, the distinct (tier, field, got) values, so a reviewer judges the classes and not the entries.
+// P3.1: a difference that no reserved-word pin explains is classified by tests/lib/classes.mjs (W watch-erase, P POINT after text, O OVER colour, I INK = PAPER: a detector on the case text or the oracle's
+// data and the fields it may excuse); the generator REFUSES when none explains it. A screen-field difference of a pinned case that equals an entry already in the file keeps that entry (its P2.1/P2.3 reason).
 // --check: writes nothing; exits 1 when what it would write differs from the files on disk (the code review's re-run).
+// P3.1 code review finding 4: the generator reads NO previous output. The screen entries of the pinned P2.1/P2.3 cases come from tools/p31-carried.json (written once from HEAD 0ec661c, with its
+// reasons); a carried entry whose `got` changed, or that no run met, REFUSES. So `--out fresh.json` (an empty start) and `--check` give the same entries.
+// Test hooks (tests/t2/p31-excused-count.mjs): --baseline DIR (default out/baseline), --pins FILE (default tools/p23-reserved-cases.json) and --only ID[,ID] (run those cases only; the P2.1 and carried-entry completeness checks are skipped).
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const LN = join(dirname(fileURLToPath(import.meta.url)), '..');
-const rd = (p) => new Uint8Array(readFileSync(join(LN, p)));
-const txt = (p) => readFileSync(join(LN, p), 'utf8');
+const rd = (p) => new Uint8Array(readFileSync(resolve(LN, p)));
+const txt = (p) => readFileSync(resolve(LN, p), 'utf8');
 
 const { fullMachine } = await import('./machine.mjs');
 const T3 = await import('../tests/lib/t3.mjs');
+const { classify, classReason, CLASSES } = await import('../tests/lib/classes.mjs');
 const { pinRule } = await import('../tests/t2/p23-reserved-pins.mjs');
 
 // ---- one case on LeapNext, as unitRun does it: the build's symbols (exrom.sym first), msgNames by Leap's V2_MSG_* names, packages dropped ----
@@ -45,15 +53,27 @@ if (!isMainThread) {
   process.exit(0);
 }
 
+// ---- --selftest (P3.1 code review finding 4): the generator on a one-case baseline in a temp dir: unplanted exits 0, a planted difference (rows[0]) exits 1 with "no class explains it" ----
+if (process.argv.includes('--selftest')) {
+  const ID = 'corpus:lit.int.0', tmp = mkdtempSync(join(tmpdir(), 'gen31-')), J = (f) => JSON.parse(readFileSync(resolve(LN, 'out/baseline', f), 'utf8'));
+  const c = J('cases.json').filter((k) => `${k.set}:${k.id}` === ID), t3c = { [ID]: J('t3c.json')[ID] }, t3r = { [ID]: J('t3r.json')[ID] };
+  const put = () => { writeFileSync(join(tmp, 'cases.json'), JSON.stringify(c)); writeFileSync(join(tmp, 't3c.json'), JSON.stringify(t3c)); writeFileSync(join(tmp, 't3r.json'), JSON.stringify(t3r)); };
+  const go = () => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--only', ID, '--baseline', tmp, '--out', join(tmp, 'x.json'), '--pins', join(tmp, 'p.json'), '--jobs', '1'], { encoding: 'utf8' });
+  put(); const ok = go(); t3r[ID].rows = [...t3r[ID].rows]; t3r[ID].rows[0] = 'PLANTED'; put(); const pl = go();
+  rmSync(tmp, { recursive: true, force: true });
+  const good = ok.status === 0 && pl.status === 1 && /no class explains it/.test(pl.stderr);
+  console.log(`generator selftest: unplanted exit ${ok.status} (want 0), planted exit ${pl.status} (want 1, "no class explains it": ${/no class explains it/.test(pl.stderr)}) -> ${good ? 'PASS' : 'FAIL'}`);
+  process.exit(good ? 0 : 1);
+}
 // ---- main ----
 const argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf(n); return i < 0 ? d : argv[i + 1]; };
-const jobs = Number(opt('--jobs', 4)), outFile = opt('--out', 'expected_diffs.json'), pinsFile = 'tools/p23-reserved-cases.json', check = argv.includes('--check');
+const baseDir = opt('--baseline', 'out/baseline'), only = opt('--only', null)?.split(','), jobs = Number(opt('--jobs', 4)), outFile = opt('--out', 'expected_diffs.json'), pinsFile = opt('--pins', 'tools/p23-reserved-cases.json'), check = argv.includes('--check');
 const p21 = new Set(JSON.parse(txt('tools/p21-package-cases.json')).ids);
 const words = JSON.parse(txt('tools/names.json')).rows, partOf = new Map(words.map((r) => [r.name, r.part]));
 // Cases the rule cannot decide from the text: id -> { ce, line, why }. Empty at P2.3 (the rule decided all of them).
 const EXPLICIT = {};
-const cases = JSON.parse(txt('out/baseline/cases.json'));
-const baseT3c = JSON.parse(txt('out/baseline/t3c.json')), baseT3r = JSON.parse(txt('out/baseline/t3r.json'));
+const cases = JSON.parse(txt(baseDir + '/cases.json')).filter((k) => !only || only.includes(`${k.set}:${k.id}`));
+const baseT3c = JSON.parse(txt(baseDir + '/t3c.json')), baseT3r = JSON.parse(txt(baseDir + '/t3r.json'));
 const got = new Map();
 await new Promise((resolve, reject) => {
   let live = jobs;
@@ -70,6 +90,17 @@ const MSG = { 2: 'SYNTAX ERROR 2', 32: 'SYNTAX ERROR 32', 64: 'UNEXPECTED', 72: 
 const OLDWORD = new Set(['ULAPLUS', 'LPRINT', 'LLIST']);
 const mention = new RegExp('(?<![A-Za-z0-9_])(' + [...words.filter((r) => r.ny).map((r) => r.name), ...OLDWORD].join('|') + ')(?![A-Za-z0-9_])', 'i');
 const problems = [], entries = [], classes = new Map(), ids = [], pins = {}, explicit = {}, staysEqual = [];
+const carried = JSON.parse(txt('tools/p31-carried.json')).entries, carriedUsed = new Set();
+const sameVal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const classCount = Object.fromEntries(CLASSES.map((c) => [c.id, 0]));
+const isScreen = (f) => /^rows\[\d+\]$/.test(f) || ['pixels', 'attrs', 'attrs2', 'purity'].includes(f);
+// P3.1: one exact entry for a (unit, field) that a class explains (or REFUSE).
+function byClass(id, k, tier, d) {
+  const cls = tier === 't3r' ? classify(k, baseT3r[id], d) : null;
+  if (!cls) { problems.push(`${id}: ${tier}:${d.field} differs (want ${JSON.stringify(d.want)?.slice(0, 40)}, got ${JSON.stringify(d.got)?.slice(0, 40)}) and no class explains it`); return; }
+  entries.push({ unit: `${tier}:${id}`, field: d.field, want: d.want, got: d.got, reason: classReason(cls), part: 'P3.1', class: cls });
+  classCount[cls]++;
+}
 for (const k of cases) {
   const id = `${k.set}:${k.id}`, r = got.get(id);
   if (!r || r.error) { problems.push(`${id}: did not run: ${r?.error?.split('\n')[0]}`); continue; }
@@ -79,7 +110,7 @@ for (const k of cases) {
   if (ru?.refuse && !ex) { problems.push(`${id}: the pin rule refuses this program shape (${ru.refuse})`); continue; }
   const pin = ex ?? ru;
   if (!pin) {
-    if (differs) problems.push(`${id}: differs but the rule gives no pin (${T3.describe([...diffs.t3c, ...diffs.t3r])})`);
+    if (differs) { for (const tier of ['t3c', 't3r']) for (const d of diffs[tier]) byClass(id, k, tier, d); }
     else if (p21.has(id)) problems.push(`${id}: a P2.1 package case, but the rule gives no pin`);
     else if (mention.test(k.lines.join('\n'))) staysEqual.push(id);
     continue;
@@ -99,6 +130,13 @@ for (const k of cases) {
   if (ex) explicit[id] = { why: ex.why };
   const pkg = (k.packages ?? []).join('+') || '(none)';
   for (const tier of ['t3c', 't3r']) for (const d of diffs[tier]) {
+    if (tier === 't3r' && isScreen(d.field)) {   // P3.1: a screen field of a pinned case is the pin's only when the file already had exactly that entry
+      const old = carried.find((e) => e.unit === `${tier}:${id}` && e.field === d.field);
+      if (!old) { byClass(id, k, tier, d); continue; }
+      carriedUsed.add(old);
+      if (!sameVal(old.want, d.want) || !sameVal(old.got, d.got)) { problems.push(`${id}: the carried entry for ${d.field} no longer matches (want/got changed): the pin's screen differs from what P2.3 recorded`); continue; }
+      entries.push({ ...old }); continue;
+    }
     entries.push({ unit: `${tier}:${id}`, field: d.field, want: d.want, got: d.got, reason, part });
     const kind = /^rows\[/.test(d.field) ? 'rows' : d.field, key = `${word}/ce${pin.ce} | ${pkg} | ${tier} ${kind}`;
     const v = ['bytecode', 'attrs', 'attrs2', 'pixels'].includes(kind) ? '(hash/hex differs)' : JSON.stringify(d.got);
@@ -106,11 +144,13 @@ for (const k of cases) {
     classes.get(key).set(v, (classes.get(key).get(v) ?? 0) + 1);
   }
 }
-for (const id of p21) if (!cases.some((k) => `${k.set}:${k.id}` === id)) problems.push(`${id}: in the P2.1 list, not in cases.json`);
+if (!only) for (const e of carried) if (!carriedUsed.has(e)) problems.push(`${e.unit} ${e.field}: a carried entry that no run met`);
+if (!only) for (const id of p21) if (!cases.some((k) => `${k.set}:${k.id}` === id)) problems.push(`${id}: in the P2.1 list, not in cases.json`);
 function listedP21(id) { return JSON.parse(txt('tools/p21-package-cases.json')).pins[id]?.ce; }
 
 const byCe = (ce) => ids.filter((i) => pins[i].ce === ce).length;
 console.log(`cases run: ${got.size}; pinned: ${ids.length} (ce 72 x${byCe(72)}, 2 x${byCe(2)}, 32 x${byCe(32)}, 64 x${byCe(64)}; P2.1 package cases ${ids.filter((i) => p21.has(i)).length}, new at P2.3 ${ids.filter((i) => !p21.has(i)).length}); mention a reserved word and stay equal: ${staysEqual.length}; entries: ${entries.length} (t3c ${entries.filter((e) => e.unit.startsWith('t3c:')).length}, t3r ${entries.filter((e) => e.unit.startsWith('t3r:')).length})`);
+console.log('P3.1 classes (entries): ' + CLASSES.map((c) => `${c.id} ${c.name} ${classCount[c.id]}`).join(', ') + `; cases with a class entry: ${new Set(entries.filter((e) => e.class).map((e) => e.unit.slice(4))).size}`);
 console.log('classes (word/ce | package | tier field -> distinct got values with counts):');
 for (const [key, m] of [...classes].sort()) {
   const vals = [...m].sort((a, b) => b[1] - a[1]);
@@ -126,11 +166,11 @@ const pinsText = JSON.stringify({
   ids, pins, explicit, stays_equal: staysEqual,
 }, null, 1) + '\n';
 if (check) {
-  const same = (f, t) => existsSync(join(LN, f)) && readFileSync(join(LN, f), 'utf8') === t;
+  const same = (f, t) => existsSync(resolve(LN, f)) && readFileSync(resolve(LN, f), 'utf8') === t;
   const ok = same(outFile, text) && same(pinsFile, pinsText);
   console.log(ok ? `${outFile} and ${pinsFile}: identical to what this run generates` : `${outFile} or ${pinsFile}: DIFFERS from what this run generates`);
   process.exit(ok ? 0 : 1);
 }
-writeFileSync(join(LN, outFile), text);
-writeFileSync(join(LN, pinsFile), pinsText);
+writeFileSync(resolve(LN, outFile), text);
+writeFileSync(resolve(LN, pinsFile), pinsText);
 console.log(`wrote ${outFile}: ${entries.length} entries; ${pinsFile}: ${ids.length} ids`);

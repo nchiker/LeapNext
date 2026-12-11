@@ -373,12 +373,47 @@
     "V2_KW_DETECT_SPANS.skip_content",
     "V2_KW_DETECT_SPANS.try_entry"
    ]
+  },
+  {
+   "reason": "text driver replaces it (P3.1): the old text bodies, the stock-screen status-bar attribute writer and its constants, the editor cursor clear, the bitmap row table",
+   "names": [
+    "GFX_ATTR_SWAP",
+    "GFX_CHAR_SETUP",
+    "GFX_CLEAR_ROW_TEXT",
+    "GFX_PAINT_ATTR",
+    "GFX_ROW_BASE_ADDR",
+    "GFX_SET_ATTR",
+    "KTAB_GFX_CLEAR_ROW_TEXT",
+    "KTAB_GFX_SET_ATTR",
+    "ROW_BASE_TABLE",
+    "V2_ATTR_STATUS_BAR",
+    "V2_ATTR_SWATCH_BLUE",
+    "V2_ATTR_SWATCH_GREEN",
+    "V2_ATTR_SWATCH_RED",
+    "V2_STATUS_SET_BAR_ATTR"
+   ]
   }
  ],
  "locals": [
   "COMPILE_LPRINT.not_loaded",
   "COMPILE_LPRINT.str_arg",
   "COMPILE_STATEMENT_LIST.not_extension",
+  "EDITOR_LOOP.clear_cursor_attr",
+  "GFX_CLEAR_ROW.attr",
+  "GFX_PRINT_STRING.loop",
+  "GFX_PRINT_STRING_ATTR.char",
+  "GFX_PRINT_STRING_ATTR.drawn",
+  "GFX_PRINT_STRING_ATTR.glyph",
+  "GFX_PRINT_STRING_ATTR.off_screen",
+  "GFX_PRINT_STRING_ATTR.over",
+  "GFX_PRINT_STRING_ATTR.over_line",
+  "GFX_PRINT_STRING_ATTR.run",
+  "GFX_PRINT_STRING_ATTR.run_end",
+  "GFX_PUTCHAR.scanline_loop",
+  "GFX_PUTCHAR_BOLD.scanline_loop",
+  "GFX_SCROLL_OUTPUT_UP.ldi16",
+  "GFX_SCROLL_OUTPUT_UP.scanline_done",
+  "GFX_SCROLL_OUTPUT_UP.third",
   "GFX_SET_MODE.clear_highres",
   "GFX_SET_MODE.highres",
   "GFX_SET_MODE.mode_ok",

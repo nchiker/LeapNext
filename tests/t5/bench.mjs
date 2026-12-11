@@ -6,7 +6,7 @@
 // Metric: bus ticks (emulated time) from the call of V2_RUN_STORED to the stop: `compile` (to V2_COMPILE_RUN.compiled) and `run` (to the command
 // loop or the key wait). Nothing here reads wall-clock time.
 import { createHash } from 'node:crypto';
-import { runUntil, callRoutine, poke, w16, ticks, instructions, screenText } from '../../tools/machine.mjs';
+import { runUntil, callRoutine, poke, w16, ticks, instructions, screenText, chipText, chipMachine } from '../../tools/machine.mjs';
 
 export const TICKS_PER_FRAME = 469504;   // 58,688 stock T-states x 8 ticks [HW core/clock.js:11]
 const BOOT_BUDGET = 80_000_000, ALIGN_BUDGET = 5_000_000, PHASE_BUDGET = 200_000_000;
@@ -70,7 +70,7 @@ export function measure(m, S, prog, { align = true, extra = 0, mark = () => {} }
   const end = ticks(m), instr = instructions(m) - i0, framesSysvar = (w16(m, FR) - f0) & 0xFFFF;
   if (r.status !== 'HIT') return { ok: false, why: 'budget in the run phase' };
   if (r.pc === message) return { ok: false, why: 'the program stopped at V2_SHOW_MESSAGE (an error message), not at the end' };
-  return { ok: true, compile, run: end - t0 - compile, instr, framesSysvar, rows: screenText(m) };
+  return { ok: true, compile, run: end - t0 - compile, instr, framesSysvar, rows: chipMachine(m) ? chipText(m) : screenText(m) };
 }
 
 const readProgram = (ctx, id) => JSON.parse(Buffer.from(ctx.file(`tests/t5/programs/${id}.json`)).toString('utf8'));
@@ -82,7 +82,7 @@ export function run(ctx, caseId) {
   const S = (name) => ctx.sym(symFile, name);
   const mk = () => (side === 'leap' ? ctx.machine('plain', { images: 'leap' }) : ctx.machine('full', { images: 'build' }));
   if (id === 'boot') {
-    const once = () => { const m = mk(); bootTo(m, S); const t = ticks(m), n = instructions(m); const rows = screenText(m); return { ticks: t, instr: n, rows }; };
+    const once = () => { const m = mk(); bootTo(m, S); const t = ticks(m), n = instructions(m); const rows = chipMachine(m) ? chipText(m) : screenText(m); return { ticks: t, instr: n, rows }; };   // P3.1: LeapNext's text is on the chip
     const a = once(), b = once();
     const same = a.ticks === b.ticks && a.instr === b.instr && sha(a.rows.join('\n')) === sha(b.rows.join('\n'));
     const banner = (a.rows[23] ?? '').includes('LEAP V2');

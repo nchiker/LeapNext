@@ -237,7 +237,7 @@ function hostLines(budgets) {
   const out = [`HOST ${h.totalRatio > 1 + budgets.host.totalOverPct / 100 ? 'OVER' : 'PASS'} total LN/Leap=${h.totalRatio.toFixed(3)} limit=${(1 + budgets.host.totalOverPct / 100).toFixed(3)} (${h.host}, ${h.runs} runs)`];
   for (const b of h.benchmarks) if (b.lnMs / b.leapMs > 1 + budgets.host.watchPct / 100) out.push(`HOST WATCH ${b.id} LN/Leap=${(b.lnMs / b.leapMs).toFixed(3)}`);
   out.push(`HOST ${h.remapsPerFrameLn > budgets.host.remapsPerFrame ? 'OVER' : 'PASS'} remaps per frame LN=${h.remapsPerFrameLn.toFixed(2)} limit=${budgets.host.remapsPerFrame}`);
-  out.push(`HOST ${h.farCallsPerFrameLn > budgets.host.farCallsPerFrame ? 'OVER' : 'PASS'} far calls with a bank switch: ${h.farCallsPerFrameLn === undefined ? 'n/a (old record)' : h.farCallsPerFrameLn.toFixed(2)} per frame LN limit=${budgets.host.farCallsPerFrame}`);
+  out.push(`HOST ${h.farCallsPerFrameLn > budgets.host.farCallsPerFrame ? 'OVER' : 'PASS'} far calls with a bank switch: ${h.farCallsPerFrameLn === undefined ? 'n/a (old record)' : h.farCallsPerFrameLn.toFixed(2)} per frame LN (LeapNext's own frames) limit=${budgets.host.farCallsPerFrame}` + (h.farCallsPerFrameLnMax === undefined ? '' : `; busiest ${h.farCallsPerFrameLnMaxId} ${h.farCallsPerFrameLnMax.toFixed(2)}`));
   return out;
 }
 async function cmdHost() {
@@ -316,12 +316,12 @@ async function cmdHost() {
       const leapFullFailed = got.leapFull.find((g) => g.failed)?.failed ?? null;
       const perFrame = (k) => got[k].map((g) => g.ms / (g.run / C.TICKS_PER_FRAME));
       const f = (k) => (k === 'leapFull' && leapFullFailed ? { med: null, slow: null } : { med: median(perFrame(k)), slow: Math.max(...perFrame(k)) });
-      const run0 = got.leap[0].run / C.TICKS_PER_FRAME;
+      const run0 = got.leap[0].run / C.TICKS_PER_FRAME, runLn = got.ln[0].run / C.TICKS_PER_FRAME;   // P3.1: LeapNext's own frames (print-scroll runs 112 frames on LeapNext, 507 on Leap)
       benchmarks.push({
         id: p.id, run: got.leap[0].run, leapMs: f('leap').med, leapSlow: f('leap').slow, lnMs: f('ln').med, lnSlow: f('ln').slow, leapFullMs: f('leapFull').med, leapFullFailed,
-        leapFullTicksEqual: p.leapFullTicksEqual !== false, remapsLeap: median(got.leap.map((g) => g.remaps)), remapsLn: median(got.ln.map((g) => g.remaps)), remapsPerFrameLn: median(got.ln.map((g) => g.remaps)) / run0,
+        leapFullTicksEqual: p.leapFullTicksEqual !== false, remapsLeap: median(got.leap.map((g) => g.remaps)), remapsLn: median(got.ln.map((g) => g.remaps)), remapsPerFrameLn: median(got.ln.map((g) => g.remaps)) / runLn,
         remapsPerFrameLeap: median(got.leap.map((g) => g.remaps)) / run0,
-        farCallsLn: median(got.ln.map((g) => g.farCalls)), farCallsPerFrameLn: median(got.ln.map((g) => g.farCalls)) / run0,
+        farCallsLn: median(got.ln.map((g) => g.farCalls)), farCallsPerFrameLn: median(got.ln.map((g) => g.farCalls)) / runLn, lnFrames: runLn,
       });
       console.log(`host ${p.id}: Leap ${f('leap').med.toFixed(3)} LN ${f('ln').med.toFixed(3)} Leap-full ${f('leapFull').med === null ? 'n/a (' + leapFullFailed + ')' : f('leapFull').med.toFixed(3)} ms/frame`);
     }
@@ -332,7 +332,7 @@ async function cmdHost() {
       totalRatio: sum('lnMs') / sum('leapMs'),
       totalFullRatio: benchmarks.filter((b) => b.leapFullMs !== null).reduce((s, b) => s + b.leapFullMs, 0) / benchmarks.filter((b) => b.leapFullMs !== null).reduce((s, b) => s + b.leapMs, 0),
       leapFullNa: benchmarks.filter((b) => b.leapFullMs === null).map((b) => b.id),
-      remapsPerFrameLn: mean('remapsPerFrameLn'), farCallsPerFrameLn: mean('farCallsPerFrameLn'), remapsPerFrameLeap: mean('remapsPerFrameLeap'),
+      remapsPerFrameLn: mean('remapsPerFrameLn'), farCallsPerFrameLn: mean('farCallsPerFrameLn'), farCallsPerFrameLnMax: Math.max(...benchmarks.map((b) => b.farCallsPerFrameLn)), farCallsPerFrameLnMaxId: benchmarks.reduce((a, b) => (b.farCallsPerFrameLn > a.farCallsPerFrameLn ? b : a)).id, remapsPerFrameLeap: mean('remapsPerFrameLeap'),
       note: 'ms are host wall-clock for this computer on this day; ticks equal the unit records (checked). Not tried on a Pi 400.',
     };
     C.writeJson(file, rec);
