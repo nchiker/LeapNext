@@ -913,7 +913,7 @@ VM_RUN:
                                  ; 56-57: OP_PARAM_BIND/OP_PARAM_UNBIND
                                  ; (post-R9 PROC/DEF-FN recursion-safety
                                  ; correction).
-        jp nc,VM_ERR_ILLEGAL_OPCODE
+        jp nc,VM_OP_EXT         ; P3.3: opcodes 78 and up go to the second table (rom/ln_modes.asm); this table, and every pinned address after it, stays as it is
         ld l,a
         ld h,0
         add hl,hl               ; *2 (word-sized table entries)
@@ -2021,7 +2021,7 @@ OP_INPUT_NUM:                   ; RC (Q-15/Q-16): the typed text ('-' first, dig
         ld d,a
         ld a,e
         ld hl,VM_INPUT_CHARBUF
-        call GFX_PRINT_STRING_ATTR
+        call TXT_PVEC                ; P3.3: the print path (RAM vector): GFX_PRINT_STRING_ATTR, or the wide path
         ld a,b
         ld (VM_OUTPUT_ROW),a
         ld a,c
@@ -2084,7 +2084,7 @@ OP_INPUT_STR:
         ld d,a
         ld a,e
         ld hl,VM_INPUT_CHARBUF
-        call GFX_PRINT_STRING_ATTR
+        call TXT_PVEC                ; P3.3: the print path (RAM vector): GFX_PRINT_STRING_ATTR, or the wide path
         ld a,b
         ld (VM_OUTPUT_ROW),a
         ld a,c
@@ -3745,16 +3745,14 @@ OP_BORDER:
 OP_INK:
         rst $18
         ld a,l
-        and $07
-        ld (CURRENT_INK),a
-        jp (iy)
+        jp OP_INK_X             ; P3.3: the whole low byte goes to TXT_INK8, the low 3 bits to CURRENT_INK (rom/ln_modes.asm); the 4 bytes after the jump keep every pinned address
+        DS 4, $FF
 
 OP_PAPER:
         rst $18
         ld a,l
-        and $07
-        ld (CURRENT_PAPER),a
-        jp (iy)
+        jp OP_PAPER_X
+        DS 4, $FF
 
 ; OP_FLASH/OP_BRIGHT/OP_OVER/OP_INVERSE (R10.7, opcodes 37/38/58/59) --
 ; same shape as OP_INK/OP_PAPER above, cloned per R10.25's own finding;
@@ -3800,13 +3798,15 @@ OP_INVERSE:
 OP_AT:
         rst $18                  ; HL = col
         ld a,l
-        and $1F
-        ld (VM_OUTPUT_COL),a
+        call VM_AT_COL           ; P3.3: the column wraps at TXT_COLS (32, or 64 in modes 3-6); sets VM_OUTPUT_COL
+        nop
+        nop                      ; (the same 5 bytes as `and $1F / ld (VM_OUTPUT_COL),a`: every pinned address and the local label below stay)
         rst $18                  ; HL = row
         ld a,l
-        cp 24
-        jr c,.row_ok
-        ld a,23
+        call VM_AT_ROW           ; P3.3: the row clamps to TXT_ROWS-1 (23, or 47 in modes 5-6); the 3 + 3 nop bytes are the 6 of Leap's `cp 24 / jr c,.row_ok / ld a,23`
+        nop
+        nop
+        nop
 .row_ok:
         ld (VM_OUTPUT_ROW),a
         jp (iy)
@@ -3817,8 +3817,9 @@ OP_AT:
 OP_TAB:
         rst $18
         ld a,l
-        and $1F
-        ld (VM_OUTPUT_COL),a
+        call VM_AT_COL           ; P3.3: as OP_AT's column
+        nop
+        nop
         jp (iy)
 
 ; OP_CLEAR (opcode 62) -- CLEAR statement (R10.7, class B). Thin call
@@ -4207,7 +4208,7 @@ VM_PRINT_COMMON:
         ld d,a
         ld a,e
         ld hl,(VM_PRINT_TEXT_TMP)
-        call GFX_PRINT_STRING_ATTR    ; B/C = row/col right after the
+        call TXT_PVEC                 ; P3.3: the print path (RAM vector). B/C = row/col right after the
                                         ; text (may have wrapped/
                                         ; scrolled for a long string)
         ld a,b
@@ -4229,7 +4230,8 @@ OP_PRINT_COMMA:
         ld a,(VM_OUTPUT_COL)
         or 15
         inc a
-        cp 32
+        ld hl,TXT_COLS           ; P3.3: the zones run to the last column of the mode
+        cp (hl)
         jr nc,.next_line
         ld (VM_OUTPUT_COL),a
         jp (iy)
@@ -4246,10 +4248,12 @@ VM_ADVANCE_OUTPUT_ROW:
         ld (VM_OUTPUT_COL),a
         ld a,(VM_OUTPUT_ROW)
         inc a
-        cp 24
+        ld hl,TXT_ROWS           ; P3.3: the last row of the mode (23, or 47 in modes 5-6)
+        cp (hl)
         jr c,.no_wrap
         call GFX_SCROLL_OUTPUT_UP
-        ld a,23
+        ld a,(TXT_ROWS)
+        dec a
         ld (VM_OUTPUT_ROW),a
         ret
 .no_wrap:

@@ -98,7 +98,7 @@ G_L:
 G_M:
     DB 3|$20, "MOD", 2, 2, $00   ; built
     DB 3|$20, "MID", 3, 28, $81   ; built
-    DB 4|$10, "MODE", 68   ; P3.3
+    DB 4|$00, "MODE", 68   ; P3.3
     DB 4|$10, "MOVE", 82   ; P7.2
     DB 7|$10, "MEMCOPY", 95   ; P10.3
     DB 8|$30, "MAXSPEED", 0, 47, $00   ; P10.2
@@ -124,7 +124,7 @@ G_P:
     DB 5|$20, "POINT", 2, 5, $00   ; built
     DB 4|$20, "PEEK", 1, 8, $00   ; built
     DB 2|$20, "PI", 0, 21, $00   ; built
-    DB 7|$10, "PALETTE", 69   ; P3.3
+    DB 7|$00, "PALETTE", 69   ; P3.3
     DB 7|$10, "PICTURE", 78   ; P7.1
     DB 4|$10, "PLAY", 99   ; P12.4
     DB 5|$30, "PIXEL", 2, 32, $00   ; P3.4

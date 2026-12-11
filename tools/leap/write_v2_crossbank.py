@@ -94,6 +94,9 @@ NAMES = (
     "GFX_STATUS_BAR",
     "GFX_CELL_DEFAULT",
     "TXT_CELL_B",                # P3.1: bank 4 draws cells through the slot-0 drawer
+    "GFX_PRINT_STRING_ATTR",     # P3.3: bank 4 puts the narrow print path in TXT_PVEC
+    "VM_PRINT_WIDE",             # P3.3: the wide path's far-call stub (HOME chunk 1), also put in TXT_PVEC
+    "GFX_SCROLL_OUTPUT_UP",      # P3.3: bank 5's wide print scrolls through this slot-0 stub
     "TXT_GLYPH",
     "CHUNK_REFILL",
     "CHUNK_REFILL.done",
@@ -135,7 +138,7 @@ NAMES = (
 # P2.4: names exported under another name. FRAMES is a sysvars.inc label that the EXROM defines itself, so exporting it as FRAMES would be a duplicate label there.
 # P2.5: the program store and the three scratch buffers, for bank 6 (the same names are sysvars.inc labels in the EXROM, so they go out under LN_).
 ALIASES = (("LN_FRAMES", "FRAMES"), ("LN_FONT_TABLE", "FONT_TABLE"), ("LN_PROG_END", "PROG_END"), ("LN_PROG_AREA_START", "PROG_AREA_START"), ("LN_VARS_START", "VARS_START"),
-           ("LN_SOURCE_END", "V2_SOURCE_END"), ("LN_TOKEN_BUF", "TOKEN_BUF"), ("LN_CHUNK_BUF", "CHUNK_BUF"), ("LN_DETOK_BUF", "DETOK_BUF"))
+           ("LN_SOURCE_END", "V2_SOURCE_END"), ("LN_TOKEN_BUF", "TOKEN_BUF"), ("LN_CHUNK_BUF", "CHUNK_BUF"), ("LN_DETOK_BUF", "DETOK_BUF"), ("LN_INVERSE", "CURRENT_INVERSE"))   # P3.3: INVERSE for the 8-bit colour swap in banks 4 and 5
 # MAINT (AY BEEP): exported only when the HOME build has them as HOME code (rom/v2_ay_beep.asm placement;
 # v2.1.2 G2: SOUND_EXROM is HOME code in the V2_MAINT_AY_HOME build, else an EQU of its EXROM slot).
 OPTIONAL = ("AY_BEEP_PERIOD", "AY_BEEP_PLAY", "AY_WAIT_FRAMES", "SOUND_EXROM")

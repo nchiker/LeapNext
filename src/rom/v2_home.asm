@@ -111,6 +111,7 @@ AY_BEEP EQU V2_EXROM_AY_BEEP_ADDR        ; MAINT (AY BEEP)
     INCLUDE "rom/v2_session_undo.asm"
     INCLUDE "rom/v2_version.asm"            ; VER: the ROM's version on the status row at power-on
     INCLUDE "rom/v2_lowrom_fill.asm"        ; RC shrink: small routines in the RST-slot padding
+    INCLUDE "rom/ln_modes.asm"              ; P3.3: MODE, PALETTE, the second opcode table and the colour and width hooks (HOME chunk 1)
     INCLUDE "rom/ln_shim.asm"               ; P1.1: LeapNext's boot shim in the free run at $3EF2 (PLAN 1.3)
     DS V2_HOME_IMAGE_END - $, $FF
     SAVEBIN "v2_home.bin", $0000, V2_HOME_IMAGE_END

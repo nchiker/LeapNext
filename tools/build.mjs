@@ -266,7 +266,9 @@ function selftest() {
   const bankSrc = (name, ...lines) => assemble(name, `${HDR}FARCALL EQU $56\n    ORG $2010\n    JP lab0\n    ORG $2030\nlab0: ret\n${lines.join('\n')}\n`);
   const site = (bk, tg) => ['    CALL FARCALL', `    DB ${bk}`, `    DW ${tg}`];
   clean('a valid site in a bank listing: CALL FARCALL / DB 0 / DW $2010 (the entry-table address of bank 0)', bank(bankSrc('xb_ok', ...site(0, '$2010'))), XB);
-  clean('a valid $FF site: the target is a code label of HOME (CHUNK_REFILL.done $29B6)', bank(bankSrc('xb_okff', ...site('$FF', '$29B6'))), XB);
+  // P3.3: the address is read from the build's own symbol file (it moved by 6 B when chunk 1 changed; a literal broke the control)
+  const refill = '$' + (/^CHUNK_REFILL\.done: EQU 0x([0-9A-Fa-f]+)/m.exec(readFileSync(join(OUT, 'home.sym'), 'utf8'))?.[1] ?? '0').replace(/^0+(?=.)/, '');
+  clean(`a valid $FF site: the target is a code label of HOME (CHUNK_REFILL.done ${refill})`, bank(bankSrc('xb_okff', ...site('$FF', refill))), XB);
   clean('RST $28 and RST $38 in a bank listing are not rejected (G2b: a review item)', bank(bankSrc('xb_rstok', '    RST $28', '    RST $38')), XB);
   plant('CALL FARCALL with bank 9 (only 1 bank listing)', N.cross, bank(bankSrc('xb_b9', ...site(9, '$2010'))), XB);
   plant('CALL FARCALL to $2011 (not an entry-table address)', N.cross, bank(bankSrc('xb_2011', ...site(0, '$2011'))), XB);

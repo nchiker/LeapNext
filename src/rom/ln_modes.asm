@@ -1,0 +1,144 @@
+; ============================================================================
+; rom/ln_modes.asm -- LeapNext P3.3: MODE, PALETTE and the colour and width hooks of the VM (docs/parts/P3.3.md). HOME chunk 1 (not slot 0): it runs in the VM's context, never inside a bank.
+; Everything the layout pins ($0CD5-$2009) forbid to grow is patched IN PLACE to the same size and jumps here (plan review H2): the opcode table is extended by a second table (VM_OP_TABLE2)
+; reached from VM_RUN's illegal-opcode jump, OP_INK/OP_PAPER/OP_AT/OP_TAB keep their labels and sizes.
+; ============================================================================
+VM_OP_EXT_COUNT EQU 2                   ; the opcodes 78 and up that are built: OP_MODE 78, OP_PALETTE 79 (a part that builds the next one adds its `dw` here and raises this; t2:p23-registry counts both tables)
+
+; VM_RUN's `cp 78 / jp nc,VM_OP_EXT`: A = the opcode (78 or more). Out of the second table's range it is the illegal opcode as before.
+VM_OP_EXT:
+        sub 78
+        cp VM_OP_EXT_COUNT
+        jp nc,VM_ERR_ILLEGAL_OPCODE
+        add a,a
+        ld l,a
+        ld h,0
+        ld de,VM_OP_TABLE2
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ex de,hl
+        jp (hl)                         ; the handler ends jp (iy), as every handler
+
+VM_OP_TABLE2:
+        dw OP_MODE                      ; 78
+        dw OP_PALETTE                   ; 79
+        ASSERT ($ - VM_OP_TABLE2) == 2 * VM_OP_EXT_COUNT
+
+; MODE n: 0-6 (0 is 2, PLAN 3.1); anything else, also a negative or above 255, is run-time error 12 before any chip write (Leap's own retired number).
+; The switch is bank 4's (B4_E_MODE); then the print path is recomputed, the print position homed (as OP_CLS), and the screen cleared in the current print colours.
+OP_MODE:
+        rst $18                         ; HL = the value
+        ld a,h
+        or a
+        jr nz,VM_ERR_MODE
+        ld a,l
+        cp 7
+        jr nc,VM_ERR_MODE
+        or a
+        jr nz,.go
+        ld a,2
+.go:
+        call FARCALL
+        DB 4
+        DW B4_E_MODE
+        call VM_SETX
+        ld hl,0
+        ld (VM_OUTPUT_ROW),hl           ; (VM_OUTPUT_ROW, VM_OUTPUT_COL are adjacent)
+        call VM_COMPUTE_PRINT_ATTR
+        call GFX_CLS_ATTR               ; after the switch has turned the watch on again (the redraw would overwrite a wide paper)
+        jp (iy)
+VM_ERR_MODE:
+        ld a,12
+        jp VM_ERR_COMMON
+
+; PALETTE c,r,g,b: each 0-255, else run-time error 14. The compiler pushed c, r, g, b; they pop in the other order.
+OP_PALETTE:
+        call VM_POP8
+        push af                         ; blue
+        call VM_POP8
+        push af                         ; green
+        call VM_POP8
+        push af                         ; red
+        call VM_POP8
+        ld b,a                          ; entry
+        pop af
+        ld c,a
+        pop af
+        ld d,a
+        pop af
+        ld e,a
+        call FARCALL
+        DB 5
+        DW B5_E_PALETTE
+        jp (iy)
+; Pops a value: A = its low byte if it is 0-255; else error 14 (a pushed value on the stack is dropped by the error unwind).
+VM_POP8:
+        rst $18
+        ld a,h
+        or a
+        ld a,l
+        ret z
+        ld a,14
+        jp VM_ERR_COMMON
+
+; INK and PAPER keep the whole low byte (TXT_INK8, TXT_PAPER8: 0-255 in every mode); the stock attribute keeps the low 3 bits as before (CURRENT_INK, CURRENT_PAPER). A = the low byte of the value.
+OP_INK_X:
+        ld (TXT_INK8),a
+        and $07
+        ld (CURRENT_INK),a
+        call VM_SETX
+        jp (iy)
+OP_PAPER_X:
+        ld (TXT_PAPER8),a
+        and $07
+        ld (CURRENT_PAPER),a
+        call VM_SETX
+        jp (iy)
+
+; The print path: TXT_X is set when the mode is 3-6 or INK or PAPER is above 7, and TXT_PVEC then jumps to the wide path (VM_PRINT_WIDE), else to GFX_PRINT_STRING_ATTR (P3.1's, untouched).
+; Destroys AF, B, HL.
+VM_SETX:
+        ld a,(TXT_INK8)
+        ld b,a
+        ld a,(TXT_PAPER8)
+        or b
+        and $F8
+        ld b,a
+        ld a,(TXT_MODE)
+        cp 3
+        ccf
+        sbc a,a                         ; $FF in modes 3-6, else 0
+        or b
+        ld (TXT_X),a
+        ld hl,GFX_PRINT_STRING_ATTR
+        jr z,.set
+        ld hl,VM_PRINT_WIDE
+.set:
+        ld (TXT_PVEC+1),hl
+        ret
+
+; The wide path's far-call stub (the three PRINT sites call TXT_PVEC, which jumps here): B5_PRINT in bank 5. In and out as GFX_PRINT_STRING_ATTR.
+VM_PRINT_WIDE:
+        call FARCALL
+        DB 5
+        DW B5_E_PRINT
+        ret
+
+; AT and TAB: the column wraps at TXT_COLS and the row clamps to TXT_ROWS-1 (OP_AT, OP_TAB jump here for the pinned bytes they cannot grow). A = the value's low byte. Destroys HL, C.
+VM_AT_COL:
+        ld hl,TXT_COLS
+        ld c,(hl)
+        dec c
+        and c
+        ld (VM_OUTPUT_COL),a
+        ret
+VM_AT_ROW:
+        ld hl,TXT_ROWS
+        ld c,(hl)
+        cp c
+        ret c
+        ld a,c
+        dec a
+        ret

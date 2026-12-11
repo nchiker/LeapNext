@@ -1,0 +1,28 @@
+// P3.3 t1:p33-regs: every `ld a,n` before an `out ($27),a` in bank 5 (and the new code of bank 4) is one of the video registers $42 $43 $45 $50 $51 $52 (bank 5) or $41-$57 (bank 4), never $32 (the gate's register);
+// no `ld a,$32` is anywhere in bank 5; the register-pair select by constant only (no `out (c)` select); a plant of $32 is flagged. (T0's R3 row list, tools/t0.mjs, is the other half: one allowance per label.)
+import { pathToFileURL } from 'node:url';
+import { standalone } from '../lib/standalone.mjs';
+
+export default async function run(ctx) {
+  const bad = [], notes = [];
+  const OK5 = new Set([0x42, 0x43, 0x45, 0x50, 0x51, 0x52]), OK4 = new Set([0x41, 0x42, 0x43, 0x45, 0x4A, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57]);
+  const scan = (img, ok, what) => {
+    let sites = 0; const wrong = [];
+    for (let i = 2; i < img.length - 1; i++) if (img[i] === 0xD3 && img[i + 1] === 0x27) { sites++; if (img[i - 2] !== 0x3E || !ok.has(img[i - 1])) wrong.push(`${what} +$${i.toString(16)}: ${img[i - 2] === 0x3E ? '$' + img[i - 1].toString(16) : 'not ld a,n'}`); }
+    return { sites, wrong };
+  };
+  const b5 = ctx.file('out/build/banks/5/bank.bin'), b4 = ctx.file('out/build/banks/4/bank.bin');
+  const a = scan(b5, OK5, 'bank 5'), b = scan(b4, OK4, 'bank 4');
+  bad.push(...a.wrong, ...b.wrong);
+  if (a.sites < 8) bad.push(`too few register selects in bank 5 (${a.sites}): the scan is blind`);
+  for (let i = 0; i < b5.length - 1; i++) if (b5[i] === 0x3E && b5[i + 1] === 0x32) bad.push(`bank 5 +$${i.toString(16)}: ld a,$32`);
+  // no out (c),a / block-out that could carry a select (the pattern bytes go out one `out ($2F),a` at a time)
+  for (let i = 0; i < b5.length - 1; i++) if (b5[i] === 0xED && [0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x71, 0x79, 0xA3, 0xB3, 0xAB, 0xBB].includes(b5[i + 1])) { bad.push(`bank 5 +$${i.toString(16)}: out (c)/block out`); break; }
+  const plant = Uint8Array.from(b5);
+  for (let i = 2; i < plant.length; i++) if (plant[i] === 0xD3 && plant[i + 1] === 0x27 && plant[i - 2] === 0x3E) { plant[i - 1] = 0x32; break; }
+  if (scan(plant, OK5, 'plant').wrong.length !== 1) bad.push('a select of $32 planted in bank 5 was not flagged');
+  notes.push(`${a.sites} register selects in bank 5 (only $42 $43 $45 $50 $51 $52), ${b.sites} in bank 4 (the old set plus $42/$43), no $32, no out (c); a planted $32 is flagged`);
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't1:p33-regs');

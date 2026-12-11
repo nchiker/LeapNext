@@ -33,21 +33,27 @@ export default async function run(ctx) {
   const reps = new Map();                                                                               // one unpinned case for each distinct oracle triple (the first by id)
   for (const id of ids) if (!pins.includes(id)) { const k = f23(t3r[id]); if (!reps.has(k)) reps.set(k, id); }
   const groups = reps;
-  let pinned = 0, plain = 0;
+  let pinned = 0, plain = 0; const compiled = [], wideEnd = [];
   const gotOf = (id) => { const [set, ...rest] = id.split(':'), kase = ctx.case(set, rest.join(':')); return kase.brk ? null : runCase(env, { ...kase, packages: [] }, 'run').t3r; };
   for (const id of pins) {
     const got = gotOf(id); if (!got) continue;
     pinned++;
+    if (got.ce === 0) { compiled.push(id); continue; }   // P3.3: a pinned case whose word is now built (MODE) compiles and runs: no banner; its screen difference is classed (B/H) by the generator
     if (f23(got) !== bannerTriple) bad.push(`(b) ${id} (pinned, ce ${t3r[id].ce} -> ${got.ce}): row 23 ${f23(got).slice(0, 90)} is not the oracle's banner triple`);
   }
   let skipped = 0;
   for (const id of ids) {
     if (pins.includes(id)) continue;
+    if (ctx.expected(`t3r:${id}`).some((e) => e.class === 'E')) { wideEnd.push(id); continue; }   // P3.3 L2: a program ending in MODE 3-6 has no stock row 23 (its end screen is marked wide and is class E)
     const got = gotOf(id); if (!got) { skipped++; continue; }
     plain++; const want = f23(t3r[id]);
     if (f23(got) !== want) bad.push(`(b) ${id}: row 23 ${f23(got).slice(0, 100)} wanted ${want.slice(0, 100)}`);
   }
-  notes.push(`(b) ALL ${plain} unpinned T3r cases run, each compared with its own oracle triple (${groups.size} distinct triples; ${skipped} BREAK cases not run), equal; ${pinned} pinned cases (ce excused by expected_diffs) show the oracle's banner triple`);
+  // code review L6: the skipped set is exactly the class-B cases (word now built): an expected ce entry whose case now compiles must be a class-B entry, so an unexpected compile is not hidden
+  for (const id of compiled) if (!ctx.expected(`t3r:${id}`).some((e) => e.field === 'ce' && e.class === 'B')) bad.push(`(b) ${id}: compiles now (ce 0) but its expected ce entry is not class B`);
+  const classB = pins.filter((id) => ctx.expected(`t3r:${id}`).some((e) => e.field === 'ce' && e.class === 'B' && e.got === 0));
+  if (classB.length !== compiled.length) bad.push(`(b) ${classB.length} class-B ce entries (got 0) but ${compiled.length} pinned cases compiled`);
+  notes.push(`(b) ALL ${plain} unpinned T3r cases run, each compared with its own oracle triple (${groups.size} distinct triples; ${skipped} BREAK cases not run), equal; ${wideEnd.length} cases end in a wide mode (class E, not compared); ${compiled.length} pinned cases compile now and are exactly the class-B ones; ${pinned} pinned cases (ce excused by expected_diffs) show the oracle's banner triple`);
   if (groups.size < 7) bad.push(`(b) only ${groups.size} distinct row-23 triples among the unpinned cases (the baseline had 7)`);
   if (pinned < 57) bad.push(`(b) ${pinned} pinned cases, expected at least the 57 of P2.1`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };

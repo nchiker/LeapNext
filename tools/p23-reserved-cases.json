@@ -5,13 +5,9 @@
   "corpus:if.elseif_kw",
   "corpus:proc.fn_arg2",
   "corpus:pkg.unloaded",
-  "corpus:pkg.unloaded_mode",
   "corpus:pkg.shapes.circle",
   "corpus:pkg.shapes.fill",
   "corpus:pkg.shapes.argc",
-  "corpus:pkg.mode.toggle",
-  "corpus:pkg.mode.colour_rows",
-  "corpus:pkg.mode.bad",
   "corpus:pkg.mode.palette",
   "corpus:pkg.sprite.cycle",
   "corpus:pkg.sprite.badslot",
@@ -35,16 +31,11 @@
   "manual:kw.invert.1",
   "manual:kw.llist.1",
   "manual:kw.lprint.1",
-  "manual:kw.mode.1",
   "manual:kw.move.1",
   "manual:kw.palette.1",
   "manual:kw.show.1",
   "manual:kw.ulaplus.1",
-  "manual:pkg.mode.1",
-  "manual:pkg.mode.5",
-  "manual:pkg.mode.2",
   "manual:pkg.mode.3",
-  "manual:pkg.mode.4",
   "manual:pkg.sprite.1",
   "manual:pkg.sprite.2",
   "manual:pkg.sprite.3",
@@ -57,9 +48,7 @@
   "manual:prog.ball.1",
   "manual:prog.ship.1",
   "manual:app.cerr.ce28",
-  "manual:app.verr.ve12",
   "manual:app.verr.ve13",
-  "manual:app.verr.ve14",
   "manual:app.verr.ve15.g",
   "manual:app.verr.ve16",
   "manual:app.verr.ve17",
@@ -98,13 +87,6 @@
    "part": "P3.5",
    "origin": "P2.3"
   },
-  "corpus:pkg.unloaded_mode": {
-   "ce": 72,
-   "line": 0,
-   "word": "MODE",
-   "part": "P3.3",
-   "origin": "P2.3"
-  },
   "corpus:pkg.shapes.circle": {
    "ce": 72,
    "line": 0,
@@ -124,27 +106,6 @@
    "line": 0,
    "word": "CIRCLE",
    "part": "P3.5",
-   "origin": "P2.1"
-  },
-  "corpus:pkg.mode.toggle": {
-   "ce": 72,
-   "line": 0,
-   "word": "MODE",
-   "part": "P3.3",
-   "origin": "P2.1"
-  },
-  "corpus:pkg.mode.colour_rows": {
-   "ce": 72,
-   "line": 0,
-   "word": "MODE",
-   "part": "P3.3",
-   "origin": "P2.1"
-  },
-  "corpus:pkg.mode.bad": {
-   "ce": 72,
-   "line": 0,
-   "word": "MODE",
-   "part": "P3.3",
    "origin": "P2.1"
   },
   "corpus:pkg.mode.palette": {
@@ -306,13 +267,6 @@
    "part": "built",
    "origin": "P2.1"
   },
-  "manual:kw.mode.1": {
-   "ce": 72,
-   "line": 0,
-   "word": "MODE",
-   "part": "P3.3",
-   "origin": "P2.1"
-  },
   "manual:kw.move.1": {
    "ce": 72,
    "line": 6,
@@ -339,38 +293,10 @@
    "word": "ULAPLUS",
    "origin": "P2.1"
   },
-  "manual:pkg.mode.1": {
-   "ce": 72,
-   "line": 0,
-   "word": "MODE",
-   "part": "P3.3",
-   "origin": "P2.1"
-  },
-  "manual:pkg.mode.5": {
-   "ce": 72,
-   "line": 0,
-   "word": "MODE",
-   "part": "P3.3",
-   "origin": "P2.1"
-  },
-  "manual:pkg.mode.2": {
-   "ce": 72,
-   "line": 0,
-   "word": "MODE",
-   "part": "P3.3",
-   "origin": "P2.1"
-  },
   "manual:pkg.mode.3": {
    "ce": 2,
    "line": 0,
    "word": "ULAPLUS",
-   "origin": "P2.1"
-  },
-  "manual:pkg.mode.4": {
-   "ce": 72,
-   "line": 0,
-   "word": "PALETTE",
-   "part": "P3.3",
    "origin": "P2.1"
   },
   "manual:pkg.sprite.1": {
@@ -457,24 +383,10 @@
    "part": "P3.5",
    "origin": "P2.1"
   },
-  "manual:app.verr.ve12": {
-   "ce": 72,
-   "line": 0,
-   "word": "MODE",
-   "part": "P3.3",
-   "origin": "P2.1"
-  },
   "manual:app.verr.ve13": {
    "ce": 2,
    "line": 0,
    "word": "ULAPLUS",
-   "origin": "P2.1"
-  },
-  "manual:app.verr.ve14": {
-   "ce": 72,
-   "line": 0,
-   "word": "PALETTE",
-   "part": "P3.3",
    "origin": "P2.1"
   },
   "manual:app.verr.ve15.g": {

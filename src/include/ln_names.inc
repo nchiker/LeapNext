@@ -8,8 +8,6 @@ TOK_NEW_FIRST EQU 68
 BANKS_NEEDED EQU 7
 OPC_POOL_FIRST EQU 106   ; helper opcodes of P4-P6 and the opcodes of P12 come from here in build order (allocation rule b/c/g)
 ; new keyword tokens (reserved; NY until the part named builds the word)
-TOK_KW_MODE EQU 68   ; P3.3
-TOK_KW_PALETTE EQU 69   ; P3.3
 TOK_KW_CIRCLE EQU 70   ; P3.5
 TOK_KW_FILL EQU 71   ; P3.5
 TOK_KW_BLOCK EQU 72   ; P3.5

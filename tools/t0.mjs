@@ -320,6 +320,9 @@ export const R3_ALLOW = [
   // No OUT (C) or block-out site: the pattern bytes go out by `outi` only in slot 0 (exempt); bank 4 reads the answer with INIR, which is not an output.
   ...['B4_INIT', 'B4_SETMODE', 'B4_WINCOL', 'B4_CLS', 'B4_SCROLL', 'B4_CELL', 'B4_ROWFILL', 'B4_STATUS'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 (select $27, data $2F); the text driver', part: 'none (P3.1 driver; P4.5 keeps the OUT guard)' })),
+  // P3.3: the mode switch, the palette (registers $42/$43), the wide status bar and cell drawer (bank 4) and the wide print and PALETTE (bank 5): one row per enclosing label, no OUT (C) or block-out site (the pattern bytes go out by `ld a,(hl) / out`).
+  ...['B4_MODE', 'B4_PALRESET', 'B4_WINCOLW', 'B4_STATUS_W', 'B4_WCELL', 'B5_PALETTE', 'B5_CELL'].map((label) => ({
+    listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 and the palette $42/$43 (select $27, data $2F); the modes part', part: 'none (P3.3; P4.5 keeps the OUT guard)' })),
 ];
 const OUT_C = new Set([0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x71, 0x79]), OUT_BLK = new Set([0xA3, 0xB3, 0xAB, 0xBB]);
 export function checkR3(b, force) {

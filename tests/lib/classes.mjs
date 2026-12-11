@@ -23,7 +23,7 @@ function inkEqualsPaper(base) {
 export const CLASSES = [
   { id: 'W', name: 'watch-erase', ends: 'P3.4',
     reason: 'class W (watch-erase): a PLOT-family write redraws its cell from the graphics layer, so chip text in that cell is lost (P3.1 note 1.6); also the other way: text printed over a plotted cell leaves the old pixel in the graphics layer, so the next PLOT there brings it back and the text is gone (pinned in t2:p31-ghost; fixing it in the print loop costs about 27 T a PRINT, over the Leap cost); ends at P3.4',
-    detect: (text, base) => word(text, 'PLOT|LINE|CPLOT|CIRCLE|FILL|BLOCK|INVERT') && shows(base),
+    detect: (text, base) => word(text, 'PLOT|LINE|CPLOT|CIRCLE|FILL|BLOCK|INVERT') && shows(base) && !HICOLOUR.test(text),   // P3.3 code review M2: a program with MODE 1 is class H (Leap's hi-colour), not watch-erase
     fields: (f) => /^rows\[\d+\]$/.test(f) || ['pixels', 'attrs', 'attrs2'].includes(f) },
   { id: 'P', name: 'POINT after text', ends: 'P3.4',
     reason: 'class P (POINT after text): POINT() reads the graphics layer only, so it does not see text pixels (P3.1 note 1.6); ends at P3.4',
@@ -37,13 +37,37 @@ export const CLASSES = [
     reason: 'class I (INK = PAPER): the chip reads "set = not paper", so a character in a cell whose ink equals its paper reads blank (PLAN 3.1 chip semantics; permanent)',
     detect: (text, base) => inkEqualsPaper(base),
     fields: (f) => /^rows\[\d+\]$/.test(f) || f === 'pixels' },
+  // ---- P3.3 (plan review finding 10): the words MODE and PALETTE are built. The oracle (Leap with its mode package unloaded or loaded) errors, or runs the hi-colour MODE 1 of OD15/OD17. ----
+  // The text is checked with strings removed; MODE n is a statement `MODE <number>`, PALETTE a statement with four arguments.
+  { id: 'B', name: 'word now built', ends: 'permanent', tiers: ['t3c', 't3r'],
+    reason: 'class B (word now built, P3.3): MODE and PALETTE compile and run (opcodes 78 and 79); the oracle stopped at compile error 2 (package unloaded) or ran Leap\'s package (run-time error 12 for a mode above 1); the bytecode, the error fields and the message differ by construction',
+    detect: (text) => MODE_STMT.test(text) || FOUR_ARGS.test(text),
+    // P3.3 code review M2: when the oracle did not run the program (its compile error ce is not 0, e.g. the package unloaded) its screen is not a hi-colour screen either: the screen fields differ because the word is now built
+    fields: (f, base) => ['ce', 'stop', 'line', 'bytecode', 'status', 've', 'msg'].includes(f) || (SCREEN_FIELDS(f) && (base?.ce ?? 0) !== 0) },
+  { id: 'F', name: 'PALETTE takes four arguments', ends: 'permanent', tiers: ['t3c', 't3r'],
+    reason: 'class F (PALETTE takes four arguments, P3.3): LeapNext\'s PALETTE is HW\'s `PALETTE c,r,g,b` (PLAN 3.2); Leap\'s two-argument ULAplus form stops at compile error 22 (expected comma), where the oracle compiled it and ended in run-time error 14',
+    detect: (text) => /(?<![A-Za-z0-9_])PALETTE\s+[^:,]+(,[^:,]+)?\s*(:|$)/i.test(text) && !/ULAPLUS/i.test(text),
+    fields: (f) => ['ce', 'stop', 'line', 'bytecode', 'status', 've', 'msg'].includes(f) || SCREEN_FIELDS(f) },   // the screen too: the oracle ran the program to its run-time error, LeapNext stops at the compile error
+  { id: 'H', name: 'hi-colour MODE 1', ends: 'permanent', tiers: ['t3r'],
+    reason: 'class H (hi-colour MODE 1, OD15/OD17): LeapNext\'s MODE 1 is the chip\'s 16-colour 256x192 mode; Leap\'s hi-colour MODE 1 (8x1 attributes, PEEK of its attribute file) is an accepted break; the end screen differs',
+    detect: (text) => HICOLOUR.test(text),
+    fields: (f) => SCREEN_FIELDS(f) },
+  { id: 'E', name: 'wide end screen, no oracle', ends: 'permanent', tiers: ['t3r'],
+    reason: 'class E (wide end screen, P3.3): the program ends in MODE 3-6 (64 columns or 48 rows), which has no stock layout and no oracle; the end screen is checked by its own units (t2:p33-modes), not by T3',
+    detect: (text) => WIDE_MODE.test(text),
+    fields: (f) => SCREEN_FIELDS(f) },
 ];
+// P3.3 code review L3: the statement detectors are anchored at a statement start (line start, `:`, THEN, ELSE), so a variable called mode (`IF mode THEN`) is not a MODE statement.
+const STMT = '(?:^|:|(?<![A-Za-z0-9_])THEN|(?<![A-Za-z0-9_])ELSE)\\s*';
+const MODE_STMT = new RegExp(STMT + 'MODE\\s+[-0-9A-Za-z(]', 'im');
+const HICOLOUR = new RegExp(STMT + 'MODE\\s+1(?![0-9])', 'im');
+const WIDE_MODE = new RegExp(STMT + 'MODE\\s+[3-6](?![0-9])', 'im');
+const FOUR_ARGS = /(?<![A-Za-z0-9_])PALETTE\s+[^:,]+(,[^:,]+){3}(\s*:|$)/i;
 
-// -> the class id that explains the difference, or null (REFUSE). k = the case ({ lines }), base = the oracle's t3r record, d = { field, want, got }.
-export function classify(k, base, d) {
-  if (!SCREEN_FIELDS(d.field) && d.field !== 'msg' && d.field !== 'line') return null;
+// -> the class id that explains the difference, or null (REFUSE). k = the case ({ lines }), base = the oracle's t3r record, d = { field, want, got }, tier = 't3c' or 't3r' (default).
+export function classify(k, base, d, tier = 't3r') {
   const text = strip(k.lines ?? []);
-  for (const c of CLASSES) if (c.fields(d.field) && c.detect(text, base)) return c.id;
+  for (const c of CLASSES) if ((c.tiers ?? ['t3r']).includes(tier) && c.fields(d.field, base) && c.detect(text, base)) return c.id;
   return null;
 }
 export const classReason = (id) => CLASSES.find((c) => c.id === id).reason;

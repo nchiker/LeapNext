@@ -393,6 +393,8 @@ TOK_KW_CLS:         equ 27   ; R7 additions below: the graphics/system
 TOK_KW_BORDER:      equ 28    ; command family
 TOK_KW_INK:         equ 29
 TOK_KW_PAPER:       equ 30
+TOK_KW_MODE:        equ 68   ; P3.3: built (the row of tools/names.json has ny false; ln_names.inc keeps only the NY rows' EQUs)
+TOK_KW_PALETTE:     equ 69
 TOK_KW_PLOT:        equ 31
 TOK_KW_LINE:        equ 32   ; R7 Phase 2: the REAL remainder of this
 TOK_KW_BEEP:        equ 33    ; ROM's own graphics/system statement set
@@ -2848,6 +2850,21 @@ COMPILE_AT:
         rst $20
         ret                      ; RC shrink: tail call through the RST (was jp EMIT_BYTE)
 
+; P3.3: MODE <n> (one argument) and PALETTE <c>,<r>,<g>,<b> (four, the 2-argument ULAplus form is a syntax error 22 at its missing comma).
+COMPILE_MODE:
+        ld a,OPC_MODE
+        jp COMPILE_1ARG_STMT
+
+COMPILE_PALETTE:
+        rst $08                 ; consume PALETTE
+        call COMPILE_EXPR       ; entry
+        call COMPILE_EXPECT_COMMA_EXPR
+        call COMPILE_EXPECT_COMMA_EXPR
+        call COMPILE_EXPECT_COMMA_EXPR
+        ld a,OPC_PALETTE
+        rst $20
+        ret
+
 ; COMPILE_CLEAR — CLEAR, no arguments (R10.7).
     IFNDEF V2_PRODUCTION          ; RC: production places it in the low-ROM padding (rom/v2_lowrom_fill.asm)
 COMPILE_CLEAR:
@@ -3624,6 +3641,10 @@ COMPILE_STATEMENT_LIST:
         jp z,.ident_stmt
         cp TOK_STR_IDENT
         jp z,.str_ident_stmt
+        cp TOK_KW_MODE           ; P3.3
+        jr z,.mode
+        cp TOK_KW_PALETTE
+        jr z,.palette
         cp TOK_NEW_FIRST         ; P2.3: the words of P3-P12 (68 up), one table
         jr c,.not_new
         ld a,NOT_YET_CODE        ; no handler is filled in yet (P2.3): each part adds its own cp TOK_x / jr z above this line
@@ -3671,6 +3692,12 @@ COMPILE_STATEMENT_LIST:
         jp .after_stmt
 .out:
         call COMPILE_OUT
+        jp .after_stmt
+.mode:
+        call COMPILE_MODE
+        jp .after_stmt
+.palette:
+        call COMPILE_PALETTE
         jp .after_stmt
 .plot:
         call COMPILE_PLOT

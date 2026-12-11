@@ -139,20 +139,22 @@ export const screenText = (m) => leapText(m, ROMS.leap.home);
 // (the oracle's plain machine, or a full machine before the first CLS) gives its stock memory as it is.
 export function chipPicture(m) {
   const v = m.added?.video, img = new Uint8Array(6912);
-  if (!v || v.mode !== 2) { img.set(m.memory.ram.subarray(0x4000, 0x5B00)); return img; }
+  // P3.3: mode 1 (256x192 in 16 colours, 4-bit pixels, 128 bytes a line [D SCLD2_REGISTERS.md]) is read exactly too; modes 3-6 have no stock layout and give the stock memory as before (chipWide reads them).
+  if (!v || (v.mode !== 2 && v.mode !== 1)) { img.set(m.memory.ram.subarray(0x4000, 0x5B00)); return img; }
   v.freeAt(m.bus.ticks);
-  const base = v.drawn * 196608, vram = v.ram;
+  const base = v.drawn * 196608, vram = v.ram, mask = v.mode === 1 ? 15 : 255;
+  const px = v.mode === 1 ? (y, x) => { const b = vram[base + y * 128 + (x >> 1)]; return x & 1 ? b & 15 : b >> 4; } : (y, x) => vram[base + y * 256 + x];
   let purity = 0;
   for (let row = 0; row < 24; row++) {
     for (let col = 0; col < 32; col++) {
       const r = v.record(row * 32 + col), bright = (r.flags & 4) !== 0;
-      const ink = bright && r.ink < 8 ? r.ink + 8 : r.ink, paper = bright && r.paper < 8 ? r.paper + 8 : r.paper;
+      const ink = (bright && r.ink < 8 ? r.ink + 8 : r.ink) & mask, paper = (bright && r.paper < 8 ? r.paper + 8 : r.paper) & mask;
       img[6144 + row * 32 + col] = (r.ink & 7) | ((r.paper & 7) << 3) | ((r.flags & 4) << 4) | ((r.flags & 8) << 4);
       for (let k = 0; k < 8; k++) {
-        const y = row * 8 + k, at = ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | col, line = base + y * 256 + col * 8;
+        const y = row * 8 + k, at = ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | col;
         let byte = 0;
         for (let b = 0; b < 8; b++) {
-          const c = vram[line + b];
+          const c = px(y, col * 8 + b);
           if (c !== paper) byte |= 0x80 >> b;
           if (row < 23 && c !== paper && c !== ink) purity++;
         }
@@ -162,6 +164,21 @@ export function chipPicture(m) {
   }
   Object.defineProperty(img, 'purity', { value: purity });
   return img;
+}
+// P3.3: the chip's picture in any mode, for units that compute their own expectations (the wide modes have no oracle; PLAN review finding 21). cell(row, col) gives the eight pattern bytes
+// ("set" = not the cell's paper, as chipPicture), the cell's record (ink, paper, flags) and the ink pixel colours found; pixel(x, y) the palette index; shape = { cols, rows, width, height, colours }.
+export function chipWide(m) {
+  const v = m.added.video; v.freeAt(m.bus.ticks);
+  const mode = v.mode, wide = mode >= 3, tall = mode >= 5, colours = mode % 2 === 1 ? 16 : 256, mask = colours - 1;
+  const width = wide ? 512 : 256, height = tall ? 384 : 192, cols = width / 8, rows = height / 8, base = v.drawn * 196608, vram = v.ram;
+  const pixel = (x, y) => (colours === 256 ? vram[base + y * width + x] : (vram[base + y * (width >> 1) + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15);
+  const cell = (row, col) => {
+    const r = v.record(row * cols + col), bright = (r.flags & 4) !== 0, paper = (bright && r.paper < 8 ? r.paper | 8 : r.paper) & mask;
+    const bytes = [], seen = new Set();
+    for (let k = 0; k < 8; k++) { let b = 0; for (let x = 0; x < 8; x++) { const c = pixel(col * 8 + x, row * 8 + k); if (c !== paper) { b |= 0x80 >> x; seen.add(c); } } bytes.push(b); }
+    return { bytes, ...r, paperPx: paper, inkPx: [...seen] };
+  };
+  return { mode, shape: { cols, rows, width, height, colours }, pixel, cell };
 }
 // True for the full machine (the boot shim's device is on it; the oracle's plain machine has none): its text is on the chip.
 export const chipMachine = (m) => !!m.added?.startup;
@@ -524,3 +541,13 @@ export function runInterrupts(m, n, { maxInstr = 200_000_000 } = {}) {
   }
   return { taken, instr };
 }
+
+// ---- P3.3: modes ----
+// One chip register read as a program would ($27 = reg, read $2F); $27 is put back as it was.
+export function chipReg(m, reg) {
+  const hw = hwPorts(m), was = hw.portRead(0x27, 0);
+  hw.portWrite(0x27, reg, m.bus.ticks); const v = hw.portRead(0x2F, m.bus.ticks); hw.portWrite(0x27, was, m.bus.ticks);
+  return v;
+}
+// The palette entry n as the chip holds it: [r, g, b].
+export const chipColour = (m, n) => [...m.added.video.colour(n)];

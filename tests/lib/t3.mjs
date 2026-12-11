@@ -130,7 +130,13 @@ export function rowsText(rows, n) {
 const st = (m) => m.cpu.state;
 const poke16 = (m, addr, v) => poke(m, addr, [v & 255, (v >> 8) & 255]);
 // P3.1: a machine with SCLD 2 in mode 2 (LeapNext's text driver) is read from the chip's picture (chipPicture, in the stock layout); any other machine, as before.
-const snap = (m) => (m.added?.video ? chipPicture(m) : Uint8Array.from(m.memory.ram.subarray(0x4000, 0x5B00)));
+// P3.3 code review L2: a machine in chip mode 3-6 (64 columns or 48 rows) has no stock layout: chipPicture would hand back the STALE stock memory, which can equal the oracle's blank screen by accident.
+// It is marked instead: every byte $FF (a screen no oracle shows), `wide` = the mode, so T3r differs and class E (tests/lib/classes.mjs) excuses the end screen; the wide screen is checked by its own units.
+const snap = (m) => {
+  const v = m.added?.video;
+  if (v && v.mode >= 3) { const img = new Uint8Array(6912).fill(0xFF); Object.defineProperty(img, 'wide', { value: v.mode }); return img; }
+  return v ? chipPicture(m) : Uint8Array.from(m.memory.ram.subarray(0x4000, 0x5B00));
+};
 
 export function boot(env) {
   const m = env.newMachine();
