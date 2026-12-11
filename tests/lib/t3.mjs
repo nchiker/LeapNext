@@ -297,10 +297,25 @@ function t3rBreak(env, kase, want) {
 // One case on one fresh machine. phase 'compile': the T3c record only; 'run': both.
 // opts.legacy: also return the old pixels/attrs definitions (schema-change probe). opts.compileBudget: the T3c budget (default 200M; a probe lowers it to test the carry-on path). opts.end: also return `end`, the end-of-run screen (the oracle asks for it for `shot` cases).
 export function runCase(env, kase, phase = 'run', opts = {}) {
-  const m = prepare(env, kase), c = t3c(m, env, opts.compileBudget ?? COMPILE_BUDGET), want = opts.end || opts.legacy ? { end: !!opts.end, legacy: !!opts.legacy } : null;
+  const m = prepare(env, kase);
+  opts.onMachine?.(m);   // P3.4: the generator's clash witness (watchClash) is installed here, before the program runs
+  const c = t3c(m, env, opts.compileBudget ?? COMPILE_BUDGET), want = opts.end || opts.legacy ? { end: !!opts.end, legacy: !!opts.legacy } : null;
   if (phase === 'compile') return { t3c: c.rec };
   const r = kase.brk ? t3rBreak(env, kase, want) : t3r(m, env, kase, c, want);   // BREAK: the T3c record is from this separate plain run
   return want ? { t3c: c.rec, t3r: r.rec, end: r.end, legacy: r.legacy } : { t3c: c.rec, t3r: r.rec };
+}
+
+// P3.4 (plan review M1): class I's graphics half has no text-only detector that cannot miss it (a pixel plotted with INK equal to the cell's paper is stored as the paper and is lost at the next recolour, so the
+// final screen can look normal). The LeapNext run is therefore watched: every pixel entry of bank 4 on the narrow path (PX_PLOT for PLOT and CIRCLE's clipped plot, B4_LINES for both LINE entries) is
+// fetched with A = the 3-bit attribute; when its INK equals its PAPER the run is marked { clash: true }. `syms` is the bank 4 symbol Map (out/build/banks/4/bank.sym). Returns the live marker.
+export function watchClash(m, syms) {
+  const w = { clash: false }, ram = m.memory.ram, shown = syms.get('GATE_SHOWN'), textX = syms.get('TXT_X');
+  m.bus.watchFetches(['PX_PLOT', 'B4_LINES'].map((n) => syms.get(n)), () => {
+    if (ram[shown] !== 4 || ram[textX] !== 0) return;
+    const a = m.cpu.state.a;
+    if ((a & 7) === ((a >> 3) & 7)) w.clash = true;
+  });
+  return w;
 }
 
 // ---- what "equal" means ----

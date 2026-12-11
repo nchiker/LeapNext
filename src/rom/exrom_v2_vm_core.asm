@@ -3844,30 +3844,22 @@ OP_CLEAR:
 ; convention (see this file's header) is never to trust a register
 ; across one.
 OP_PLOT:
-        rst $18                  ; HL = y (FLOAT truncated)
-        call VM_CLAMP_YCOORD     ; RC (DEC-PLOT): A = y clamped to 0..191
-        ld (VM_PLOT_Y_TMP),a
-        rst $18                  ; HL = x (FLOAT truncated)
-        call VM_CLAMP_COORD      ; RC (DEC-PLOT): x clamped to 0..255 (was taken mod 256)
-        ld (VM_PLOT_X_TMP),a
-        call VM_COMPUTE_PRINT_ATTR
-        ld (VM_PLOT_ATTR_TMP),a
+        rst $18                  ; HL = y (FLOAT truncated), raw: bank 4 moves a value outside the screen to the nearest edge for the mode (P3.4)
+        push hl
+        rst $18                  ; HL = x
+        push hl
+        call VM_COMPUTE_PRINT_ATTR   ; A = the attribute (destroys AF, BC)
+        ld c,a
         ld a,(CURRENT_OVER)
-        ld (VM_PLOT_OVER_TMP),a
-        ld a,(VM_PLOT_OVER_TMP)
-        ld d,a                   ; D = over flag (GFX_WRITE_PIXEL's own
-                                   ; parameter register)
-        ld a,(VM_PLOT_X_TMP)
-        ld b,a                    ; B = x
-        ld a,(VM_PLOT_Y_TMP)
-        ld c,a                    ; C = y
-        ld a,(VM_PLOT_ATTR_TMP)   ; A = attr — loaded LAST, matching
-                                    ; GFX_WRITE_PIXEL's real calling
-                                    ; convention (A/B/C/D all set, no
-                                    ; call in between here to clobber any
-                                    ; of them)
-        call GFX_WRITE_PIXEL
+        ld b,a                   ; B = over
+        ld a,c                   ; A = attribute
+        pop hl                   ; HL = x
+        pop de                   ; DE = y
+        call FARCALL             ; bank 4 B4_PLOTS: the chip's command 8 (docs/parts/P3.4.md); 6 + 20 B, the rest is pad: every address up to VM_CALL_INDIRECT is pinned
+        DB 4
+        DW B4_E_PLOTS
         jp (iy)
+        DS OP_PLOT + 46 - $, $FF
 
 ; ===========================================================================
 ; R7 PHASE 2 — the real remainder of this ROM's own graphics/system
@@ -3890,24 +3882,24 @@ OP_PLOT:
 ; its low byte and y clamped from its low byte, so LINE -10,50 TO 100,50 started at x 246. GFX_LINE
 ; (Leap-C delta D25) needs its ends on the screen.
 OP_LINE:
-        rst $18                 ; HL = y1 (FLOAT truncated)
-        call VM_CLAMP_YCOORD    ; A = 0..191
-        ld (GFX_LINE_Y1),a
+        rst $18                 ; HL = y1 (FLOAT truncated), raw (P3.4: bank 4 clamps each end per mode)
+        ld (PX_Y1),hl
         rst $18                 ; HL = x1
-        call VM_CLAMP_COORD     ; A = 0..255
-        ld (GFX_LINE_X1),a
+        ld (PX_X1),hl
         rst $18                 ; HL = y0
-        call VM_CLAMP_YCOORD
-        ld (GFX_LINE_Y0),a
+        ld (PX_Y0),hl
         rst $18                 ; HL = x0
-        call VM_CLAMP_COORD
-        ld (GFX_LINE_X0),a
-        ld a,(CURRENT_OVER)
-        ld (GFX_LINE_OVER),a
+        ld (PX_X0),hl
         call VM_COMPUTE_PRINT_ATTR
-        ld (GFX_LINE_ATTR),a
-        call GFX_LINE
+        ld c,a
+        ld a,(CURRENT_OVER)
+        ld b,a                  ; B = over
+        ld a,c                  ; A = attribute
+        call FARCALL            ; bank 4 B4_LINES: command 8 at the start, then command 7 to the end
+        DB 4
+        DW B4_E_LINES
         jp (iy)
+        DS OP_LINE + 45 - $, $FF
 
 ; OP_BEEP — pops pitch then duration (compiler pushes duration,pitch,
 ; matching "BEEP duration,pitch"'s real V1 argument order). Uses the Z80
@@ -4332,6 +4324,7 @@ BUILTIN_FN_JUMP_TABLE:
         dw BUILTIN_FN_FREE_N    ; fn_index 29
         dw BUILTIN_FN_IN        ; fn_index 30 (STUDY)
         dw BUILTIN_FN_STICK     ; fn_index 31 (STUDY)
+        dw BUILTIN_FN_PIXEL     ; fn_index 32 (P3.4)
 
 ; BUILTIN_FN_ABS — ABS(x). Pops one value (either tag), pushes its
 ; magnitude. Int path: plain two's-complement negate (always safe, the
@@ -4570,25 +4563,31 @@ BUILTIN_FN_RND:
 ; power of 2), same as V1's own real behavior; X's full 0-255 range is
 ; already the whole valid screen width, no clamp needed.
 BUILTIN_FN_POINT:
-        rst $18                 ; HL = y (FLOAT truncated)
-        push hl                 ; same fix as BUILTIN_FN_MOD/DIV above
-        rst $18                 ; HL = x
-        call VM_CLAMP_COORD     ; RC (DEC-PLOT): x clamped like PLOT's
-        ld b,a                  ; B = x
-        pop hl                  ; HL = y
-        call VM_CLAMP_YCOORD
-        ld c,a                  ; C = y (clamped)
-        call GFX_READ_PIXEL     ; A = 0 or 1
+        call BUILTIN_FN_PQ      ; A = 1 if the pixel is not its cell's paper, else 0 (P3.4: the chip's question $80)
         ld l,a
         ld h,0
         jp VM_PUSH_INT          ; RC shrink: TAG_INT + VM_PUSH
 
-; ATTR(row,col) -- confirmed via basic.asm's own .call_attr: reads the
-; normal 32x24 attribute grid via GFX_CELL_ATTR_ADDR. Invalid
-; coordinates (either value's own high byte nonzero, i.e. >255, or
-; GFX_CELL_ATTR_ADDR's own row<24/col<32 range check failing) return 0,
-; matching POINT's deliberately forgiving screen-query behavior --
-; not an error condition.
+; PIXEL(x,y) (P3.4, fn_index 32): the colour number of the pixel (question $80, answer byte 1); each value outside the screen goes to the nearest edge, as POINT's.
+BUILTIN_FN_PIXEL:
+        call BUILTIN_FN_PQ
+        ld l,b
+        ld h,0
+        jp VM_PUSH_INT
+
+; Pops y then x (raw, FLOAT truncated) and asks bank 4: A = POINT's answer, B = the colour number.
+BUILTIN_FN_PQ:
+        rst $18                 ; HL = y (FLOAT truncated)
+        push hl                 ; same fix as BUILTIN_FN_MOD/DIV above
+        rst $18                 ; HL = x
+        pop de                  ; DE = y
+        call FARCALL
+        DB 4
+        DW B4_E_POINT
+        ret
+
+; ATTR(row,col) -- the cell's attribute in Leap's byte (P3.4: the chip's question $81 through bank 4, which also bounds row and col by TXT_ROWS x TXT_COLS). A value above 255 (high byte nonzero)
+; gives 0, matching POINT's deliberately forgiving screen-query behavior -- not an error condition.
 BUILTIN_FN_ATTR:
         rst $18                 ; HL = col (FLOAT truncated)
         push hl
@@ -4599,9 +4598,9 @@ BUILTIN_FN_ATTR:
         jr nz,.attr_zero
         ld b,l                  ; B = row
         ld c,e                  ; C = col
-        call GFX_CELL_ATTR_ADDR
-        jr c,.attr_zero
-        ld a,(hl)
+        call FARCALL
+        DB 4
+        DW B4_E_ATTR
         ld l,a
         ld h,0
         jp VM_PUSH_INT          ; RC shrink: TAG_INT + VM_PUSH

@@ -35,9 +35,16 @@ B4_TAB_CLEARROW: JP B4_CLEARROW              ; $201F
 B4_TAB_STATUS:   JP B4_STATUS                ; $2022
 B4_TAB_SETMODE:  JP B4_SETMODE               ; $2025
 B4_TAB_MODE:     JP B4_MODE                  ; $2028 (P3.3)
+B4_TAB_PLOT:     JP B4_PLOT                  ; $202B (P3.4: the pixel entries)
+B4_TAB_PLOTS:    JP B4_PLOTS                 ; $202E
+B4_TAB_LINE:     JP B4_LINE                  ; $2031
+B4_TAB_LINES:    JP B4_LINES                 ; $2034
+B4_TAB_POINT:    JP B4_POINT                 ; $2037
+B4_TAB_ATTR:     JP B4_ATTR                  ; $203A
     ASSERT B4_TAB_INIT == B4_E_INIT && B4_TAB_CLS == B4_E_CLS && B4_TAB_SCROLL == B4_E_SCROLL && B4_TAB_INVERT == B4_E_INVERT
     ASSERT B4_TAB_CELLDEF == B4_E_CELLDEF && B4_TAB_CLEARROW == B4_E_CLEARROW && B4_TAB_STATUS == B4_E_STATUS && B4_TAB_SETMODE == B4_E_SETMODE
     ASSERT B4_TAB_MODE == B4_E_MODE
+    ASSERT B4_TAB_PLOT == B4_E_PLOT && B4_TAB_PLOTS == B4_E_PLOTS && B4_TAB_LINE == B4_E_LINE && B4_TAB_LINES == B4_E_LINES && B4_TAB_POINT == B4_E_POINT && B4_TAB_ATTR == B4_E_ATTR
     DS $2040 - $, $FF
 
 ; Mode 2 (256x192, 256 colours), the ROM's register set, window 0, the watch on. The stock bitmap is not known: TXT_GFX = 1, so the first CLS clears it.
@@ -751,5 +758,795 @@ B4_WCELL:
     ld a,10
     out (CH_DAT),a
     ret
+
+; ============================================================================
+; P3.4: pixels on the chip (docs/parts/P3.4.md). PLOT and LINE draw with commands 8 and 7, POINT and PIXEL() ask question $80, ATTR() asks $81.
+; Rules kept: registers by constant only; a not-busy poll before every command and parameter group (R8); the hold ($45 = 9) wraps only one shadow write (B4_CELL, PX_SHADOWRC).
+; Two colour sources: the narrow path (TXT_X = 0: the 3-bit attribute, Leap's attribute clash emulated by PX_SYNC / PX_WALK) and the chip's own point rule (TXT_X set: mode 2 with an
+; 8-bit INK or PAPER, and every pixel of modes 3-6: TXT_INK8, no recolour of the cell).
+; ============================================================================
+PX_START:
+; PX_XMAX = TXT_COLS * 8 - 1, PX_YMAX = TXT_ROWS * 8 - 1 (255/191, 511/191, 511/383). Destroys AF, HL.
+PX_LIMITS:
+    ld a,(TXT_COLS)
+    ld l,a
+    ld h,0
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    dec hl
+    ld (PX_XMAX),hl
+    ld a,(TXT_ROWS)
+    ld l,a
+    ld h,0
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    dec hl
+    ld (PX_YMAX),hl
+    ret
+
+; HL = a signed 16-bit value, BC = the largest allowed -> HL in 0..BC; carry set = it was outside (VM_CLAMP_COORD's rule: negative gives 0, too large gives the largest). Destroys AF.
+PX_FIT:
+    bit 7,h
+    jr z,.pos
+    ld hl,0
+    scf
+    ret
+.pos:
+    or a
+    sbc hl,bc
+    jr c,.in
+    jr z,.in
+    ld h,b
+    ld l,c
+    scf
+    ret
+.in:
+    add hl,bc
+    or a
+    ret
+
+; PX_FIT, but the carry stays set only when the point must be dropped (outside, in clip mode PX_CL = 0). Destroys AF.
+PX_FITC:
+    call PX_FIT
+    ret nc
+    ld a,(PX_CL)
+    or a
+    ret nz
+    scf
+    ret
+
+; PX_FIT on the 16-bit cell at HL, in place. BC = the largest. Destroys AF, DE, HL.
+PX_FITM:
+    push hl
+    ld a,(hl)
+    inc hl
+    ld h,(hl)
+    ld l,a
+    call PX_FIT
+    ex de,hl
+    pop hl
+    ld (hl),e
+    inc hl
+    ld (hl),d
+    ret
+
+; The ink the chip draws with: narrow = the attribute's INK (INVERSE is folded into it); wide (TXT_X) = TXT_INK8, or TXT_PAPER8 for INVERSE (the pair swapped as P3.3's CLS does). Out A. Destroys F.
+PX_INKV:
+    ld a,(TXT_X)
+    or a
+    ld a,(PX_ATT)
+    jr z,.n
+    ld a,(LN_INVERSE)
+    or a
+    ld a,(TXT_INK8)
+    ret z
+    ld a,(TXT_PAPER8)
+    ret
+.n: and 7
+    ret
+
+; Window 0's record (ink, paper, flags|OVER, bytes 6-8: modes 1-2) and parameters 26 and 28 (ink, flags: modes 3-6) from PX_ATT, PX_OV, TXT_X: what commands 8 and 7 draw with. Polls first.
+; Both are always written (modes 1-2 ignore the parameters, modes 3-6 the record). The record's paper is not used by a point; B4_WINCOL rewrites it before every clear.
+PX_INK:
+    call PX_INKV
+    ld e,a
+    ld a,(PX_ATT)
+    ld d,a
+    rrca
+    rrca
+    rrca
+    rrca
+    and $0C
+    ld c,a
+    ld a,(PX_OV)
+    add a,a
+    or c
+    ld c,a                                  ; C = flags: BRIGHT 4, FLASH 8, OVER 2
+    ld a,d
+    rrca
+    rrca
+    rrca
+    and 7
+    ld d,a
+    IDLE
+    SELR CR_WRI
+    ld a,6
+    out (CH_DAT),a
+    SELR CR_WRD
+    ld a,e
+    out (CH_DAT),a
+    ld a,d
+    out (CH_DAT),a
+    ld a,c
+    out (CH_DAT),a
+    SELR CR_PIDX
+    ld a,26
+    out (CH_DAT),a
+    SELR CR_PDAT
+    ld a,e
+    out (CH_DAT),a                          ; 26 ink
+    ld a,d
+    out (CH_DAT),a                          ; 27 paper (unused by a point)
+    ld a,c
+    out (CH_DAT),a                          ; 28 flags
+    ret
+
+; Command 8 at (PX_X, PX_Y) (16 bits each). Polls first.
+PX_POINT:
+    IDLE
+    SELR CR_PIDX
+    xor a
+    out (CH_DAT),a
+    SELR CR_PDAT
+    ld a,(PX_X)
+    out (CH_DAT),a
+    ld a,(PX_X+1)
+    out (CH_DAT),a
+    ld a,(PX_Y)
+    out (CH_DAT),a
+    ld a,(PX_Y+1)
+    out (CH_DAT),a
+    SELR CR_CMD
+    ld a,8
+    out (CH_DAT),a
+    ret
+
+; The cell of (PX_X, PX_Y) takes the attribute PX_ATT, its pattern kept: nothing to do when the shadow already holds it (I1), else ask the cell ($81) and draw it again (B4_CELL).
+PX_SYNC:
+    ld a,(PX_Y)
+    rrca
+    rrca
+    rrca
+    and $1F
+    ld b,a
+    ld a,(PX_X)
+    rrca
+    rrca
+    rrca
+    and $1F
+    ld c,a
+    call B4_CELLADDR
+    ld a,(PX_ATT)
+    ld h,a
+    ld a,(de)
+    cp h
+    ret z
+    ld a,h
+    jp B4_CELL
+
+; The chip's own rule (TXT_X set), mode 2 or 1: the shadow cell of B row, C col keeps its paper and takes the ink bits and the flags of the drawing (I1: the shadow equals the chip's cell record's
+; stock-layout form). Modes 3-6 keep no shadow. Destroys AF, DE, HL.
+PX_SHADOWRC:
+    ld a,(TXT_MODE)
+    cp 3
+    ret nc
+    ld a,(PX_OV)
+    or a
+    jr nz,PX_SHADOWCH                       ; OVER: the chip decides whether the pixel ends set, so the record is read back
+    call B4_CELLADDR
+    call PX_INKV
+    and 7
+    ld l,a
+    ld a,(PX_ATT)
+    and $C0
+    or l
+    ld l,a
+    ld a,(de)
+    and $38
+    or l
+    ld l,a
+    HOLD 9
+    ld a,l
+    ld (de),a
+    HOLD 1
+    ret
+
+    DS 3,$FF                               ; keeps no instruction start at the fetch-watched $2AAD/$2AB0 (t1:p33-banks-watched); drop it when code moves
+; PX_SHADOWRC with OVER (review M1): a set pixel turned off leaves the record's old ink, so the shadow cell of B row, C col takes the chip's record ($81: ink bits, flags; paper kept). Call it after drawing.
+; Destroys AF, DE, HL.
+PX_SHADOWCH:
+    IDLE
+    SELR CR_PIDX
+    xor a
+    out (CH_DAT),a
+    SELR CR_PDAT
+    ld a,c
+    out (CH_DAT),a
+    xor a
+    out (CH_DAT),a
+    ld a,b
+    out (CH_DAT),a
+    xor a
+    out (CH_DAT),a
+    SELR CR_CMD
+    ld a,$81
+    out (CH_DAT),a
+    IDLE
+    SELR CR_AIDX
+    ld a,8
+    out (CH_DAT),a
+    SELR CR_ADAT
+    in a,(CH_DAT)
+    and 7
+    ld l,a                                  ; ink bits
+    in a,(CH_DAT)                           ; paper: the shadow keeps its own
+    in a,(CH_DAT)
+    and $0C
+    rlca
+    rlca
+    rlca
+    rlca
+    or l
+    ld l,a
+    call B4_CELLADDR
+    ld a,(de)
+    and $38
+    or l
+    ld l,a
+    HOLD 9
+    ld a,l
+    ld (de),a
+    HOLD 1
+    ret
+
+; PLOT, the point at PX_X, PX_Y: the cell's colours first, then the drawing colours and command 8.
+PX_DRAW:
+    ld a,(TXT_X)
+    or a
+    jr nz,.wide
+    call PX_SYNC
+    jr .ink
+.wide:
+    ld a,(PX_Y)
+    rrca
+    rrca
+    rrca
+    and $1F
+    ld b,a
+    ld a,(PX_X)
+    rrca
+    rrca
+    rrca
+    and $1F
+    ld c,a
+    push bc
+    call PX_SHADOWRC
+    call PX_INK
+    call PX_POINT
+    pop bc
+    ld a,(PX_OV)
+    or a
+    ret z
+    jp PX_SHADOWRC                          ; OVER: read the record back after the draw (review M1)
+.ink:
+    call PX_INK
+    jp PX_POINT
+
+; PLOT: HL = x, DE = y (signed 16-bit), A = the attribute, B = over (0: set, else XOR). B4_PLOT drops a point outside the mode's screen (GFX_PLOT_CLIPPED, CIRCLE's contract); B4_PLOTS (the statement) moves it to the nearest edge.
+B4_PLOT:
+    ld c,0
+    jr PX_PLOT
+B4_PLOTS:
+    ld c,1
+PX_PLOT:
+    ld (PX_ATT),a
+    ld a,c
+    ld (PX_CL),a
+    ld a,b
+    or a
+    jr z,.o
+    ld a,1
+.o: ld (PX_OV),a
+    push de
+    push hl
+    call PX_LIMITS
+    pop hl
+    ld bc,(PX_XMAX)
+    call PX_FITC
+    jr c,.drop
+    ld (PX_X),hl
+    pop hl
+    ld bc,(PX_YMAX)
+    call PX_FITC
+    ret c
+    ld (PX_Y),hl
+    jr PX_DRAW
+.drop:
+    pop de
+    ret
+
+; POINT and PIXEL(): HL = x, DE = y (each to the nearest edge) -> A = 1 if the pixel is not its cell's paper (question $80, answer byte 0), B = its colour number (byte 1).
+B4_POINT:
+    push de
+    push hl
+    call PX_LIMITS
+    pop hl
+    ld bc,(PX_XMAX)
+    call PX_FIT
+    ld (PX_X),hl
+    pop hl
+    ld bc,(PX_YMAX)
+    call PX_FIT
+    ld (PX_Y),hl
+    IDLE
+    SELR CR_PIDX
+    xor a
+    out (CH_DAT),a
+    SELR CR_PDAT
+    ld a,(PX_X)
+    out (CH_DAT),a
+    ld a,(PX_X+1)
+    out (CH_DAT),a
+    ld a,(PX_Y)
+    out (CH_DAT),a
+    ld a,(PX_Y+1)
+    out (CH_DAT),a
+    SELR CR_CMD
+    ld a,$80
+    out (CH_DAT),a
+    IDLE
+    SELR CR_AIDX
+    xor a
+    out (CH_DAT),a
+    SELR CR_ADAT
+    in a,(CH_DAT)
+    ld c,a
+    in a,(CH_DAT)
+    ld b,a
+    ld a,c
+    ret
+
+; ATTR: B = row, C = col -> A = the stock-layout attribute of the cell (question $81: ink, paper, flags packed to Leap's byte), 0 outside TXT_ROWS x TXT_COLS (24 x 32, or the wide modes' 24/48 x 64).
+B4_ATTR:
+    ld hl,TXT_ROWS
+    ld a,b
+    cp (hl)
+    jr nc,.zero
+    ld hl,TXT_COLS
+    ld a,c
+    cp (hl)
+    jr nc,.zero
+    IDLE
+    SELR CR_PIDX
+    xor a
+    out (CH_DAT),a
+    SELR CR_PDAT
+    ld a,c
+    out (CH_DAT),a
+    xor a
+    out (CH_DAT),a
+    ld a,b
+    out (CH_DAT),a
+    xor a
+    out (CH_DAT),a
+    SELR CR_CMD
+    ld a,$81
+    out (CH_DAT),a
+    IDLE
+    SELR CR_AIDX
+    ld a,8
+    out (CH_DAT),a
+    SELR CR_ADAT
+    in a,(CH_DAT)
+    and 7
+    ld b,a
+    in a,(CH_DAT)
+    and 7
+    add a,a
+    add a,a
+    add a,a
+    or b
+    ld b,a
+    in a,(CH_DAT)
+    and $0C
+    rlca
+    rlca
+    rlca
+    rlca
+    or b
+    ret
+.zero:
+    xor a
+    ret
+
+; LINE with GFX_LINE's contract (the package services): the four byte cells of HOME are zero-extended into PX_X0..PX_Y1, then the statement's body.
+B4_LINE:
+    ld a,(LN_LINE_X0)
+    ld (PX_X0),a
+    ld a,(LN_LINE_Y0)
+    ld (PX_Y0),a
+    ld a,(LN_LINE_X1)
+    ld (PX_X1),a
+    ld a,(LN_LINE_Y1)
+    ld (PX_Y1),a
+    xor a
+    ld (PX_X0+1),a
+    ld (PX_Y0+1),a
+    ld (PX_X1+1),a
+    ld (PX_Y1+1),a
+    ld a,(LN_LINE_OVER)
+    ld b,a
+    ld a,(LN_LINE_ATTR)
+; LINE, the statement: PX_X0/Y0/X1/Y1 raw signed 16-bit, A = the attribute, B = over. Each end goes to the nearest edge. Both ends are drawn: command 8 at the start, then command 7 to the end
+; (7 draws the last point, not the first; the Bresenham of command 7 is Leap's, x the major axis on a tie, the error starting at half the long side). Cells the line crosses take the
+; attribute first (narrow path: only looked for when a cell of the line's box differs; wide path with a shadow: the ink bits).
+B4_LINES:
+    ld (PX_ATT),a
+    ld a,b
+    or a
+    jr z,.o
+    ld a,1
+.o: ld (PX_OV),a
+    call PX_LIMITS
+    ld bc,(PX_XMAX)
+    ld hl,PX_X0
+    call PX_FITM
+    ld hl,PX_X1
+    call PX_FITM
+    ld bc,(PX_YMAX)
+    ld hl,PX_Y0
+    call PX_FITM
+    ld hl,PX_Y1
+    call PX_FITM
+    ld a,(TXT_X)
+    or a
+    jr nz,.wide
+    call PX_BOXCHK
+    call nz,PX_WALK
+    jr .ink
+.wide:
+    ld a,(PX_OV)
+    or a
+    jr nz,.ink                              ; OVER: the walk comes after command 7 (review M1)
+    ld a,(TXT_MODE)
+    cp 3
+    call c,PX_WALK                          ; mode 1-2 with an 8-bit colour: the shadow's ink bits of every crossed cell (I1)
+.ink:
+    call PX_INK
+    ld hl,(PX_X0)
+    ld (PX_X),hl
+    ld hl,(PX_Y0)
+    ld (PX_Y),hl
+    call PX_POINT                           ; the first point
+    IDLE
+    SELR CR_PIDX
+    ld a,8
+    out (CH_DAT),a
+    SELR CR_PDAT
+    ld a,(PX_X1)
+    out (CH_DAT),a
+    ld a,(PX_X1+1)
+    out (CH_DAT),a
+    ld a,(PX_Y1)
+    out (CH_DAT),a
+    ld a,(PX_Y1+1)
+    out (CH_DAT),a                          ; 8-11: to-x, to-y
+    xor a
+    out (CH_DAT),a
+    out (CH_DAT),a
+    out (CH_DAT),a                          ; 12-14: no area (the window's height), stock's rule off
+    SELR CR_CMD                             ; parameters 0-3 still hold the start point: command 8 does not change them (review L2, scld2.js point())
+    ld a,7
+    out (CH_DAT),a
+    ld a,(TXT_X)
+    or a
+    ret z
+    ld a,(PX_OV)
+    or a
+    ret z
+    ld a,(TXT_MODE)
+    cp 3
+    ret nc
+    jp PX_WALK                              ; wide OVER line in mode 1-2: the shadow from the chip's records, after the draw (review M1)
+
+; Z = every shadow cell in the line's cell box holds PX_ATT; NZ = one does not. Narrow path only (the ends are bytes, 0-255 / 0-191).
+PX_BOXCHK:
+    ld a,(PX_X0)
+    rrca
+    rrca
+    rrca
+    and $1F
+    ld b,a
+    ld a,(PX_X1)
+    rrca
+    rrca
+    rrca
+    and $1F
+    ld c,a
+    cp b
+    jr nc,.xs
+    ld a,b
+    ld b,c
+    ld c,a
+.xs:
+    ld a,b
+    ld (PX_BOX),a
+    ld a,c
+    ld (PX_BOX+1),a
+    ld a,(PX_Y0)
+    rrca
+    rrca
+    rrca
+    and $1F
+    ld d,a
+    ld a,(PX_Y1)
+    rrca
+    rrca
+    rrca
+    and $1F
+    ld e,a
+    cp d
+    jr nc,.ys
+    ld a,d
+    ld d,e
+    ld e,a
+.ys:
+    ld a,d
+    ld (PX_BOX+2),a
+    ld a,e
+    ld (PX_BOX+3),a
+.row:
+    ld a,(PX_BOX+2)
+    ld b,a
+    ld a,(PX_BOX)
+    ld c,a
+    call B4_CELLADDR
+    ld a,(PX_BOX+1)
+    sub c
+    inc a
+    ld b,a
+    ld a,(PX_ATT)
+    ld h,a
+.col:
+    ld a,(de)
+    cp h
+    ret nz
+    inc de
+    djnz .col
+    ld a,(PX_BOX+2)
+    inc a
+    ld (PX_BOX+2),a
+    ld hl,PX_BOX+3
+    cp (hl)
+    jr c,.row
+    jr z,.row
+    xor a
+    ret
+
+; The cell of the line's pseudo bitmap address HL takes attribute D (E bit 4 pending): narrow = the recolour (B4_CELL), wide with a shadow = PX_SHADOWRC. Keeps BC, DE, HL and the alternate registers.
+PX_CELL:
+    res 4,e
+    ld a,(TXT_X)
+    or a
+    jr nz,.x
+    push hl
+    ld a,h
+    rrca
+    rrca
+    rrca
+    and 3
+    or HIGH ATTR_ADDR
+    ld h,a
+    ld a,(hl)
+    cp d
+    pop hl
+    ret z
+.x:
+    push bc
+    push de
+    push hl
+    ld a,h
+    rrca
+    rrca
+    rrca
+    and 3
+    add a,a
+    add a,a
+    add a,a
+    ld b,a
+    ld a,l
+    rlca
+    rlca
+    rlca
+    and 7
+    or b
+    ld b,a                                  ; B = row
+    ld a,l
+    and $1F
+    ld c,a                                  ; C = col
+    ld a,(TXT_X)
+    or a
+    jr nz,.shadow
+    ld a,d
+    call B4_CELL
+    jr .done
+.shadow:
+    call PX_SHADOWRC
+.done:
+    pop hl
+    pop de
+    pop bc
+    ret
+
+; GFX_PIXEL_AT (Leap's): C = x, B = y -> HL the stock-layout bitmap address (a pseudo address here: nothing is read or written), A = mask. Keeps BC, DE.
+PX_PIXEL_AT:
+    ld   a, b
+    and  7
+    ld   h, a
+    ld   a, b
+    rra
+    rra
+    rra
+    and  $18
+    or   h
+    or   HIGH SCREEN_ADDR
+    ld   h, a
+    ld   a, b
+    rla
+    rla
+    and  $E0
+    ld   l, a
+    ld   a, c
+    rrca
+    rrca
+    rrca
+    and  $1F
+    or   l
+    ld   l, a
+    ld   a, c
+    and  7
+    push bc
+    ld   b, a
+    inc  b
+    ld   a, 1
+.mask:
+    rrca
+    djnz .mask
+    pop  bc
+    ret
+
+; Leap's GFX_LINE with the pixel writes removed: it only walks the cells the line crosses (the same Bresenham the chip's command 7 draws) and hands each new cell to PX_CELL.
+PX_WALK:
+    ld   c, 0
+    ld   a, (PX_Y0)
+    ld   b, a
+    ld   a, (PX_Y1)
+    call PX_DELTA
+    rl   c
+    ld   d, a
+    ld   a, (PX_X0)
+    ld   b, a
+    ld   a, (PX_X1)
+    call PX_DELTA
+    rl   c
+    ld   e, a
+    cp   d
+    rl   c
+    bit  0, c
+    jr   z, .xmaj
+    ld   e, d
+    ld   d, a
+.xmaj:
+    ld   b, e
+    push de
+    exx
+    pop  bc
+    ld   e, b
+    xor  a
+    ld   d, a
+    ld   b, a
+    ld   a, c
+    srl  a
+    ld   l, a
+    ld   h, d
+    exx
+    ld   a, c
+    or   $10
+    ld   e, a
+    ld   a, (PX_ATT)
+    ld   d, a
+    inc  b
+    push bc
+    ld   a, (PX_X0)
+    ld   c, a
+    ld   a, (PX_Y0)
+    ld   b, a
+    call PX_PIXEL_AT
+    pop  bc
+    ld   c, a
+.draw:
+    bit  4, e
+    call nz, PX_CELL
+    dec  b
+    ret  z
+    bit  0, e
+    call z, PX_XSTEP
+    bit  0, e
+    call nz, PX_YSTEP
+    exx
+    add  hl, de
+    sbc  hl, bc
+    jr   nc, .minor
+    add  hl, bc
+    exx
+    jr   .draw
+.minor:
+    exx
+    bit  0, e
+    call nz, PX_XSTEP
+    bit  0, e
+    call z, PX_YSTEP
+    jr   .draw
+
+PX_YSTEP:
+    bit  2, e
+    jr   nz, .up
+    inc  h
+    ld   a, h
+    and  7
+    ret  nz
+    ld   a, l
+    add  a, 32
+    ld   l, a
+    jr   c, PX_PEND
+    ld   a, h
+    sub  8
+    ld   h, a
+    jr   PX_PEND
+.up:
+    ld   a, h
+    dec  h
+    and  7
+    ret  nz
+    ld   a, l
+    sub  32
+    ld   l, a
+    jr   c, PX_PEND
+    ld   a, h
+    add  a, 8
+    ld   h, a
+    jr   PX_PEND
+PX_XSTEP:
+    bit  1, e
+    jr   nz, .left
+    rrc  c
+    ret  nc
+    inc  l
+    jr   PX_PEND
+.left:
+    rlc  c
+    ret  nc
+    dec  l
+PX_PEND:
+    set  4, e
+    ret
+PX_DELTA:
+    sub  b
+    ret  nc
+    neg
+    ret
+PX_END:
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

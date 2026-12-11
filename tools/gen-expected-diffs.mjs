@@ -40,14 +40,16 @@ function makeLeapNextEnv() {
   for (const n of T3.parseSyms(T3.SYM_FILES.map(txt)).order) if (n.startsWith('V2_MSG_') && S.has(n)) msgNames.set(S.get(n), n.slice(7));
   if (S.has('V2_MSG_NOTYET')) msgNames.set(S.get('V2_MSG_NOTYET'), 'NOTYET');   // P2.3
   const glyphFile = T3.glyphPath(JSON.parse(txt('out/baseline/meta.json')).images.key);
-  return T3.makeEnv({ read: rd, newMachine: () => fullMachine({ home, ex, banks }), glyphFile, symbols: { sym, msgNames } });
+  const env = T3.makeEnv({ read: rd, newMachine: () => fullMachine({ home, ex, banks }), glyphFile, symbols: { sym, msgNames } });
+  env.bank4 = T3.parseSyms([txt('out/build/banks/4/bank.sym')]).S;   // P3.4: for the clash witness (class I)
+  return env;
 }
 
 if (!isMainThread) {
   const env = makeLeapNextEnv();
   for (const k of workerData.cases) {
     let out;
-    try { out = { id: `${k.set}:${k.id}`, rec: T3.runCase(env, { ...k, packages: [] }, 'run') }; } catch (e) { out = { id: `${k.set}:${k.id}`, error: String((e && e.stack) || e) }; }
+    try { let w; out = { id: `${k.set}:${k.id}`, rec: T3.runCase(env, { ...k, packages: [] }, 'run', { onMachine: (m) => { w = T3.watchClash(m, env.bank4); } }), clash: w.clash }; } catch (e) { out = { id: `${k.set}:${k.id}`, error: String((e && e.stack) || e) }; }
     parentPort.postMessage(out);
   }
   process.exit(0);
@@ -96,7 +98,7 @@ const classCount = Object.fromEntries(CLASSES.map((c) => [c.id, 0]));
 const isScreen = (f) => /^rows\[\d+\]$/.test(f) || ['pixels', 'attrs', 'attrs2', 'purity'].includes(f);
 // P3.1: one exact entry for a (unit, field) that a class explains (or REFUSE).
 function byClass(id, k, tier, d) {
-  const cls = classify(k, baseT3r[id], d, tier);   // P3.3: t3c too (the classes of P3.3 name their tiers)
+  const cls = classify(k, baseT3r[id], d, tier, { clash: got.get(id)?.clash === true });   // P3.4: the witness of the LeapNext run   // P3.3: t3c too (the classes of P3.3 name their tiers)
   if (!cls) { problems.push(`${id}: ${tier}:${d.field} differs (want ${JSON.stringify(d.want)?.slice(0, 40)}, got ${JSON.stringify(d.got)?.slice(0, 40)}) and no class explains it`); return; }
   entries.push({ unit: `${tier}:${id}`, field: d.field, want: d.want, got: d.got, reason: classReason(cls), part: cls === 'B' || cls === 'F' || cls === 'H' || cls === 'E' ? 'P3.3' : 'P3.1', class: cls });
   classCount[cls]++;

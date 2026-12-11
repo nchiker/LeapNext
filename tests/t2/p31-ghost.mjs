@@ -1,4 +1,4 @@
-// P3.1 t2:p31-ghost: PLOT 0,0: CLS: PLOT 7,7 shows exactly one pixel; a CLS leaves TXT_GFX = 0 and stock $4000-$57FF zero.
+// P3.1 t2:p31-ghost: PLOT 0,0: CLS: PLOT 7,7 shows exactly one pixel; a CLS leaves TXT_GFX = 0 and stock $4000-$57FF zero. P3.4 closes the ghost path pinned here: PLOT is the chip's, so PRINT over a plotted cell then PLOT in it gives Leap's cell.
 import { pathToFileURL } from 'node:url';
 import { textKit, chipText, chipPicture, chipState, chipRecord, chipPort, peek, poke, ticks, typeKeys, runUntil, runFrames, pressKeys, selDisturb } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -17,16 +17,17 @@ export default async function run(ctx) {
   const n = lit(); if (n !== 1) bad.push(`PLOT 0,0: CLS: PLOT 7,7 shows ${n} pixels, want 1`);
   type(':CLS'); if (stockLit()) bad.push('after CLS stock $4000-$57FF is not all zero');
   if (peek(m, S('TXT_GFX'), 1)[0] !== 0) bad.push('TXT_GFX is not 0 after CLS');
-  type(':PLOT 20,20'); if (peek(m, S('TXT_GFX'), 1)[0] !== 1) bad.push('TXT_GFX is not 1 after PLOT');
-  // the known path (code review finding 5, class W, ends at P3.4): PRINT over a plotted cell leaves the old pixel in the graphics layer; the next PLOT in that cell redraws it from there
-  // (Leap shows H plus the new pixel, `8a 88 88 f8 ...`). Pinned so the divergence cannot change unseen: when P3.4 fixes it this check must be changed with it.
-  const g = SETUP(ctx);   // a fresh machine, as the probe that found the path
+  type(':PLOT 20,20'); if (peek(m, S('TXT_GFX'), 1)[0] !== 0) bad.push('TXT_GFX is not 0 after PLOT (P3.4: PLOT no longer writes the stock bitmap, so it must not set it)');
+  if (stockLit()) bad.push('after PLOT stock $4000-$57FF is not all zero (P3.4: PLOT draws through the chip only)');
+  // The ghost path (P3.1 code review finding 5, class W, pinned until now): PRINT over a plotted cell used to leave the old pixel in the graphics layer and the next PLOT in that cell redrew it from there (the cell read
+  // `22 00 ...`). P3.4 closes it: the cell must equal Leap's, H plus the new pixel (`8a 88 88 f8 88 88 88 00`; Leap's value read from the oracle's own run of the same program, t2:p34-programs e12).
+  const g = SETUP(ctx);   // a fresh machine
   for (const l of ['CLS', 'PLOT 2,0', 'AT 0,0', 'PRINT "H";', 'PLOT 6,0']) g.type(l);
   g.type('RUN');
   const c0 = cellOf(chipPicture(g.m), 0, 0).map((b) => b.toString(16).padStart(2, '0')).join(' ');
-  if (c0 !== '22 00 00 00 00 00 00 00') bad.push(`PRINT over a plotted cell then PLOT: the cell reads ${c0}, the pinned class-W path is 22 00 00 00 00 00 00 00 (old pixel plus new, no H)`);
-  notes.push('pinned class-W path: PRINT over a plotted cell then PLOT in it gives the old pixel plus the new one and no H (22 00 ...; Leap 8a 88 88 f8 ...), ends at P3.4');
-  notes.push('PLOT 0,0: CLS: PLOT 7,7 shows exactly one pixel; after CLS stock $4000-$57FF is zero and TXT_GFX 0; PLOT sets TXT_GFX');
+  if (c0 !== '8a 88 88 f8 88 88 88 00') bad.push(`PRINT over a plotted cell then PLOT: the cell reads ${c0}, Leap's is 8a 88 88 f8 88 88 88 00 (the ghost path is open)`);
+  notes.push('the ghost path is closed: PRINT over a plotted cell then PLOT in it gives Leap\'s cell 8a 88 88 f8 88 88 88 00 (it was 22 00 ... with the old pixel and no H)');
+  notes.push('PLOT 0,0: CLS: PLOT 7,7 shows exactly one pixel; after CLS stock $4000-$57FF is zero and TXT_GFX 0; PLOT leaves TXT_GFX 0 and the stock bitmap zero');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

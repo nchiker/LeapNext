@@ -3872,6 +3872,8 @@ STR_IN_FN:     db "IN"
 STR_IN_FN_LEN: equ $-STR_IN_FN
 STR_STICK_FN:  db "STICK"
 STR_STICK_FN_LEN: equ $-STR_STICK_FN
+STR_PIXEL_FN:  db "PIXEL"
+STR_PIXEL_FN_LEN: equ $-STR_PIXEL_FN
 STR_MID_FN:    db "MID$"
 STR_MID_FN_LEN: equ $-STR_MID_FN
 
@@ -3957,6 +3959,8 @@ DECOMP_BUILTIN_FN_TABLE:
         db STR_IN_FN_LEN, 1, 0
         dw STR_STICK_FN             ; 31 STICK(n)  (STUDY)
         db STR_STICK_FN_LEN, 1, 0
+        dw STR_PIXEL_FN             ; 32 PIXEL(x,y)  (P3.4)
+        db STR_PIXEL_FN_LEN, 2, 0
 
 STR_GOTO:      db "GOTO "
 STR_GOTO_LEN:  equ $-STR_GOTO

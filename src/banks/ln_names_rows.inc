@@ -127,7 +127,7 @@ G_P:
     DB 7|$00, "PALETTE", 69   ; P3.3
     DB 7|$10, "PICTURE", 78   ; P7.1
     DB 4|$10, "PLAY", 99   ; P12.4
-    DB 5|$30, "PIXEL", 2, 32, $00   ; P3.4
+    DB 5|$20, "PIXEL", 2, 32, $00   ; P3.4
     DB 0
 G_Q:
     DB 0

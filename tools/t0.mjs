@@ -321,6 +321,9 @@ export const R3_ALLOW = [
   ...['B4_INIT', 'B4_SETMODE', 'B4_WINCOL', 'B4_CLS', 'B4_SCROLL', 'B4_CELL', 'B4_ROWFILL', 'B4_STATUS'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 (select $27, data $2F); the text driver', part: 'none (P3.1 driver; P4.5 keeps the OUT guard)' })),
   // P3.3: the mode switch, the palette (registers $42/$43), the wide status bar and cell drawer (bank 4) and the wide print and PALETTE (bank 5): one row per enclosing label, no OUT (C) or block-out site (the pattern bytes go out by `ld a,(hl) / out`).
+  // P3.4: the pixel code of bank 4: one row per enclosing label that selects or writes the video registers (no OUT (C) or block-out site; the coordinates go out by `ld a,(nn) / out`).
+  ...['PX_INK', 'PX_POINT', 'PX_SHADOWRC', 'PX_SHADOWCH', 'B4_POINT', 'B4_ATTR', 'B4_LINES'].map((label) => ({
+    listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 (select $27, data $2F); the pixel driver (commands 7 and 8, questions $80 and $81)', part: 'none (P3.4; P4.5 keeps the OUT guard)' })),
   ...['B4_MODE', 'B4_PALRESET', 'B4_WINCOLW', 'B4_STATUS_W', 'B4_WCELL', 'B5_PALETTE', 'B5_CELL'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 and the palette $42/$43 (select $27, data $2F); the modes part', part: 'none (P3.3; P4.5 keeps the OUT guard)' })),
 ];

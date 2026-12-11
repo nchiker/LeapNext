@@ -21,21 +21,14 @@ function inkEqualsPaper(base) {
 }
 
 export const CLASSES = [
-  { id: 'W', name: 'watch-erase', ends: 'P3.4',
-    reason: 'class W (watch-erase): a PLOT-family write redraws its cell from the graphics layer, so chip text in that cell is lost (P3.1 note 1.6); also the other way: text printed over a plotted cell leaves the old pixel in the graphics layer, so the next PLOT there brings it back and the text is gone (pinned in t2:p31-ghost; fixing it in the print loop costs about 27 T a PRINT, over the Leap cost); ends at P3.4',
-    detect: (text, base) => word(text, 'PLOT|LINE|CPLOT|CIRCLE|FILL|BLOCK|INVERT') && shows(base) && !HICOLOUR.test(text),   // P3.3 code review M2: a program with MODE 1 is class H (Leap's hi-colour), not watch-erase
-    fields: (f) => /^rows\[\d+\]$/.test(f) || ['pixels', 'attrs', 'attrs2'].includes(f) },
-  { id: 'P', name: 'POINT after text', ends: 'P3.4',
-    reason: 'class P (POINT after text): POINT() reads the graphics layer only, so it does not see text pixels (P3.1 note 1.6); ends at P3.4',
-    detect: (text, base) => /POINT\s*\(/i.test(text) && shows(base),
-    fields: (f) => /^rows\[\d+\]$/.test(f) || ['msg', 'line', 'pixels', 'attrs', 'attrs2'].includes(f) },
   { id: 'O', name: 'OVER colour', ends: 'permanent',
     reason: 'class O (OVER colour): the chip keeps the old pixel colours where the letter has no bit and judges "paper" by the old record; Leap repaints the cell (PLAN 3.1 chip semantics; permanent)',
     detect: (text, base) => /(?<![A-Za-z0-9_])OVER\s+1/i.test(text) && word(text, 'INK|PAPER|BRIGHT|FLASH|INVERSE') && shows(base),
     fields: (f) => ['pixels', 'purity', 'attrs'].includes(f) },
   { id: 'I', name: 'INK = PAPER', ends: 'permanent',
-    reason: 'class I (INK = PAPER): the chip reads "set = not paper", so a character in a cell whose ink equals its paper reads blank (PLAN 3.1 chip semantics; permanent)',
-    detect: (text, base) => inkEqualsPaper(base),
+    reason: 'class I (INK = PAPER): the chip reads "set = not paper", so a character in a cell whose ink equals its paper reads blank, and (P3.4, plan review M1) a pixel plotted with INK equal to its cell\'s paper is stored as the paper and is lost at the next recolour of that cell (PLAN 3.1 chip semantics, HW\'s accepted rule SCLD2_REGISTERS.md:112; permanent)',
+    // text cells: the oracle's final screen; pixels: a witness recorded in the LeapNext run (a bank 4 pixel entry called with INK = PAPER on the narrow path, tests/lib/t3.mjs watchClash), because the final screen can look normal
+    detect: (text, base, w) => inkEqualsPaper(base) || (w?.clash === true && !HICOLOUR.test(text)),   // a hi-colour MODE 1 program is class H's, even when it also plots with INK = PAPER
     fields: (f) => /^rows\[\d+\]$/.test(f) || f === 'pixels' },
   // ---- P3.3 (plan review finding 10): the words MODE and PALETTE are built. The oracle (Leap with its mode package unloaded or loaded) errors, or runs the hi-colour MODE 1 of OD15/OD17. ----
   // The text is checked with strings removed; MODE n is a statement `MODE <number>`, PALETTE a statement with four arguments.
@@ -64,10 +57,10 @@ const HICOLOUR = new RegExp(STMT + 'MODE\\s+1(?![0-9])', 'im');
 const WIDE_MODE = new RegExp(STMT + 'MODE\\s+[3-6](?![0-9])', 'im');
 const FOUR_ARGS = /(?<![A-Za-z0-9_])PALETTE\s+[^:,]+(,[^:,]+){3}(\s*:|$)/i;
 
-// -> the class id that explains the difference, or null (REFUSE). k = the case ({ lines }), base = the oracle's t3r record, d = { field, want, got }, tier = 't3c' or 't3r' (default).
-export function classify(k, base, d, tier = 't3r') {
+// -> the class id that explains the difference, or null (REFUSE). k = the case ({ lines }), base = the oracle's t3r record, d = { field, want, got }, tier = 't3c' or 't3r' (default), witness = { clash } of the LeapNext run (P3.4).
+export function classify(k, base, d, tier = 't3r', witness = null) {
   const text = strip(k.lines ?? []);
-  for (const c of CLASSES) if ((c.tiers ?? ['t3r']).includes(tier) && c.fields(d.field, base) && c.detect(text, base)) return c.id;
+  for (const c of CLASSES) if ((c.tiers ?? ['t3r']).includes(tier) && c.fields(d.field, base) && c.detect(text, base, witness)) return c.id;
   return null;
 }
 export const classReason = (id) => CLASSES.find((c) => c.id === id).reason;

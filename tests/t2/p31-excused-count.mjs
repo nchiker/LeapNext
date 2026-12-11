@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { classify, CLASSES } from '../lib/t3.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
-const PIN = { W: 0, P: 16, O: 0, I: 0, B: 22, F: 18, H: 4, E: 25, total: 774 };   // P3.3 (code review M2, L2): W stays 0 (the 4 hi-colour MODE 1 entries are class H; class H is tried before W), B/F/H/E are the P3.3 classes (part P3.3); E: pkg.mode.bad ends in MODE 5, whose end screen T3 now marks as wide (no stale stock memory)
+const PIN = { W: 0, P: 0, O: 0, I: 0, B: 22, F: 18, H: 4, E: 25, total: 758 };   // P3.4: classes W and P ended (their 16 class-P entries, all in manual:app.chars.3, vanish: the pixel family is the chip's; total 774 -> 758)   // P3.3 (code review M2, L2): W stays 0 (the 4 hi-colour MODE 1 entries are class H; class H is tried before W), B/F/H/E are the P3.3 classes (part P3.3); E: pkg.mode.bad ends in MODE 5, whose end screen T3 now marks as wide (no stale stock memory)
 
 export default async function run(ctx) {
   const bad = [], entries = JSON.parse(Buffer.from(ctx.file('expected_diffs.json')).toString('utf8'));
@@ -20,8 +20,15 @@ export default async function run(ctx) {
   const k = (lines) => ({ lines }), base = { rows: ['hello', ...Array(22).fill('')], attrs: '38'.repeat(768) };
   if (classify(k(['PRINT 1']), base, { field: 'pixels', want: 'a', got: 'b' }) !== null) bad.push('a plain PRINT with a pixel difference was explained: the generator would not refuse');
   if (classify(k(['PRINT 1']), base, { field: 'ce', want: 0, got: 1 }) !== null) bad.push('a ce difference was classified');
-  if (classify(k(['PLOT 1,1', 'PRINT "A"']), base, { field: 'rows[0]', want: 'a', got: '' }) !== 'W') bad.push('PLOT + text rows[0] is not class W');
-  if (classify(k(['PRINT POINT(1,1)']), base, { field: 'rows[0]', want: 'a', got: '' }) !== 'P') bad.push('POINT( after text is not class P');
+  // P3.4: classes W and P are gone (the chip draws and reads every pixel): the same differences are refused now
+  if (classify(k(['PLOT 1,1', 'PRINT "A"']), base, { field: 'rows[0]', want: 'a', got: '' }) !== null) bad.push('PLOT + text rows[0] is still explained (class W ended at P3.4)');
+  if (classify(k(['PRINT POINT(1,1)']), base, { field: 'rows[0]', want: 'a', got: '' }) !== null) bad.push('POINT( after text is still explained (class P ended at P3.4)');
+  if (CLASSES.some((c) => c.id === 'W' || c.id === 'P')) bad.push('classes.mjs still has class W or P');
+  // P3.4 (plan review M1): class I's graphics half needs the witness of the LeapNext run (a pixel entry called with INK = PAPER); a pixel difference without it is refused, with it class I
+  const pxd = { field: 'pixels', want: 'a', got: 'b' };
+  if (classify(k(['INK 7', 'PLOT 1,1']), base, pxd) !== null) bad.push('a pixels difference without the clash witness was explained');
+  if (classify(k(['INK 7', 'PLOT 1,1']), base, pxd, 't3r', { clash: false }) !== null) bad.push('a pixels difference with clash false was explained');
+  if (classify(k(['INK 7', 'PLOT 1,1']), base, pxd, 't3r', { clash: true }) !== 'I') bad.push('a pixels difference with the clash witness is not class I');
   // code review M2: a PLOT program with MODE 1 is Leap's hi-colour (class H), never watch-erase (W); an unloaded-package case (oracle ce 2) has its screen excused by B; code review L3: a variable called mode is no MODE statement
   if (classify(k(['MODE 1', 'PLOT 1,1', 'PRINT "A"']), base, { field: 'rows[0]', want: 'a', got: '' }) !== 'H') bad.push('PLOT + MODE 1 rows[0] is not class H');
   if (classify(k(['MODE 3']), { ...base, ce: 2 }, { field: 'attrs', want: 'a', got: 'b' }) !== 'B') bad.push('MODE 3 with the oracle at ce 2: the screen is not class B');

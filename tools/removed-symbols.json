@@ -392,6 +392,24 @@
     "V2_ATTR_SWATCH_RED",
     "V2_STATUS_SET_BAR_ATTR"
    ]
+  },
+  {
+   "reason": "pixels on the chip (P3.4): the stock-bitmap stepper and the stock attribute address of Leap's PLOT/LINE/ATTR; the three pixel names and GFX_PLOT_CLIPPED stay as far-call stubs to bank 4",
+   "names": [
+    "GFX_CELL_ATTR_ADDR",
+    "GFX_CELL_ATTR_ADDR.out_of_range",
+    "GFX_PIXEL_AT",
+    "GFX_PIXEL_AT.mask",
+    "LINE_ATTR",
+    "LINE_ATTR.byte",
+    "LINE_DELTA",
+    "LINE_PEND",
+    "LINE_PEND_HIRES",
+    "LINE_XSTEP",
+    "LINE_XSTEP.left",
+    "LINE_YSTEP",
+    "LINE_YSTEP.up"
+   ]
   }
  ],
  "locals": [
@@ -423,6 +441,12 @@
   "V2_DISPATCH.not_load",
   "V2_DISPATCH.not_save",
   "V2_DISPATCH.not_verify",
-  "V2_DISPATCH.save_plain"
+  "V2_DISPATCH.save_plain",
+  "GFX_LINE.draw",
+  "GFX_LINE.flags",
+  "GFX_LINE.minor",
+  "GFX_LINE.put",
+  "GFX_LINE.xmaj",
+  "GFX_PLOT_CLIPPED.set"
  ]
 }

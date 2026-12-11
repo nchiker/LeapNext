@@ -317,107 +317,10 @@ GFX_SET_MODE:
     ret
 
 ; ============================================================================
-; Pixel graphics: GFX_PIXEL_AT / GFX_WRITE_PIXEL / GFX_READ_PIXEL /
-; GFX_PLOT_CLIPPED / GFX_LINE
-;
-; Screen addressing (the original GFX_PIXEL_ADDR_SETUP) verified two independent ways before any Z80 was
-; written: (1) this file's own already-tested ROW_BASE_TABLE plus a
-; row/col/scanline decomposition, and (2) the canonical, independently-
-; known ZX Spectrum-family screen address formula
-; ($4000 | (y&$C0)<<5 | (y&$07)<<8 | (y&$38)<<2 | x>>3). Checked against
-; all 49152 (x,y) pixel positions in the 256x192 space, zero mismatches
-; between the two methods, and confirmed every resulting address stays
-; within the real 6144-byte bitmap and 768-byte attribute ranges.
-;
-; PLOT also sets the covering 8x8 attribute cell (mode 1: the 8x1 byte) to the current INK/
-; PAPER/FLASH/INVERSE (LINE_ATTR) —
-; this is real Sinclair-family hardware behavior (attribute clash is the
-; hardware, not a choice this ROM makes), not something invented here.
-; ============================================================================
-
-; ============================================================================
-; Pixels and lines (v2.1.1): Leap-C delta D25 (2068-Leap-C 1.2.0, b024dbc), itself a port of
-; 2068-Forth v2.0's line (its Display speed milestone). V2's GFX_PIXEL_ADDR_SETUP, GFX_WRITE_PIXEL's
-; body, GFX_LINE (memory cells, two MATH_COMPARE16 calls and a full address per pixel: about
-; 1,400 T a pixel), GFX_SET_ATTR_EXT and BIT_MASK_TABLE are replaced: the major-axis Bresenham loop
-; with r, dmin and dmaj in the alternate registers, the address and mask stepped from pixel to
-; pixel, the attribute written only where the cell (mode 1: the 8x1 byte, at the bitmap address +
-; $2000 -- issue #5) changes. LINE's ends are bytes on the screen (OP_LINE takes x mod 256 and
-; clamps y to 191), so the line never leaves the screen. The pixels and attributes are those of the
-; old e2 loop for every line (tools/qual/qlines.py). GFX_WRITE_PIXEL and GFX_READ_PIXEL keep V2's
-; B = x, C = y contracts (package services 6 and 7) as short adapters; GFX_PLOT_CLIPPED (service 5)
-; keeps its own.
-;
-; LINE's flags, in E while drawing: bit 0 y is the major axis, bit 1 x goes left, bit 2 y goes up,
-; bit 3 mode 1 (8x1 colour), bit 4 the attribute is pending, bit 5 over (XOR). The alternate
-; registers hold r (HL'), dmin (DE') and dmaj (BC') during GFX_LINE: the interrupt routine does not
-; use them, and the float core (the only other user besides GFX_PRINT_STRING_ATTR and the tape
-; code) never runs inside LINE.
-; ============================================================================
-; GFX_PIXEL_AT -- a pixel's bitmap address and bit mask
-; In:  C = x (0-255), B = y (0-191; not checked)
-; Out: HL = the bitmap byte's address, A = the bit mask (bit 7 = leftmost pixel)
-; Destroys: F (BC and DE are kept)
-; ============================================================================
-GFX_PIXEL_AT:
-    ld   a, b
-    and  7
-    ld   h, a
-    ld   a, b
-    rra
-    rra
-    rra
-    and  $18
-    or   h
-    or   HIGH SCREEN_ADDR
-    ld   h, a                       ; 010tt sss: the third, the scanline
-    ld   a, b
-    rla
-    rla
-    and  $E0
-    ld   l, a
-    ld   a, c
-    rrca
-    rrca
-    rrca
-    and  $1F
-    or   l
-    ld   l, a                       ; rrr ccccc: the row in the third, the column
-    ld   a, c
-    and  7
-    push bc
-    ld   b, a
-    inc  b
-    ld   a, 1
-.mask:
-    rrca
-    djnz .mask
-    pop  bc
-    ret
-    ASSERT LOW SCREEN_ADDR == 0
-
-; ============================================================================
-; GFX_READ_PIXEL -- whether a pixel is set (POINT; package service 6)
-; In:  B = x (0-255), C = y (0-191, the caller checks): V2's contract, kept for the packages
-; Out: A = 1 if the pixel is set, 0 if not
-; Destroys: AF, BC, HL
-; ============================================================================
-GFX_READ_PIXEL:
-    ld   a, b
-    ld   b, c
-    ld   c, a                       ; C = x, B = y: GFX_PIXEL_AT's order
-    call GFX_PIXEL_AT
-    and  (hl)
-    ret  z
-    ld   a, 1
-    ret
-
-; ============================================================================
-; GFX_WRITE_PIXEL -- one pixel, set (or XORed) and coloured (PLOT; package service 7)
-; In:  B = x (0-255), C = y (0-191; a larger y draws nothing), A = the attribute byte,
-;      D = over (0: set, else XOR): V2's contract, kept for OP_PLOT and the packages
-; Out: none
-; Destroys: AF, BC, DE, HL (not the alternate registers: a one-point line never steps)
+; Pixel graphics (P3.4, docs/parts/P3.4.md): PLOT, LINE, POINT and PIXEL() are the chip's (commands 8 and 7, question $80), in command bank 4 (B4_PLOT .. B4_ATTR).
+; The four names below keep their callers' contracts (the statements of the VM and the P3.5 packages) as far-call stubs; the stepper (GFX_PIXEL_AT, LINE_*) and
+; GFX_CELL_ATTR_ADDR are gone. OP_PLOT, OP_LINE, POINT, PIXEL() and ATTR() call bank 4 directly with their raw 16-bit values (a bank entry clamps per mode).
+; GFX_WRITE_PIXEL: B = x (0-255), C = y (0-191), A = the attribute byte, D = over (0: set, else XOR) -> falls into GFX_PLOT_CLIPPED.
 ; ============================================================================
 GFX_WRITE_PIXEL:
     ld   l, b
@@ -425,227 +328,29 @@ GFX_WRITE_PIXEL:
     ld   e, c
     ld   b, d                       ; B = over
     ld   d, h                       ; DE = y
-                                    ; (falls into GFX_PLOT_CLIPPED with A = the attribute)
-; ============================================================================
-; GFX_PLOT_CLIPPED -- one pixel, set (or XORed) and coloured; nothing off the screen (service 5)
-; In:  HL = x, DE = y (signed 16-bit), A = the attribute byte, B = over (0: set, else XOR)
-; Out: none
-; Destroys: AF, BC, DE, HL
-; ============================================================================
+; GFX_PLOT_CLIPPED: HL = x, DE = y (signed 16-bit), A = the attribute byte, B = over (0: set, else XOR). A point outside the mode's screen draws nothing (service 5).
+; Register side effects (P3.4 review L6): GFX_WRITE_PIXEL, GFX_PLOT_CLIPPED and GFX_LINE may now destroy AF' (a recolour runs B4_CELL, which uses ex af,af'); Leap's did not. Leap's shapes module
+; (ext_v2_shapes_module.asm) uses no exx or ex af,af' around them, so P3.5 is safe as written.
 GFX_PLOT_CLIPPED:
-    ld   c, a
-    ld   a, h
-    or   d
-    ret  nz                         ; x or y outside 0-255
-    ld   a, e
-    cp   192
-    ret  nc
-    ld   d, c                       ; D = the attribute
-    ld   a, b
-    or   a
-    ld   b, e                       ; B = y
-    ld   c, l                       ; C = x
-    ld   e, $10                     ; the attribute pending
-    jr   z, .set
-    ld   e, $30                     ; ... and over
-.set:
-    ld   a, (GFX_MODE)
-    add  a, a
-    add  a, a
-    add  a, a
-    or   e
-    ld   e, a                       ; bit 3: mode 1
-    call GFX_PIXEL_AT
-    ld   c, a
-    ld   b, 1                       ; one point: GFX_LINE's loop ends after it
-    ld   a, 1
-    ld   (TXT_GFX), a               ; P3.1: as GFX_LINE's entry (an off-screen plot returned above and sets nothing)
-    jr   GFX_LINE.draw
-
-; ============================================================================
-; GFX_LINE -- the points of Bresenham's line from (X0, Y0) to (X1, Y1), both ends drawn, each set
-; (OR; over: XOR) and giving its cell the attribute. The major axis (the larger of |dx| and |dy|; x
-; on a tie) steps at every point, the minor one when the error r (0 to dmaj - 1, from dmaj / 2)
-; reaches dmaj after adding dmin: the points of V2's e2 form (err = dx - dy).
-; In:  GFX_LINE_X0/Y0/X1/Y1 (bytes, on the screen: OP_LINE puts them there), GFX_LINE_ATTR,
-;      GFX_LINE_OVER
-; Out: none
-; Destroys: AF, BC, DE, HL, BC', DE', HL'
-; ============================================================================
+    call FARCALL
+    DB   4
+    DW   B4_E_PLOT
+    ret
+; GFX_READ_PIXEL: B = x (0-255), C = y (0-191) -> A = 1 if the pixel is not its cell's paper, else 0 (package service 6). Destroys AF, BC, DE, HL (DE is new in P3.4: Leap's kept it; the shapes module pushes BC around the call and does not use DE).
+GFX_READ_PIXEL:
+    ld   l, b
+    ld   h, 0
+    ld   e, c
+    ld   d, h
+    call FARCALL
+    DB   4
+    DW   B4_E_POINT
+    ret
+; GFX_LINE: no register arguments; GFX_LINE_X0/Y0/X1/Y1 (bytes, on the screen), GFX_LINE_ATTR, GFX_LINE_OVER, as Leap's.
 GFX_LINE:
-    ld   a, 1
-    ld   (TXT_GFX), a               ; P3.1: the stock bitmap may hold graphics from now on (bank 4's CLS and scroll then keep it in step)
-    ld   a, (GFX_MODE)
-    ld   c, a                       ; becomes bit 3 after the three shifts below
-    ld   a, (GFX_LINE_Y0)
-    ld   b, a
-    ld   a, (GFX_LINE_Y1)
-    call LINE_DELTA                 ; A = |dy|, carry: up
-    rl   c
-    ld   d, a
-    ld   a, (GFX_LINE_X0)
-    ld   b, a
-    ld   a, (GFX_LINE_X1)
-    call LINE_DELTA                 ; A = |dx|, carry: left
-    rl   c
-    ld   e, a
-    cp   d                          ; carry: |dx| < |dy|
-    rl   c
-    bit  0, c
-    jr   z, .xmaj
-    ld   e, d                       ; E = dmaj = |dy|
-    ld   d, a                       ; D = dmin = |dx|
-.xmaj:
-    ld   b, e                       ; B = dmaj
-    push de
-    exx
-    pop  bc                         ; C = dmaj, B = dmin
-    ld   e, b
-    xor  a
-    ld   d, a                       ; DE' = dmin
-    ld   b, a                       ; BC' = dmaj
-    ld   a, c
-    srl  a
-    ld   l, a
-    ld   h, d                       ; HL' = r = dmaj / 2
-    exx
-    ld   a, (GFX_LINE_OVER)
-    or   a
-    ld   a, c
-    jr   z, .flags
-    or   $20                        ; over
-.flags:
-    or   $10                        ; the first point's attribute
-    ld   e, a                       ; E = the flags
-    ld   a, (GFX_LINE_ATTR)
-    ld   d, a                       ; D = the attribute
-    inc  b                          ; B = the points: dmaj + 1 (0: 256)
-    push bc
-    ld   bc, (GFX_LINE_X0)          ; C = x0, B = y0
-    call GFX_PIXEL_AT
-    pop  bc
-    ld   c, a                       ; C = the mask, HL = the address
-.draw:
-    bit  4, e
-    call nz, LINE_ATTR
-    ld   a, (hl)
-    xor  c
-    bit  5, e
-    jr   nz, .put                   ; over: XOR
-    or   c                          ; else set: (b XOR m) OR m = b OR m
-.put:
-    ld   (hl), a
-    dec  b
-    ret  z                          ; the last point
-    bit  0, e                       ; the major axis
-    call z, LINE_XSTEP
-    bit  0, e
-    call nz, LINE_YSTEP
-    exx                             ; r += dmin; the minor axis steps if r reaches dmaj (r -= dmaj)
-    add  hl, de                     ; (r, dmin, dmaj < 256: no carry out, so SBC subtracts exactly)
-    sbc  hl, bc
-    jr   nc, .minor
-    add  hl, bc
-    exx
-    jr   .draw
-.minor:
-    exx
-    bit  0, e
-    call nz, LINE_XSTEP
-    bit  0, e
-    call z, LINE_YSTEP
-    jr   .draw
-    ASSERT GFX_LINE_Y0 == GFX_LINE_X0 + 1
-
-; ============================================================================
-; LINE_XSTEP, LINE_YSTEP -- the address and mask one pixel on in x (left if E bit 1) or y (up if E
-; bit 2); where the byte (mode 1) or the cell (mode 0) changes, E bit 4: the attribute is written
-; with the next pixel. The line stays on the screen (its ends are on it), except for a step after
-; the last point, which the loop never takes.
-; In:  HL = the address, C = the mask, E = LINE's flags
-; Destroys: AF
-; ============================================================================
-LINE_YSTEP:
-    bit  2, e
-    jr   nz, .up
-    inc  h
-    ld   a, h
-    and  7
-    jr   nz, LINE_PEND_HIRES        ; the same cell row
-    ld   a, l
-    add  a, 32
-    ld   l, a
-    jr   c, LINE_PEND               ; the next third (H already is)
-    ld   a, h
-    sub  8
-    ld   h, a
-    jr   LINE_PEND
-.up:
-    ld   a, h
-    dec  h
-    and  7
-    jr   nz, LINE_PEND_HIRES
-    ld   a, l
-    sub  32
-    ld   l, a
-    jr   c, LINE_PEND               ; the third above (H already is)
-    ld   a, h
-    add  a, 8
-    ld   h, a
-    jr   LINE_PEND
-LINE_XSTEP:
-    bit  1, e
-    jr   nz, .left
-    rrc  c
-    ret  nc
-    inc  l
-    jr   LINE_PEND
-.left:
-    rlc  c
-    ret  nc
-    dec  l
-    jr   LINE_PEND
-LINE_PEND_HIRES:
-    bit  3, e
-    ret  z
-LINE_PEND:
-    set  4, e                       ; the attribute is written with the next pixel
-    ret
-
-; ============================================================================
-; LINE_ATTR -- colour the bitmap byte at HL with D: mode 0 its cell's attribute, mode 1 (E bit 3)
-; its own attribute byte at HL + $2000 (the second display file is laid out like the bitmap)
-; In:  HL = the bitmap byte, D = the attribute, E = LINE's flags
-; Out: E bit 4 (the attribute pending) clear
-; Destroys: AF
-; ============================================================================
-LINE_ATTR:
-    res  4, e
-    bit  3, e
-    jr   nz, .byte
-    push hl
-    ld   a, h
-    rrca
-    rrca
-    rrca
-    and  3
-    or   HIGH ATTR_ADDR
-    ld   h, a                       ; the cell: ATTR_ADDR + the third * 256 + L
-    ld   (hl), d
-    pop  hl
-    ret
-.byte:
-    set  5, h
-    ld   (hl), d
-    res  5, h
-    ret
-    ASSERT LOW ATTR_ADDR == 0 && SECOND_DISPLAY_ADDR == SCREEN_ADDR + $2000
-
-; LINE_DELTA -- A = |A - B|, carry if A < B. Destroys: F
-LINE_DELTA:
-    sub  b
-    ret  nc
-    neg                             ; (A was not 0: NEG sets the carry)
+    call FARCALL
+    DB   4
+    DW   B4_E_LINE
     ret
 
 ; GFX_FILL and GFX_CIRCLE were removed 2026-09-19 (Phase 0 P0.4): CIRCLE and FILL are the shapes
@@ -914,35 +619,4 @@ FONT_TABLE:
     ; ship together per this project's established rule.
     DB   $70, $88, $08, $10, $20, $00, $20, $00
 
-; ============================================================================
-; GFX_CELL_ATTR_ADDR
-; Row/col -> attribute byte address. Shared by GFX_ATTR_SWAP, GFX_SET_ATTR,
-; and the sprite paths so the bounds and address formula have one owner.
-; In:  B = row (0-23), C = col (0-31)
-; Out: carry clear + HL = attribute byte address; carry set if out of range
-; Destroys: AF, DE
-; ============================================================================
-GFX_CELL_ATTR_ADDR:
-    ld   a, b
-    cp   24
-    jr   nc, .out_of_range
-    ld   a, c
-    cp   32
-    jr   nc, .out_of_range
-    ld   h, 0
-    ld   l, b
-    add  hl, hl                      ; x2
-    add  hl, hl                      ; x4
-    add  hl, hl                      ; x8
-    add  hl, hl                      ; x16
-    add  hl, hl                      ; x32 -> row*32
-    ld   de, ATTR_ADDR
-    add  hl, de
-    ld   d, 0
-    ld   e, c
-    add  hl, de                       ; HL = ATTR_ADDR + row*32 + col
-    ret
-.out_of_range:
-    scf
-    ret
 
