@@ -74,7 +74,7 @@ exist only because of memory.
 | P2.3 | Registry (owns names and opcodes) | F | P2.2 | 1.2K bank 2 (measured 1,104 B) | fix (done) | fix (done) | done |
 | P2.4 | Storage driver | F | P2.3 | 1.2K bank 6 (measured 993 B) | fix (done) | fix (done) | done |
 | P2.5 | Files (`.BAS`, `CODE`) | C | P2.4 | 0.8K bank 6 (measured 1,286 B, EXROM +216 B; PLAN edit collected) | ok (level C check: PASS WITH FIXES, fixed) | fix (done) | done |
-| P2.6 | Speed check | L | P2.5 | none | - | - | not started |
+| P2.6 | Speed check | L | P2.5 | none | - | ok (check: PASS WITH FIXES, fixed) | done |
 | P3.1 | Text driver | F | P2.6 | 1K bank 4, 0.3K slot 0 | - | - | not started |
 | P3.2 | Editor on the chip | F | P3.1 | 0.5K | - | - | not started |
 | P3.3 | Modes | F | P3.2 | 0.6K bank 5 | - | - | not started |
