@@ -1,4 +1,4 @@
-// P3.3 t2:p33-mode-order: the clear after MODE comes AFTER the switch has turned the watch on again, so the stock-view redraw of the switch does not overwrite a wide paper: PAPER 200 then MODE 4 and MODE 6 leave every
+// P3.3 t2:p33-mode-order (P3.6: the watch is off, the switch no longer redraws the stock view, so the old reason, a redraw overwriting a wide paper, is gone; the paper check stays as a regression pin of the clear after the switch): PAPER 200 then MODE 4 and MODE 6 leave every
 // pixel of the screen (also where the stock view is drawn, top left, doubled) in colour 200 and every record in paper 200.
 import { pathToFileURL } from 'node:url';
 import { chipWide, typeKeys, runUntil } from '../../tools/machine.mjs';

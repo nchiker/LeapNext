@@ -5,7 +5,7 @@
 // T = 0 and T = 1), a comb of 62 walls (many seeds) filled normally and again with the seed limit lowered to 3 through F5_CAP (the overflow and D7 sweep paths), a seed outside the screen (low-byte rule in modes 1-2, nearest
 // edge in 3-6), modes 1-6 (the band switch of the 512x384 modes), 128K and 1,792K machines, and BREAK in the middle of a fill (a partial result that is a subset of the region, slots and hold restored).
 import { pathToFileURL } from 'node:url';
-import { textKit, chipWide, chipState, peek, typeKeys, runUntil, slotState, watchFetches } from '../../tools/machine.mjs';
+import { LINK_NORMAL, textKit, chipWide, chipState, peek, typeKeys, runUntil, slotState, watchFetches } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const CAP = 62902;   // F5_CAP $F5B6
@@ -75,7 +75,7 @@ export default async function run(ctx) {
     // the scratch is gone: slots 2 and 3 are the stock RAM again, the hold is off, I1 in modes 1-2
     const sl = slots(B.m), st = chipState(B.m);
     if (sl.join() !== sl0(A.m).join()) bad.push(`${tag}: slots after the fill ${sl.join(',')} (were ${sl0(A.m).join(',')})`);
-    if (st.link !== 1) bad.push(`${tag}: $45 is ${st.link} after the fill`);
+    if (st.link !== LINK_NORMAL) bad.push(`${tag}: $45 is ${st.link} after the fill`);
     if (mode < 3 && B.K.i1() !== 0) bad.push(`${tag}: I1 broken: ${B.K.i1()} cells`);
   }
   notes.push(`${n} fills (modes 1-6; 128K and 1,792K machines; one pixel, empty screens, an outline, nested circles, a comb and a dotted screen with the seed limit lowered to 3, seeds outside the screen) equal the model's bits, touched cells take the print attribute (${touchedAll} cells, ${setAll} region pixels), the others keep their record, slots 2-3 and $45 restored, I1`);
@@ -95,7 +95,7 @@ export default async function run(ctx) {
     if (!fired) bad.push(`BREAK mode ${mode}: the fill made only ${hits} pops (wanted 40)`);
     if (outside) bad.push(`BREAK mode ${mode}: ${outside} pixels outside the region changed`);
     if (inside === 0 || inside >= full.region.length) bad.push(`BREAK mode ${mode}: ${inside} of ${full.region.length} region pixels set (want a partial fill)`);
-    if (sl.join() !== sl0(A.m).join() || st.link !== 1) bad.push(`BREAK mode ${mode}: slots ${sl.join(',')} (were ${sl0(A.m).join(',')}) $45 ${st.link}`);
+    if (sl.join() !== sl0(A.m).join() || st.link !== LINK_NORMAL) bad.push(`BREAK mode ${mode}: slots ${sl.join(',')} (were ${sl0(A.m).join(',')}) $45 ${st.link}`);
     notes.push(`BREAK after 40 seeds in mode ${mode}: ${inside} of ${full.region.length} region pixels set, none outside, slots and $45 restored`);
   }
   // ---- BREAK inside the overflow sweep (seed limit 3 on a comb): the sweep polls at every cell (P3.5 code review M1), so it stops at the next cell: no more cell ends are reached, the paint is written back, everything restored ----
@@ -111,7 +111,7 @@ export default async function run(ctx) {
     if (!fired) bad.push('BREAK in the sweep: the sweep did not reach its 300th cell');
     if (after) bad.push(`BREAK in the sweep: ${after} cell ends reached after the BREAK (the sweep has no per-cell BREAK poll)`);
     if (outside || inside === 0) bad.push(`BREAK in the sweep: ${inside} inside, ${outside} outside pixels changed`);
-    if (sl.join() !== sl0(A.m).join() || st.link !== 1) bad.push(`BREAK in the sweep: slots ${sl.join(',')} $45 ${st.link}`);
+    if (sl.join() !== sl0(A.m).join() || st.link !== LINK_NORMAL) bad.push(`BREAK in the sweep: slots ${sl.join(',')} $45 ${st.link}`);
     notes.push(`BREAK in the sweep: ${inside} region pixels set, none outside, no cell end after it (BREAK at the 300th), slots and $45 restored`);
   }
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : notes.join('; ') };

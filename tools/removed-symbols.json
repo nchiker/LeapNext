@@ -410,6 +410,17 @@
     "LINE_YSTEP",
     "LINE_YSTEP.up"
    ]
+  },
+  {
+   "reason": "P3.6 stock screen out: the four slot-0 pixel stubs (no caller since P3.5; P3.5 L8 left GFX_PLOT_CLIPPED for this part) and the two Y clamps of the old PLOT path (dead since P3.4)",
+   "names": [
+    "GFX_LINE",
+    "GFX_PLOT_CLIPPED",
+    "GFX_READ_PIXEL",
+    "GFX_WRITE_PIXEL",
+    "VM_CLAMP_Y191",
+    "VM_CLAMP_YCOORD"
+   ]
   }
  ],
  "locals": [

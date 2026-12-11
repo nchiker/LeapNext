@@ -140,6 +140,8 @@ export const screenText = (m) => leapText(m, ROMS.leap.home);
 export function chipPicture(m) {
   const v = m.added?.video, img = new Uint8Array(6912);
   // P3.3: mode 1 (256x192 in 16 colours, 4-bit pixels, 128 bytes a line [D SCLD2_REGISTERS.md]) is read exactly too; modes 3-6 have no stock layout and give the stock memory as before (chipWide reads them).
+  // P3.6 (plan review L9): the stock memory is never the picture of a full machine in a wide mode; a read of it there would be the user's stale RAM, so it is an error (chipWide reads modes 3-6; t3.mjs snap marks them).
+  if (v && m.added?.startup && v.mode >= 3) throw new Error(`chipPicture: chip mode ${v.mode} has no stock layout (the stock memory is not the picture): use chipWide`);
   if (!v || (v.mode !== 2 && v.mode !== 1)) { img.set(m.memory.ram.subarray(0x4000, 0x5B00)); return img; }
   v.freeAt(m.bus.ticks);
   const base = v.drawn * 196608, vram = v.ram, mask = v.mode === 1 ? 15 : 255;
@@ -439,6 +441,8 @@ export function partPut(m, vol, nm, bytes) {
 
 // ---- P3.1: the text driver kit (docs/parts/P3.1.md section 8) ----
 // Chip state a unit may read: mode, link ($45), register set ($4A), the engine's counters (letters, waits, redraws), a cell's record. Reads the device object, not the bus.
+// P3.6: the link register ($45) the ROM keeps for its whole life: 0, the display watch off (it was 1 until P3.5). The one place a unit names it.
+export const LINK_NORMAL = 0;
 export const chipState = (m) => { const v = m.added.video; return { mode: v.mode, link: v.link, regset: v.regset, seen: { ...v.seen } }; };
 export const chipRecord = (m, row, col) => { const r = m.added.video.record(row * 32 + col); return { ink: r.ink, paper: r.paper, flags: r.flags }; };
 // A write to a chip register through the real port path ($27 selects, $2F writes): the way a unit disturbs the chip (a poke of $4A = 0 before an error).
@@ -464,7 +468,7 @@ export function textKit(m, S) {
   // PRINT_STRING_ATTR of a latin-1 string: row, col, attribute, OVER (0/1)
   const put = (text, row, col, attr = 0x38, over = 0, o = {}) => { poke(m, STR, [...Buffer.from(text, 'latin1'), 0]); return call('GFX_PRINT_STRING_ATTR', { h: STR >> 8, l: STR & 255, b: row, c: col, a: attr, d: over }, o); };
   const rows = () => chipText(m);
-  const shadow = () => peek(m, 0x5800, 768);
+  const shadow = () => peek(m, S('ATTR_ADDR'), 768);
   // I1: the 768 stock attribute bytes against the chip's records read back; returns the number of cells that differ
   const i1 = () => { const img = chipPicture(m), sh = shadow(); let bad = 0; for (let i = 0; i < 768; i++) if (img[6144 + i] !== sh[i]) bad++; return bad; };
   return { boot, call, put, rows, shadow, i1, STR, SPIN };
@@ -473,10 +477,10 @@ export function textKit(m, S) {
 // P3.1 code review (finding 3): a log of the register traffic. Wraps the hardware-registers device's portRead/portWrite; each event is
 // { w: 1 for a write, sel: the register $27 selected, v: the value (a write) or the value read, d: 1 for the data port $2F, 0 for the select port $27 }.
 // stop() puts the device back. The CPU's own accesses go through the same two methods (core/bus.js:171,178).
-// P3.5: counts the CPU writes to the attribute shadow $5800-$5AFF made while the link register ($45) is not 9 (the hold); stop() restores the bus and returns the count
+// P3.5/P3.6: counts the CPU writes to the stock screen $4000-$5AFF made while the stock bank is mapped at slot 2 (P3.6: the ROM writes none; before it: the shadow writes outside the hold); stop() restores the bus and returns the count
 export function shadowWatch(m) {
-  const cb = m.bus.cpuBus, w0 = cb.write; let n = 0;
-  cb.write = (a, v) => { if (a >= 0x5800 && a < 0x5B00 && m.added.video.link !== 9) n++; return w0(a, v); };
+  const cb = m.bus.cpuBus, w0 = cb.write, mem = m.added?.memory; let n = 0;
+  cb.write = (a, v) => { if (a >= 0x4000 && a < 0x5B00 && (!mem || mem.slots[2] === 0xFF)) n++; return w0(a, v); };
   return { stop() { cb.write = w0; return n; } };
 }
 export function portTrace(m) {
@@ -500,9 +504,41 @@ export function pollCheck(ev, { exempt = [0x45, 0x32] } = {}) {
   return { bad, polls, commands, writes };
 }
 
+// P3.6: the acceptance check that replaces the display watch (the watch is off, $45 = 0, so a stray stock write is no longer redrawn and no counter of the chip sees it).
+// Wraps the CPU's bus: every read, write and instruction fetch the CPU makes in the stock screen $4000-$5AFF while the STOCK bank is mapped at slot 2 (slots[2] = $FF) is recorded;
+// an access to a bank mapped over slot 2 (the boot shim's copy, FILL's scratch and stack) is not a screen access and is ignored. Harness reads (peek, readMapped) are not CPU accesses: only
+// accesses made inside stepInstruction count. An access made by code in RAM at $4000 or above (the user's own USR code; EXROM code at $C000-$DFFF is ROM and is checked: P3.6 code review H1) or by a PC in one of the `user` ranges ([lo, hi): the routines that ARE the
+// user's POKE and PEEK) is the program's and is counted apart: { rom: {r, w, f, first: [{kind, addr, pc}] one per distinct kind and PC, at most 16}, user: {r, w, f}, link: every value written to the link register $45, mapped: accesses ignored }.
+// stop() puts the bus back. A unit asserts rom is all zero and link is all 0 (the non-vacuity proof: the same wrapper on HEAD records 8 M writes; t2:p36-stock-out plants one).
+export function stockAccess(m, { user = [], copy = null, shown = null } = {}) {   // shown: the address of GATE_SHOWN: a `user` range in $2000-$3FFF is the user's only while bank H ($FF) is shown there (a command bank's code has the same addresses)   // copy: [lo, hi): also count the CPU writes there (res.copyW), the proof that the driver ran and wrote its attribute copy elsewhere
+  const cb = m.bus.cpuBus, mem = m.added?.memory, hw = hwPorts(m), ring = rings.get(m);
+  const r0 = cb.read, w0 = cb.write, f0 = cb.fetch, s0 = m.stepInstruction, pw0 = hw?.portWrite;
+  const res = { rom: { r: 0, w: 0, f: 0, first: [] }, user: { r: 0, w: 0, f: 0 }, link: [], mapped: 0, copyW: 0 };
+  let inCpu = false;
+  const note = (kind, a) => {
+    if (!inCpu) return;
+    if (mem && mem.slots[2] !== 0xFF) { res.mapped++; return; }
+    const pc = ring.pcs[(ring.n - 1) & (RING - 1)];
+    if ((pc >= 0x4000 && m.bus.map.read[pc >> 13] === m.bus.map.write[pc >> 13]) || (user.some(([lo, hi]) => pc >= lo && pc < hi) && (shown === null || pc < 0x2000 || m.memory.ram[shown] === 0xFF))) { res.user[kind]++; return; }
+    res.rom[kind]++;
+    if (res.rom.first.length < 16 && !res.rom.first.some((e) => e.kind === kind && e.pc === pc)) res.rom.first.push({ kind, addr: a, pc });   // the first hit of each (kind, PC)
+  };
+  cb.read = (a) => { if (a - 0x4000 >>> 0 < 0x1B00) note('r', a); return r0(a); };
+  cb.write = (a, v) => { if (a - 0x4000 >>> 0 < 0x1B00) note('w', a); else if (copy && a >= copy[0] && a < copy[1] && inCpu) res.copyW++; return w0(a, v); };
+  if (f0) cb.fetch = (a) => { if (a - 0x4000 >>> 0 < 0x1B00) note('f', a); return f0(a); };
+  m.stepInstruction = () => { inCpu = true; s0(); inCpu = false; };
+  if (hw) hw.portWrite = (port, value, tick) => { if ((port & 0xFF) === 0x2F && hw.portRead(0x27, 0) === 0x45) res.link.push(value); pw0(port, value, tick); };
+  return Object.assign(res, { stop() { cb.read = r0; cb.write = w0; if (f0) cb.fetch = f0; m.stepInstruction = s0; if (hw) hw.portWrite = pw0; inCpu = false; return res; } });
+}
+// The one-line verdict of a stockAccess result: '' when clean, else what it saw.
+export const stockAccessBad = (a) => [
+  a.rom.r + a.rom.w + a.rom.f ? `${a.rom.w} write(s), ${a.rom.r} read(s), ${a.rom.f} fetch(es) of $4000-$5AFF by the ROM while stock is mapped (first: ${a.rom.first.slice(0, 3).map((e) => `${e.kind} $${e.addr.toString(16)} pc $${e.pc.toString(16)}`).join(', ')})` : '',
+  a.link.some((v) => v !== 0) ? `$45 written with ${[...new Set(a.link.filter((v) => v !== 0))].join(',')} (every write must be 0: the watch stays off)` : '',
+].filter(Boolean).join('; ');
+
 // P3.1 code review (finding 9): the static census by PC. Records every CPU write to the display file the chip's watch sees (the follower hook of core/scld.js:83), with the PC of the writing instruction
 // and whether the hold ($45 bit 3) was on. { ev: [{ pc, addr, held }], stop() }.
-export function stockTrace(m) {
+export function stockTrace(m) {   // P3.6: with the watch off there is no follower; use stockAccess (PC and kind of every CPU access)
   const d = m.bus.devices.find((x) => x.name === 'scld'), raw = d.follower, ring = rings.get(m), ev = [];
   if (!raw) throw new Error('stockTrace: the chip watch is off (no follower to wrap)');
   const w0 = raw.write;

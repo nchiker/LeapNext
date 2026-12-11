@@ -25,13 +25,9 @@ NAMES = (
     "MEM_LINE_NEXT",
     "MATH_MULTIPLY16",
     "MATH_NEGATE16",
-    "GFX_PLOT_CLIPPED",
-    "GFX_READ_PIXEL",
-    "GFX_WRITE_PIXEL",
     "VM_NUM_TO_TEXT",
     "VM_STR_ADDR",
     "TAG_INT",
-    "VM_CLAMP_Y191",
     "VM_COMPUTE_PRINT_ATTR",
     # Dynamic Data Phase 2 -- array SAVE/LOAD (rom/exrom_v2_shell.asm).
     # ARRSYM_LOOKUP/STRARRSYM_LOOKUP are the SAME compile-time name

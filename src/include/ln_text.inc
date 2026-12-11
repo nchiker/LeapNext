@@ -3,7 +3,7 @@
 CH_SEL      EQU $27          ; register select port
 CH_DAT      EQU $2F          ; register data port
 CR_MODE     EQU $41          ; video mode
-CR_LINK     EQU $45          ; link: bit 0 watch, bit 3 hold
+CR_LINK     EQU $45          ; link: bit 0 watch, bit 3 hold (P3.6: always written 0)
 CR_SET      EQU $4A          ; register set: 1 = the ROM's
 CR_PIDX     EQU $50          ; parameter index
 CR_PDAT     EQU $51          ; parameter data
@@ -16,7 +16,6 @@ CR_ADAT     EQU $57          ; answer data
 CR_PAL      EQU $42          ; P3.3: palette entry
 CR_PCOL     EQU $43          ; P3.3: palette data (red, green, blue, then the next entry)
 ; RAM cells: inside PLAN 1.4's spare run $F500-$F7FF; the gate's own are $F500-$F504.
-TXT_GFX     EQU $F510        ; 1: 1 when the stock bitmap may hold graphics (PLOT family or init); 0 after a CLS
 TXT_ATTR    EQU $F511        ; 1: the attribute of the string run in progress
 TXT_OVER    EQU $F512        ; 1: its OVER flag
 TXT_BUF     EQU $F513        ; 8: a cell's pattern bytes (INVERT, CELL_DEFAULT)

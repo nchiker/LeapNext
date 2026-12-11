@@ -5,7 +5,7 @@
 ; the cold operations (init, CLS, scroll, invert, clear row, cell restore, status bar) are in command bank 4 behind 7-byte far-call stubs.
 ; Chip state ownership: this code owns the ROM's register set ($4A = 1) and window 0's colours (record bytes 6-8, rewritten by bank 4 before every
 ; command 1, 2 and 4). Registers are selected by constant only (t1:p31-regs); R8: a not-busy poll precedes every command write and every parameter write.
-; The shadow: stock attribute memory ($5800-$5AFF) equals the chip's cell records at every driver exit (invariant I1); it is written only under hold ($45 = 9).
+; The attribute copy (P3.6: ATTR_ADDR, fixed RAM; was the stock $5800-$5AFF) equals the chip's cell records at every driver exit (invariant I1); the stock screen is no longer written (the watch is off, $45 = 0).
 ; In and out as Leap's routines of the same names (kernel_api.inc); the alternate registers and AF' are destroyed by the entries (no caller uses them).
 ; ============================================================================
 ; ---- GFX_PRINT_STRING_ATTR: HL string, B row, C col, A attribute, D OVER -> B/C after the text ----
@@ -254,10 +254,6 @@ TXT_RUN:
     add  a, a
     or   d
     out  (CH_DAT), a                ; 28 flags
-    ld   a, CR_LINK
-    out  (CH_SEL), a
-    ld   a, 9
-    out  (CH_DAT), a                ; hold on: the shadow writes below are not drawn
     ld   a, b
     rrca
     rrca
@@ -352,10 +348,6 @@ TXT_RUN:
     push de
     exx
 .tail:
-    ld   a, CR_LINK
-    out  (CH_SEL), a
-    ld   a, 1
-    out  (CH_DAT), a                ; hold off
     ld   a, e
     exx
     pop  hl

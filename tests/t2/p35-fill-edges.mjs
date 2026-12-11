@@ -2,12 +2,12 @@
 // (1) The seed limit: a planted bad value in F5_CAP ($F5B6: 0, 2049, 2304, 6144, 32768, 65535) gives the whole bank ($6000), 1-2048 give $4000 + 4 * n; at every seed push the stack pointer is below the limit
 //     and the limit is never above $6000 (a stack limit off by one, or an unclamped cap, shows at once); with the limit lowered to 1-3 the stack really fills (the overflow path is taken), the picture is still the model's.
 // (2) The sweep's last cell row: a region whose only reseed lies in cell row 23 (a sweep that ends one row early leaves it unfilled).
-// (3) BREAK during the snapshot (modes 2 and 5): nothing drawn, no cell record changed, slots 2 and 3 stock, $45 = 1 (the `$45`, slot 2 and slot 3 restores of that exit).
+// (3) BREAK during the snapshot (modes 2 and 5): nothing drawn, no cell record changed, slots 2 and 3 stock, $45 = 0 (the `$45`, slot 2 and slot 3 restores of that exit).
 // (4) BREAK latency: the longest time between two BREAK polls of a fill with the seed limit 3 (comb and dots; the sweep has a poll per cell, M1) and the write-back after a BREAK, in T-states.
 // (5) Boxes whose low corner is the largest coordinate (255 / 191, wide 511 / 383): BLOCK, FRAME, INVERT keep exactly the pixels they should (B5_AXIS).
 // (6) The scratch-bank guard (L1): LN_SCRTOP's `$18` read forced to 0, 1 and 7 (the subtraction wraps for 0 and 1): FILL refuses (carry set), slots and $45 untouched.
 import { pathToFileURL } from 'node:url';
-import { textKit, chipWide, chipState, peek, poke, typeKeys, runUntil, slotState, watchFetches, ticks } from '../../tools/machine.mjs';
+import { LINK_NORMAL, textKit, chipWide, chipState, peek, poke, typeKeys, runUntil, slotState, watchFetches, ticks } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const CAP = 62902;   // F5_CAP $F5B6
@@ -53,7 +53,7 @@ export default async function run(ctx) {
     const g1 = grab(B.m); A.program(pre); const g0 = grab(A.m), mod = flood(g0, 100, 100);
     let diff = 0; for (let i = 0; i < g1.bits.length; i++) if (g1.bits[i] !== mod.out[i]) diff++;
     if (diff) bad.push(`the planted-cap fills: ${diff} pixel bits differ from the model`);
-    if (chipState(B.m).link !== 1 || sl0(B.m) !== sl0(A.m)) bad.push(`planted cap: $45 ${chipState(B.m).link}, slots ${sl0(B.m)} (were ${sl0(A.m)})`);
+    if (chipState(B.m).link !== LINK_NORMAL || sl0(B.m) !== sl0(A.m)) bad.push(`planted cap: $45 ${chipState(B.m).link}, slots ${sl0(B.m)} (were ${sl0(A.m)})`);
     if (B.m.cpu.state.pc === undefined) bad.push('no state');
     notes.push(`a planted F5_CAP (${vals.slice(0, 6).join(', ')}) gives the whole bank, 1-2048 and the limits 1-3 give $4000 + 4 n; ${pushes} seed pushes, none at or past the limit, ${full} of them filled the stack exactly, the picture equals the model`);
   }
@@ -81,10 +81,10 @@ export default async function run(ctx) {
     if (!fired) bad.push(`snapshot BREAK mode ${mode}: the snapshot did not reach its 5th row`);
     if (entered > 5) bad.push(`snapshot BREAK mode ${mode}: ${entered} snapshot rows (the poll did not stop it at the 5th)`);
     if (diff || recs) bad.push(`snapshot BREAK mode ${mode}: ${diff} pixels and ${recs} cell records changed (nothing may be drawn)`);
-    if (st.link !== 1) bad.push(`snapshot BREAK mode ${mode}: $45 is ${st.link}`);
+    if (st.link !== LINK_NORMAL) bad.push(`snapshot BREAK mode ${mode}: $45 is ${st.link}`);
     if (sl0(B.m) !== sl0(A.m)) bad.push(`snapshot BREAK mode ${mode}: slots ${sl0(B.m)} (were ${sl0(A.m)})`);
   }
-  notes.push('BREAK at the 5th snapshot row (modes 2 and 5): the snapshot stops there, nothing drawn, no record changed, slots 2-3 stock, $45 = 1');
+  notes.push('BREAK at the 5th snapshot row (modes 2 and 5): the snapshot stops there, nothing drawn, no record changed, slots 2-3 stock, $45 = 0');
 
   // ---------------- (4) BREAK latency ----------------
   for (const [name, mode, lines, seed] of [['comb', 2, ['FOR x = 4 TO 250 STEP 4', 'LINE x,0 TO x,170', 'NEXT x'], [2, 100]], ['dots', 2, ['FOR y = 0 TO 60 STEP 2', 'FOR x = 0 TO 254 STEP 2', 'PLOT x,y', 'NEXT x', 'NEXT y'], [1, 1]], ['mode 5 comb', 5, ['FOR x = 8 TO 500 STEP 8', 'LINE x,0 TO x,150', 'NEXT x'], [2, 100]]]) {
@@ -130,7 +130,7 @@ export default async function run(ctx) {
       res.push(`${v}:${(r.f & 1) ? 'refused' : 'RAN'}`);
       if (!forced) bad.push(`guard: LN_SCRTOP's subtraction was not reached (the +6 offset moved)`);
       if (!(r.f & 1)) bad.push(`guard: $18 = ${v} did not refuse FILL`);
-      if (sl0(m) !== s0 || chipState(m).link !== 1) bad.push(`guard: $18 = ${v}: slots ${sl0(m)} / $45 ${chipState(m).link} changed`);
+      if (sl0(m) !== s0 || chipState(m).link !== LINK_NORMAL) bad.push(`guard: $18 = ${v}: slots ${sl0(m)} / $45 ${chipState(m).link} changed`);
     }
     notes.push(`the guard: $18 forced to 0, 1 and 7 (0 and 1 wrap the subtraction): ${res.join(', ')}, nothing mapped`);
   }

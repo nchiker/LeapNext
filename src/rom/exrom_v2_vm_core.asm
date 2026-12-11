@@ -3700,13 +3700,7 @@ VM_COMPUTE_PRINT_ATTR:
 ; In: A = candidate y. Out: A clamped to 0-191. Destroys: AF only.
 ; RC (DEC-PLOT): out-of-range coordinates clamp to the screen edge (y > 191 already did; x and any
 ; value above 255 or below 0 wrapped modulo 256 to a wrong position).
-VM_CLAMP_YCOORD:                ; HL -> A = 0..191
-        call VM_CLAMP_COORD
-VM_CLAMP_Y191:
-        cp 192
-        ret c
-        ld a,191
-        ret
+        DS 9, $FF               ; P3.6: VM_CLAMP_YCOORD + VM_CLAMP_Y191 (9 B), no caller since P3.4
 VM_CLAMP_COORD:                 ; HL -> A = 0..255 (negative -> 0)
         ld a,h
         or a

@@ -1,7 +1,7 @@
-; LeapNext P3.5: bank 5's graphics statements (docs/parts/P3.5.md): CIRCLE FILL BLOCK FRAME INVERT CPLOT COPY. Included by bank5-modes.asm (macros SELR, IDLE, HOLD; ln_text.inc; the crossbank names).
-; Two paths, as P3.4: the narrow path (TXT_X = 0, the 3-bit attribute) keeps Leap's attribute clash cell by cell (ask $81, new pattern, shadow attribute under the hold, TXT_CELL_B); the wide path
+; LeapNext P3.5: bank 5's graphics statements (docs/parts/P3.5.md): CIRCLE FILL BLOCK FRAME INVERT CPLOT COPY. Included by bank5-modes.asm (macros SELR, IDLE; ln_text.inc; the crossbank names).
+; Two paths, as P3.4: the narrow path (TXT_X = 0, the 3-bit attribute) keeps Leap's attribute clash cell by cell (ask $81, new pattern, shadow attribute (the attribute copy), TXT_CELL_B); the wide path
 ; (TXT_X set: modes 3-6, or INK/PAPER above 7) uses the chip's own rules: command 4 boxes in the 8-bit ink, command 10 with the OVER flag for XOR, and (modes 1-2) a shadow refresh by $81 (I1).
-; Rules kept: registers by constant only; a not-busy poll before every command and parameter group (R8); the hold ($45 = 9) wraps only a shadow write, except during FILL's scratch (below); no error exit.
+; Rules kept: registers by constant only; a not-busy poll before every command and parameter group (R8); no hold (P3.6: $45 = 0, the watch is off); no error exit.
 
 B5_XL:  DB $FF,$7F,$3F,$1F,$0F,$07,$03,$01            ; $FF >> k: the bits of a byte from pixel k to its right edge
 B5_XH:  DB $80,$C0,$E0,$F0,$F8,$FC,$FE,$FF            ; the bits from the left edge to pixel k
@@ -64,16 +64,14 @@ B5_ASK:
     pop bc
     ret
 
-; B row, C col, HL = 8 pattern bytes, A = the attribute: the shadow cell takes A (under the hold), then the pattern is drawn in the shadow's attribute (TXT_CELL_B). Modes 1-2. Destroys AF, DE, HL.
+; B row, C col, HL = 8 pattern bytes, A = the attribute: the shadow cell takes A (the attribute copy), then the pattern is drawn in the shadow's attribute (TXT_CELL_B). Modes 1-2. Destroys AF, DE, HL.
 B5_PUT:
     ld (TXT_ATTR),a
     push hl
     push bc
     call PXL_CELLADDR
-    HOLD 9
     ld a,(TXT_ATTR)
     ld (de),a
-    HOLD 1
     pop bc
     pop hl
     xor a                                   ; Z: plain
@@ -109,10 +107,8 @@ B5_SYNCALL:
     or l
     ld l,a
     call PXL_CELLADDR
-    HOLD 9
     ld a,l
     ld (de),a
-    HOLD 1
     ret
 
 ; Command 10: HL = 8 pattern bytes, B row, C col, E ink, D paper, A flags (bit 1 OVER, 2 BRIGHT, 3 FLASH). Polls first. Keeps BC. Destroys AF, HL.
@@ -317,7 +313,7 @@ B5_SORT:
 
 ; One axis of a box: HL = the pair's address (lo at HL, hi at HL+4: S5_X0/S5_X1, S5_Y0/S5_Y1), BC = the largest coordinate. Out: carry set = nothing of it is on the screen. Else both ends are cut to 0..BC and A has bit 0
 ; set if the low end was on the screen, bit 1 if the high end was. Destroys DE, HL.
-    DS 23, $FF   ; pad (never executed: the routine above ends in ret): no instruction starts at a fetch-watched address ($25C8, $25D4, $263E, $2AAD, $2AB0; t1:p33-banks-watched). Retune when code above moves.
+    DS 8, $FF   ; pad (never executed: the routine above ends in ret): no instruction starts at a fetch-watched address ($25C8, $25D4, $263E, $2AAD, $2AB0; t1:p33-banks-watched). P3.6: retuned for the removed holds (8; was 23). Retune when code above moves.
 B5_AXIS:
     push hl
     ld e,(hl)
@@ -991,7 +987,7 @@ B5_CIRCLE:
     jr .loop
 
 ; the eight points of (x, y)
-    DS 10, $FF   ; pad, as above (the loop above ends in jr .loop)
+    DS 1, $FF   ; pad, as above (the loop above ends in jr .loop)
 B5_CGEN:
     ld hl,(C5_X)
     ld de,(C5_Y)
@@ -1161,7 +1157,7 @@ B5_COPY:
 ; ---- FILL ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 ; Leap's span fill (ext_v2_shapes_module.asm) on a scratch copy W of the screen's pattern (one bit a pixel; question $81 per cell), kept in fixed high banks mapped over slots 2 and 3 for the statement only
 ; (owner decision O1; the note's section 4): slot 2 = the seed stack (bank fitted-2, 4-byte seeds, 2,048), slot 3 = the bitmap bands (banks fitted-3 .. -5, 8 KB each: 1 band narrow, 2 in modes 3-4, 3 in 5-6).
-; Slot 2 is inside the chip follower's watched range ($4000-$5AFF), so $45 = 9 holds it off for the whole time slot 2 is mapped; both slots return to the stock RAM ($FF) before any shadow write.
+; The display watch is off ($45 = 0, P3.6), so the scratch writes into the bank mapped over slot 2 are not marked (a user OUT 47,1 can turn it on: P3.6 note, owner items); both slots return to the stock RAM ($FF) before any shadow write.
 ; A painted pixel is flipped in W (W == T is fillable; a painted pixel is !T): the original is asked again (S) to find them (V = (W ^ T) & ~(S ^ T)): the sweep seeds from them, the write-back draws them.
 ; Out: carry set = refused (fewer than 8 fitted banks; the VM raises error 64); BREAK: the painted part is written back, no carry.
 F5_MAP:                                     ; A = the slot register ($12, $13), E = the bank: LN_SCRMAP after a not-busy poll (R8: a register write while the engine runs).
@@ -1696,11 +1692,10 @@ F5_SNAP:
     or a
     ret
 
-F5_UNMAP2:                                  ; slot 2 back to the stock RAM, the hold off (the shadow writes follow).
+F5_UNMAP2:                                  ; slot 2 back to the stock RAM (the shadow writes follow).
     ld a,$12
     ld e,$FF
     call F5_MAP
-    HOLD 1
     ret
 F5_UNMAP3:
     ld a,$13
@@ -1961,7 +1956,6 @@ B5_FILL:
     ex de,hl
 .lim:
     ld (F5_LIM),de
-    HOLD 9
     ld a,(F5_TOP)
     ld e,a
     ld a,$12

@@ -1,4 +1,4 @@
-// P3.1 t1:p31-cls: GFX_CLS_ATTR with several attributes: text cleared, every record equal to the attribute, the status row kept, I1, TXT_GFX = 0.
+// P3.1 t1:p31-cls: GFX_CLS_ATTR with several attributes: text cleared, every record equal to the attribute, the status row kept, I1 (P3.6: the attribute copy is at ATTR_ADDR; TXT_GFX and the stock-bitmap clear are gone).
 import { pathToFileURL } from 'node:url';
 import { textKit, chipText, chipPicture, chipState, chipRecord, chipPort, peek, poke, ticks } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -18,8 +18,7 @@ export default async function run(ctx) {
     if (wrong) bad.push(`attr $${a.toString(16)}: ${wrong} cells do not hold the attribute`);
     if (K.i1()) bad.push(`attr $${a.toString(16)}: I1 ${K.i1()} cells`);
   }
-  if (peek(m, S0(ctx, 'TXT_GFX'), 1)[0] !== 0) bad.push('TXT_GFX is not 0 after CLS');
-  notes.push('GFX_CLS_ATTR with five attributes: rows 0-22 blank with that attribute in every record, stock shadow equal (I1), TXT_GFX 0');
+  notes.push('GFX_CLS_ATTR with five attributes: rows 0-22 blank with that attribute in every record, the attribute copy equal (I1)');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

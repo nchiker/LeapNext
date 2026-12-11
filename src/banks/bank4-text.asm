@@ -1,7 +1,7 @@
 ; LeapNext P3.1: the text driver's cold half, command bank 4 (docs/parts/P3.1.md). Init, CLS, scroll, invert, cell restore, row clear, status bar.
 ; The hot path (letters, strings) is slot 0 (kernel/graphics/ln_text.asm) and takes no far call. Every routine here is entered by far call from a slot-0 stub.
-; Rules kept: registers are selected by constant only (t1:p31-regs); a not-busy poll precedes every command and parameter write (R8); the hold ($45 = 9) wraps
-; only the writes of stock memory (the shadow of the cell records, the stock bitmap) and nothing that can raise an error or leave the bank lies inside it.
+; Rules kept: registers are selected by constant only (t1:p31-regs); a not-busy poll precedes every command and parameter write (R8); there is no hold (P3.6: $45 = 0 for the
+; life of the ROM, the watch is off) and no write of the stock screen: the shadow of the cell records is the attribute copy at ATTR_ADDR (fixed RAM).
     DEVICE NOSLOT64K
     INCLUDE "build/v2_crossbank.inc"        ; TXT_CELL_B, TXT_GLYPH, LN_FONT_TABLE
     INCLUDE "include/hardware.inc"          ; SCREEN_ADDR, ATTR_ADDR
@@ -15,11 +15,6 @@
 .w@:    in a,(CH_DAT)
         rlca
         jr c,.w@
-    ENDM
-    MACRO HOLD v                            ; $45 = v (9 hold on, 1 hold off)
-        SELR CR_LINK
-        ld a,v
-        out (CH_DAT),a
     ENDM
 
     ORG $2000
@@ -47,7 +42,7 @@ B4_TAB_ATTR:     JP B4_ATTR                  ; $203A
     ASSERT B4_TAB_PLOT == B4_E_PLOT && B4_TAB_PLOTS == B4_E_PLOTS && B4_TAB_LINE == B4_E_LINE && B4_TAB_LINES == B4_E_LINES && B4_TAB_POINT == B4_E_POINT && B4_TAB_ATTR == B4_E_ATTR
     DS $2040 - $, $FF
 
-; Mode 2 (256x192, 256 colours), the ROM's register set, window 0, the watch on. The stock bitmap is not known: TXT_GFX = 1, so the first CLS clears it.
+; Mode 2 (256x192, 256 colours), the ROM's register set, window 0, $45 = 0 (the watch off: the chip is the only picture, P3.6).
 B4_INIT:
     SELR CR_SET
     ld a,1
@@ -58,14 +53,12 @@ B4_INIT:
     SELR CR_WIN
     xor a
     out (CH_DAT),a
-    ld a,1
-    ld (TXT_GFX),a
     xor a
     ld (TXT_PALDIRTY),a
     call B4_CELLS                           ; TXT_MODE 2, TXT_COLS 32, TXT_ROWS 24 and the colour cells
     SELR CR_LINK
-    ld a,1
-    out (CH_DAT),a                          ; last: turning the watch on redraws the stock view
+    xor a
+    out (CH_DAT),a                          ; P3.6: $45 = 0, the watch off, explicitly (reset gives 0, but this runs when the chip was only not started)
     ret
 
 ; P3.3: the colour cells and the print path at their defaults: INK 0, PAPER 7 (as V2_RESET_DISPLAY's CURRENT_* cells), the narrow path in TXT_PVEC, and the mode cells at mode 2 / 32 x 24
@@ -88,12 +81,11 @@ B4_CELLS:
     ld (TXT_PVEC+1),hl
     ret
 
-; The mode switch (P3.3 1.3; the registers by constant, a not-busy poll first). A = the chip mode 1-6. The watch goes off first so that the stock view is redrawn once, at the end.
+; The mode switch (P3.3 1.3; the registers by constant, a not-busy poll first). A = the chip mode 1-6. P3.6: the switch writes $41 only (no $45 write, no redraw: the watch is off).
 ; The $41 write resets windows, records, scale and the view; it does not clear picture memory or the palette. The caller clears afterwards (OP_MODE; B4_SETMODE). Destroys AF, BC, DE.
 B4_MODE:
     ld b,a
     IDLE
-    HOLD 0
     SELR CR_SET
     ld a,1
     out (CH_DAT),a
@@ -118,7 +110,6 @@ B4_MODE:
     ld (TXT_COLS),a
     ld a,d
     ld (TXT_ROWS),a
-    HOLD 1                                  ; watch on: the one redraw
     ret
 
 ; GFX_SET_MODE's hook (every return to the editor): the colour cells and the print path back to their defaults; if the chip is not initialised ($41 = 0) init it; if it is in
@@ -128,6 +119,9 @@ B4_SETMODE:
     push de
     push hl
     call B4_CELLS
+    SELR CR_LINK
+    xor a
+    out (CH_DAT),a                          ; P3.6 review L5: $45 = 0 on every return to the editor (a user OUT 47,1 would turn the watch on)
     SELR CR_MODE
     in a,(CH_DAT)
     cp 2
@@ -313,25 +307,12 @@ B4_CLS:
     IDLE
     ld a,1
     out (CH_DAT),a                          ; command 1: clear the window to its paper, every cell's record to its colours
-    HOLD 9
     pop af
     ld hl,ATTR_ADDR
     ld de,ATTR_ADDR+1
     ld bc,767
     ld (hl),a
     ldir                                    ; the shadow (I1)
-    ld a,(TXT_GFX)
-    or a
-    jr z,.nogfx
-    ld hl,SCREEN_ADDR
-    ld de,SCREEN_ADDR+1
-    ld bc,6143
-    ld (hl),0
-    ldir                                    ; the stock bitmap (I2): no ghost can come back
-    xor a
-    ld (TXT_GFX),a
-.nogfx:
-    HOLD 1
     ret
 
 ; Scroll the 24 rows up one; the new bottom row is ATTR_DEFAULT. The command goes first and the shadow copy runs while the engine works.
@@ -351,7 +332,6 @@ B4_SCROLL:
     ld a,(TXT_MODE)
     cp 3
     ret nc                                  ; P3.3: modes 3-6 keep no shadow and no stock-bitmap scroll
-    HOLD 9
     ld hl,ATTR_ADDR+32
     ld de,ATTR_ADDR
     ld bc,736
@@ -361,78 +341,6 @@ B4_SCROLL:
     ld (hl),TXT_ATTR_DEFAULT
     ld bc,31
     ldir
-    ld a,(TXT_GFX)
-    or a
-    jr z,.nogfx
-    call B4_BITMAP_UP                       ; the graphics layer scrolls with the text rows (Leap's own body)
-    ld b,23
-    call B4_BITMAP_ROW
-.nogfx:
-    HOLD 1
-    ret
-
-; The stock bitmap's 24 rows up one text row, through the three thirds (Leap's GFX_SCROLL_OUTPUT_UP body, the attribute part left out).
-B4_BITMAP_UP:
-    ld hl,SCREEN_ADDR+32
-    ld de,SCREEN_ADDR
-.third:
-    ld a,7*32/16
-    call .ldi16
-    ld a,h
-    cp HIGH (SCREEN_ADDR+$1100)
-    jr nc,.scanline_done
-    add a,7
-    ld h,a
-    ld a,32/16
-    call .ldi16
-    ld a,d
-    add a,7
-    ld d,a
-    jr .third
-.scanline_done:
-    sub $10
-    ld h,a
-    ld l,32
-    ld a,d
-    sub $0F
-    ld d,a
-    ld e,0
-    cp HIGH (SCREEN_ADDR+$0800)
-    jr c,.third
-    ret
-.ldi16:
-    REPT 16
-    ldi
-    ENDR
-    dec a
-    jr nz,.ldi16
-    ret
-
-; The stock bitmap of text row B (< 24) zeroed. Keeps B. Destroys AF, CDE, HL.
-B4_BITMAP_ROW:
-    ld a,b
-    and 7
-    rrca
-    rrca
-    rrca
-    ld c,a
-    ld l,a
-    ld a,b
-    and $18
-    or HIGH SCREEN_ADDR
-    ld h,a
-    ld e,8
-.line:
-    ld d,32
-.byte:
-    ld (hl),0
-    inc l
-    dec d
-    jr nz,.byte
-    ld l,c
-    inc h
-    dec e
-    jr nz,.line
     ret
 
 ; INVERT (the editor's cursor): B row, C col. The cell's ink and paper swap, FLASH on; out of range does nothing.
@@ -467,7 +375,7 @@ B4_INVERT:
 ; CELL_DEFAULT (the editor's cursor clear): B row, C col: the cell in ATTR_DEFAULT again, its character kept.
 B4_CELLDEF:
     ld a,TXT_ATTR_DEFAULT
-; B row, C col, A = the new attribute: ask the cell's pattern ($81), set the shadow (hold), draw the pattern again in that attribute. Out of range does nothing.
+; B row, C col, A = the new attribute: ask the cell's pattern ($81), set the shadow (the attribute copy), draw the pattern again in that attribute. Out of range does nothing.
 PXL_CELL:
     ld (TXT_ATTR),a
     ld a,b
@@ -503,10 +411,8 @@ PXL_CELL:
     inir
     pop bc
     call PXL_CELLADDR
-    HOLD 9
     ld a,(TXT_ATTR)
     ld (de),a
-    HOLD 1
     ld hl,TXT_BUF
     xor a                                   ; Z: plain
     jp TXT_CELL_B                           ; the pattern drawn in the shadow's attribute
@@ -517,7 +423,7 @@ B4_CLEARROW:
     cp 24
     ret nc
     ld a,TXT_ATTR_DEFAULT
-; B row (< 24), A = the colours: a box over the row in window 0's colours (command 4), the shadow row = A (hold), the stock bitmap row zeroed if TXT_GFX.
+; B row (< 24), A = the colours: a box over the row in window 0's colours (command 4), the shadow row = A (the attribute copy); no stock bitmap row is touched (P3.6: TXT_GFX is gone).
 B4_ROWFILL:
     push bc
     push af
@@ -564,21 +470,12 @@ B4_ROWFILL:
     push bc
     ld c,0
     call PXL_CELLADDR
-    HOLD 9
     ld a,(TXT_ATTR)
     ld b,32
 .fill:
     ld (de),a
     inc de
     djnz .fill
-    ld a,(TXT_GFX)
-    or a
-    jr z,.nogfx
-    pop bc
-    push bc
-    call B4_BITMAP_ROW
-.nogfx:
-    HOLD 1
     pop bc
     ret
 
@@ -591,14 +488,12 @@ B4_STATUS:
     ld b,23
     ld a,TXT_ATTR_BAR
     call B4_ROWFILL
-    HOLD 9
     ld hl,ATTR_ADDR+23*32+29
     ld (hl),TXT_ATTR_RED
     inc hl
     ld (hl),TXT_ATTR_GREEN
     inc hl
     ld (hl),TXT_ATTR_BLUE
-    HOLD 1
     ld b,23
     ld c,29
 .swatch:
@@ -761,10 +656,14 @@ B4_WCELL:
 
 ; ============================================================================
 ; P3.4: pixels on the chip (docs/parts/P3.4.md). PLOT and LINE draw with commands 8 and 7, POINT and PIXEL() ask question $80, ATTR() asks $81.
-; Rules kept: registers by constant only; a not-busy poll before every command and parameter group (R8); the hold ($45 = 9) wraps only one shadow write (PXL_CELL, PX_SHADOWRC).
+; Rules kept: registers by constant only; a not-busy poll before every command and parameter group (R8); no hold (P3.6): the shadow writes (PXL_CELL, PX_SHADOWRC) go to the attribute copy.
 ; Two colour sources: the narrow path (TXT_X = 0: the 3-bit attribute, Leap's attribute clash emulated by PX_SYNC / PX_WALK) and the chip's own point rule (TXT_X set: mode 2 with an
 ; 8-bit INK or PAPER, and every pixel of modes 3-6: TXT_INK8, no recolour of the cell).
 ; ============================================================================
+P36_PAD EQU 7                               ; P3.6: pad before the pixel code (retuned so no instruction starts at a fetch-watched address; t1:p33-banks-watched)
+    IF P36_PAD > 0
+    DS P36_PAD, $FF
+    ENDIF
 PXL_PAD EQU 3
     INCLUDE "banks/ln_px.inc"
 

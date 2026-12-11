@@ -1,7 +1,7 @@
 // P2.1: the layout the part promises (replaces p1-leapnext-diff-from-leap, which fails by construction once code is removed). Builds no machine.
 // Each check says which part updates or retires it (plan review finding 2):
 //   (1) the build adds only SHIM_* names                                   P2.2 adds its gate's names; P2.3 the registry's (from tools/names.json) and ten fixed ones; P2.4 the storage driver's seven FS_ names and LN_FRAMES; P2.5 five FS_ cells, two FS_E_ entries, the LN_ aliases of the program store and buffers, and the V2_FILE_ names; P3.1 the text driver's CH_/CR_/B4_E_/TXT_ names, CHIP_ERR_RESET, GFX_CLS_ATTR, GFX_STATUS_BAR, GFX_CELL_DEFAULT and their KTAB names, and the new locals of GFX_PRINT_STRING(_ATTR) and GFX_PUTCHAR_BOLD
-//   (2) every surviving RAM-range symbol (value $4000-$BFFF or >= $E000) has Leap's value   retired by P4.2 (the first part that moves RAM)
+//   (2) every surviving RAM-range symbol (value $4000-$BFFF or >= $E000) has Leap's value (P3.6: except ATTR_ADDR, $5800 -> $E800, pinned)   retired by P4.2 (the first part that moves RAM)
 //   (3) pinned addresses: V2_COLD_START $0100, MATH_UMUL16 $0CD5, VM_CALL_INDIRECT $2008, SHIM_START $3EF2; every surviving Leap symbol in $0CD5-$2009 has Leap's value (so $13CD and $1A45 stay)   kept while the pins exist
 //   (4) HOME $0040-$00FF is $FF except $0055 = V2_KTAB_MAGIC (data); $FF runs of at least 170 / 140 (P3.1) / 29 (P3.2; was 312) / 893 (P3.5; was 934) B end at $00FF / $0CD4 / $1012 / SHIM_START-1, and SHIM_END+1 to $3FFF is $FF (P2.3: the shim grew; the code uses SHIM_END)   P2.2 (room 1) and P3.1 lower their numbers in their notes: P3.1 puts the whole text driver in room 2 (the old text bodies left graphics.asm), so room 2's minimum is 240 B and room 3 stays 312 B free for P3.2
 //   (5) VM_OP_TABLE: same address; for every slot but 34 a name of Leap's target is among the build's names at the build's target; slot 34 = VM_ERR_ILLEGAL_OPCODE   kept; a part that adds an opcode lists it here
@@ -29,7 +29,13 @@ export default async function run(ctx) {
   // (2)
   const ram = (v) => (v >= 0x4000 && v <= 0xBFFF) || v >= 0xE000;
   let nram = 0;
-  for (const [n, v] of L) if (ram(v) && B.has(n)) { nram++; if (B.get(n) !== v) problems.push(`(2) ${n}: Leap ${hex(v)}, build ${hex(B.get(n))}`); }
+  // P3.6: the one RAM symbol that moves on purpose: the 768 B attribute copy ATTR_ADDR, Leap's stock $5800, in fixed RAM at $E800 (owner D1, docs/parts/P3.6.md; 1K-aligned by the ASSERT in hardware.inc). Pinned at exactly these two values.
+  const MOVED = new Map([['ATTR_ADDR', [0x5800, 0xE800]]]);
+  for (const [n, v] of L) if (ram(v) && B.has(n)) {
+    nram++;
+    if (MOVED.has(n)) { const [lv, bv] = MOVED.get(n); if (v !== lv || B.get(n) !== bv) problems.push(`(2) ${n} is the one moved symbol: want Leap ${hex(lv)} and build ${hex(bv)}, got ${hex(v)} and ${hex(B.get(n))}`); continue; }
+    if (B.get(n) !== v) problems.push(`(2) ${n}: Leap ${hex(v)}, build ${hex(B.get(n))}`);
+  }
   // (3)
   for (const [n, v] of [['V2_COLD_START', 0x0100], ['MATH_UMUL16', 0x0CD5], ['VM_CALL_INDIRECT', 0x2008], ['SHIM_START', 0x3EF2]]) if (B.get(n) !== v) problems.push(`(3) ${n} is ${B.has(n) ? hex(B.get(n)) : 'missing'}, expected ${hex(v)}`);
   let npin = 0;

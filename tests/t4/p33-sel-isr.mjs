@@ -22,16 +22,16 @@ export default async function run(ctx) {
     ['MODE 6 switch', (K) => { K.call(STUB, { a: 6 }, { iff: 1 }); }, 1, () => {}],
     ['PALETTE 7,1,2,3', (K) => { K.call(STUB2, { b: 7, c: 1, d: 2, e: 3 }, { iff: 1 }); }, 1, () => {}],
     ['wide print with a scroll in mode 4', (K, m) => { poke(m, K.STR, [...Buffer.from('0123456789ABCDEFGHIJ', 'latin1'), 0]); K.call(STUB3, { h: K.STR >> 8, l: K.STR & 255, b: 23, c: 55, a: 0x38, d: 0 }, { iff: 1 }); }, 1, (K, m) => { K.call(STUB, { a: 4 }); }],
-    // code review L10: the editor return with a dirty palette (B4_SETMODE: switch back, clear, B4_PALRESET with about 800 data writes; the pair boundaries inside the palette loop are sampled, every 24th) and the wide status bar (B4_STATUS_W)
-    ['editor return from mode 5 with a dirty palette', (K) => { K.call(STUB4, {}, { iff: 1 }); }, 1, (K, m) => { K.call(STUB, { a: 5 }); K.call(STUB2, { b: 3, c: 1, d: 2, e: 3 }); K.call(STUB2, { b: 9, c: 200, d: 100, e: 50 }); }, 24],
+    // code review L10: the editor return with a dirty palette (B4_SETMODE: switch back, clear, B4_PALRESET with about 800 data writes; the pair boundaries inside the palette loop are sampled, every 4th (P3.6: was 24) and the signature covers all 256 palette entries (was 12)) and the wide status bar (B4_STATUS_W)
+    ['editor return from mode 5 with a dirty palette', (K) => { K.call(STUB4, {}, { iff: 1 }); }, 1, (K, m) => { K.call(STUB, { a: 5 }); K.call(STUB2, { b: 3, c: 1, d: 2, e: 3 }); K.call(STUB2, { b: 9, c: 200, d: 100, e: 50 }); }, 4],
     ['wide status bar in mode 6', (K, m) => { K.call(STUB5, { h: K.STR >> 8, l: K.STR & 255 }, { iff: 1 }); }, 1, (K, m) => { poke(m, K.STR, [...Buffer.from('ERROR', 'latin1'), 0]); K.call(STUB, { a: 6 }); }],
   ];
   const fresh = (leave, setup) => {
     const m = leave ? ctx.machine('full', { images: 'build', home: mutant, invariant: { off: 'the control runs a mutant ISR (the HOME bytes are patched) that leaves $27 changed on purpose: the driver then writes the wrong register, which may show a command bank' } }) : ctx.machine('full', { images: 'build' });
     const K = textKit(m, S); K.boot(); const fc = (at, bank, e) => poke(m, at, [0xCD, S('FARCALL') & 255, S('FARCALL') >> 8, bank, e & 255, e >> 8, 0xC9]); fc(STUB, 4, S('B4_E_MODE')); fc(STUB2, 5, S('B5_E_PALETTE')); fc(STUB3, 5, S('B5_E_PRINT')); fc(STUB4, 4, S('B4_E_SETMODE')); fc(STUB5, 4, S('B4_E_STATUS')); K.put('BEFORE', 5, 5, 0x38); setup && setup(K, m); nativeKey(m, 3, true); return { m, K };
   };
-  const sig = (m) => { const w = chipWide(m), st = chipState(m); let h = st.mode * 7 + st.link * 3 + st.regset; for (let y = 0; y < w.shape.height; y += 3) for (let x = 0; x < w.shape.width; x += 3) h = (h * 31 + w.pixel(x, y)) >>> 0; for (let n = 0; n < 12; n++) for (const v of chipColour(m, n)) h = (h * 31 + v) >>> 0; return `${h}:$27=${selected(m)}`; };
-  const isPair = (b0, b1) => (b0 === 0xDB && b1 === 0x2F) || (b0 === 0xD3 && (b1 === 0x2F || b1 === 0x27)) || (b0 === 0xED && (b1 === 0xA3 || b1 === 0xB2 || b1 === 0xB3 || b1 === 0xA2 || b1 === 0xB0));
+  const sig = (m) => { const w = chipWide(m), st = chipState(m); let h = st.mode * 7 + st.link * 3 + st.regset; for (let y = 0; y < w.shape.height; y += 3) for (let x = 0; x < w.shape.width; x += 3) h = (h * 31 + w.pixel(x, y)) >>> 0; for (let n = 0; n < 256; n++) for (const v of chipColour(m, n)) h = (h * 31 + v) >>> 0; return `${h}:$27=${selected(m)}`; };
+  const isPair = (b0, b1) => (b0 === 0xDB && b1 === 0x2F) || (b0 === 0xD3 && (b1 === 0x2F || b1 === 0x27)) || (b0 === 0xED && (b1 === 0xA3 || b1 === 0xB2 || b1 === 0xB3 || b1 === 0xA2));   // P3.6 code review L4: ED B0 (LDIR) is a memory instruction, not a port access: counting it let the attribute-copy clear fill the control samples
   const byteAt = (pc) => (pc < 0x2000 ? home[pc] : bank[pc - 0x2000]), byteAt5 = (pc) => (pc < 0x2000 ? home[pc] : bank5[pc - 0x2000]);
   let gateRun = 0;
   for (const [name, op, stride, setup, mustStep = 1] of OPS) {
@@ -63,7 +63,8 @@ export default async function run(ctx) {
     if (hit < 20) bad.push(`${name}: only ${hit} boundaries were reached`);
     // control: the mutant ISR at the boundaries between a select and its access
     let tried = 0, differs = 0;
-    const mustL = [...must].filter((i) => !(sites[i] >= GS && sites[i] < GE)), mstep = Math.max(1, Math.floor(mustL.length / 40));   // P3.3: spread over the whole operation
+    // P3.6: at most 4 control sites per distinct PC (a repeated port-instruction loop, e.g. the palette reset, would otherwise fill the 40 samples); LDIR is no longer counted as a pair (code review L4)
+    const perPc = new Map(), mustL = [...must].filter((i) => !(sites[i] >= GS && sites[i] < GE)).filter((i) => { const c = perPc.get(sites[i]) ?? 0; perPc.set(sites[i], c + 1); return c < 4; }), mstep = Math.max(1, Math.floor(mustL.length / 40));   // P3.3: spread over the whole operation
     for (const at of mustL.filter((_, j) => j % mstep === 0)) {
       if (tried >= 40) break; tried++;
       let s; try { s = pass(at, true).s; } catch { s = 'hang'; }

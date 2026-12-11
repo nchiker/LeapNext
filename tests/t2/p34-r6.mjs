@@ -1,7 +1,7 @@
 // P3.4 t2:p34-r6: a run-time error or BREAK in the middle of pixel work leaves the chip idle, the hold at 1 and the editor usable (R6). Programs stop with an error right after PLOT/LINE in the narrow
-// and the 8-bit paths (a division by zero, a missing variable) and with BREAK-style stop (STOP); afterwards $45 = 1, the engine is not busy (a poll reads idle), the print cell works (PRINT "OK" shows), a new PLOT draws.
+// and the 8-bit paths (a division by zero, a missing variable) and with BREAK-style stop (STOP); afterwards $45 = 0, the engine is not busy (a poll reads idle), the print cell works (PRINT "OK" shows), a new PLOT draws.
 import { pathToFileURL } from 'node:url';
-import { textKit, chipText, chipState, chipWide, typeKeys, runUntil } from '../../tools/machine.mjs';
+import { LINK_NORMAL, textKit, chipText, chipState, chipWide, typeKeys, runUntil } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -14,14 +14,14 @@ export default async function run(ctx) {
     m = ctx.machine('full', { images: 'build' }); K = textKit(m, S); K.boot();   // a fresh machine per case: the editor state after an error and a pending INPUT is not what is tested here
     type('NEW'); for (const l of lines) type(l); type('RUN');
     const st = chipState(m);
-    if (st.link !== 1) bad.push(`${name}: $45 is ${st.link}`);
+    if (st.link !== LINK_NORMAL) bad.push(`${name}: $45 is ${st.link}`);
     type('PRINT "OK"');   // typed straight after the error: the editor takes it
     if (!chipText(m).join('\n').includes('OK')) bad.push(`${name}: the editor does not print after the stop`);
     type('NEW'); type('CLS'); type('PLOT 3,3'); type('INPUT a$'); type('RUN');
     const px = chipWide(m).pixel(3, 3); type('');   // the picture is read first; then the INPUT is answered so the editor is back
     if (px === 7) bad.push(`${name}: a PLOT 3,3 after the stop did not set the pixel (reads ${px})`);
   }
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : `${cases.length} stops (error and STOP after narrow and 8-bit PLOT/LINE and POINT/PIXEL reads): $45 = 1, print works, a new PLOT draws` };
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : `${cases.length} stops (error and STOP after narrow and 8-bit PLOT/LINE and POINT/PIXEL reads): $45 = 0, print works, a new PLOT draws` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p34-r6');

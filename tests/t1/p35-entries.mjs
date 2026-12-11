@@ -1,10 +1,10 @@
 // P3.5 t1:p35-entries: bank 5's graphics entries and the rules they keep. (1) The entry table: `JP` at $2016 CIRCLE, $2019 FILL, $201C BLOCK, $201F FRAME, $2022 INVERT, $2025 CPLOT, $2028 COPY goes to B5_CIRCLE ...
 // B5_COPY, the addresses equal the B5_E_* constants of src/include/ln_text.inc, B5_PALETTE and B5_PRINT are still at $2010/$2013, and the code starts at $2040. (2) R8 over programs that run every word (modes 2 and 5, with
 // FILL's snapshot, sweep and write-back and the wide boxes): from the register traffic, a status poll comes before every register write after a command. (3) After the run: the bank shown is the one before (GATE_SHOWN),
-// $45 = 1, slots 2 and 3 back as before (FILL's scratch). (4) FILL's scratch-bank guard: the code refuses (carry set) when LN_SCRTOP gives less than 6, checked in the listing because no machine of the set has fewer than
+// $45 = 0, slots 2 and 3 back as before (FILL's scratch). (4) FILL's scratch-bank guard: the code refuses (carry set) when LN_SCRTOP gives less than 6, checked in the listing because no machine of the set has fewer than
 // 16 banks. The R3 rule (constants only on the select port) is T0's.
 import { pathToFileURL } from 'node:url';
-import { shadowWatch, textKit, chipState, peek, typeKeys, runUntil, portTrace, pollCheck, slotState } from '../../tools/machine.mjs';
+import { LINK_NORMAL, shadowWatch, textKit, chipState, peek, typeKeys, runUntil, portTrace, pollCheck, slotState } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -31,16 +31,16 @@ export default async function run(ctx) {
     const lines = [`MODE ${mode}`, 'INK 5', 'CIRCLE 100,90,40', 'BLOCK 10,10,40,30', 'FRAME 5,5,60,50', 'INVERT 20,20,70,40', 'CPLOT 12,12', 'COPY 0,0,60,60 TO 120,80', 'FILL 100,90', 'OVER 1', 'BLOCK 30,30,60,60', 'OVER 0', ...(mode === 2 ? ['INK 200', 'BLOCK 80,80,120,110', 'FILL 100,90'] : [])];
     if (!first) fin();
     first = false; type('NEW'); lines.forEach(type); type('INPUT a$');
-    // the shadow rule: every CPU write to the attribute shadow $5800-$5AFF is under the hold ($45 = 9), else the chip's watch follower marks the cell for a redraw from the stock bitmap
+    // P3.6: the rule that replaces the hold: NO CPU write to the stock screen $4000-$5AFF while stock is mapped (the attribute copy is at ATTR_ADDR; the watch is off, so nothing else would show a stray write)
     const sw = shadowWatch(m), tr = portTrace(m); type('RUN'); tr.stop(); const unheld = sw.stop();
-    if (unheld) bad.push(`mode ${mode}: ${unheld} CPU write(s) to the attribute shadow without the hold ($45 = 9)`);
+    if (unheld) bad.push(`mode ${mode}: ${unheld} CPU write(s) to the stock screen $4000-$5AFF (P3.6: none allowed)`);
     const pc = pollCheck(tr.ev); polls += pc.polls; cmds += pc.commands; regW += pc.writes;
     for (const b of pc.bad.slice(0, 3)) bad.push(`mode ${mode}: R8: ${b}`);
-    if (chipState(m).link !== 1) bad.push(`mode ${mode}: $45 is ${chipState(m).link} after the statements`);
+    if (chipState(m).link !== LINK_NORMAL) bad.push(`mode ${mode}: $45 is ${chipState(m).link} after the statements`);
     if (peek(m, S('GATE_SHOWN'), 1)[0] !== s0) bad.push(`mode ${mode}: the bank shown is ${peek(m, S('GATE_SHOWN'), 1)[0]}, was ${s0}`);
     if (slotState(m).slots.join() !== sl0) bad.push(`mode ${mode}: slot registers ${slotState(m).slots.join()} after the run, were ${sl0}`);
   }
-  notes.push(`R8 over two programs that run all seven words (${cmds} commands, ${polls} polls, ${regW} register writes): no write after a command without a poll; the bank shown, $45 = 1 and the slot registers are as before; the FILL guard (cp 6 / refuse) is in the code`);
+  notes.push(`R8 over two programs that run all seven words (${cmds} commands, ${polls} polls, ${regW} register writes): no write after a command without a poll; the bank shown, $45 = 0 and the slot registers are as before; the FILL guard (cp 6 / refuse) is in the code`);
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

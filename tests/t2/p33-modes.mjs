@@ -2,7 +2,7 @@
 // AT and TAB at the size of the mode, `PRINT ,` zones, MODE homing the print position, and the 7 invalid values (error 12, no chip write). Expectations are computed here: the glyph bytes from FONT_TABLE
 // (through TXT_GLYPH) and the ink/paper of the cell; nothing is pinned against a hash recorded from the build (plan review finding 21).
 import { pathToFileURL } from 'node:url';
-import { textKit, chipWide, chipState, chipReg, chipRecord, peek, typeKeys, runUntil, portTrace } from '../../tools/machine.mjs';
+import { LINK_NORMAL, textKit, chipWide, chipState, chipReg, chipRecord, peek, typeKeys, runUntil, portTrace } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const SETUP = (ctx) => { const SY = ctx.syms('build-exrom', 'build-home'), S = (n) => SY.get(n), m = ctx.machine('full', { images: 'build' }), K = textKit(m, S); K.boot();
@@ -25,7 +25,7 @@ export default async function run(ctx) {
     type(`:MODE ${n}: PRINT "AB": INPUT a$`);
     const s = chipState(m);
     if (s.mode !== chip || chipReg(m, 0x41) !== chip) bad.push(`MODE ${n}: chip $41 is ${chipReg(m, 0x41)}, want ${chip} (the CLS must not put the chip back to mode 2)`);
-    if (s.link !== 1 || chipReg(m, 0x5A) !== SCALE[chip]) bad.push(`MODE ${n}: $45 ${s.link}, $5A ${chipReg(m, 0x5A)}, want 1 and ${SCALE[chip]}`);
+    if (s.link !== LINK_NORMAL || chipReg(m, 0x5A) !== SCALE[chip]) bad.push(`MODE ${n}: $45 ${s.link}, $5A ${chipReg(m, 0x5A)}, want 0 and ${SCALE[chip]}`);
     if (cell('TXT_MODE') !== chip || cell('TXT_COLS') !== cols || cell('TXT_ROWS') !== rows) bad.push(`MODE ${n}: cells ${cell('TXT_MODE')}/${cell('TXT_COLS')}/${cell('TXT_ROWS')}, want ${chip}/${cols}/${rows}`);
     const w = chipWide(m);
     if (w.shape.cols !== cols || w.shape.rows !== rows || w.shape.colours !== colours) bad.push(`MODE ${n}: shape ${JSON.stringify(w.shape)}`);
@@ -33,7 +33,7 @@ export default async function run(ctx) {
     if (hex(w.cell(0, 2).bytes) !== '0000000000000000') bad.push(`MODE ${n}: cell 0,2 is not blank`);
     const r = w.cell(1, 0); if (r.paper !== 7 || r.ink !== 0) bad.push(`MODE ${n}: the cleared cell records ink ${r.ink} paper ${r.paper}, want 0 and 7`);
     fin();
-    if (n === 1) notes.push('MODE 1-6 each: $41 = m (a CLS leaves the mode), $45 = 1, $5A scale, cells, shape, text "AB" read back cell by cell against the font, cleared cells ink 0 paper 7');
+    if (n === 1) notes.push('MODE 1-6 each: $41 = m (a CLS leaves the mode), $45 = 0, $5A scale, cells, shape, text "AB" read back cell by cell against the font, cleared cells ink 0 paper 7');
   }
   // the last column and the wrap, then the last row and the scroll, per mode
   for (const n of [1, 2, 3, 4, 5, 6]) {

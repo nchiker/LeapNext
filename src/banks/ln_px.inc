@@ -1,6 +1,6 @@
 ; LeapNext P3.5: the pixel primitives of P3.4 (PX_LIMITS .. PX_PLOT), ONE source assembled into both bank 4 and bank 5 (plan review M2: a bank cannot call another bank, and a second hand copy would drift).
-; The including bank defines, before the INCLUDE: the macros SELR, IDLE, HOLD; PXL_CELLADDR (DE = the shadow attribute cell of B row, C col) and PXL_CELL (B row, C col, A attribute: ask the cell, set the shadow
-; under the hold, draw the pattern again); PXL_PAD (bytes of pad before PX_SHADOWCH that keep an instruction off the fetch-watched $2AAD/$2AB0 in that bank's layout; t1:p33-banks-watched).
+; The including bank defines, before the INCLUDE: the macros SELR, IDLE; PXL_CELLADDR (DE = the shadow attribute cell of B row, C col) and PXL_CELL (B row, C col, A attribute: ask the cell, set the shadow
+; in the attribute copy, draw the pattern again); PXL_PAD (bytes of pad before PX_SHADOWCH that keep an instruction off the fetch-watched $2AAD/$2AB0 in that bank's layout; t1:p33-banks-watched).
 PX_START:
 ; PX_XMAX = TXT_COLS * 8 - 1, PX_YMAX = TXT_ROWS * 8 - 1 (255/191, 511/191, 511/383). Destroys AF, HL.
 PX_LIMITS:
@@ -193,10 +193,8 @@ PX_SHADOWRC:
     and $38
     or l
     ld l,a
-    HOLD 9
     ld a,l
     ld (de),a
-    HOLD 1
     ret
 
     DS PXL_PAD,$FF                            ; keeps no instruction start at the fetch-watched $2AAD/$2AB0 (t1:p33-banks-watched); drop it when code moves
@@ -241,10 +239,8 @@ PX_SHADOWCH:
     and $38
     or l
     ld l,a
-    HOLD 9
     ld a,l
     ld (de),a
-    HOLD 1
     ret
 
 ; PLOT, the point at PX_X, PX_Y: the cell's colours first, then the drawing colours and command 8.
@@ -280,7 +276,7 @@ PX_DRAW:
     call PX_INK
     jp PX_POINT
 
-; PLOT: HL = x, DE = y (signed 16-bit), A = the attribute, B = over (0: set, else XOR). B4_PLOT drops a point outside the mode's screen (GFX_PLOT_CLIPPED, CIRCLE's contract); B4_PLOTS (the statement) moves it to the nearest edge.
+; PLOT: HL = x, DE = y (signed 16-bit), A = the attribute, B = over (0: set, else XOR). B4_PLOT drops a point outside the mode's screen (the contract of the deleted GFX_PLOT_CLIPPED, CIRCLE's contract); B4_PLOTS (the statement) moves it to the nearest edge.
 B4_PLOT:
     ld c,0
     jr PX_PLOT

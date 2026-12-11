@@ -3,7 +3,7 @@
 // It follows LP tools/qual/qharness.py (call_routine, install_package, put_store, screen_rows, load_syms), qbytecode.py (compile_only)
 // and manual_tapes.py (call_routine_break); see docs/parts/P0.4.md steps 2 and 3.
 import { createHash } from 'node:crypto';
-import { runUntil, poke, peek, w16, callRoutine, pressKeys, readMapped, chipPicture } from '../../tools/machine.mjs';
+import { runUntil, poke, peek, w16, callRoutine, pressKeys, readMapped, chipPicture, stockAccess, stockAccessBad } from '../../tools/machine.mjs';
 
 const BOOT_BUDGET = 80_000_000, COMPILE_BUDGET = 200_000_000, PACKAGE_BUDGET = 3_000_000, GLYPH_BUDGET = 5_000_000;
 export const SYM_FILES = ['vendor/leap/build/exrom.sym', 'vendor/leap/build/test_basic.sym'];   // first wins, as qharness.load_syms
@@ -350,7 +350,7 @@ export function compare(tier, kase, base, got, unit, expected = []) {
 export const describe = (diffs) => diffs.slice(0, 3).map((d) => `${d.field}: want ${JSON.stringify(d.want)} got ${JSON.stringify(d.got)}`).join('; ') + (diffs.length > 3 ? ` (+${diffs.length - 3} more)` : '');
 
 // P3.2: the env of a T3 procedure on LeapNext's images (unitRun's, now also t2:p32-row23's): the build's symbols one name at a time through ctx, Leap's glyph table, the message names.
-export function ctxEnv(ctx) {
+export function ctxEnv(ctx, watch = null) {   // P3.6: with `watch` (an array) every machine the procedure makes is wrapped by stockAccess and pushed on it
   // P1.1: LeapNext's images on the full machine (the machine loads them itself: a unit holds no image bytes, so only its footprint decides a rerun).
   // The glyph table is the oracle's own (Leap's font is unchanged until P3.1): its name is the image key recorded in out/baseline/meta.json.
   const glyphFile = glyphPath(JSON.parse(Buffer.from(ctx.file('out/baseline/meta.json')).toString('utf8')).images.key);
@@ -360,15 +360,20 @@ export function ctxEnv(ctx) {
   const msgNames = new Map();
   for (const n of parseSyms(SYM_FILES.map((f) => Buffer.from(ctx.file(f)).toString('utf8'))).order) if (n.startsWith('V2_MSG_')) { try { msgNames.set(sym(n), n.slice(7)); } catch { /* removed */ } }
   try { msgNames.set(sym('V2_MSG_NOTYET'), 'NOTYET'); } catch { /* before P2.3 */ }   // P2.3: LeapNext's own message (compile error 72), not in Leap's .sym files
-  return makeEnv({ read: (p) => ctx.file(p), newMachine: () => ctx.machine('full', { images: 'build' }), glyphFile, symbols: { sym, msgNames } });
+  return makeEnv({ read: (p) => ctx.file(p), newMachine: () => { const m = ctx.machine('full', { images: 'build' }); if (watch) watch.push(stockAccess(m)); return m; }, glyphFile, symbols: { sym, msgNames } });
 }
 
 // The shared body of a T3 unit: the case, its baseline, one run, the comparison.
 export function unitRun(ctx, tier, id) {
   const [set, ...rest] = id.split(':'), cid = rest.join(':');
-  const kase = ctx.case(set, cid), base = ctx.baseline(tier, id), env = ctxEnv(ctx);
+  // P3.6: the display watch is off, so "the ROM never touches the stock screen $4000-$5AFF" is proved by watching the CPU's bus on every machine of the case (tools/machine.mjs stockAccess);
+  // the case's own POKE/PEEK/USR are the user's and are counted apart (none of the 953 has one in range). Also: every write to the link register $45 is 0.
+  const watch = [];
+  const kase = ctx.case(set, cid), base = ctx.baseline(tier, id), env = ctxEnv(ctx, watch);
   const got = runCase(env, { ...kase, packages: [] }, tier === 't3c' ? 'compile' : 'run')[tier];   // P2.1: no package registry; the case runs without its packages
   const unit = `${tier}:${id}`, res = compare(tier, kase, base, got, unit, ctx.expected(unit));
+  const stockBad = watch.map((w) => stockAccessBad(w.stop())).filter(Boolean);
+  if (stockBad.length) return { pass: false, detail: `stock screen touched: ${stockBad[0]}${res.pass ? '' : ' | ' + describe(res.diffs)}` };
   const note = res.excused.length ? ` (${res.excused.length} field(s) excused by expected_diffs: ${res.excused.map((e) => `${e.field} [${e.entry.part ?? ''} ${e.entry.reason ?? ''}]`).join(', ')})` : '';
   return { pass: res.pass, detail: res.pass ? `${tier} equal to baseline${note}` : describe(res.diffs) };
 }

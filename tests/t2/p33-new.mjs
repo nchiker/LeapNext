@@ -1,7 +1,7 @@
-// P3.3 t2:p33-new: NEW after a wide program with a palette change leaves the machine as at power-on: chip mode 2, $45 = 1 (P3.1's hold constants stay valid; PLAN 1.9's $45 = 0 is P4's), $4A = 1, the cells at
+// P3.3 t2:p33-new: NEW after a wide program with a palette change leaves the machine as at power-on: chip mode 2, $45 = 0 (P3.6: the watch is off for the life of the ROM), $4A = 1, the cells at
 // their defaults, the whole palette the reset palette (all 256 entries compared). NEW and the editor return are the same path: both end in the editor loop's V2_RESET_DISPLAY -> GFX_SET_MODE (exrom_v2_shell.asm .loop), so t2:p33-editor-return and this unit exercise one routine from two entries.
 import { pathToFileURL } from 'node:url';
-import { chipState, chipColour, peek, typeKeys, runUntil } from '../../tools/machine.mjs';
+import { LINK_NORMAL, chipState, chipColour, peek, typeKeys, runUntil } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const reset = (n) => { if (n < 16) { const v = n & 8 ? 255 : 205; return [n & 2 ? v : 0, n & 4 ? v : 0, n & 1 ? v : 0]; }
@@ -14,11 +14,11 @@ export default async function run(ctx) {
   const type = (s) => { typeKeys(m, SY, [...Buffer.from(s, 'latin1'), 13], { maxInstr: 300_000_000 }); go(); };
   type(':MODE 4: PALETTE 1,200,100,50: PALETTE 250,1,2,3: INK 99'); type('NEW');
   const s = chipState(m), c = (n) => peek(m, S(n), 1)[0];
-  if (s.mode !== 2 || s.link !== 1 || s.regset !== 1) bad.push(`after NEW: $41 ${s.mode}, $45 ${s.link}, $4A ${s.regset}`);
+  if (s.mode !== 2 || s.link !== LINK_NORMAL || s.regset !== 1) bad.push(`after NEW: $41 ${s.mode}, $45 ${s.link}, $4A ${s.regset}`);
   if (c('TXT_MODE') !== 2 || c('TXT_COLS') !== 32 || c('TXT_ROWS') !== 24 || c('TXT_X') !== 0 || c('TXT_PALDIRTY') !== 0 || c('TXT_INK8') !== 0) bad.push('after NEW: the cells are not at their defaults');
   // code review L5: ALL 256 entries equal the reset palette (0-15 stock, 16-255 RRRGGGBB), not two spot values
   for (let n = 0; n < 256; n++) if (chipColour(m, n).join() !== reset(n).join()) { bad.push(`after NEW: palette entry ${n} is ${chipColour(m, n)}, want the reset ${reset(n)}`); break; }
-  notes.push('after MODE 4 + PALETTE x2 + INK 99 and NEW: $41 = 2, $45 = 1, $4A = 1, default cells, all 256 palette entries reset');
+  notes.push('after MODE 4 + PALETTE x2 + INK 99 and NEW: $41 = 2, $45 = 0, $4A = 1, default cells, all 256 palette entries reset');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

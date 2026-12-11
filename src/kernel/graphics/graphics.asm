@@ -303,8 +303,8 @@ GFX_CHAR_TO_FONT_OFFSET:
 ; ============================================================================
 GFX_SET_MODE:
     ; P2.1: Normal (mode 0) only -- the hi-colour MODE 1 and its attribute-file clear are gone; the one
-    ; caller is the editor's display reset (A = 0). GFX_MODE stays (always 0 now: GFX_LINE, GFX_PLOT_CLIPPED
-    ; and ARR2_TOP still read it).
+    ; caller is the editor's display reset (A = 0). GFX_MODE stays (always 0 now: ARR2_TOP still reads it; GFX_LINE and
+    ; GFX_PLOT_CLIPPED, which did, were deleted in P3.6).
     xor  a
     ld   (GFX_MODE), a
     ld   a, (PORT_FF_SHADOW)
@@ -318,40 +318,11 @@ GFX_SET_MODE:
 
 ; ============================================================================
 ; Pixel graphics (P3.4, docs/parts/P3.4.md): PLOT, LINE, POINT and PIXEL() are the chip's (commands 8 and 7, question $80), in command bank 4 (B4_PLOT .. B4_ATTR).
-; The four names below keep their callers' contracts (the statements of the VM and the P3.5 packages) as far-call stubs; the stepper (GFX_PIXEL_AT, LINE_*) and
-; GFX_CELL_ATTR_ADDR are gone. OP_PLOT, OP_LINE, POINT, PIXEL() and ATTR() call bank 4 directly with their raw 16-bit values (a bank entry clamps per mode).
-; GFX_WRITE_PIXEL: B = x (0-255), C = y (0-191), A = the attribute byte, D = over (0: set, else XOR) -> falls into GFX_PLOT_CLIPPED.
+; P3.6: the four stubs that were here (GFX_WRITE_PIXEL, GFX_PLOT_CLIPPED, GFX_READ_PIXEL, GFX_LINE) are deleted (padded below); their contracts live on as B4_E_PLOT, B4_E_POINT, B4_E_LINE in bank 4.
+; The stepper (GFX_PIXEL_AT, LINE_*) and GFX_CELL_ATTR_ADDR are gone. OP_PLOT, OP_LINE, POINT, PIXEL() and ATTR() call bank 4 directly with their raw 16-bit values (a bank entry clamps per mode).
+; (old contract of the deleted GFX_WRITE_PIXEL, kept for history: B = x, C = y, A = attribute, D = over; now B4_E_PLOT: HL x, DE y, A attribute, B over.)
 ; ============================================================================
-GFX_WRITE_PIXEL:
-    ld   l, b
-    ld   h, 0                       ; HL = x
-    ld   e, c
-    ld   b, d                       ; B = over
-    ld   d, h                       ; DE = y
-; GFX_PLOT_CLIPPED: HL = x, DE = y (signed 16-bit), A = the attribute byte, B = over (0: set, else XOR). A point outside the mode's screen draws nothing (service 5).
-; Register side effects (P3.4 review L6): GFX_WRITE_PIXEL, GFX_PLOT_CLIPPED and GFX_LINE may now destroy AF' (a recolour runs B4_CELL, which uses ex af,af'); Leap's did not. Leap's shapes module
-; (ext_v2_shapes_module.asm) uses no exx or ex af,af' around them, so P3.5 is safe as written.
-GFX_PLOT_CLIPPED:
-    call FARCALL
-    DB   4
-    DW   B4_E_PLOT
-    ret
-; GFX_READ_PIXEL: B = x (0-255), C = y (0-191) -> A = 1 if the pixel is not its cell's paper, else 0 (package service 6). Destroys AF, BC, DE, HL (DE is new in P3.4: Leap's kept it; the shapes module pushes BC around the call and does not use DE).
-GFX_READ_PIXEL:
-    ld   l, b
-    ld   h, 0
-    ld   e, c
-    ld   d, h
-    call FARCALL
-    DB   4
-    DW   B4_E_POINT
-    ret
-; GFX_LINE: no register arguments; GFX_LINE_X0/Y0/X1/Y1 (bytes, on the screen), GFX_LINE_ATTR, GFX_LINE_OVER, as Leap's.
-GFX_LINE:
-    call FARCALL
-    DB   4
-    DW   B4_E_LINE
-    ret
+    DS 32, $FF                      ; P3.6: GFX_WRITE_PIXEL .. GFX_LINE (32 B), no caller since P3.5; the pad keeps every later address
 
 ; GFX_FILL and GFX_CIRCLE were removed 2026-09-19 (Phase 0 P0.4): CIRCLE and FILL are the shapes
 ; package (rom/ext_v2_shapes_module.asm), which carries its own SHAPES_BIT_MASK_TABLE.

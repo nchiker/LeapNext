@@ -1,6 +1,6 @@
-// P3.1 t2:p31-new: after NEW the chip is initialised again and the next CLS clears stock memory.
+// P3.1 t2:p31-new: after NEW the chip is initialised again ($45 = 0); the ROM leaves stock memory alone (P3.6).
 import { pathToFileURL } from 'node:url';
-import { textKit, chipText, chipPicture, chipState, chipRecord, chipPort, peek, poke, ticks, typeKeys, runUntil, runFrames, pressKeys, selDisturb } from '../../tools/machine.mjs';
+import { LINK_NORMAL, textKit, chipText, chipPicture, chipState, chipRecord, chipPort, peek, poke, ticks, typeKeys, runUntil, runFrames, pressKeys, selDisturb } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const SETUP = (ctx) => { const SY = ctx.syms('build-exrom', 'build-home'), S = (n) => SY.get(n), m = ctx.machine('full', { images: 'build' }), K = textKit(m, S); K.boot();
@@ -11,12 +11,12 @@ const cellOf = (img, row, col) => Array.from({ length: 8 }, (_, k) => { const y 
 export default async function run(ctx) {
   const bad = [], notes = [];
   const { S, m, type } = SETUP(ctx);
+  const stock0 = peek(m, 0x4000, 0x1800);
   type(':PLOT 3,3'); type('NEW');
-  const s = chipState(m); if (s.mode !== 2 || s.regset !== 1 || s.link !== 1) bad.push(`after NEW: mode ${s.mode}, regset ${s.regset}, link ${s.link}`);
-  type(':CLS'); if (peek(m, 0x4000, 0x1800).some((b) => b)) bad.push('the CLS after NEW left stock bitmap bytes');
-  if (peek(m, S('TXT_GFX'), 1)[0] !== 0) bad.push('TXT_GFX is not 0 after the CLS');
+  const s = chipState(m); if (s.mode !== 2 || s.regset !== 1 || s.link !== LINK_NORMAL) bad.push(`after NEW: mode ${s.mode}, regset ${s.regset}, link ${s.link}`);
+  type(':CLS'); if (peek(m, 0x4000, 0x1800).some((b, i) => b !== stock0[i])) bad.push('PLOT, NEW and CLS changed the stock bitmap (P3.6: the ROM does not write or clear it)');
   type('PRINT 5'); if (chipText(m).slice(0, 23).every((r) => r.trim() === '')) bad.push('no text after NEW');
-  notes.push('after NEW the chip is in mode 2 / set 1 / link 1, the next CLS clears the stock bitmap and TXT_GFX, and text still prints');
+  notes.push('after NEW the chip is in mode 2 / set 1 / link 0, PLOT/NEW/CLS leave the stock bitmap as it was, and text still prints');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

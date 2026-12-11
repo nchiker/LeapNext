@@ -1,6 +1,6 @@
 ; LeapNext P3.3: command bank 5, the colour and the wide-text part of the modes (docs/parts/P3.3.md): PALETTE and the print path of modes 3-6 and of INK/PAPER above 7.
 ; The mode switch itself and the palette restore are in bank 4 (the editor return, a bank-4 entry, needs them and banks cannot call each other).
-; Rules kept as bank 4: registers selected by constant only (t1:p33-regs); a not-busy poll before every command and parameter write (R8); the hold ($45 = 9) wraps only the shadow write.
+; Rules kept as bank 4: registers selected by constant only (t1:p33-regs); a not-busy poll before every command and parameter write (R8); no hold (P3.6).
     DEVICE NOSLOT64K
     INCLUDE "build/v2_crossbank.inc"        ; TXT_GLYPH, GFX_SCROLL_OUTPUT_UP, LN_INVERSE
     INCLUDE "include/hardware.inc"          ; ATTR_ADDR
@@ -14,11 +14,6 @@
 .w@:    in a,(CH_DAT)
         rlca
         jr c,.w@
-    ENDM
-    MACRO HOLD v                            ; $45 = v (9 hold on, 1 hold off)
-        SELR CR_LINK
-        ld a,v
-        out (CH_DAT),a
     ENDM
 
     ORG $2000
@@ -104,7 +99,7 @@ B5_PRINT:
     jr .top
 .scroll:
     push hl
-    call GFX_SCROLL_OUTPUT_UP               ; a nested far call (bank 5 -> slot 0 -> bank 4), outside the hold
+    call GFX_SCROLL_OUTPUT_UP               ; a nested far call (bank 5 -> slot 0 -> bank 4), as any call
     pop hl
     ld a,(TXT_ROWS)
     dec a
@@ -113,7 +108,7 @@ B5_PRINT:
     jr .top
 
 ; HL = a glyph (8 bytes), B row, C col: one letter by command 10 in the 8-bit colours (swapped for INVERSE), flags from TXT_ATTR and TXT_OVER. In modes 1-2 the stock attribute
-; shadow gets TXT_ATTR first, under the hold (invariant I1; modes 3-6 keep none), then the letter is drawn (the order of bank 4's B4_CELL).
+; shadow gets TXT_ATTR first, in the attribute copy (invariant I1; modes 3-6 keep none), then the letter is drawn (the order of bank 4's B4_CELL).
 B5_CELL:
     IDLE
     ld a,(TXT_MODE)
@@ -133,10 +128,8 @@ B5_CELL:
     and 3
     or HIGH ATTR_ADDR
     ld d,a
-    HOLD 9
     ld a,(TXT_ATTR)
     ld (de),a
-    HOLD 1
     pop bc
     pop hl
 .draw:

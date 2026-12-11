@@ -2,10 +2,10 @@
 //  - $41 = 2, the cells TXT_MODE/COLS/ROWS 2/32/24, TXT_INK8 0, TXT_PAPER8 7, TXT_X 0, the print vector the narrow path, TXT_PALDIRTY 0;
 //  - the whole palette is the reset palette (0-15 stock, 16-255 RRRGGGBB, computed here), also after NEW (PLAN 1.9, "the reset palette");
 //  - the screen shows the 32x24 editor, not the stale stock view (a PLOT in mode 5 leaves no pixel behind: the return clears when it switched);
-//  - the next RUN prints through the narrow path in ink 0 (no INK 200 left over) and `$45` stays 1 (the P3.1 hold constants are 9 and 1; PLAN 1.9's `$45` = 0 is P4's MACHINE_RESTORE);
+//  - the next RUN prints through the narrow path in ink 0 (no INK 200 left over) and `$45` is 0 (P3.6: the hold is gone, the watch stays off);
 //  - a program that ends in mode 2 with INK 9 and no wide mode also starts the next run narrow (the editor reset, not only the switch, resets the cells).
 import { pathToFileURL } from 'node:url';
-import { textKit, chipWide, chipState, chipReg, chipColour, chipPicture, peek, typeKeys, runUntil, watchFetches } from '../../tools/machine.mjs';
+import { LINK_NORMAL, textKit, chipWide, chipState, chipReg, chipColour, chipPicture, peek, typeKeys, runUntil, watchFetches } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const reset = (n) => { if (n < 16) { const v = n & 8 ? 255 : 205; return [n & 2 ? v : 0, n & 4 ? v : 0, n & 1 ? v : 0]; }
@@ -22,7 +22,7 @@ export default async function run(ctx) {
   let wideFetches = 0; watchFetches(m, [S('VM_PRINT_WIDE')], () => { wideFetches++; });
   const state = (what) => {
     const s = chipState(m);
-    if (s.mode !== 2 || chipReg(m, 0x41) !== 2 || s.link !== 1 || s.regset !== 1) bad.push(`${what}: $41 ${s.mode}, $45 ${s.link}, $4A ${s.regset}`);
+    if (s.mode !== 2 || chipReg(m, 0x41) !== 2 || s.link !== LINK_NORMAL || s.regset !== 1) bad.push(`${what}: $41 ${s.mode}, $45 ${s.link}, $4A ${s.regset}`);
     if (cell('TXT_MODE') !== 2 || cell('TXT_COLS') !== 32 || cell('TXT_ROWS') !== 24 || cell('TXT_INK8') !== 0 || cell('TXT_PAPER8') !== 7 || cell('TXT_X') !== 0 || cell('TXT_PALDIRTY') !== 0) bad.push(`${what}: cells mode ${cell('TXT_MODE')} cols ${cell('TXT_COLS')} rows ${cell('TXT_ROWS')} ink8 ${cell('TXT_INK8')} paper8 ${cell('TXT_PAPER8')} X ${cell('TXT_X')} dirty ${cell('TXT_PALDIRTY')}`);
     if (vec()[0] !== 0xC3 || vec()[1] !== S('GFX_PRINT_STRING_ATTR')) bad.push(`${what}: the print vector is not the narrow path (${vec()})`);
     const p = palOk(); if (p >= 0) bad.push(`${what}: palette entry ${p} is ${chipColour(m, p)}, want the reset ${reset(p)}`);

@@ -59,7 +59,7 @@ export default async function run(ctx) {
   }
   // ---- mode 2 with an 8-bit ink: the shadow (I1) and the 3-bit path again afterwards ----
   program(['MODE 2', 'INK 201', 'PAPER 100', 'PLOT 40,40', 'LINE 100,100 TO 120,100', `POKE ${POKE0},ATTR(5,5)`, `POKE ${POKE0 + 1},ATTR(12,14)`, 'PAPER 7', 'INK 3', 'PLOT 41,40', `POKE ${POKE0 + 2},ATTR(5,5)`, `POKE ${POKE0 + 3},PIXEL(40,40)`]);
-  const w = chipWide(m), o = out(4), sh = peek(m, 0x5800, 768);
+  const w = chipWide(m), o = out(4), sh = peek(m, S('ATTR_ADDR'), 768);
   if (w.pixel(110, 100) !== 201) bad.push(`mode 2 INK 201: the line is colour ${w.pixel(110, 100)}, want 201`);
   if (sh[12 * 32 + 14] !== 0x39) bad.push(`mode 2 shadow: the line cell (12,14) is $${sh[12 * 32 + 14].toString(16)}, want $39 (ink bits from 201, paper 7: I1)`);
   if (o[1] !== 0x39) bad.push(`mode 2: ATTR(12,14) after an INK 201 line is $${o[1].toString(16)}, want $39`);

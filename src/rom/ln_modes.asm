@@ -54,7 +54,7 @@ OP_MODE:
         ld hl,0
         ld (VM_OUTPUT_ROW),hl           ; (VM_OUTPUT_ROW, VM_OUTPUT_COL are adjacent)
         call VM_COMPUTE_PRINT_ATTR
-        call GFX_CLS_ATTR               ; after the switch has turned the watch on again (the redraw would overwrite a wide paper)
+        call GFX_CLS_ATTR               ; after the switch (P3.6: the watch is off, there is no redraw)
         jp (iy)
 VM_ERR_MODE:
         ld a,12

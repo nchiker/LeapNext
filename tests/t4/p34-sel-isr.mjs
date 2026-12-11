@@ -14,18 +14,18 @@ export default async function run(ctx) {
   for (let i = NKS; i < NKS + 120; i++) if (mutant[i] === 0x78 && mutant[i + 1] === 0xD3 && mutant[i + 2] === 0x27 && mutant[i + 3] === 0xC9) at = i;
   if (at < 0) throw new Error('the restore sequence was not found in NK_SAMPLE');
   mutant[at] = mutant[at + 1] = mutant[at + 2] = 0;
-  const STUB = 0xF940, STUB2 = 0xF950, STUB3 = 0xF960, STUB4 = 0xF970, STUB5 = 0xF980, STUB6 = 0xF990;
+  const STUB = 0xF940, STUB2 = 0xF950, STUB3 = 0xF960, STUB4 = 0xF970, STUB5 = 0xF980, STUB6 = 0xF990, STUB7 = 0xF9A0;   // P3.6: STUB6 = B4_E_PLOT, STUB7 = B4_E_LINE (the slot-0 stubs GFX_WRITE_PIXEL/GFX_LINE are deleted)
   const OPS = [
-    ['narrow PLOT with a recolour', (K, m) => { K.call('GFX_WRITE_PIXEL', { b: 70, c: 40, a: 0x16, d: 0 }, { iff: 1 }); K.call('GFX_WRITE_PIXEL', { b: 71, c: 41, a: 0x0D, d: 0 }, { iff: 1 }); }, 1, () => {}],
-    ['narrow LINE across cells of other colours', (K, m) => { poke(m, S('GFX_LINE_X0'), [3, 5, 90, 60]); poke(m, S('GFX_LINE_ATTR'), [0x1E]); poke(m, S('GFX_LINE_OVER'), [0]); K.call('GFX_LINE', {}, { iff: 1 }); }, 1, () => {}, 8],
-    ['8-bit LINE and PLOT in mode 2 (the shadow under the hold)', (K, m) => { poke(m, S('GFX_LINE_X0'), [3, 5, 90, 60]); poke(m, S('GFX_LINE_ATTR'), [0x1E]); poke(m, S('GFX_LINE_OVER'), [0]); K.call('GFX_LINE', {}, { iff: 1 }); K.call(STUB6, { h: 0, l: 100, d: 0, e: 50, a: 0, b: 0 }, { iff: 1 }); }, 1, (K, m) => { K.call(STUB, { a: 2 }); poke(m, S('TXT_INK8'), [201]); poke(m, S('TXT_X'), [1]); }, 4],
+    ['narrow PLOT with a recolour', (K, m) => { K.call(STUB6, { h: 0, l: 70, d: 0, e: 40, a: 0x16, b: 0 }, { iff: 1 }); K.call(STUB6, { h: 0, l: 71, d: 0, e: 41, a: 0x0D, b: 0 }, { iff: 1 }); }, 1, () => {}],
+    ['narrow LINE across cells of other colours', (K, m) => { poke(m, S('GFX_LINE_X0'), [3, 5, 90, 60]); poke(m, S('GFX_LINE_ATTR'), [0x1E]); poke(m, S('GFX_LINE_OVER'), [0]); K.call(STUB7, {}, { iff: 1 }); }, 1, () => {}, 8],
+    ['8-bit LINE and PLOT in mode 2 (the copy)', (K, m) => { poke(m, S('GFX_LINE_X0'), [3, 5, 90, 60]); poke(m, S('GFX_LINE_ATTR'), [0x1E]); poke(m, S('GFX_LINE_OVER'), [0]); K.call(STUB7, {}, { iff: 1 }); K.call(STUB6, { h: 0, l: 100, d: 0, e: 50, a: 0, b: 0 }, { iff: 1 }); }, 1, (K, m) => { K.call(STUB, { a: 2 }); poke(m, S('TXT_INK8'), [201]); poke(m, S('TXT_X'), [1]); }, 1],
   ];
   const fresh = (leave, setup) => {
     const m = leave ? ctx.machine('full', { images: 'build', home: mutant, invariant: { off: 'the control runs a mutant ISR (the HOME bytes are patched) that leaves $27 changed on purpose: the driver then writes the wrong register, which may show a command bank' } }) : ctx.machine('full', { images: 'build' });
-    const K = textKit(m, S); K.boot(); const fc = (at, bank, e) => poke(m, at, [0xCD, S('FARCALL') & 255, S('FARCALL') >> 8, bank, e & 255, e >> 8, 0xC9]); fc(STUB, 4, S('B4_E_MODE')); fc(STUB6, 4, S('B4_E_PLOT')); fc(STUB2, 5, S('B5_E_PALETTE')); fc(STUB3, 5, S('B5_E_PRINT')); fc(STUB4, 4, S('B4_E_SETMODE')); fc(STUB5, 4, S('B4_E_STATUS')); K.put('BEFORE', 5, 5, 0x38); setup && setup(K, m); nativeKey(m, 3, true); return { m, K };
+    const K = textKit(m, S); K.boot(); const fc = (at, bank, e) => poke(m, at, [0xCD, S('FARCALL') & 255, S('FARCALL') >> 8, bank, e & 255, e >> 8, 0xC9]); fc(STUB, 4, S('B4_E_MODE')); fc(STUB6, 4, S('B4_E_PLOT')); fc(STUB7, 4, S('B4_E_LINE')); fc(STUB2, 5, S('B5_E_PALETTE')); fc(STUB3, 5, S('B5_E_PRINT')); fc(STUB4, 4, S('B4_E_SETMODE')); fc(STUB5, 4, S('B4_E_STATUS')); K.put('BEFORE', 5, 5, 0x38); setup && setup(K, m); nativeKey(m, 3, true); return { m, K };
   };
   const sig = (m) => { const w = chipWide(m), st = chipState(m); let h = st.mode * 7 + st.link * 3 + st.regset; for (let y = 0; y < w.shape.height; y += 3) for (let x = 0; x < w.shape.width; x += 3) h = (h * 31 + w.pixel(x, y)) >>> 0; for (let n = 0; n < 12; n++) for (const v of chipColour(m, n)) h = (h * 31 + v) >>> 0; return `${h}:$27=${selected(m)}`; };
-  const isPair = (b0, b1) => (b0 === 0xDB && b1 === 0x2F) || (b0 === 0xD3 && (b1 === 0x2F || b1 === 0x27)) || (b0 === 0xED && (b1 === 0xA3 || b1 === 0xB2 || b1 === 0xB3 || b1 === 0xA2 || b1 === 0xB0));
+  const isPair = (b0, b1) => (b0 === 0xDB && b1 === 0x2F) || (b0 === 0xD3 && (b1 === 0x2F || b1 === 0x27)) || (b0 === 0xED && (b1 === 0xA3 || b1 === 0xB2 || b1 === 0xB3 || b1 === 0xA2));   // P3.6 code review L4: ED B0 (LDIR) is a memory instruction, not a port access: counting it let the attribute-copy clear fill the control samples
   const byteAt = (pc) => (pc < 0x2000 ? home[pc] : bank[pc - 0x2000]), byteAt5 = (pc) => (pc < 0x2000 ? home[pc] : bank5[pc - 0x2000]);
   let gateRun = 0;
   for (const [name, op, stride, setup, mustStep = 1] of OPS) {
