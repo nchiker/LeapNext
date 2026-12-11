@@ -7,3 +7,9 @@ FS_WR           EQU $810E        ; 1: bits 0-3 = handle n opened for writing; bi
 FS_H            EQU $810F        ; 1: the handle of the call in progress (for the failure path)
 FS_G            EQU $8110        ; 1: the open mode, then the no-progress counter
 FS_T0           EQU $8111        ; 2: FRAMES at the start of a wait
+; P2.5: the file command's parse cells, in cells P2.1 freed in the $BE7C zone ("did not reuse", exrom_v2_shell.asm). They cannot overlap the six above ($810D-$8112). Design choice [G].
+FS_KIND         EQU $BE7C        ; 1: 0 program, 1 CODE; bit 7 = VERIFY
+FS_VOLN         EQU $BE7D        ; 1: 0 c:, 1 m:
+FS_CSTART       EQU $BE7E        ; 2: CODE start ($BE7E-$BE7F)
+FS_CLEN         EQU $BE81        ; 2: CODE length ($BE81-$BE82)
+FS_TOUCH        EQU $BE83        ; 1: 1 when the stored program was replaced (the EXROM then refreshes the editor)

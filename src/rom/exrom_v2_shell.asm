@@ -864,15 +864,11 @@ V2_DISPATCH:
     or a
     ret
 .not_new:
-    ld a,(EDIT_LINE_BUF)
-    cp ':'
-    jr nz,.unknown
-    call V2_RUN_IMMEDIATE
-    or a
-    ret
+    jp V2_FILE_CMD               ; P2.5: SAVE / LOAD / VERIFY, then the old tail (V2_FILE_PLAIN)
 .unknown:
     scf
     ret
+    DS 9, $FF                    ; the rest of the old 14-byte tail: nothing after V2_DISPATCH moves (P2.5 "The shell side")
 
 ; EXROM can reset the generic line store without reaching the V1 ABI.
 ; V2_CLEAR_ARRAYS -- R10.7 P0/P3. Discards every DIM'd array and the compile

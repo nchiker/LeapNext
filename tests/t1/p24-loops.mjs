@@ -51,7 +51,10 @@ export default async function run(ctx) {
   const mk = (opt = {}) => { const d = diskHost(opt), m = ctx.machine('full', { images: 'build', disk: d.host }), K = storageKit(m, S); K.boot(); return { d, m, K }; };
   const closed = (m, h) => partHandle(m, h).state === 'closed';
   // ---- the scan ----
-  const lst = Buffer.from(ctx.file('out/build/banks/6/bank.lst')).toString('latin1'), FS_G = S('FS_G');
+  const lstAll = Buffer.from(ctx.file('out/build/banks/6/bank.lst')).toString('latin1'), FS_G = S('FS_G');
+  // P2.5 adds its own code after FS_END (scanned by t1:p25-bank6-watched and its own units): the driver's scan stops at the FS_END label
+  const endAt = lstAll.split('\n').findIndex((l) => /^\d+\+*\s+[0-9A-F]{4}\s+FS_END:/.test(l)), lst = endAt < 0 ? lstAll : lstAll.split('\n').slice(0, endAt).join('\n');
+  if (endAt < 0) bad.push('scan: no FS_END line in the bank-6 listing');
   const scan = scanListing(lst, FS_G);
   for (const p of scan.problems) bad.push(`scan: ${p}`);
   notes.push(`scan: ${scan.backward} backward jr/djnz in 9 routines, FS_G reset in FS_READ and FS_WRITE, ${scan.nOut} out ($27),a each after ld a,n in $C0-$CD`);

@@ -73,5 +73,6 @@ V2_VERIFY_KTAB:
     ENDIF
     INCLUDE "rom/exrom_editor.asm"
     INCLUDE "rom/exrom_v2_shell.asm"
+    INCLUDE "rom/exrom_files.asm"            ; P2.5: SAVE / LOAD / VERIFY (last: no earlier EXROM address moves)
     DS V2_EXROM_IMAGE_END - $, $FF
     SAVEBIN "v2_exrom.bin", V2_EXROM_ENTRY_ADDR, V2_EXROM_IMAGE_SIZE

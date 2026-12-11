@@ -1,0 +1,767 @@
+; LeapNext P2.5: SAVE / LOAD / VERIFY of programs (.BAS) and CODE (.TAP) on c: and m:, in bank 6 after the P2.4 driver (docs/parts/P2.5.md).
+; It calls only P2.4's routines (near) and slot 0's line-store routines (MEM_LINE_FIRST/NEXT/STORE). It touches no port.
+; Entry points: FS_FILE ($202E) and FS_PARSE ($2031). Registers: A, F, BC, DE, HL; IX, IY, I, the alternate set and IFF are untouched.
+FH          EQU 3                    ; the statements' handle (owned): P8.3's user handles are 0-2
+S_BADFILE   EQU 12                   ; private statuses: not BASIC run-time codes, FS_TO_BASIC passes them
+S_VFAIL     EQU 13
+S_SYNTAX    EQU 14
+S_FULL      EQU 15
+FP_XACC     EQU LN_CHUNK_BUF + 256   ; two spare bytes after the 256-byte piece (CHUNK_BUF is 264 B)
+
+; FS_FILE: A = word (0 SAVE, 1 LOAD, 2 VERIFY), HL -> the opening quote in EDIT_LINE_BUF.
+; Out: NC, A = word; or carry, A = status (the driver's 1-11 mapped to BASIC 21-31, 12 bad file, 13 verify failed, 14 syntax, 15 program full, 66 BREAK).
+; FS_TOUCH = 1 when the stored program was replaced (the caller refreshes the editor).
+FS_FILE:
+        push af                              ; the word
+        xor a
+        ld (FS_TOUCH),a
+        call FS_PARSE
+        jr c,.fail
+        pop af
+        push af
+        cp 2
+        jr nz,.nv
+        ld hl,FS_KIND
+        set 7,(hl)
+.nv:    ld c,a                               ; C = word
+        ld a,(FS_KIND)
+        and 1
+        jr nz,.code
+        ld a,c
+        or a
+        jr z,.sbas
+        dec a
+        jr z,.lbas
+        call FP_VER_BAS
+        jr .fin
+.sbas:  call FP_SAVE_BAS
+        jr .fin
+.lbas:  call FP_LOAD_BAS
+        jr .fin
+.code:  ld a,c
+        or a
+        jr nz,.lcode
+        call FP_SAVE_CODE
+        jr .fin
+.lcode: call FP_LOAD_CODE
+.fin:   jr nc,.ok
+        push af                              ; the exit rules (docs/parts/P2.5.md "BREAK, handle cleanup"): whatever failed, handle 3 is closed
+        ld a,(FS_OWN)                        ; and a LOAD that started storing leaves the empty program
+        and 1 << FH
+        jr z,.nd
+        ld c,FH
+        call FS_DISCARD
+.nd:    ld a,(FS_TOUCH)
+        or a
+        call nz,FP_RESET
+        pop af
+.fail:  pop bc
+        call FS_TO_BASIC
+        scf
+        ret
+.ok:    pop af
+        or a
+        ret
+
+; FS_PARSE: HL -> the opening quote. The name rules only, no file access. Out: NC, DETOK_BUF = the name (zero ended, capitals, default extension added),
+; FS_VOLN, FS_KIND, FS_CSTART, FS_CLEN set; or carry, A = 3 (bad name) or 14 (syntax).
+FS_PARSE:
+        call FP_NAME
+        ret c
+        push de
+        push bc
+        call FP_QUAL
+        pop bc
+        pop de
+        ret c
+        bit 0,c
+        ret nz
+        ld hl,FX_BAS
+        ld a,(FS_KIND)
+        or a
+        jr z,.cpy
+        ld hl,FX_TAP
+.cpy:   ld bc,5
+        ldir
+        or a
+        ret
+
+FP_SKIP: ld a,(hl)
+        cp ' '
+        ret nz
+        inc hl
+        jr FP_SKIP
+
+; FP_NAME: HL -> '"'. Out NC: DETOK_BUF = name, FS_VOLN, HL after the closing quote, DE -> the name's zero, C = 1 if it has a dot.
+; Rules: optional c: or m: (any case), 1-8 characters, optionally a dot and 1-3, each A-Z 0-9 _ -, folded to capitals. Carry, A = 3 (bad name) or 14 (no closing quote).
+FP_NAME: inc hl
+        ld a,(hl)
+        or a
+        jr z,.syn                            ; a quote at the very end of the line: no name, no closing quote (review L5: never read past the line's zero)
+        xor a
+        ld (FS_VOLN),a
+        inc hl
+        ld a,(hl)
+        dec hl
+        cp ':'
+        jr nz,.nopfx
+        ld a,(hl)
+        or $20
+        cp 'm'
+        jr nz,.nm
+        ld a,1
+        ld (FS_VOLN),a
+        jr .sk
+.nm:    cp 'c'
+        jr nz,.bad
+.sk:    inc hl
+        inc hl
+.nopfx: ld de,LN_DETOK_BUF
+        ld bc,$0900                          ; B = characters left in this part + 1 (9: the base), C bit 0 = a dot was seen
+.ch:    ld a,(hl)
+        cp '"'
+        jr z,.done
+        or a
+        jr z,.syn
+        inc hl
+        cp '.'
+        jr nz,.nodot
+        bit 0,c
+        jr nz,.bad
+        ld c,1
+        ld b,4                               ; the extension: 3 characters
+        jr .put
+.nodot: cp 'a'
+        jr c,.up
+        cp 'z'+1
+        jr nc,.up
+        sub 32
+.up:    cp '-'
+        jr z,.cnt
+        cp '_'
+        jr z,.cnt
+        cp '0'
+        jr c,.bad
+        cp '9'+1
+        jr c,.cnt
+        cp 'A'
+        jr c,.bad
+        cp 'Z'+1
+        jr nc,.bad
+.cnt:   dec b
+        jr z,.bad
+.put:   ld (de),a
+        inc de
+        jr .ch
+.done:  inc hl
+        xor a
+        ld (de),a
+        ld a,(LN_DETOK_BUF)
+        cp '.'
+        jr z,.bad
+        or a
+        jr z,.bad
+        dec de
+        ld a,(de)
+        inc de
+        cp '.'
+        jr z,.bad
+        or a
+        ret
+.syn:   ld a,S_SYNTAX
+        scf
+        ret
+.bad:   ld a,3
+        scf
+        ret
+
+; FP_QUAL: HL after the name. Sets FS_KIND (0 program, 1 CODE), FS_CSTART, FS_CLEN. Carry, A = 14 on any other text.
+FP_QUAL: xor a
+        ld (FS_KIND),a
+        ld (FS_CSTART),a
+        ld (FS_CSTART+1),a
+        ld (FS_CLEN),a
+        ld (FS_CLEN+1),a
+        call FP_SKIP
+        or a
+        ret z
+        ld de,FK_CODE
+.cmp:   ld a,(de)
+        or a
+        jr z,.code
+        ld c,a
+        ld a,(hl)
+        or $20
+        cp c
+        jr nz,.syn
+        inc hl
+        inc de
+        jr .cmp
+.code:  ld a,1
+        ld (FS_KIND),a
+        ld a,(hl)
+        cp ' '
+        jr z,.sp
+        or a
+        jr nz,.syn                           ; CODE5 and CODEX are refused (review L5)
+.sp:    call FP_SKIP
+        or a
+        ret z                                ; CODE alone
+        cp ','
+        jr z,.syn                            ; CODE ,5 is refused
+        call FP_NUM
+        jr c,.syn
+        ld (FS_CSTART),de
+        call FP_SKIP
+        cp ','
+        jr nz,.end
+        inc hl
+        call FP_SKIP
+        sub '0'
+        cp 10
+        jr nc,.syn                           ; CODE 5, is refused
+        call FP_NUM
+        jr c,.syn
+        ld (FS_CLEN),de
+        call FP_SKIP
+.end:   or a
+        ret z
+.syn:   ld a,S_SYNTAX
+        scf
+        ret
+
+; FP_NUM: HL -> text (spaces skipped). Out: DE = the number (0 if none), HL after the digits, carry = over 65,535.
+FP_NUM: call FP_SKIP
+        ld de,0
+.d:     sub '0'
+        cp 10
+        ret nc
+        push hl
+        ld h,d
+        ld l,e
+        add hl,hl
+        jr c,.ov
+        ld b,h
+        ld c,l
+        add hl,hl
+        jr c,.ov
+        add hl,hl
+        jr c,.ov
+        add hl,bc
+        jr c,.ov
+        ld c,a
+        ld b,0
+        add hl,bc
+        jr c,.ov
+        ex de,hl
+        pop hl
+        inc hl
+        ld a,(hl)
+        jr .d
+.ov:    pop hl
+        ret
+
+; FP_RANGE: HL = start, DE = length (not 0). Out: NC if the range lies in $4000-$BFFF or $E000-$FFFF and ends at or before $10000; else carry.
+; Not $0000-$3FFF (the bank is shown at $2000-$3FFF, ROM below), not $C000-$DFFF (the EXROM is shown there during a far call from HOME: a read there
+; "succeeds" and loses the data, P2.4 code review L1) and not $F228-$FEFF (P2.5 code review M1: EDIT_LINE_BUF $F228, DETOK_BUF $F2A8, the gate cells $F500-$F504 and the
+; machine stack below V2_MACHINE_STACK_TOP $FF00: a LOAD over them breaks the command that is running). $E000-$F227 (label table, UDG table at $F180) and $FF00-$FFFF stay. DE is kept.
+FP_RANGE:
+        ld a,h
+        cp $40
+        ret c
+        ld b,h                               ; B = the start's high byte
+        add hl,de                            ; HL = the end (exclusive), low 16 bits
+        jr nc,.in
+        ld a,h
+        or l
+        scf
+        ret nz                               ; past $10000
+.in:    dec hl                               ; HL = the last byte (an end of $10000 gives $FFFF)
+        ld a,b
+        cp $E0
+        jr nc,.ok                            ; starts at $E000 or above
+        ld a,h
+        cp $C0
+        ccf
+        ret c                                ; ends at $C000 or above and starts below $E000: it touches $C000-$DFFF
+.fine:  or a
+        ret
+.ok:    ld a,b
+        cp $FF
+        ret z                                ; starts in $FF00-$FFFF (above the stack top $FF00): fine (NC)
+        ld a,h
+        cp $F2
+        jr c,.fine
+        jr nz,.bad
+        ld a,l
+        cp $28
+        jr c,.fine                           ; last byte below $F228
+.bad:   scf                                  ; M1: it touches $F228-$FEFF (EDIT_LINE_BUF, DETOK_BUF, the gate cells $F500-$F504, the machine stack below $FF00)
+        ret
+
+; ---- programs ----
+FP_OPEN: ld hl,LN_DETOK_BUF                  ; D = mode (1 read, 2 write)
+        ld a,(FS_VOLN)
+        or $80
+        ld b,a
+        ld c,FH
+        ld a,d
+        jp FS_OPEN
+
+        DS 3                                 ; pad (unreachable: FP_OPEN ends in a jp): keeps every instruction off the watched fetch address $25C8 (t1:p25-bank6-watched)
+; SAVE: each record's text and its CR, one FS_WRITE a line (the record is 2 bytes of length, then the length's worth of bytes).
+FP_SAVE_BAS:
+        ld d,2
+        call FP_OPEN
+        ret c
+        call MEM_LINE_FIRST
+.l:     ld a,h
+        or l
+        jr z,.end
+        push hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,FH
+        call FS_WRITE
+        pop hl
+        ret c
+        call MEM_LINE_NEXT
+        jr .l
+.end:   ld c,FH
+        jp FS_CLOSE
+
+; VERIFY: the file must be exactly the bytes SAVE would write.
+FP_VER_BAS:
+        ld d,1
+        call FP_OPEN
+        ret c
+        call MEM_LINE_FIRST
+.l:     ld a,h
+        or l
+        jr z,.end
+        push hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl                              ; the text
+        push de                              ; its length
+        ld c,FH
+        ld hl,LN_CHUNK_BUF                   ; (this order keeps an instruction off the watched address $25C8)
+        call FS_READ
+        pop bc                               ; BC = the length
+        pop hl
+        jr c,.rc
+        ld a,d
+        or e
+        jr nz,.vf                            ; the file ends inside this line
+        ld de,LN_CHUNK_BUF
+.c:     ld a,(de)
+        cp (hl)
+        jr nz,.vf
+        inc hl
+        inc de
+        dec bc
+        ld a,b
+        or c
+        jr nz,.c
+        pop hl
+        call MEM_LINE_NEXT
+        jr .l
+.rc:    pop hl
+        ret
+.vf:    pop hl
+        ld a,S_VFAIL
+        scf
+        ret
+.end:   ld hl,LN_CHUNK_BUF
+        ld de,1
+        ld c,FH
+        call FS_READ
+        ret c
+        ld a,d
+        or e
+        jp z,LC_VF                           ; one byte more in the file than the program holds
+        ld c,FH
+        jp FS_CLOSE
+
+        DS 2                                 ; pad (unreachable): keeps every instruction off the watched fetch address $263E
+; LOAD: the old program is dropped at the first successful read (a failure before that leaves it alone); from then on any failure leaves the empty program.
+FP_LOAD_BAS:
+        ld d,1
+        call FP_OPEN
+        ret c
+        ld a,1
+        ld (LN_TOKEN_BUF),a                  ; the line being built: 2 bytes of length (text + CR), the text; 1 = no text yet
+        xor a
+        ld (LN_TOKEN_BUF+1),a
+.rd:    ld hl,LN_CHUNK_BUF
+        ld de,256
+        ld c,FH
+        call FS_READ
+        ret c
+        ld a,(FS_TOUCH)
+        or a
+        call z,FP_RESET
+        push de                              ; the bytes NOT read (not 0 = the end of the file)
+        ld hl,256
+        or a
+        sbc hl,de
+        ld b,h
+        ld c,l
+        ld hl,LN_CHUNK_BUF
+.b:     ld a,b
+        or c
+        jr z,.got
+        ld a,(hl)
+        inc hl
+        call FP_LCHAR
+        jr c,.pf
+        dec bc
+        jr .b
+.got:   pop de
+        ld a,d
+        or e
+        jr z,.rd
+        ld a,13                              ; the end of the file ends the last line
+        call FP_LCHAR
+        ret c
+        ld c,FH
+        jp FS_CLOSE
+.pf:    pop de
+        ret
+
+; FP_RESET: the empty program, the pool ceiling back, FS_TOUCH = 1. Keeps DE and HL.
+FP_RESET:
+        push hl
+        ld hl,LN_PROG_AREA_START
+        ld (LN_PROG_END),hl
+        ld hl,LN_SOURCE_END
+        ld (LN_VARS_START),hl
+        ld a,1
+        ld (FS_TOUCH),a
+        pop hl
+        ret
+
+; FP_LCHAR: A = a byte of the file. Keeps BC, HL. Out: NC; or carry, A = 12 (a line over 127 characters, or a $00 byte) or 15 (program full).
+; CR, LF and CRLF end a line; blank lines are skipped.
+FP_LCHAR:
+        push bc
+        push hl
+        cp 13
+        jr z,.eol
+        cp 10
+        jr z,.eol
+        or a
+        jr z,.bad
+        ld c,a
+        ld a,(LN_TOKEN_BUF)
+        cp 128
+        jr z,.bad
+        ld e,a
+        ld d,0
+        inc a
+        ld (LN_TOKEN_BUF),a
+        ld hl,LN_TOKEN_BUF+1
+        add hl,de
+        ld (hl),c
+        jr .ok
+.eol:   ld a,(LN_TOKEN_BUF)
+        cp 1
+        jr z,.ok
+        ld e,a
+        ld d,0
+        ld hl,LN_TOKEN_BUF+1
+        add hl,de
+        ld (hl),13
+        ld hl,(LN_PROG_END)
+        ld de,LN_TOKEN_BUF
+        call MEM_LINE_STORE
+        ld a,1
+        ld (LN_TOKEN_BUF),a
+        jr c,.full
+.ok:    or a
+.x:     pop hl
+        pop bc
+        ret
+.full:  ld a,S_FULL
+        jr .err
+.bad:   ld a,S_BADFILE
+.err:   scf
+        jr .x
+
+; ---- CODE: a stock .TAP CODE file: a 19-byte header block, then the data block (docs/parts/P2.5.md "Formats") ----
+FP_SAVE_CODE:
+        ld hl,(FS_CLEN)
+        ld a,h
+        or l
+        jp z,LC_SYN                          ; (n + 2 must fit 16 bits: FP_RANGE's $4000 floor already limits n to 49,152, so no separate test; review L2)
+        ld hl,(FS_CSTART)
+        ld de,(FS_CLEN)
+        call FP_RANGE
+        jp c,LC_SYN
+        ld hl,LN_CHUNK_BUF
+        ld (hl),19
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),0                            ; the flag: a header
+        inc hl
+        ld (hl),3                            ; type CODE
+        inc hl
+        ld de,LN_DETOK_BUF
+        ld b,10
+.nm:    ld a,(de)
+        cp '.'
+        jr z,.pad
+        or a
+        jr z,.pad
+        inc de
+        ld (hl),a
+        inc hl
+        dec b
+        jr nz,.nm
+        jr .nl
+.pad:   ld a,' '
+.p1:    ld (hl),a
+        inc hl
+        djnz .p1
+.nl:    ld de,(FS_CLEN)
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld de,(FS_CSTART)
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (hl),0                            ; param 2: 32768, stock's value for CODE
+        inc hl
+        ld (hl),$80
+        inc hl
+        ld b,18
+        ld de,LN_CHUNK_BUF+2
+        xor a
+.x:     ex de,hl
+        xor (hl)
+        inc hl
+        ex de,hl
+        djnz .x
+        ld (hl),a                            ; the header's parity
+        ld d,2
+        call FP_OPEN
+        ret c
+        ld hl,LN_CHUNK_BUF
+        ld de,21
+        ld c,FH
+        call FS_WRITE
+        ret c
+        ld hl,(FS_CLEN)
+        inc hl
+        inc hl
+        ld (LN_CHUNK_BUF),hl                 ; the data block: n + 2, the flag $FF
+        ld a,$FF
+        ld (LN_CHUNK_BUF+2),a
+        ld hl,LN_CHUNK_BUF
+        ld de,3
+        ld c,FH
+        call FS_WRITE
+        ret c
+        ld hl,(FS_CSTART)
+        ld de,(FS_CLEN)
+        ld c,FH
+        call FS_WRITE
+        ret c
+        call FP_XOR
+        ld (LN_CHUNK_BUF),a
+        ld hl,LN_CHUNK_BUF
+        ld de,1
+        ld c,FH
+        call FS_WRITE
+        ret c
+        ld c,FH
+        jp FS_CLOSE
+LC_SYN: ld a,S_SYNTAX
+        scf
+        ret
+
+; FP_XOR: A = $FF xor (FS_CSTART .. +FS_CLEN), the data block's parity.
+FP_XOR: ld hl,(FS_CSTART)
+        ld bc,(FS_CLEN)
+        ld a,$FF
+.l:     xor (hl)
+        inc hl
+        dec bc
+        ld d,a
+        ld a,b
+        or c
+        ld a,d
+        jr nz,.l
+        ret
+
+; LOAD / VERIFY "n" CODE [start[,length]]: FS_KIND bit 7 = VERIFY.
+FP_LOAD_CODE:
+        ld d,1
+        call FP_OPEN
+        ret c
+        ld hl,LN_CHUNK_BUF
+        ld de,24                             ; the header block (21), the data block's length (2) and flag (1)
+        ld c,FH
+        call FS_READ
+        ret c
+        ld a,d
+        or e
+        jp nz,LC_BAD
+        ld hl,LN_CHUNK_BUF
+        ld a,(hl)
+        cp 19
+        jp nz,LC_BAD
+        inc hl
+        ld a,(hl)
+        inc hl
+        or (hl)                              ; the length's high byte and the flag are 0
+        jp nz,LC_BAD
+        inc hl
+        ld a,(hl)
+        cp 3
+        jp nz,LC_BAD
+        ld b,19
+        ld hl,LN_CHUNK_BUF+2
+        xor a
+.x:     xor (hl)
+        inc hl
+        djnz .x
+        jp nz,LC_BAD                         ; flag .. parity xor to 0
+        ld hl,(LN_CHUNK_BUF+14)              ; n
+        ld a,h
+        or l
+        jp z,LC_BAD
+        ld de,2
+        add hl,de
+        jp c,LC_BAD
+        ld de,(LN_CHUNK_BUF+21)
+        or a
+        sbc hl,de
+        jp nz,LC_BAD                         ; the data block's length must be n + 2
+        ld a,(LN_CHUNK_BUF+23)
+        inc a
+        jp nz,LC_BAD                         ; the data flag $FF
+        ld hl,(LN_CHUNK_BUF+14)
+        ld de,(FS_CLEN)
+        ld a,d
+        or e
+        jr z,.nolen
+        or a
+        sbc hl,de                            ; a typed length must hold the file's n
+        jr c,.nolen
+        jp nz,LC_BAD
+.nolen: ld hl,(LN_CHUNK_BUF+14)
+        ld (FS_CLEN),hl
+        ld hl,(FS_CSTART)
+        ld a,h
+        or l
+        jr nz,.hs
+        ld hl,(LN_CHUNK_BUF+16)              ; no start typed: the header's
+.hs:    ld (FS_CSTART),hl
+        ld de,(FS_CLEN)
+        call FP_RANGE
+        jp c,LC_BAD
+        ld a,(FS_KIND)
+        rla
+        jr c,.ver
+        ld hl,(FS_CSTART)
+        ld de,(FS_CLEN)
+        ld c,FH
+        call FS_READ
+        ret c
+        jr .par                              ; (a file cut inside the data block: the parity read below finds nothing and gives 12; a test of its own here could not differ, review L1 noTrunc)
+.ver:   call FP_CVER
+        ret c
+.par:   call FP_XOR
+        ld (FP_XACC),a
+        ld hl,LN_CHUNK_BUF
+        ld de,1
+        ld c,FH
+        call FS_READ
+        ret c
+        ld a,d
+        or e
+        jp nz,LC_BAD
+        ld a,(FP_XACC)
+        ld b,a
+        ld a,(LN_CHUNK_BUF)
+        cp b
+        jp nz,LC_BAD
+        ld c,FH
+        jp FS_CLOSE
+LC_VF:  ld a,S_VFAIL
+        scf
+        ret
+LC_BAD: ld a,S_BADFILE
+        scf
+        ret
+
+; FP_CVER: compare the file's next FS_CLEN bytes with RAM at FS_CSTART, 256 at a time. Out: NC equal; carry, A = 13 (a byte differs), 12 (file short) or the driver's status.
+FP_CVER:
+        ld hl,(FS_CSTART)
+        ld de,(FS_CLEN)
+.l:     ld a,d
+        or e
+        ret z
+        push hl
+        push de
+        ld bc,256
+        ld a,d
+        or a
+        jr nz,.b
+        ld b,0
+        ld c,e
+.b:     push bc
+        ld d,b
+        ld e,c
+        ld hl,LN_CHUNK_BUF
+        ld c,FH
+        call FS_READ
+        pop bc
+        jr c,.dr
+        ld a,d
+        or e
+        jr nz,.sh
+        pop de
+        pop hl
+        push de
+        push bc
+        ld de,LN_CHUNK_BUF
+.c:     ld a,(de)
+        cp (hl)
+        jr nz,.mm
+        inc hl
+        inc de
+        dec bc
+        ld a,b
+        or c
+        jr nz,.c
+        pop bc
+        pop de
+        ex de,hl
+        or a
+        sbc hl,bc
+        ex de,hl
+        jr .l
+.mm:    pop bc
+        pop de
+        jp LC_VF
+.sh:    pop de
+        pop hl
+        jp LC_BAD
+.dr:    pop de
+        pop hl
+        ret
+
+FX_BAS: DB ".BAS",0
+FX_TAP: DB ".TAP",0
+FK_CODE: DB "code",0
+FP_END:

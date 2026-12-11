@@ -9,7 +9,7 @@ for (const d of ['roms', 'core']) {
 }
 const { machineFor, bootsStockRom } = await import('../vendor/hw-core/core/config.js');
 const { createMemoryDisk, createSlowDisk, createFailingDisk, PENDING } = await import('../vendor/hw-core/core/storage-part.js');
-const { leapText } = await import('../vendor/hw-core/tests/lib.mjs');
+const { leapText, screenText: stockScreenText } = await import('../vendor/hw-core/tests/lib.mjs');
 
 const roms = (n) => new Uint8Array(readFileSync(new URL(`../vendor/hw-core/roms/${n}`, import.meta.url)));
 export const ROMS = {
@@ -194,7 +194,7 @@ export function doorCounts(m) {
 //   setHung(true)  read, write, close and discard answer PENDING until setHung(false) (a host that stops answering after the open); open, info, erase and flush still answer:
 //                  hangAfter reaches those (used by t2:p24-hung-host for a hung second OPEN)
 //   fail { method, after, code }  createFailingDisk;  slow: master ticks a call waits (createSlowDisk; 1500 * 100 * 8 = a host 100 times slower, 1e12 = hung)
-// Returns { host (pass as ctx.machine's `disk`), get(name), names(), setMedia(on), setReadOnly(on), setHung(on), kept (the flush log) }.
+// Returns { host (pass as ctx.machine's `disk`), get(name), put(name, bytes) (P2.5: a file made or replaced by the host), names(), setMedia(on), setReadOnly(on), setHung(on), kept (the flush log) }.
 export function diskHost({ files = {}, capacity, mediaOn = true, readOnly = false, flush = null, hangAfter = null, fail = null, slow = 0 } = {}) {
   const inner = createMemoryDisk(files, capacity === undefined ? {} : { capacity });
   inner.setMedia(mediaOn); inner.setReadOnly(readOnly);
@@ -209,7 +209,7 @@ export function diskHost({ files = {}, capacity, mediaOn = true, readOnly = fals
   let host = base;
   if (fail) host = createFailingDisk(host, fail);
   if (slow) host = createSlowDisk(host, slow);
-  return { host, setHung: (on) => { hung = !!on; }, get: (n) => inner.get(n), names: () => inner.names(), setMedia: (on) => inner.setMedia(on), setReadOnly: (on) => inner.setReadOnly(on), kept };
+  return { host, setHung: (on) => { hung = !!on; }, put: (n, b) => inner.put(n, b), get: (n) => inner.get(n), names: () => inner.names(), setMedia: (on) => inner.setMedia(on), setReadOnly: (on) => inner.setReadOnly(on), kept };
 }
 const storagePart = (m) => { const p = m.added?.storage; if (!p) throw new Error('no storage part on this machine'); return p; };
 // The part's registers, read or written directly (no port traffic, no select-register change): part(m, 0xC1) reads, part(m, 0xC2, 9) writes.
@@ -271,4 +271,111 @@ export function storageKit(m, S) {
   const setHalt = (v) => poke(m, HALT, [v]), setErr = (v) => poke(m, ERRC, [v]);
   return { st, S, FS_ENTRY, STUB, NAME, BUF, BUF2, OWN, WR, frames, bytes, boot, call, name, open, rdwr, close, erase, idle, setHalt, setErr,
     own: () => peek(m, OWN, 1)[0], wr: () => peek(m, WR, 1)[0], cell: (sym, n = 1) => peek(m, S(sym), n), HALT, ERRC };
+}
+
+// P2.5: the typed-file-command kit. Keys typed through the editor on the full machine; the message a command shows on row 23 is read before it is dismissed.
+// SY = ctx.syms('build-exrom', 'build-home') (a Map). cmd(line) types the line, returns the row-23 text, then dismisses the message.
+export function fileKit(m, SY) {
+  const S = (n) => { const v = SY.get(n); if (v === undefined) throw new Error(`fileKit: no symbol ${n}`); return v; };
+  const iok = S('IO_READ_KEY'), HALT = S('VM_HALTED'), ERRC = S('VM_ERROR_CODE'), PEND = S('PROG_END'), START = S('PROG_AREA_START'), OWN = S('FS_OWN');
+  const maxInstr = 200_000_000;
+  const wait = () => { if (runUntil(m, [iok], { maxInstr }).status !== 'HIT') throw new Error('no key wait'); };
+  const boot = () => { if (runUntil(m, [iok], { maxInstr: 80_000_000 }).status !== 'HIT') throw new Error('boot did not reach IO_READ_KEY'); return m; };
+  const type = (s) => { typeKeys(m, SY, [...Buffer.from(s, 'latin1'), 13], { maxInstr }); wait(); };
+  const dismiss = () => { typeKeys(m, SY, [32], { maxInstr }); wait(); };
+  const rows = () => screenText(m).map((r) => r.trimEnd());
+  const row23 = () => (rows()[23] ?? '').trim();
+  const cmd = (line) => { type(line); const t = row23(); dismiss(); return t; };
+  const end = () => w16(m, PEND);
+  const prog = () => peek(m, START, end() - START);
+  // a program written straight into the line store: records of 2 bytes length (text + CR), the text, CR
+  const setProgram = (lines) => {
+    const out = [];
+    for (const l of lines) { const t = Buffer.from(l, 'latin1'); out.push((t.length + 1) & 255, (t.length + 1) >> 8, ...t, 13); }
+    if (out.length) poke(m, START, out);
+    poke(m, PEND, [(START + out.length) & 255, (START + out.length) >> 8]);
+    return out;
+  };
+  const own = () => peek(m, OWN, 1)[0];
+  return { m, S, wait, boot, type, dismiss, rows, row23, cmd, end, prog, setProgram, own, HALT, ERRC, PEND, START, OWN, w16: (a) => w16(m, a), sym: S };
+}
+
+// P2.5 (code review H1): drive the STOCK ROM (ts2068-0/1.rom + HW commands.bin on the full machine) with typed keys, so a test can run
+// stock `SAVE "c:x" CODE a,n`, `LOAD ... CODE`, `VERIFY ... CODE` and `*tape` against the same disk host as LeapNext.
+// Technique copied from (read only) HW tests/commands-lib.mjs and tests/rom-compare/keymap.mjs: a key press = hold the matrix bits for 6 frames, release, 6 frames;
+// a stock keyword is the key (or Extended Mode + key) the stock keyboard decoder turns into it. Only the words these tests need are here.
+// Also partGet / partPut: read or write one whole file on a volume of a machine's storage part through its registers ($C0-$CD), because m: is RAM inside the
+// part and cannot be shared by two machines the way the host behind c: can.
+const STOCK_LAYOUT = [['CS', 'Z', 'X', 'C', 'V'], ['A', 'S', 'D', 'F', 'G'], ['Q', 'W', 'E', 'R', 'T'], ['1', '2', '3', '4', '5'], ['0', '9', '8', '7', '6'], ['P', 'O', 'I', 'U', 'Y'], ['ENTER', 'L', 'K', 'J', 'H'], ['SPACE', 'SS', 'M', 'N', 'B']];
+const STOCK_KEY = {};
+STOCK_LAYOUT.forEach((row, r) => row.forEach((name, bit) => { STOCK_KEY[name] = { row: r, bit }; }));
+const STOCK_EXTEND = ['CS', 'SS'];
+const STOCK_WORDS = { SAVE: [['S']], LOAD: [['J']], VERIFY: [STOCK_EXTEND, ['SS', 'R']], CODE: [STOCK_EXTEND, ['I']] };
+const STOCK_SYMBOL = { '"': 'P', ':': 'Z', '*': 'B', ',': 'N', '.': 'M', '-': 'J', '_': '0' };
+
+function stockKeysFor(text) {
+  const out = [];
+  for (const [, word, c] of text.matchAll(/\{([^}]+)\}|([\s\S])/g)) {
+    if (word !== undefined) { if (!STOCK_WORDS[word]) throw new Error(`stock-kit: no keys for {${word}}`); out.push(...STOCK_WORDS[word]); }
+    else if (/^[a-z]$/.test(c)) out.push([c.toUpperCase()]);
+    else if (/^[A-Z]$/.test(c)) out.push(['CS', c]);
+    else if (/^[0-9]$/.test(c)) out.push([c]);
+    else if (c === ' ') out.push(['SPACE']);
+    else if (STOCK_SYMBOL[c]) out.push(['SS', STOCK_SYMBOL[c]]);
+    else throw new Error(`stock-kit: no keys for ${JSON.stringify(c)}`);
+  }
+  return out;
+}
+
+export function stockMachine(ctx, disk) {
+  const stock = ctx.images('stock'), commands = ctx.images('commands');
+  ctx.noMachine([stock, commands]);
+  const m = fullMachine({ home: stock.home, ex: stock.ex, banks: commands.banks, disk });
+  runFrames(m, 200);
+  stockChord(m, ['ENTER']);   // past the start-up screen
+  runFrames(m, 20);
+  return m;
+}
+export function stockChord(m, names) {
+  for (const n of names) m.keyboard.matrix[STOCK_KEY[n].row] &= ~(1 << STOCK_KEY[n].bit) & 0xFF;
+  runFrames(m, 6);
+  m.keyboard.matrix.fill(0x1F);
+  runFrames(m, 6);
+}
+export const stockText = (m) => stockScreenText(m).filter(Boolean).join(' | ');
+const lastRow = (m) => stockText(m).split(' | ').at(-1);
+// type the line, ENTER, run until "0 OK" or a stock error report shows (or the frame limit); returns the whole screen text
+export function stockEnter(m, line, limit = 1500) {
+  for (const k of stockKeysFor(line)) stockChord(m, k);
+  stockChord(m, ['ENTER']);
+  let f = 0;
+  for (; f < limit; f += 10) { runFrames(m, 10); if (/\d OK|[A-Z] [A-Za-z ]+, \d+:\d+/.test(lastRow(m))) break; }
+  return stockText(m);
+}
+
+// ---- whole-file access to a volume through the part's registers (vol 0 = c:, 1 = m:); the machine runs while the part is BUSY ----
+const waitIdle = (m, tag) => { for (let i = 0; i < 400; i++) { if (!(part(m, 0xC1) & 1)) return; runFrames(m, 1); } throw new Error(`partIO: still BUSY (${tag})`); };
+const command = (m, c, tag) => { part(m, 0xC2, c); waitIdle(m, tag); if (part(m, 0xC1) & 2) throw new Error(`partIO: ${tag} error ${part(m, 0xC3)}`); };
+const nameTo = (m, vol, nm) => { part(m, 0xC4, 0); part(m, 0xCD, vol); for (const b of [...Buffer.from(nm, 'latin1'), 0]) part(m, 0xC7, b); };
+export function partFormat(m, kb) { part(m, 0xC8, kb & 255); part(m, 0xC9, kb >> 8); part(m, 0xCA, 0); part(m, 0xCB, 0); part(m, 0xC2, 10); runFrames(m, 4); }
+export function partGet(m, vol, nm) {
+  nameTo(m, vol, nm); command(m, 1, 'open read');
+  const size = part(m, 0xC8) | (part(m, 0xC9) << 8) | (part(m, 0xCA) << 16), out = new Uint8Array(size);
+  for (let i = 0, idle = 0; i < size;) {
+    const avail = part(m, 0xC5) | (part(m, 0xC6) << 8);
+    if (!avail) { if (++idle > 400) throw new Error('partGet: no data'); runFrames(m, 1); continue; }
+    idle = 0;
+    for (let k = 0; k < avail && i < size; k++) out[i++] = part(m, 0xC7);
+  }
+  command(m, 4, 'close'); return out;
+}
+export function partPut(m, vol, nm, bytes) {
+  nameTo(m, vol, nm); command(m, 2, 'open write');
+  for (let i = 0, idle = 0; i < bytes.length;) {
+    const avail = part(m, 0xC5) | (part(m, 0xC6) << 8);
+    if (!avail) { if (++idle > 400) throw new Error('partPut: no room'); runFrames(m, 1); continue; }
+    idle = 0;
+    for (let k = 0; k < avail && i < bytes.length; k++) part(m, 0xC7, bytes[i++]);
+  }
+  command(m, 4, 'close');
 }

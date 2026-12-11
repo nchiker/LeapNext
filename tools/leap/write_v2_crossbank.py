@@ -122,9 +122,17 @@ NAMES = (
     "FS_H",
     "FS_G",
     "FS_T0",
+    # P2.5: the file command's parse cells (include/ln_fs_cells.inc, HOME only)
+    "FS_KIND",
+    "FS_VOLN",
+    "FS_CSTART",
+    "FS_CLEN",
+    "FS_TOUCH",
 )
 # P2.4: names exported under another name. FRAMES is a sysvars.inc label that the EXROM defines itself, so exporting it as FRAMES would be a duplicate label there.
-ALIASES = (("LN_FRAMES", "FRAMES"),)
+# P2.5: the program store and the three scratch buffers, for bank 6 (the same names are sysvars.inc labels in the EXROM, so they go out under LN_).
+ALIASES = (("LN_FRAMES", "FRAMES"), ("LN_PROG_END", "PROG_END"), ("LN_PROG_AREA_START", "PROG_AREA_START"), ("LN_VARS_START", "VARS_START"),
+           ("LN_SOURCE_END", "V2_SOURCE_END"), ("LN_TOKEN_BUF", "TOKEN_BUF"), ("LN_CHUNK_BUF", "CHUNK_BUF"), ("LN_DETOK_BUF", "DETOK_BUF"))
 # MAINT (AY BEEP): exported only when the HOME build has them as HOME code (rom/v2_ay_beep.asm placement;
 # v2.1.2 G2: SOUND_EXROM is HOME code in the V2_MAINT_AY_HOME build, else an EQU of its EXROM slot).
 OPTIONAL = ("AY_BEEP_PERIOD", "AY_BEEP_PLAY", "AY_WAIT_FRAMES", "SOUND_EXROM")

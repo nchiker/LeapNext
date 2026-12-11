@@ -50,8 +50,12 @@ FS_TAB_UNWIND: JP FS_UNWIND                  ; $2022
 FS_TAB_RESET: JP FS_RESET                    ; $2025
     JP FS_TO_BASIC                           ; $2028
     JP FS_PRESENT                            ; $202B
+FS_TAB_FILE: JP FS_FILE                      ; $202E  P2.5: SAVE / LOAD / VERIFY
+FS_TAB_PARSE: JP FS_PARSE                    ; $2031  P2.5: the name rules, no file access
     ASSERT FS_TAB_UNWIND == FS_E_UNWIND
     ASSERT FS_TAB_RESET == FS_E_RESET
+    ASSERT FS_TAB_FILE == FS_E_FILE
+    ASSERT FS_TAB_PARSE == FS_E_PARSE
     DS $2040 - $, $FF
 
 FS_START:
@@ -607,7 +611,10 @@ FS_PRESENT: RDREG R_VER
         or a
         ret
 FS_END:
+    INCLUDE "banks/ln_files.inc"             ; P2.5: SAVE / LOAD / VERIFY (FP_END)
     ASSERT $ <= $4000
     ASSERT FS_END - $2000 <= 1228
+    ASSERT FP_END - $2000 <= 2290           ; P2.5: driver + file commands (measured 2,240)
+    ASSERT FP_END - FS_END <= 1290          ; P2.5's own part (measured 1,247; PLAN 5.1 said 0.8K)
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000
