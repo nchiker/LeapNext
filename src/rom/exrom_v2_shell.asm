@@ -40,8 +40,6 @@ V2_ERR_RUN_COUNT EQU $BE87    ; V2_JUMP_TO_ERROR_LINE's own running
 ; project's other small bounded tables.
 V2_DRAW_BOLD_ENABLE EQU $BE89
 V2_KW_LINE_BASE     EQU $BE8A
-V2_KW_TABLE_BASE    EQU $BE8C
-V2_KW_TABLE_COUNT   EQU $BE8E
 V2_KW_WORD_START    EQU $BE8F
 V2_KW_SCAN_RESUME   EQU $BE91
 V2_KW_WORD_LEN      EQU $BE93
@@ -788,6 +786,9 @@ V2_COMPILE_MSG:
     ld hl,V2_MSG_UNEXPECTED
     cp 64                        ; R10.9 2D: unexpected token
     ret z
+    ld hl,V2_MSG_NOTYET
+    cp NOT_YET_CODE
+    ret z
     ld hl,V2_MSG_TOOMANY
     cp 1
     ret z
@@ -1178,10 +1179,6 @@ V2_KW_DETECT_SPANS:
     ld (V2_KW_LINE_BASE),hl
     xor a
     ld (KW_SPAN_COUNT),a
-    call KTAB_GET_KEYWORD_TABLE     ; HL = real KEYWORD_TABLE address,
-                                      ; A = KEYWORD_TABLE_COUNT
-    ld (V2_KW_TABLE_BASE),hl
-    ld (V2_KW_TABLE_COUNT),a
     ld hl,(V2_KW_LINE_BASE)
 .scan:
     ld a,(hl)
@@ -1231,61 +1228,14 @@ V2_KW_DETECT_SPANS:
     sbc hl,de                         ; HL = word length
     ld a,l
     ld (V2_KW_WORD_LEN),a
-    ld hl,(V2_KW_TABLE_BASE)
-    ld a,(V2_KW_TABLE_COUNT)
-    ld c,a
-.try_entry:
-    ld a,c
-    or a
-    jr z,.word_done                    ; exhausted the table, no match
-    dec c
-    ld a,(hl)                            ; this entry's own length byte
-    inc hl                                ; HL -> entry text start
-    ld b,a                                ; B = entry length (also the
-                                            ; skip-forward distance on a
-                                            ; length mismatch)
+    ld hl,(V2_KW_WORD_START)
     ld a,(V2_KW_WORD_LEN)
-    cp b
-    jr nz,.skip_content
-    push hl                                ; HL = entry text start
-    ld de,(V2_KW_WORD_START)
-.cmp:
-    ld a,b
-    or a
-    jr z,.cmp_match
-    ld a,(de)
-    and $DF             ; case-insensitivity: KEYWORD_TABLE's own text is
-                         ; always uppercase; fold the as-typed word's copy
-                         ; to match without touching the source itself
-    cp (hl)
-    jr nz,.cmp_fail
-    inc hl
-    inc de
-    dec b
-    jr .cmp
-.cmp_match:
-    ld a,(hl)                               ; HL = matched token byte
+    ld b,a
+    call FARCALL                    ; P2.3: the keyword is looked up in bank 2's name table
+    db BANK_NAMES
+    dw NAME_KW_ADDR                 ; Out: carry + A = token ($FF = a word not built yet: still a keyword)
+    jr nc,.word_done
     ld (V2_KW_TMP_OFFSET),a
-    pop hl                                  ; discard the saved entry-
-                                              ; text pointer (not needed
-                                              ; again — we matched)
-    jr .record_span
-.cmp_fail:
-    pop hl                                   ; HL = entry text start
-                                               ; again (unadvanced)
-    ld a,(V2_KW_WORD_LEN)
-    ld b,a                                     ; B = entry length again
-                                                 ; (equals word length,
-                                                 ; that's why we compared)
-.skip_content:
-    ld a,b
-    ld de,0
-    ld e,a
-    add hl,de                                   ; HL -> this entry's own
-                                                  ; token byte
-    inc hl                                        ; HL -> next entry's
-                                                    ; own length byte
-    jr .try_entry
 .record_span:
     ld a,(KW_SPAN_COUNT)
     cp KW_SPAN_MAX
@@ -1896,6 +1846,7 @@ V2_KW_NEW: DB "NEW",0
 V2_MSG_SYNTAX: DB "SYNTAX ERROR ",0    ; trailing space: V2_COMPILE_MSG appends the code after it
 V2_MSG_RUNTIME: DB "RUNTIME ERROR ",0   ; trailing space: V2_RUNTIME_MSG appends the code
 V2_MSG_BREAK: DB "BREAK",0
+V2_MSG_NOTYET: DB "NOT YET",0
 V2_MSG_FULL: DB "PROGRAM FULL",0
 V2_MSG_NOMEM: DB "OUT OF MEMORY",0
 V2_MSG_STACK: DB "STACK OVERFLOW",0

@@ -1,9 +1,9 @@
 // P2.1: the layout the part promises (replaces p1-leapnext-diff-from-leap, which fails by construction once code is removed). Builds no machine.
 // Each check says which part updates or retires it (plan review finding 2):
-//   (1) the build adds only SHIM_* names                                   P2.2 adds its gate's names: its note updates this check
+//   (1) the build adds only SHIM_* names                                   P2.2 adds its gate's names; P2.3 the registry's (from tools/names.json) and ten fixed ones
 //   (2) every surviving RAM-range symbol (value $4000-$BFFF or >= $E000) has Leap's value   retired by P4.2 (the first part that moves RAM)
 //   (3) pinned addresses: V2_COLD_START $0100, MATH_UMUL16 $0CD5, VM_CALL_INDIRECT $2008, SHIM_START $3EF2; every surviving Leap symbol in $0CD5-$2009 has Leap's value (so $13CD and $1A45 stay)   kept while the pins exist
-//   (4) HOME $0040-$00FF is $FF except $0055 = V2_KTAB_MAGIC (data); $FF runs of at least 170 / 300 / 312 / 934 B end at $00FF / $0CD4 / $1012 / SHIM_START-1, and $3F5D-$3FFF is $FF   P2.2 (room 1) and P3.1 (room 3) lower their numbers in their notes
+//   (4) HOME $0040-$00FF is $FF except $0055 = V2_KTAB_MAGIC (data); $FF runs of at least 170 / 300 / 312 / 934 B end at $00FF / $0CD4 / $1012 / SHIM_START-1, and SHIM_END+1 to $3FFF is $FF (P2.3: the shim grew; the code uses SHIM_END)   P2.2 (room 1) and P3.1 (room 3) lower their numbers in their notes
 //   (5) VM_OP_TABLE: same address; for every slot but 34 a name of Leap's target is among the build's names at the build's target; slot 34 = VM_ERR_ILLEGAL_OPCODE   kept; a part that adds an opcode lists it here
 //   (6) EXROM fixed slots: every V2_EXROM_*_ADDR symbol equal; each slot is `call`+`jp` or `jp` (as Leap's), and for each target a name of Leap's target is among the build's names at the build's target   kept
 import { pathToFileURL } from 'node:url';
@@ -18,7 +18,11 @@ export default async function run(ctx) {
   const sameTarget = (lt, bt) => [...(LA.get(lt) ?? [])].some((n) => (BA.get(bt) ?? new Set()).has(n));
   const hex = (v) => '$' + v.toString(16).toUpperCase();
   // (1)
-  const extra = [...B.keys()].filter((n) => !L.has(n) && !n.startsWith('SHIM_') && !/^(GATE_|FARCALL|CTX_BANK$)/.test(n));
+  // P2.3: the registry's names (tools/names.json: TOK_KW_/FNI_/OPC_ of the reserved words and opcodes) and ten fixed names
+  const reg = JSON.parse(Buffer.from(ctx.file('tools/names.json')).toString('utf8')), allowed = new Set(['BANK_NAMES', 'NAME_KW_ADDR', 'NAME_FN_ADDR', 'NOT_YET_CODE', 'TOK_NEW_FIRST', 'BANKS_NEEDED', 'OPC_POOL_FIRST', 'LEX_NOT_YET', 'COMPILE_STATEMENT_LIST.not_new', 'V2_MSG_NOTYET']);
+  for (const r of reg.rows) if (r.ny) allowed.add(r.cls === 'KW' ? r.sym : `FNI_${r.name}`);
+  for (const o of reg.opcodes) allowed.add(`OPC_${o.name}`);
+  const extra = [...B.keys()].filter((n) => !L.has(n) && !n.startsWith('SHIM_') && !/^(GATE_|FARCALL|CTX_BANK$)/.test(n) && !allowed.has(n));
   if (extra.length) problems.push(`(1) ${extra.length} name(s) added besides SHIM_*, e.g. ${extra[0]}`);
   // (2)
   const ram = (v) => (v >= 0x4000 && v <= 0xBFFF) || v >= 0xE000;
@@ -50,7 +54,7 @@ export default async function run(ctx) {
     const targets = kind(built.ex) === 'jp' ? [o + 1] : [o + 1, o + 4];   // the operands of the call and of the jp
     for (const t of targets) if (!sameTarget(word(leap.ex, t), word(built.ex, t))) problems.push(`(6) ${n}: the target at +${t - o} has no common name`);
   }
-  return { pass: problems.length === 0, detail: problems.length ? problems.slice(0, 3).join('; ') + (problems.length > 3 ? ` (+${problems.length - 3} more)` : '') : `names added: SHIM_*, GATE_*, FARCALL*, CTX_BANK only; ${nram} RAM-range symbols equal; pins hold (${npin} symbols in $0CD5-$2009 equal); rooms ${runEnd(0xFF)}/${runEnd(0x0CD4)}/${runEnd(0x1012)} B and ${runEnd(B.get('SHIM_START') - 1)} B below the shim; 78 opcode targets; ${slots.length} EXROM slots` };
+  return { pass: problems.length === 0, detail: problems.length ? problems.slice(0, 3).join('; ') + (problems.length > 3 ? ` (+${problems.length - 3} more)` : '') : `names added: SHIM_*, GATE_*, FARCALL*, CTX_BANK and the ${allowed.size} registry names only; ${nram} RAM-range symbols equal; pins hold (${npin} symbols in $0CD5-$2009 equal); rooms ${runEnd(0xFF)}/${runEnd(0x0CD4)}/${runEnd(0x1012)} B and ${runEnd(B.get('SHIM_START') - 1)} B below the shim; 78 opcode targets; ${slots.length} EXROM slots` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p21-layout');

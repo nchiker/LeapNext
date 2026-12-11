@@ -90,6 +90,9 @@ function build() {
   writeFileSync(join(OUT, 'leapnext-0.rom'), home);
   writeFileSync(join(OUT, 'leapnext-1.rom'), ex);
   writeFileSync(join(OUT, 'leapnext-banks.bin'), banks);
+  // P2.3 code review L6: test fixtures for t2:p23-shim-bank-count, one file per bank count 1-9 (the build's banks cut, or padded with $FF banks), so the unit reads files and keeps a footprint.
+  mkdirSync(join(OUT, 'test-banks'), { recursive: true });
+  for (let n = 1; n <= 9; n++) { const img = Buffer.alloc(n * BANK_SIZE, 0xFF); banks.copy(img, 0, 0, Math.min(banks.length, img.length)); writeFileSync(join(OUT, 'test-banks', `${n}.bin`), img); }
   // 6 build.json
   const images = { home: { size: home.length, sha256: sha(home) }, ex: { size: ex.length, sha256: sha(ex) }, banks: { size: banks.length, sha256: sha(banks) } };
   const json = {
@@ -108,7 +111,9 @@ export function loadBuild() {
   const sym = readFileSync(join(OUT, 'home.sym'), 'utf8');
   const val = (name) => { const m = sym.match(new RegExp(`^${name}: EQU 0x([0-9A-Fa-f]+)`, 'm')); return m ? parseInt(m[1], 16) : null; };
   const start = val('SHIM_START'), end = val('SHIM_END'), copyStart = val('SHIM_COPY_START'), copyEnd = val('SHIM_COPY_END');
+  const reg = spawnSync(process.execPath, [join(LN, 'tools', 'make-names.mjs'), '--check'], { encoding: 'utf8' });
   return {
+    registry: { code: reg.status ?? 1, text: (reg.stderr ?? '') + (reg.stdout ?? '') },
     home: rd('leapnext-0.rom'), ex: rd('leapnext-1.rom'), banks: rd('leapnext-banks.bin'), json,
     homeLst: rd('home.lst').toString(), exromLst: rd('exrom.lst').toString(), homeSym: sym, exromSym: rd('exrom.sym').toString(),
     removed: JSON.parse(readFileSync(join(LN, 'tools', 'removed-symbols.json'), 'utf8')),
@@ -146,7 +151,7 @@ function selftest() {
   const base = loadBuild();
   for (const k of Object.keys(ACTIVE)) ACTIVE[k] = false;   // the gates of the real build are off here: a plant forces the one check it is about
   const clone = () => ({ ...base, home: Buffer.from(base.home), banks: Buffer.from(base.banks), json: JSON.parse(JSON.stringify(base.json)), bankLsts: [...base.bankLsts], shim: base.shim ? { ...base.shim } : null });
-  const N = { wiring: 'shim wiring', sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP', r3: 'R3 register pair', removed: 'removed names' };
+  const N = { wiring: 'shim wiring', sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP', r3: 'R3 register pair', removed: 'removed names', registry: 'registry' };
   let bad = 0;
   const tally = (ok, line) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${line}`); if (!ok) bad++; };
   const failing = (b, force) => runT0(b, { force }).filter((r) => r.status === 'FAIL').map((r) => r.name);
@@ -160,13 +165,18 @@ function selftest() {
   };
   // a planted listing from a tiny source, into the HOME listing or into the bank listings
   const home = (src) => (b) => { b.homeLst = src; return b; };
-  const bank = (src) => (b) => { b.bankLsts = [src]; return b; };
+  // P2.3: HOME now has real FARCALL sites (to bank 2's entry table), so a planted bank listing keeps the real bank 2 at index 2 and an empty bank 1 (the sites of the real test banks are dropped, as before)
+  let emptyBank = null;
+  const bank = (src) => (b) => { emptyBank ??= assemble('xb_empty', `${HDR}    ORG $2000\n    nop\n`); b.bankLsts = [src, emptyBank, base.bankLsts[2]]; return b; };
   const homeAt = (name, org, ...lines) => assemble(name, at(org, ...lines));
 
   clean('the real build, gates off', (b) => b);
   clean('the real shim with the P1.1 gates (watched, shim containment, shim wiring) forced on', (b) => b, ['watched', 'shim', 'wiring']);
   plant('a 16,383-byte HOME', N.sizes, (b) => { b.home = b.home.subarray(0, 16383); return b; });
   plant('a bank header with the wrong bank number', N.headers, (b) => { b.banks[3] = 1; b.json.banks = b.json.banks.map((x, i) => ({ ...x, crc32: bankCrcs(b.banks)[i] })); return b; });
+  plant('BANKS_NEEDED (the shim\'s floor) is not the number of bank sources: 4 in home.sym, 3 banks', N.headers, (b) => { b.homeSym = b.homeSym.replace(/^(BANKS_NEEDED: EQU 0x)0*3$/m, '$1' + '00000004'); return b; });
+  plant('BANKS_NEEDED missing from home.sym', N.headers, (b) => { b.homeSym = b.homeSym.replace(/^BANKS_NEEDED: EQU .*$/m, ''); return b; });
+  plant('make-names --check fails (a registry file differs from names.json)', N.registry, (b) => { b.registry = { code: 1, text: 'src/include/ln_names.inc: differs from what tools/names.json generates' }; return b; });
   plant('a CRC mismatch (a data byte changed, build.json not)', N.crc, (b) => { b.banks[100] ^= 0xFF; return b; });
   plant('a listing line with an address and bytes in a layout the parser does not know', N.listings, (b) => { b.homeLst += '12*   0055 AA           nop\n'; return b; });
 

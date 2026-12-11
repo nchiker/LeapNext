@@ -308,6 +308,7 @@ export function unitRun(ctx, tier, id) {
   const sym = (n) => { try { return ctx.sym('build-exrom', n); } catch { return ctx.sym('build-home', n); } };
   const msgNames = new Map();
   for (const n of parseSyms(SYM_FILES.map((f) => Buffer.from(ctx.file(f)).toString('utf8'))).order) if (n.startsWith('V2_MSG_')) { try { msgNames.set(sym(n), n.slice(7)); } catch { /* removed */ } }
+  try { msgNames.set(sym('V2_MSG_NOTYET'), 'NOTYET'); } catch { /* before P2.3 */ }   // P2.3: LeapNext's own message (compile error 72), not in Leap's .sym files
   const env = makeEnv({ read: (p) => ctx.file(p), newMachine: () => ctx.machine('full', { images: 'build' }), glyphFile, symbols: { sym, msgNames } });
   const got = runCase(env, { ...kase, packages: [] }, tier === 't3c' ? 'compile' : 'run')[tier];   // P2.1: no package registry; the case runs without its packages
   const unit = `${tier}:${id}`, res = compare(tier, kase, base, got, unit, ctx.expected(unit));

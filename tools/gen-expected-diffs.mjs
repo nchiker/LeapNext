@@ -1,13 +1,15 @@
-// P2.1 (plan review finding 1): generates expected_diffs.json for the 57 package cases whose baseline loads a package that LeapNext no longer has.
+// Generates expected_diffs.json AND tools/p23-reserved-cases.json (P2.1, extended by P2.3 plan review M1). Never edit either by hand.
 //   node tools/gen-expected-diffs.mjs [--jobs N] [--out FILE] [--check]
-// Input: tools/p21-package-cases.json { ids: [57 case ids], pins: { id: { ce, line } } } (committed, hand-written from the case programs).
-// What it does: runs EVERY baseline case with the T3 procedure of tests/lib/t3.mjs (LeapNext's images on the full machine, the build's symbols,
-// the case's packages dropped) and compares each with out/baseline/t3c.json and t3r.json. Then:
-//   - a listed case that does not differ in a tier, or a case outside the list that differs: refuses (exit 1), writes nothing;
-//   - a listed case whose pinned fields (ce, line, message, stop, status, ve) are not the pins' values: refuses;
-//   - otherwise writes one entry per differing (unit, field): { unit, field, want: baseline value, got: new value, reason, part: "P2.1" }.
-// --check: writes nothing; exits 1 when the entries it would write differ from the file on disk (the code review's re-run).
-// It prints, per package, the distinct (tier, field, got) classes, so a reviewer judges the classes and not the 742 lines.
+// It runs EVERY baseline case with the T3 procedure of tests/lib/t3.mjs (LeapNext's images on the full machine, the build's symbols, the case's packages dropped) and compares each with
+// out/baseline/t3c.json and t3r.json. The pin of a case is the RULE of tests/t2/p23-reserved-pins.mjs (`pinRule`: the earliest error line of the program text, by tools/names.json's reserved rows)
+// or an entry of `EXPLICIT` below (with a reason). It REFUSES (exit 1, writes nothing) when:
+//   - the rule gives a pin and the case does not differ from the baseline in t3c and t3r, or differs and the rule gives none (and no explicit pin);
+//   - a pinned case's run is not the pin (stop, ce, line, status, ve, message), so a pin and a run that disagree never become an expected diff;
+//   - a case of P2.1's 57 (tools/p21-package-cases.json, read for its ids only: P2.3's file supersedes its pins) is not pinned.
+// Output: expected_diffs.json, one entry per differing (unit, field): { unit, field, want: baseline value, got: new value, reason, part }, part "P2.1" for a P2.1 package case that stays at its
+// P2.1 error (ULAPLUS 2, LPRINT 32, LLIST 64), "P2.3" for every case that is NOT YET (ce 72) or newly caught; and tools/p23-reserved-cases.json (ids, pins with the word and the owning part,
+// the cases that mention a reserved word and stay equal). It prints, per class, the distinct (tier, field, got) values, so a reviewer judges the classes and not the entries.
+// --check: writes nothing; exits 1 when what it would write differs from the files on disk (the code review's re-run).
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -19,6 +21,7 @@ const txt = (p) => readFileSync(join(LN, p), 'utf8');
 
 const { fullMachine } = await import('./machine.mjs');
 const T3 = await import('../tests/lib/t3.mjs');
+const { pinRule } = await import('../tests/t2/p23-reserved-pins.mjs');
 
 // ---- one case on LeapNext, as unitRun does it: the build's symbols (exrom.sym first), msgNames by Leap's V2_MSG_* names, packages dropped ----
 function makeLeapNextEnv() {
@@ -27,6 +30,7 @@ function makeLeapNextEnv() {
   const sym = T3.symLookup(S);
   const msgNames = new Map();
   for (const n of T3.parseSyms(T3.SYM_FILES.map(txt)).order) if (n.startsWith('V2_MSG_') && S.has(n)) msgNames.set(S.get(n), n.slice(7));
+  if (S.has('V2_MSG_NOTYET')) msgNames.set(S.get('V2_MSG_NOTYET'), 'NOTYET');   // P2.3
   const glyphFile = T3.glyphPath(JSON.parse(txt('out/baseline/meta.json')).images.key);
   return T3.makeEnv({ read: rd, newMachine: () => fullMachine({ home, ex, banks }), glyphFile, symbols: { sym, msgNames } });
 }
@@ -43,9 +47,11 @@ if (!isMainThread) {
 
 // ---- main ----
 const argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf(n); return i < 0 ? d : argv[i + 1]; };
-const jobs = Number(opt('--jobs', 4)), outFile = opt('--out', 'expected_diffs.json'), check = argv.includes('--check');
-const listed = JSON.parse(txt('tools/p21-package-cases.json'));
-const inList = new Set(listed.ids);
+const jobs = Number(opt('--jobs', 4)), outFile = opt('--out', 'expected_diffs.json'), pinsFile = 'tools/p23-reserved-cases.json', check = argv.includes('--check');
+const p21 = new Set(JSON.parse(txt('tools/p21-package-cases.json')).ids);
+const words = JSON.parse(txt('tools/names.json')).rows, partOf = new Map(words.map((r) => [r.name, r.part]));
+// Cases the rule cannot decide from the text: id -> { ce, line, why }. Empty at P2.3 (the rule decided all of them).
+const EXPLICIT = {};
 const cases = JSON.parse(txt('out/baseline/cases.json'));
 const baseT3c = JSON.parse(txt('out/baseline/t3c.json')), baseT3r = JSON.parse(txt('out/baseline/t3r.json'));
 const got = new Map();
@@ -60,46 +66,71 @@ await new Promise((resolve, reject) => {
   }
 });
 
-const REASON = 'package case (OD7, OD13, OD15): the package registry and the package words left in P2.1, so the word is an unknown identifier at compile time; pinned by t2:p21-excused-pins';
-const MSG = { 2: 'SYNTAX ERROR 2', 32: 'SYNTAX ERROR 32', 64: 'UNEXPECTED' };
-const problems = [], entries = [], classes = new Map();
+const MSG = { 2: 'SYNTAX ERROR 2', 32: 'SYNTAX ERROR 32', 64: 'UNEXPECTED', 72: 'NOTYET' };
+const OLDWORD = new Set(['ULAPLUS', 'LPRINT', 'LLIST']);
+const mention = new RegExp('(?<![A-Za-z0-9_])(' + [...words.filter((r) => r.ny).map((r) => r.name), ...OLDWORD].join('|') + ')(?![A-Za-z0-9_])', 'i');
+const problems = [], entries = [], classes = new Map(), ids = [], pins = {}, explicit = {}, staysEqual = [];
 for (const k of cases) {
   const id = `${k.set}:${k.id}`, r = got.get(id);
   if (!r || r.error) { problems.push(`${id}: did not run: ${r?.error?.split('\n')[0]}`); continue; }
   const diffs = {};
   for (const [tier, base] of [['t3c', baseT3c], ['t3r', baseT3r]]) diffs[tier] = T3.compare(tier, k, base[id], r.rec[tier], `${tier}:${id}`, []).diffs;
-  const differs = diffs.t3c.length + diffs.t3r.length > 0;
-  if (!inList.has(id)) { if (differs) problems.push(`${id}: differs but is not in the list (${T3.describe([...diffs.t3c, ...diffs.t3r])})`); continue; }
-  for (const tier of ['t3c', 't3r']) if (!diffs[tier].length) problems.push(`${id}: listed, but ${tier} does NOT differ`);
-  const pin = listed.pins[id];
-  if (!pin) { problems.push(`${id}: no pin`); continue; }
+  const differs = diffs.t3c.length + diffs.t3r.length > 0, ru = pinRule(k.lines, words), ex = EXPLICIT[id];
+  if (ru?.refuse && !ex) { problems.push(`${id}: the pin rule refuses this program shape (${ru.refuse})`); continue; }
+  const pin = ex ?? ru;
+  if (!pin) {
+    if (differs) problems.push(`${id}: differs but the rule gives no pin (${T3.describe([...diffs.t3c, ...diffs.t3r])})`);
+    else if (p21.has(id)) problems.push(`${id}: a P2.1 package case, but the rule gives no pin`);
+    else if (mention.test(k.lines.join('\n'))) staysEqual.push(id);
+    continue;
+  }
   const c = r.rec.t3c, t = r.rec.t3r;
+  if (!differs && pin.ce !== 72 && !p21.has(id) && c.ce === pin.ce && c.line === pin.line && t.ce === pin.ce && t.line === pin.line) { staysEqual.push(id); continue; }   // an old word (LPRINT...) that already errored the same way in the baseline
+  for (const tier of ['t3c', 't3r']) if (!diffs[tier].length) problems.push(`${id}: the rule pins ce ${pin.ce} at line ${pin.line}, but ${tier} does NOT differ`);
   const want = { 't3c.stop': 'message', 't3c.ce': pin.ce, 't3c.line': pin.line, 't3r.status': 'OK', 't3r.ce': pin.ce, 't3r.ve': 0, 't3r.msg': MSG[pin.ce], 't3r.line': pin.line };
   const have = { 't3c.stop': c.stop, 't3c.ce': c.ce, 't3c.line': c.line, 't3r.status': t.status, 't3r.ce': t.ce, 't3r.ve': t.ve, 't3r.msg': t.msg, 't3r.line': t.line };
   for (const f of Object.keys(want)) if (want[f] !== have[f]) problems.push(`${id}: ${f} is ${JSON.stringify(have[f])}, the pin says ${JSON.stringify(want[f])}`);
+  const word = pin.word ?? ex?.word, owner = partOf.get(word) ?? '';
+  const part = p21.has(id) && pin.ce !== 72 ? 'P2.1' : 'P2.3';
+  const reason = pin.ce === 72
+    ? `reserved word ${word} (${owner}; OD17, P2.3): NOT YET, compile error 72, until ${owner} builds it; pinned by t2:p23-reserved-pins` + (p21.has(id) ? ' (a P2.1 package case: was ce ' + (listedP21(id)) + ')' : '')
+    : 'package case (OD7, OD13, OD15): the package registry and the package words left in P2.1, so the word is an unknown identifier at compile time; pinned by t2:p23-reserved-pins';
+  ids.push(id); pins[id] = { ce: pin.ce, line: pin.line, word, ...(ex ? {} : {}), part: owner || undefined, origin: p21.has(id) ? 'P2.1' : 'P2.3' };
+  if (ex) explicit[id] = { why: ex.why };
   const pkg = (k.packages ?? []).join('+') || '(none)';
   for (const tier of ['t3c', 't3r']) for (const d of diffs[tier]) {
-    entries.push({ unit: `${tier}:${id}`, field: d.field, want: d.want, got: d.got, reason: REASON, part: 'P2.1' });
-    const kind = /^rows\[/.test(d.field) ? 'rows' : d.field, key = `${pkg} | ${tier} ${kind}`;
+    entries.push({ unit: `${tier}:${id}`, field: d.field, want: d.want, got: d.got, reason, part });
+    const kind = /^rows\[/.test(d.field) ? 'rows' : d.field, key = `${word}/ce${pin.ce} | ${pkg} | ${tier} ${kind}`;
     const v = ['bytecode', 'attrs', 'attrs2', 'pixels'].includes(kind) ? '(hash/hex differs)' : JSON.stringify(d.got);
     if (!classes.has(key)) classes.set(key, new Map());
     classes.get(key).set(v, (classes.get(key).get(v) ?? 0) + 1);
   }
 }
-for (const id of listed.ids) if (!cases.some((k) => `${k.set}:${k.id}` === id)) problems.push(`${id}: in the list, not in cases.json`);
+for (const id of p21) if (!cases.some((k) => `${k.set}:${k.id}` === id)) problems.push(`${id}: in the P2.1 list, not in cases.json`);
+function listedP21(id) { return JSON.parse(txt('tools/p21-package-cases.json')).pins[id]?.ce; }
 
-console.log(`cases run: ${got.size}; listed: ${listed.ids.length}; entries: ${entries.length} (t3c ${entries.filter((e) => e.unit.startsWith('t3c:')).length}, t3r ${entries.filter((e) => e.unit.startsWith('t3r:')).length})`);
-console.log('classes (package | tier field -> distinct got values with counts):');
+const byCe = (ce) => ids.filter((i) => pins[i].ce === ce).length;
+console.log(`cases run: ${got.size}; pinned: ${ids.length} (ce 72 x${byCe(72)}, 2 x${byCe(2)}, 32 x${byCe(32)}, 64 x${byCe(64)}; P2.1 package cases ${ids.filter((i) => p21.has(i)).length}, new at P2.3 ${ids.filter((i) => !p21.has(i)).length}); mention a reserved word and stay equal: ${staysEqual.length}; entries: ${entries.length} (t3c ${entries.filter((e) => e.unit.startsWith('t3c:')).length}, t3r ${entries.filter((e) => e.unit.startsWith('t3r:')).length})`);
+console.log('classes (word/ce | package | tier field -> distinct got values with counts):');
 for (const [key, m] of [...classes].sort()) {
   const vals = [...m].sort((a, b) => b[1] - a[1]);
-  console.log(`  ${key}: ` + vals.slice(0, 5).map(([v, n]) => `${v.length > 60 ? v.slice(0, 57) + '...' : v} x${n}`).join('; ') + (vals.length > 5 ? `; +${vals.length - 5} more` : ''));
+  console.log(`  ${key}: ` + vals.slice(0, 4).map(([v, n]) => `${v.length > 50 ? v.slice(0, 47) + '...' : v} x${n}`).join('; ') + (vals.length > 4 ? `; +${vals.length - 4} more` : ''));
 }
-if (problems.length) { console.error(`REFUSED: ${problems.length} problem(s)`); for (const p of problems.slice(0, 20)) console.error('  ' + p); process.exit(1); }
+console.log('cases new at P2.3 (outside the 57): ' + ids.filter((i) => !p21.has(i)).map((i) => `${i} (${pins[i].word} ce ${pins[i].ce} line ${pins[i].line})`).join(', '));
+console.log('P2.1 cases that stay at their P2.1 error: ' + ids.filter((i) => p21.has(i) && pins[i].ce !== 72).map((i) => `${i} (${pins[i].word} ce ${pins[i].ce})`).join(', '));
+console.log('mention a reserved word and stay equal: ' + staysEqual.join(', '));
+if (problems.length) { console.error(`REFUSED: ${problems.length} problem(s)`); for (const p of problems.slice(0, 25)) console.error('  ' + p); process.exit(1); }
 const text = '[\n' + entries.map((e) => JSON.stringify(e)).join(',\n') + '\n]\n';
+const pinsText = JSON.stringify({
+  note: 'GENERATED by tools/gen-expected-diffs.mjs (P2.3): do not edit. The cases that expected_diffs.json excuses because a word is reserved (NOT YET, ce 72) or is a P2.1 package word (ce 2, 32, 64). ONE source of pins: it supersedes the pins of tools/p21-package-cases.json (kept for its ids only). pins[id] = { ce, line (0-based program line), word (the earliest error word), part (the part that builds it), origin (P2.1 or P2.3) }. The rule is `pinRule` in tests/t2/p23-reserved-pins.mjs (earliest error line); `explicit` lists the ids the rule cannot decide, each with a reason (none at P2.3). stays_equal: cases that mention a reserved word and are unchanged.',
+  ids, pins, explicit, stays_equal: staysEqual,
+}, null, 1) + '\n';
 if (check) {
-  const same = existsSync(join(LN, outFile)) && readFileSync(join(LN, outFile), 'utf8') === text;
-  console.log(same ? `${outFile}: identical to what this run generates` : `${outFile}: DIFFERS from what this run generates`);
-  process.exit(same ? 0 : 1);
+  const same = (f, t) => existsSync(join(LN, f)) && readFileSync(join(LN, f), 'utf8') === t;
+  const ok = same(outFile, text) && same(pinsFile, pinsText);
+  console.log(ok ? `${outFile} and ${pinsFile}: identical to what this run generates` : `${outFile} or ${pinsFile}: DIFFERS from what this run generates`);
+  process.exit(ok ? 0 : 1);
 }
 writeFileSync(join(LN, outFile), text);
-console.log(`wrote ${outFile}: ${entries.length} entries`);
+writeFileSync(join(LN, pinsFile), pinsText);
+console.log(`wrote ${outFile}: ${entries.length} entries; ${pinsFile}: ${ids.length} ids`);

@@ -111,9 +111,18 @@ export function checkHeaders(b) {
     if (h[3] !== i) bad.push(`bank ${i}: bank number ${h[3]}`);
     if (h[4] !== id[0] || h[5] !== id[1]) bad.push(`bank ${i}: build id ${h[4].toString(16)}${h[5].toString(16)} != ${b.json.build_id.slice(0, 4)}`);
   }
+  const need = /^BANKS_NEEDED: EQU 0x([0-9A-Fa-f]+)/m.exec(b.homeSym ?? ''), nb = b.banks.length / BANK_SIZE;   // P2.3: the shim's bank-count floor is the number of bank sources
+  if (!need) bad.push('BANKS_NEEDED is missing from home.sym (the shim\'s bank-count floor, ln_names.inc)');   // P2.3 code review L5: a missing symbol fails, it does not pass
+  else if (parseInt(need[1], 16) !== nb) bad.push(`BANKS_NEEDED is ${parseInt(need[1], 16)}, the build has ${nb} bank(s) (the shim's floor in ln_names.inc)`);
   return { name: 'bank headers', status: bad.length ? 'FAIL' : 'PASS', detail: bad.length ? bad.join('; ') : `${b.banks.length / BANK_SIZE} headers ok, build id ${b.json.build_id}` };
 }
 export const bankCrcs = (banks) => Array.from({ length: Math.floor(banks.length / BANK_SIZE) }, (_, i) => crc32(banks.subarray(i * BANK_SIZE, (i + 1) * BANK_SIZE)).toString(16).padStart(8, '0'));
+// P2.3 code review L5: tools/make-names.mjs --check (the registry files equal what tools/names.json generates, and the built rows equal Leap's tables). build.mjs runs it and hands the result in b.registry.
+export function checkRegistry(b) {
+  const r = b.registry;
+  if (!r) return { name: 'registry', status: 'FAIL', detail: 'make-names --check was not run' };
+  return { name: 'registry', status: r.code === 0 ? 'PASS' : 'FAIL', detail: r.code === 0 ? 'ln_names.inc and ln_names_rows.inc equal what tools/names.json generates (make-names --check)' : `make-names --check exit ${r.code}: ${String(r.text).trim().split('\n').slice(0, 3).join(' / ')}` };
+}
 export function checkCrc(b) {
   const got = bankCrcs(b.banks), want = b.json.banks.map((x) => x.crc32), bad = [];
   if (got.length !== want.length) bad.push(`${got.length} banks, build.json has ${want.length}`);
@@ -340,5 +349,5 @@ export function checkR3(b, force) {
 }
 export function runT0(b, { force = [] } = {}) {
   return [checkSizes(b), checkHeaders(b), checkCrc(b), checkListings(b), check0055(b, force.includes('no0055')), checkWatched(b, force.includes('watched')),
-    checkShimContainment(b, force.includes('shim')), checkShimWiring(b, force.includes('wiring')), checkCrossBank(b, force.includes('crossbank')), checkR3(b, force.includes('r3')), checkRemoved(b, force.includes('removed'))];
+    checkShimContainment(b, force.includes('shim')), checkShimWiring(b, force.includes('wiring')), checkCrossBank(b, force.includes('crossbank')), checkR3(b, force.includes('r3')), checkRemoved(b, force.includes('removed')), checkRegistry(b)];
 }

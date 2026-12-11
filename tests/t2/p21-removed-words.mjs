@@ -1,13 +1,14 @@
 // P2.1: what the removed words do now, from fresh programs (no corpus, no baseline, no expected_diffs): the 14 package words, LPRINT, LLIST, a function name, a
 // typed tape word. Expected values are in this file. [M] equal to Leap on the plain machine with no package loaded (the oracle's own env, 18 programs, scratch probe).
-// Lifetime: P2.3 (LPRINT/LLIST reserved), P3.3 (MODE), P3.5 (CIRCLE/FILL), P7.2 (sprites) each take their words out of this table in their own note.
+// P2.3: the 13 package words that are now reserved (NY rows of bank 2) give compile error 72, message NOT YET; ULAPLUS (not reserved), LPRINT and LLIST are as P2.1 left them
+// (kept: P2.3 question 1). Lifetime: P3.3 (MODE, PALETTE), P3.5 (CIRCLE...CPLOT), P7.2 (GRAB, SHOW, HIDE, MOVE), P10.2 (CBEEP) each take their words out of this table in their own note.
 import { pathToFileURL } from 'node:url';
 import { makeEnv, runCase, parseSyms, SYM_FILES, glyphPath } from '../lib/t3.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
-const E2 = [2, 'SYNTAX ERROR 2'], E32 = [32, 'SYNTAX ERROR 32'], E64 = [64, 'UNEXPECTED'];
-const WORDS = [['CIRCLE 10,10,5', E2], ['FILL 10,10', E2], ['BLOCK 1,1,2,2', E2], ['FRAME 1,1,2,2', E2], ['INVERT 1,1,2,2', E2], ['CPLOT 1,1', E2], ['GRAB 0,0,0,1,1', E2],
-  ['SHOW 0,1,1', E2], ['HIDE 0', E2], ['MOVE 0,1,1', E2], ['CBEEP 100,0,1', E2], ['PALETTE 0,1', E2], ['ULAPLUS 1', E2], ['MODE 1', E2], ['LPRINT 1', E32], ['LLIST', E64],
+const NY = [72, 'NOTYET'], E2 = [2, 'SYNTAX ERROR 2'], E32 = [32, 'SYNTAX ERROR 32'], E64 = [64, 'UNEXPECTED'];
+const WORDS = [['CIRCLE 10,10,5', NY], ['FILL 10,10', NY], ['BLOCK 1,1,2,2', NY], ['FRAME 1,1,2,2', NY], ['INVERT 1,1,2,2', NY], ['CPLOT 1,1', NY], ['GRAB 0,0,0,1,1', NY],
+  ['SHOW 0,1,1', NY], ['HIDE 0', NY], ['MOVE 0,1,1', NY], ['CBEEP 100,0,1', NY], ['PALETTE 0,1', NY], ['ULAPLUS 1', E2], ['MODE 1', NY], ['LPRINT 1', E32], ['LLIST', E64],
   ['a = FOO(1)', E64], ['SAVE "A"', E2], ['LOAD "A"', E2], ['VERIFY "A"', E2], ['SAVE', E64]];   // each as line 1 after `INK 1`: compile error at line 1
 const OK = ['a = POINT(1,2)', 'PRINT DIV(7,2)', 'PRINT MOD(7,2)', 'SAVE = 1'];                    // compile cleanly (core words, or a plain variable named SAVE)
 
@@ -17,6 +18,7 @@ export default async function run(ctx) {
   for (const n of parseSyms(SYM_FILES.map((f) => Buffer.from(ctx.file(f)).toString('utf8'))).order) if (n.startsWith('V2_MSG_')) { try { msgNames.set(sym(n), n.slice(7)); } catch { /* left in P2.1 */ } }
   const glyphFile = glyphPath(JSON.parse(Buffer.from(ctx.file('out/baseline/meta.json')).toString('utf8')).images.key);
   const env = makeEnv({ read: (p) => ctx.file(p), newMachine: () => ctx.machine('full', { images: 'build' }), glyphFile, symbols: { sym, msgNames } });
+  try { msgNames.set(sym('V2_MSG_NOTYET'), 'NOTYET'); } catch { /* absent */ }
   const problems = [], one = (lines) => runCase(env, { set: 'p21', id: 'x', lines, keys: [], maxi: 60_000_000, packages: [], tags: [] }, 'run');
   for (const [text, [ce, msg]] of WORDS) {
     const r = one(['INK 1', text]), c = r.t3c, t = r.t3r;

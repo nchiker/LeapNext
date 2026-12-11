@@ -345,6 +345,34 @@
     "LPRINT_STR_NAME",
     "LPRINT_STR_NAME_LEN"
    ]
+  },
+  {
+   "reason": "name table moved to bank 2 (P2.3): the keyword and built-in function tables, their lookup loops and the highlighter's table walk",
+   "names": [
+    "KEYWORD_TABLE",
+    "KEYWORD_TABLE_COUNT",
+    "BUILTIN_FN_TABLE",
+    "BUILTIN_FN_TABLE_COUNT",
+    "KTAB_GET_KEYWORD_TABLE",
+    "V2_GET_KEYWORD_TABLE",
+    "V2_KW_TABLE_BASE",
+    "V2_KW_TABLE_COUNT",
+    "BUILTIN_FN_FIND.cmp_loop",
+    "BUILTIN_FN_FIND.loop",
+    "BUILTIN_FN_FIND.matched",
+    "BUILTIN_FN_FIND.skip",
+    "BUILTIN_FN_FIND.skip_text_done",
+    "LEX_CLASSIFY_KEYWORD.cmp_loop",
+    "LEX_CLASSIFY_KEYWORD.loop",
+    "LEX_CLASSIFY_KEYWORD.matched",
+    "LEX_CLASSIFY_KEYWORD.skip",
+    "LEX_CLASSIFY_KEYWORD.skip_done",
+    "V2_KW_DETECT_SPANS.cmp",
+    "V2_KW_DETECT_SPANS.cmp_fail",
+    "V2_KW_DETECT_SPANS.cmp_match",
+    "V2_KW_DETECT_SPANS.skip_content",
+    "V2_KW_DETECT_SPANS.try_entry"
+   ]
   }
  ],
  "locals": [

@@ -1,0 +1,1197 @@
+{
+ "note": "P2.3 registry data (docs/parts/P2.3.md). Read by tools/make-names.mjs (writes src/include/ln_names.inc and src/banks/ln_names_rows.inc) and tests/t2/p23-registry.mjs. Rows 'built' are Leap's own (checked by make-names against the build's compiler source); a row with ny:true is reserved, not built: its owning part clears ny, adds its handler and its opcode, and re-runs make-names. argc/argtype of NY function rows are provisional (the owning part may change them); name and index never change.",
+ "opcode_pool_first": 106,
+ "opcodes": [
+  {
+   "name": "MODE",
+   "op": 78,
+   "part": "P3.3"
+  },
+  {
+   "name": "PALETTE",
+   "op": 79,
+   "part": "P3.3"
+  },
+  {
+   "name": "CIRCLE",
+   "op": 80,
+   "part": "P3.5"
+  },
+  {
+   "name": "FILL",
+   "op": 81,
+   "part": "P3.5"
+  },
+  {
+   "name": "BLOCK",
+   "op": 82,
+   "part": "P3.5"
+  },
+  {
+   "name": "FRAME",
+   "op": 83,
+   "part": "P3.5"
+  },
+  {
+   "name": "INVERT",
+   "op": 84,
+   "part": "P3.5"
+  },
+  {
+   "name": "CPLOT",
+   "op": 85,
+   "part": "P3.5"
+  },
+  {
+   "name": "COPY_BOX",
+   "op": 86,
+   "part": "P3.5"
+  },
+  {
+   "name": "COPY_FILE",
+   "op": 87,
+   "part": "P3.5"
+  },
+  {
+   "name": "PICTURE",
+   "op": 88,
+   "part": "P7.1"
+  },
+  {
+   "name": "FLIP",
+   "op": 89,
+   "part": "P7.1"
+  },
+  {
+   "name": "CAMERA",
+   "op": 90,
+   "part": "P7.1"
+  },
+  {
+   "name": "SPRITE",
+   "op": 91,
+   "part": "P7.2"
+  },
+  {
+   "name": "MOVE",
+   "op": 92,
+   "part": "P7.2"
+  },
+  {
+   "name": "SHOW",
+   "op": 93,
+   "part": "P7.2"
+  },
+  {
+   "name": "HIDE",
+   "op": 94,
+   "part": "P7.2"
+  },
+  {
+   "name": "GRAB",
+   "op": 95,
+   "part": "P7.2"
+  },
+  {
+   "name": "FILES",
+   "op": 96,
+   "part": "P8.1"
+  },
+  {
+   "name": "DELETE",
+   "op": 97,
+   "part": "P8.1"
+  },
+  {
+   "name": "RAMDISK",
+   "op": 98,
+   "part": "P8.1"
+  },
+  {
+   "name": "CLOSE",
+   "op": 99,
+   "part": "P8.3"
+  },
+  {
+   "name": "FPRINT",
+   "op": 100,
+   "part": "P8.3"
+  },
+  {
+   "name": "NETID",
+   "op": 101,
+   "part": "P9.2"
+  },
+  {
+   "name": "SPEED",
+   "op": 102,
+   "part": "P10.2"
+  },
+  {
+   "name": "CBEEP",
+   "op": 103,
+   "part": "P10.2"
+  },
+  {
+   "name": "REG",
+   "op": 104,
+   "part": "P10.3"
+  },
+  {
+   "name": "MEMCOPY",
+   "op": 105,
+   "part": "P10.3"
+  }
+ ],
+ "rows": [
+  {
+   "name": "GOTO",
+   "cls": "KW",
+   "tok": 13,
+   "sym": "TOK_KW_GOTO",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "IF",
+   "cls": "KW",
+   "tok": 14,
+   "sym": "TOK_KW_IF",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "TO",
+   "cls": "KW",
+   "tok": 17,
+   "sym": "TOK_KW_TO",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "THEN",
+   "cls": "KW",
+   "tok": 15,
+   "sym": "TOK_KW_THEN",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "FOR",
+   "cls": "KW",
+   "tok": 16,
+   "sym": "TOK_KW_FOR",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "NEXT",
+   "cls": "KW",
+   "tok": 18,
+   "sym": "TOK_KW_NEXT",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "PROC",
+   "cls": "KW",
+   "tok": 20,
+   "sym": "TOK_KW_PROC",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "ENDP",
+   "cls": "KW",
+   "tok": 21,
+   "sym": "TOK_KW_ENDP",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "CALL",
+   "cls": "KW",
+   "tok": 22,
+   "sym": "TOK_KW_CALL",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "CLS",
+   "cls": "KW",
+   "tok": 27,
+   "sym": "TOK_KW_CLS",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "BORDER",
+   "cls": "KW",
+   "tok": 28,
+   "sym": "TOK_KW_BORDER",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "INK",
+   "cls": "KW",
+   "tok": 29,
+   "sym": "TOK_KW_INK",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "PAPER",
+   "cls": "KW",
+   "tok": 30,
+   "sym": "TOK_KW_PAPER",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "PLOT",
+   "cls": "KW",
+   "tok": 31,
+   "sym": "TOK_KW_PLOT",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "LINE",
+   "cls": "KW",
+   "tok": 32,
+   "sym": "TOK_KW_LINE",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "BEEP",
+   "cls": "KW",
+   "tok": 33,
+   "sym": "TOK_KW_BEEP",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "SOUND",
+   "cls": "KW",
+   "tok": 34,
+   "sym": "TOK_KW_SOUND",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "POKE",
+   "cls": "KW",
+   "tok": 35,
+   "sym": "TOK_KW_POKE",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "PAUSE",
+   "cls": "KW",
+   "tok": 36,
+   "sym": "TOK_KW_PAUSE",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "RANDOMISE",
+   "cls": "KW",
+   "tok": 37,
+   "sym": "TOK_KW_RANDOMISE",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "PRINT",
+   "cls": "KW",
+   "tok": 38,
+   "sym": "TOK_KW_PRINT",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "LPRINT",
+   "cls": "KW",
+   "tok": 39,
+   "sym": "TOK_KW_LPRINT",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "END",
+   "cls": "KW",
+   "tok": 40,
+   "sym": "TOK_KW_END",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "STOP",
+   "cls": "KW",
+   "tok": 41,
+   "sym": "TOK_KW_STOP",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "REM",
+   "cls": "KW",
+   "tok": 42,
+   "sym": "TOK_KW_REM",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "AND",
+   "cls": "KW",
+   "tok": 47,
+   "sym": "TOK_KW_AND",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "OR",
+   "cls": "KW",
+   "tok": 48,
+   "sym": "TOK_KW_OR",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "NOT",
+   "cls": "KW",
+   "tok": 49,
+   "sym": "TOK_KW_NOT",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "ELSE",
+   "cls": "KW",
+   "tok": 50,
+   "sym": "TOK_KW_ELSE",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "ENDIF",
+   "cls": "KW",
+   "tok": 51,
+   "sym": "TOK_KW_ENDIF",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "DIM",
+   "cls": "KW",
+   "tok": 52,
+   "sym": "TOK_KW_DIM",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "INPUT",
+   "cls": "KW",
+   "tok": 53,
+   "sym": "TOK_KW_INPUT",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "STEP",
+   "cls": "KW",
+   "tok": 54,
+   "sym": "TOK_KW_STEP",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "EXIT",
+   "cls": "KW",
+   "tok": 55,
+   "sym": "TOK_KW_EXIT",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "DEF",
+   "cls": "KW",
+   "tok": 56,
+   "sym": "TOK_KW_DEF",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "FN",
+   "cls": "KW",
+   "tok": 57,
+   "sym": "TOK_KW_FN",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "FLASH",
+   "cls": "KW",
+   "tok": 58,
+   "sym": "TOK_KW_FLASH",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "BRIGHT",
+   "cls": "KW",
+   "tok": 59,
+   "sym": "TOK_KW_BRIGHT",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "OVER",
+   "cls": "KW",
+   "tok": 60,
+   "sym": "TOK_KW_OVER",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "INVERSE",
+   "cls": "KW",
+   "tok": 61,
+   "sym": "TOK_KW_INVERSE",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "AT",
+   "cls": "KW",
+   "tok": 62,
+   "sym": "TOK_KW_AT",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "TAB",
+   "cls": "KW",
+   "tok": 63,
+   "sym": "TOK_KW_TAB",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "CLEAR",
+   "cls": "KW",
+   "tok": 64,
+   "sym": "TOK_KW_CLEAR",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "OUT",
+   "cls": "KW",
+   "tok": 65,
+   "sym": "TOK_KW_OUT",
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "ABS",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 0,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "SGN",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 1,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "MOD",
+   "cls": "FN",
+   "argc": 2,
+   "idx": 2,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "DIV",
+   "cls": "FN",
+   "argc": 2,
+   "idx": 3,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "RND",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 4,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "POINT",
+   "cls": "FN",
+   "argc": 2,
+   "idx": 5,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "ATTR",
+   "cls": "FN",
+   "argc": 2,
+   "idx": 6,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "INT",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 7,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "PEEK",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 8,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "USR",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 9,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "LEN",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 10,
+   "argtype": 1,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "CODE",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 11,
+   "argtype": 1,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "VAL",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 12,
+   "argtype": 1,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "CHR",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 13,
+   "argtype": 128,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "STR",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 14,
+   "argtype": 128,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "UPPER",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 15,
+   "argtype": 129,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "LOWER",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 16,
+   "argtype": 129,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "LEFT",
+   "cls": "FN",
+   "argc": 2,
+   "idx": 17,
+   "argtype": 129,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "RIGHT",
+   "cls": "FN",
+   "argc": 2,
+   "idx": 18,
+   "argtype": 129,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "MID",
+   "cls": "FN",
+   "argc": 3,
+   "idx": 28,
+   "argtype": 129,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "INKEY",
+   "cls": "FN",
+   "argc": 0,
+   "idx": 19,
+   "argtype": 128,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "SQR",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 20,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "PI",
+   "cls": "FN",
+   "argc": 0,
+   "idx": 21,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "RAD",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 22,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "DEG",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 23,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "SIN",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 24,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "FREE",
+   "cls": "FN",
+   "argc": 0,
+   "idx": 25,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "FREE",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 29,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "COS",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 26,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "TAN",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 27,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "IN",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 30,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "STICK",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 31,
+   "argtype": 0,
+   "ny": false,
+   "part": "built"
+  },
+  {
+   "name": "MODE",
+   "cls": "KW",
+   "tok": 68,
+   "sym": "TOK_KW_MODE",
+   "ny": true,
+   "part": "P3.3"
+  },
+  {
+   "name": "PALETTE",
+   "cls": "KW",
+   "tok": 69,
+   "sym": "TOK_KW_PALETTE",
+   "ny": true,
+   "part": "P3.3"
+  },
+  {
+   "name": "CIRCLE",
+   "cls": "KW",
+   "tok": 70,
+   "sym": "TOK_KW_CIRCLE",
+   "ny": true,
+   "part": "P3.5"
+  },
+  {
+   "name": "FILL",
+   "cls": "KW",
+   "tok": 71,
+   "sym": "TOK_KW_FILL",
+   "ny": true,
+   "part": "P3.5"
+  },
+  {
+   "name": "BLOCK",
+   "cls": "KW",
+   "tok": 72,
+   "sym": "TOK_KW_BLOCK",
+   "ny": true,
+   "part": "P3.5"
+  },
+  {
+   "name": "FRAME",
+   "cls": "KW",
+   "tok": 73,
+   "sym": "TOK_KW_FRAME",
+   "ny": true,
+   "part": "P3.5"
+  },
+  {
+   "name": "INVERT",
+   "cls": "KW",
+   "tok": 74,
+   "sym": "TOK_KW_INVERT",
+   "ny": true,
+   "part": "P3.5"
+  },
+  {
+   "name": "CPLOT",
+   "cls": "KW",
+   "tok": 75,
+   "sym": "TOK_KW_CPLOT",
+   "ny": true,
+   "part": "P3.5"
+  },
+  {
+   "name": "COPY",
+   "cls": "KW",
+   "tok": 76,
+   "sym": "TOK_KW_COPY",
+   "ny": true,
+   "part": "P3.5"
+  },
+  {
+   "name": "ELSEIF",
+   "cls": "KW",
+   "tok": 77,
+   "sym": "TOK_KW_ELSEIF",
+   "ny": true,
+   "part": "P6.5"
+  },
+  {
+   "name": "PICTURE",
+   "cls": "KW",
+   "tok": 78,
+   "sym": "TOK_KW_PICTURE",
+   "ny": true,
+   "part": "P7.1"
+  },
+  {
+   "name": "FLIP",
+   "cls": "KW",
+   "tok": 79,
+   "sym": "TOK_KW_FLIP",
+   "ny": true,
+   "part": "P7.1"
+  },
+  {
+   "name": "CAMERA",
+   "cls": "KW",
+   "tok": 80,
+   "sym": "TOK_KW_CAMERA",
+   "ny": true,
+   "part": "P7.1"
+  },
+  {
+   "name": "SPRITE",
+   "cls": "KW",
+   "tok": 81,
+   "sym": "TOK_KW_SPRITE",
+   "ny": true,
+   "part": "P7.2"
+  },
+  {
+   "name": "MOVE",
+   "cls": "KW",
+   "tok": 82,
+   "sym": "TOK_KW_MOVE",
+   "ny": true,
+   "part": "P7.2"
+  },
+  {
+   "name": "SHOW",
+   "cls": "KW",
+   "tok": 83,
+   "sym": "TOK_KW_SHOW",
+   "ny": true,
+   "part": "P7.2"
+  },
+  {
+   "name": "HIDE",
+   "cls": "KW",
+   "tok": 84,
+   "sym": "TOK_KW_HIDE",
+   "ny": true,
+   "part": "P7.2"
+  },
+  {
+   "name": "GRAB",
+   "cls": "KW",
+   "tok": 85,
+   "sym": "TOK_KW_GRAB",
+   "ny": true,
+   "part": "P7.2"
+  },
+  {
+   "name": "FILES",
+   "cls": "KW",
+   "tok": 86,
+   "sym": "TOK_KW_FILES",
+   "ny": true,
+   "part": "P8.1"
+  },
+  {
+   "name": "DELETE",
+   "cls": "KW",
+   "tok": 87,
+   "sym": "TOK_KW_DELETE",
+   "ny": true,
+   "part": "P8.1"
+  },
+  {
+   "name": "RAMDISK",
+   "cls": "KW",
+   "tok": 88,
+   "sym": "TOK_KW_RAMDISK",
+   "ny": true,
+   "part": "P8.1"
+  },
+  {
+   "name": "CLOSE",
+   "cls": "KW",
+   "tok": 89,
+   "sym": "TOK_KW_CLOSE",
+   "ny": true,
+   "part": "P8.3"
+  },
+  {
+   "name": "FPRINT",
+   "cls": "KW",
+   "tok": 90,
+   "sym": "TOK_KW_FPRINT",
+   "ny": true,
+   "part": "P8.3"
+  },
+  {
+   "name": "NETID",
+   "cls": "KW",
+   "tok": 91,
+   "sym": "TOK_KW_NETID",
+   "ny": true,
+   "part": "P9.2"
+  },
+  {
+   "name": "SPEED",
+   "cls": "KW",
+   "tok": 92,
+   "sym": "TOK_KW_SPEED",
+   "ny": true,
+   "part": "P10.2"
+  },
+  {
+   "name": "CBEEP",
+   "cls": "KW",
+   "tok": 93,
+   "sym": "TOK_KW_CBEEP",
+   "ny": true,
+   "part": "P10.2"
+  },
+  {
+   "name": "REG",
+   "cls": "KW",
+   "tok": 94,
+   "sym": "TOK_KW_REG",
+   "ny": true,
+   "part": "P10.3"
+  },
+  {
+   "name": "MEMCOPY",
+   "cls": "KW",
+   "tok": 95,
+   "sym": "TOK_KW_MEMCOPY",
+   "ny": true,
+   "part": "P10.3"
+  },
+  {
+   "name": "REPEAT",
+   "cls": "KW",
+   "tok": 96,
+   "sym": "TOK_KW_REPEAT",
+   "ny": true,
+   "part": "P12.1"
+  },
+  {
+   "name": "SELECT",
+   "cls": "KW",
+   "tok": 97,
+   "sym": "TOK_KW_SELECT",
+   "ny": true,
+   "part": "P12.2"
+  },
+  {
+   "name": "WHEN",
+   "cls": "KW",
+   "tok": 98,
+   "sym": "TOK_KW_WHEN",
+   "ny": true,
+   "part": "P12.3"
+  },
+  {
+   "name": "PLAY",
+   "cls": "KW",
+   "tok": 99,
+   "sym": "TOK_KW_PLAY",
+   "ny": true,
+   "part": "P12.4"
+  },
+  {
+   "name": "PIXEL",
+   "cls": "FN",
+   "argc": 2,
+   "idx": 32,
+   "argtype": 0,
+   "ny": true,
+   "part": "P3.4"
+  },
+  {
+   "name": "INSTR",
+   "cls": "FN",
+   "argc": 2,
+   "idx": 33,
+   "argtype": 3,
+   "ny": true,
+   "part": "P5.4"
+  },
+  {
+   "name": "EXP",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 34,
+   "argtype": 0,
+   "ny": true,
+   "part": "P5.5"
+  },
+  {
+   "name": "LN",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 35,
+   "argtype": 0,
+   "ny": true,
+   "part": "P5.5"
+  },
+  {
+   "name": "ASN",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 36,
+   "argtype": 0,
+   "ny": true,
+   "part": "P5.5"
+  },
+  {
+   "name": "ACS",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 37,
+   "argtype": 0,
+   "ny": true,
+   "part": "P5.5"
+  },
+  {
+   "name": "ATN",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 38,
+   "argtype": 0,
+   "ny": true,
+   "part": "P5.5"
+  },
+  {
+   "name": "BANKS",
+   "cls": "FN",
+   "argc": 0,
+   "idx": 39,
+   "argtype": 0,
+   "ny": true,
+   "part": "P5.5"
+  },
+  {
+   "name": "FRAMES",
+   "cls": "FN",
+   "argc": 0,
+   "idx": 40,
+   "argtype": 0,
+   "ny": true,
+   "part": "P7.1"
+  },
+  {
+   "name": "TOUCH",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 41,
+   "argtype": 0,
+   "ny": true,
+   "part": "P7.2"
+  },
+  {
+   "name": "HIT",
+   "cls": "FN",
+   "argc": 2,
+   "idx": 42,
+   "argtype": 0,
+   "ny": true,
+   "part": "P7.2"
+  },
+  {
+   "name": "OPEN",
+   "cls": "FN",
+   "argc": 2,
+   "idx": 43,
+   "argtype": 3,
+   "ny": true,
+   "part": "P8.3"
+  },
+  {
+   "name": "FLINE",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 44,
+   "argtype": 128,
+   "ny": true,
+   "part": "P8.3"
+  },
+  {
+   "name": "FEOF",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 45,
+   "argtype": 0,
+   "ny": true,
+   "part": "P8.3"
+  },
+  {
+   "name": "SPEED",
+   "cls": "FN",
+   "argc": 0,
+   "idx": 46,
+   "argtype": 0,
+   "ny": true,
+   "part": "P10.2"
+  },
+  {
+   "name": "MAXSPEED",
+   "cls": "FN",
+   "argc": 0,
+   "idx": 47,
+   "argtype": 0,
+   "ny": true,
+   "part": "P10.2"
+  },
+  {
+   "name": "KEY",
+   "cls": "FN",
+   "argc": 1,
+   "idx": 48,
+   "argtype": 0,
+   "ny": true,
+   "part": "P10.3"
+  }
+ ]
+}

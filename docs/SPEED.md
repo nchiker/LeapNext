@@ -78,6 +78,27 @@ Information only (P1.2 has no column of its own; the numbers are checked against
 
 Information only (P1.2 has no column of its own; the numbers are checked against the `P2-P4` limits for reading).
 <!-- T5:part:P2.1:end -->
+
+### P2.3
+<!-- T5:part:P2.3:begin -->
+| part | column | benchmark | class | Leap frames | LN frames | delta | limit | result |
+|---|---|---|---|---|---|---|---|---|
+| P2.3 | P2-P4 | `int-for.run` | loops | 248.99 | 248.93 | -0.02% | +3.01% | info: PASS |
+| P2.3 | P2-P4 | `int-goto.run` | loops | 262.30 | 262.28 | -0.01% | +3.01% | info: PASS |
+| P2.3 | P2-P4 | `proc-call.run` | loops | 74.64 | 74.56 | -0.10% | +3.01% | info: PASS |
+| P2.3 | P2-P4 | `proc-fib.run` | loops | 177.93 | 177.95 | +0.01% | +3.01% | info: PASS |
+| P2.3 | P2-P4 | `float-arith.run` | float | 166.15 | 166.16 | +0.01% | +3.01% | info: PASS |
+| P2.3 | P2-P4 | `float-step.run` | float | 214.38 | 214.38 | -0.00% | +3.01% | info: PASS |
+| P2.3 | P2-P4 | `str-concat.run` | strings | 76.08 | 76.15 | +0.09% | +3.01% | info: PASS |
+| P2.3 | P2-P4 | `str-slice.run` | strings | 73.05 | 73.15 | +0.14% | +3.01% | info: PASS |
+| P2.3 | P2-P4 | `arr-num.run` | arrays | 80.45 | 80.46 | +0.01% | +3.01% | info: PASS |
+| P2.3 | P2-P4 | `arr-str.run` | arrays | 57.83 | 57.72 | -0.19% | +3.01% | info: PASS |
+| P2.3 | P2-P4 | `print-scroll.run` | print | 507.43 | 506.75 | -0.13% | +0.01% | info: PASS |
+| P2.3 | P2-P4 | `compile-long.compile` | compile | 255.44 | 108.91 | -57.36% | +10.01% | info: PASS |
+| P2.3 | P2-P4 | `compile-sum` | compile | 317.35 | 141.48 | -55.42% | +10.01% | info: PASS |
+
+Information only (P1.2 has no column of its own; the numbers are checked against the `P2-P4` limits for reading).
+<!-- T5:part:P2.3:end -->
 <!-- T5:parts:end -->
 
 ## Host time (PLAN 6.2)

@@ -1201,135 +1201,23 @@ CHUNK_REFILL:
 ; character work), same B/C separation this file's own COMPILE_EXT_
 ; CALL-family code already relies on elsewhere.
 LEX_CLASSIFY_KEYWORD:
-        ld hl,KEYWORD_TABLE
-        ld b,KEYWORD_TABLE_COUNT
-.loop:
-        ld a,(hl)                ; A = this row's own real length
-        inc hl                    ; HL -> keyword text
-        ld c,a                    ; C = length (full row length here;
-                                     ; becomes "remaining unconsumed"
-                                     ; once the compare loop starts)
+        ld hl,(TOK_NAME)
         ld a,(TOK_LEN)
-        cp c
-        jr nz,.skip                ; length mismatch -- C already holds
-                                     ; the full row length to skip
-        ld de,(TOK_NAME)
-        ld a,c
-        or a
-        jr z,.matched                ; zero-length keyword (never
-                                        ; occurs in practice; kept safe)
-.cmp_loop:
-        ld a,(de)
-        call FOLD_UPPER           ; case-insensitivity: fold the as-typed
-                                  ; source byte; KEYWORD_TABLE's own text
-                                  ; is always stored uppercase already
-        cp (hl)                  ; CP only supports (hl), not (de)
-        jr nz,.skip                ; mismatch partway through -- C
-                                     ; already holds the remaining
-                                     ; unconsumed length to skip
-        inc hl
-        inc de
-        dec c
-        jr nz,.cmp_loop
-.matched:
-        ; HL is now exactly at the token byte (text-start + the row's
-        ; own real length) -- no fixed offset to add, unlike the old
-        ; padded layout.
-        ld a,(hl)
+        ld b,a
+        call FARCALL             ; P2.3: the one name table is in bank 2
+        db BANK_NAMES
+        dw NAME_KW_ADDR          ; In HL = text, B = length. Out: carry + A = token ($FF = NOT YET)
+        ret nc                   ; not a keyword: TOK_TYPE stays TOK_IDENT
+        inc a
+        jr z,LEX_NOT_YET
+        dec a
         ld (TOK_TYPE),a
         ret
-.skip:
-        ld a,c
-        or a
-        jr z,.skip_done
-        inc hl
-        dec c
-        jr .skip
-.skip_done:
-        inc hl                    ; skip the token byte too -- HL now
-                                     ; -> the next row's own length byte
-        dec b
-        jr nz,.loop
-        ret                       ; no match — TOK_TYPE stays TOK_IDENT
-
-; V2_GET_KEYWORD_TABLE -- R10 keyword-bolding prototype. Exposed via
-; KTAB_GET_KEYWORD_TABLE (include/v2_ktab.inc) so EXROM-resident redraw
-; code can locate the real KEYWORD_TABLE data below without duplicating
-; it: HOME occupies a disjoint, always-visible address range from
-; EXROM's own $C000-$DFFF chunk (kernel/bank/bank.asm's own header:
-; "Every other chunk stays Home"), so EXROM code can read HOME ROM data
-; directly once it knows the real address -- this one tiny stub is the
-; only thing that needs to live in HOME; the actual scan/match logic
-; lives in EXROM (rom/exrom_v2_shell.asm's V2_KW_DETECT_SPANS).
-; Out: HL = KEYWORD_TABLE address, A = KEYWORD_TABLE_COUNT.
-V2_GET_KEYWORD_TABLE:
-        ld hl,KEYWORD_TABLE
-        ld a,KEYWORD_TABLE_COUNT
-        ret
-
-KEYWORD_TABLE_COUNT: equ 44  ; R10.7 adds FLASH/BRIGHT/OVER/INVERSE/AT/
-                             ; TAB/CLEAR (7) on top of the post-R9 DEF
-                             ; FN reintegration count below
-
-; Each row is [len:1][text:len][token:1], variable-stride (bounded ROM
-; consolidation pass -- converted from a fixed-11-byte padded layout
-; via a Python one-liner, not by hand, 169 bytes of pure zero-padding
-; recovered; see LEX_CLASSIFY_KEYWORD's own header for the real scan
-; this needs). The OLD fixed-width layout's own R7 Phase 1 version had
-; a real, self-caught padding-count bug in this same spot (PAPER's row
-; was one zero byte short) -- moot now that there is no padding to
-; miscount.
-KEYWORD_TABLE:
-        db 4, "GOTO", TOK_KW_GOTO
-        db 2, "IF", TOK_KW_IF
-        db 2, "TO", TOK_KW_TO
-        db 4, "THEN", TOK_KW_THEN
-        db 3, "FOR", TOK_KW_FOR
-        db 4, "NEXT", TOK_KW_NEXT
-        db 4, "PROC", TOK_KW_PROC
-        db 4, "ENDP", TOK_KW_ENDP
-        db 4, "CALL", TOK_KW_CALL
-        db 3, "CLS", TOK_KW_CLS      ; R7 Phase 1
-        db 6, "BORDER", TOK_KW_BORDER
-        db 3, "INK", TOK_KW_INK
-        db 5, "PAPER", TOK_KW_PAPER
-        db 4, "PLOT", TOK_KW_PLOT
-        db 4, "LINE", TOK_KW_LINE       ; R7 Phase 2
-        db 4, "BEEP", TOK_KW_BEEP
-        db 5, "SOUND", TOK_KW_SOUND
-        db 4, "POKE", TOK_KW_POKE
-        db 5, "PAUSE", TOK_KW_PAUSE
-        db 9, "RANDOMISE", TOK_KW_RANDOMISE
-        db 5, "PRINT", TOK_KW_PRINT        ; R8.5
-        db 6, "LPRINT", TOK_KW_LPRINT
-        db 3, "END", TOK_KW_END
-        db 4, "STOP", TOK_KW_STOP
-        db 3, "REM", TOK_KW_REM
-        db 3, "AND", TOK_KW_AND      ; R8.5 Group 3
-        db 2, "OR", TOK_KW_OR
-        db 3, "NOT", TOK_KW_NOT
-        db 4, "ELSE", TOK_KW_ELSE
-        db 5, "ENDIF", TOK_KW_ENDIF
-        db 3, "DIM", TOK_KW_DIM       ; R8.5 Group 4
-        db 5, "INPUT", TOK_KW_INPUT          ; R8.5 Group 2
-        db 4, "STEP", TOK_KW_STEP          ; R8.5 Group 5
-        db 4, "EXIT", TOK_KW_EXIT
-        ; MODE/ULAPLUS/PALETTE keyword rows removed (product decision,
-        ; same principle as the earlier SPRITE-to-loadable-module move):
-        ; these are now a loadable extension package (rom/ext_mode_
-        ; module.asm), reached via the ordinary TOK_IDENT/extension-
-        ; registry dispatch path (COMPILE_EXT_CALL), not resident
-        ; statement keywords.
-        db 3, "DEF", TOK_KW_DEF       ; post-R9 DEF FN reintegration
-        db 2, "FN", TOK_KW_FN
-        db 5, "FLASH", TOK_KW_FLASH   ; R10.7 capability restoration
-        db 6, "BRIGHT", TOK_KW_BRIGHT
-        db 4, "OVER", TOK_KW_OVER
-        db 7, "INVERSE", TOK_KW_INVERSE
-        db 2, "AT", TOK_KW_AT
-        db 3, "TAB", TOK_KW_TAB
-        db 5, "CLEAR", TOK_KW_CLEAR
-        db 3, "OUT", TOK_KW_OUT     ; STUDY
+LEX_NOT_YET:
+        xor a
+        ld (TOK_TYPE),a          ; TOK_EOF: nothing more is read (as LEX_NUMBER_TOO_BIG); carry clear
+        ld a,NOT_YET_CODE
+        rst $30
 
 ; ===========================================================================
 ; COMPILE-TIME SYMBOL TABLE — real name storage, real comparison (the piece
@@ -1749,6 +1637,9 @@ COMPILE_FACTOR:
         rst $08
         ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
 .fn_call:
+        inc a                    ; P2.3 (M2): $FF = a function word reserved but not built yet. Both call sites jump here only after their own
+        jp z,LEX_NOT_YET         ; bit-7 (result type) test, so only a real call is refused; the error returns to the caller of the factor routine
+        dec a
         ; the call's whole state lives in registers (BUILTIN_FN_FIND's
         ; outputs): B = argcount, C = arguments remaining, D = fn_index,
         ; E = argtype. rst $08/$20 preserve BC/DE.
@@ -1969,196 +1860,15 @@ EMIT_ARR_OPERAND:
 ; [len:1][text:len][argcount:1][fn_index:1][argtype:1], no fixed-8-byte
 ; zero-padded text field. 60 bytes of pure padding recovered, real-
 ; measured via a direct before/after size comparison.
-BUILTIN_FN_FIND:               ; input: TOK_NAME/TOK_LEN (current, not
-                                 ; yet consumed, identifier token).
-                                 ; Output: carry set + A = fn_index,
-                                 ; B = argcount, E = argtype (see
-                                 ; BUILTIN_FN_TABLE's header), if found;
-                                 ; carry clear if this identifier does
-                                 ; not name a built-in function.
-                                 ; Destroys: AF, BC, DE, HL.
-        ld hl,BUILTIN_FN_TABLE
-        ld b,BUILTIN_FN_TABLE_COUNT
-.loop:
-        ld a,(hl)                 ; A = this row's own real length
-        inc hl                     ; HL -> name text
-        ld c,a                     ; C = length (full, then remaining
-                                      ; unconsumed once compare starts)
+BUILTIN_FN_FIND:               ; input: TOK_NAME/TOK_LEN. Output: carry + A = fn_index, B = argcount, E = argtype; carry clear = no
+        ld hl,(TOK_NAME)
         ld a,(TOK_LEN)
-        cp c
-        jr nz,.skip                 ; length mismatch -- C already
-                                      ; holds the full row length to skip
-        ld de,(TOK_NAME)
-        ld a,c
-        or a
-        jr z,.matched                ; zero-length name (never occurs
-                                        ; in practice; kept safe)
-.cmp_loop:
-        ld a,(de)
-        call FOLD_UPPER           ; case-insensitivity: fold the as-typed
-                                  ; source byte only -- BUILTIN_FN_TABLE's
-                                  ; own text is always stored uppercase
-                                  ; already, and C is this loop's own live
-                                  ; remaining-length countdown (not saved
-                                  ; around the loop the way CSYM/STRSYM/
-                                  ; ARRSYM/STRARRSYM/LABELTAB's B-countdown
-                                  ; loops push/pop BC), so it must not be
-                                  ; used as fold scratch here
-        cp (hl)
-        jr nz,.skip                  ; mismatch partway -- C already
-                                       ; holds the remaining length to skip
-        inc hl
-        inc de
-        dec c
-        jr nz,.cmp_loop
-.matched:
-        ; HL is now exactly at argcount (text-start + the row's own
-        ; real length) -- no fixed offset to add, unlike the old
-        ; padded-to-8 layout.
-        ld b,(hl)                 ; argcount
-        inc hl
-        ld a,(hl)                 ; fn_index
-        inc hl
-        ld e,(hl)                 ; argtype
-        scf
-        ret
-.skip:
-        ld a,c
-        or a
-        jr z,.skip_text_done
-        inc hl
-        dec c
-        jr .skip
-.skip_text_done:
-        inc hl
-        inc hl
-        inc hl                     ; skip argcount+fn_index+argtype ->
-                                      ; HL now -> next row's own length
-                                      ; byte
-        dec b
-        jr nz,.loop
-        or a                       ; clear carry -- not a built-in
-        ret                          ; function name
-
-BUILTIN_FN_TABLE_COUNT: equ 32
-
-; fn_index 0 = ABS (rom/exrom_v2_vm_core.asm's own BUILTIN_FN_ABS).
-; Group 6 appends the remaining ~24 functions to this same table --
-; only the table grows, BUILTIN_FN_FIND/COMPILE_FACTOR's own .fn_call
-; grammar above needs no change per function added.
-;
-; SGN/MOD/DIV/RND (fn_index 1-4): confirmed via this milestone's own
-; reuse audit AND a direct check of basic.asm's own real dispatch
-; (BASIC_EVAL_PRIMARY.call_sgn/.call_mod/.call_div/.call_rnd) -- each
-; is a THIN wrapper calling a real kernel/math/math.asm primitive
-; (MATH_SGN16/MOD16/DIVIDE16/RND16) on plain 16-bit integers. V1's own
-; comment at .call_int confirms this whole function family is
-; deliberately integer-only ("this is a pure-integer BASIC") -- V2
-; matching that is full capability preservation, not a new scope cut.
-BUILTIN_FN_TABLE:
-    db 3, "ABS", 1, 0, 0
-    db 3, "SGN", 1, 1, 0
-    db 3, "MOD", 2, 2, 0
-    db 3, "DIV", 2, 3, 0
-    db 3, "RND", 1, 4, 0
-
-; POINT/ATTR/INT (fn_index 5-7): confirmed via basic.asm's own real
-; dispatch (.call_point/.call_attr/.call_int) -- POINT/ATTR are thin
-; adapters onto real, unmodified kernel/graphics/graphics.asm primitives
-; (GFX_READ_PIXEL/GFX_CELL_ATTR_ADDR), same forgiving out-of-range-
-; returns-0 behavior V1 already established (not an error condition);
-; INT is a true no-op (V1's own comment: "this is a pure-integer BASIC,
-; so every value is already its own INT()").
-    db 5, "POINT", 2, 5, 0
-    db 4, "ATTR", 2, 6, 0
-    db 3, "INT", 1, 7, 0
-
-; PEEK/USR (fn_index 8-9): confirmed via basic.asm's own real dispatch
-; (.call_peek/.call_usr) -- both read/jump raw caller-supplied
-; addresses directly, deliberately outside any kernel/ API (same
-; reasoning V1 already documents). V1's own BASIC_CHECK_ONLY guards for
-; both (real bugs where V1's live-typing checker evaluates expressions
-; during static checking) don't apply here -- V2 compiles ahead of
-; time and never evaluates an expression at compile time.
-    db 4, "PEEK", 1, 8, 0
-    db 3, "USR", 1, 9, 0
-
-; LEN/CODE/VAL (fn_index 10-12): confirmed via basic.asm's own real
-; dispatch (.str_arg_len/.str_arg_code and CODE/VAL's own STRING_
-; FUNCTION_TABLE ARGC_STR1 entries) -- the first built-ins whose
-; ARGUMENT is a string expression, not numeric (argtype=1 below routes
-; COMPILE_FACTOR.fn_call's own argument loop through COMPILE_STR_EXPR
-; instead of COMPILE_EXPR). The RESULT is still numeric either way --
-; OP_CALL_FN's own dispatch/push-result mechanism needs no change.
-; VAL reuses V2's own existing VM_PARSE_INPUT_INT (already used by
-; OP_INPUT_NUM) rather than porting basic.asm's own separate parser.
-    db 3, "LEN", 1, 10, 1
-    db 4, "CODE", 1, 11, 1
-    db 3, "VAL", 1, 12, 1
-
-; CHR$/STR$/UPPER$/LOWER$/LEFT$/RIGHT$/INKEY$ (fn_index 13-19): the
-; first built-ins whose RESULT is a string, not numeric -- reached from
-; COMPILE_STR_FACTOR.ident, never COMPILE_FACTOR.ident (see both
-; routines' own headers for the full name-collision reasoning). argtype
-; byte generalized (this pass) to a real bitmask: bits 0-1 = per-
-; position argument type (bit N set = argument N is a string
-; expression), bit 7 = SET meaning this function's own RESULT is a
-; string (a plain TAG_INT-tagged STRTAB index, per this VM's established
-; string-value convention -- OP_CALL_FN's push mechanism needs no
-; change for this). Table text stored WITHOUT the trailing '$'
-; (TOK_STR_IDENT's own TOK_NAME/TOK_LEN already excludes it -- see
-; LEX_SCAN_IDENT). Names/argcounts/handler bodies confirmed against
-; rom/exrom_strfuncs.asm's real, already-proven transform algorithms
-; (CHR$/STR$/UPPER$/LOWER$/LEFT$/RIGHT$ logic) -- but rom/exrom_v2_vm_
-; core.asm's own handlers are fresh, V2-native rewrites on V2's own
-; tag-aware VM_POP/VM_STR_ADDR/STRTAB-temp-slot convention, NOT direct
-; calls into that V1 file, which has real basic.asm-resident
-; dependencies (INKEY$'s own KTAB_IO_READ_KEY_NONBLOCK gateway) already
-; confirmed NOT reusable post-R9 by this milestone's own INPUT work
-; (see docs/ARCHITECTURE_B_IMPLEMENTATION_PLAN.md's Group 2 status
-; note) -- INKEY$ instead reaches kernel/io/io.asm's own real, already-
-; kernel-resident IO_READ_KEY_NONBLOCK directly, matching INPUT's own
-; precedent exactly.
-    db 3, "CHR", 1, 13, $80
-    db 3, "STR", 1, 14, $80
-    db 5, "UPPER", 1, 15, $81
-    db 5, "LOWER", 1, 16, $81
-    db 4, "LEFT", 2, 17, $81
-    db 5, "RIGHT", 2, 18, $81
-; MID$ (fn_index 28): R10.7, R10.25 class C. 3 args (s$, start, len);
-; only arg0 is a string (argtype $81, same bit layout as LEFT$/RIGHT$ --
-; bit0 set = arg0 string, bit7 set = result string; bits 1-2 clear =
-; start/len are both numeric).
-    db 3, "MID", 3, 28, $81
-    db 5, "INKEY", 0, 19, $80
-
-; SQR (fn_index 20): int-only argument, RESULT is always a real float
-; (bit 7 clear -- unlike CHR$/STR$/etc above, SQR's result is numeric,
-; matching V1's own real SQR(n) contract exactly. See rom/exrom_v2_vm_
-; core.asm's own BUILTIN_FN_SQR for the real Newton-Raphson body).
-    db 3, "SQR", 1, 20, 0
-
-; PI (fn_index 21): 0 args, always a real float.
-    db 2, "PI", 0, 21, 0
-; RAD/DEG (fn_index 22-23): int-only argument, always a real float.
-    db 3, "RAD", 1, 22, 0
-    db 3, "DEG", 1, 23, 0
-; SIN (fn_index 24): int-only argument (degrees), always a real float.
-    db 3, "SIN", 1, 24, 0
-; FREE (fn_index 25): 0 args, always a real int — R10.25 class B item,
-; wraps kernel/memory/memory.asm's own MEM_FREE_BYTES (already labeled
-; "Backs BASIC's FREE()" in its own header).
-    db 4, "FREE", 0, 25, 0
-; FREE(n) (fn_index 29): R10.7 P5.5 -- same name, one argument. BUILTIN_FN_FIND
-; always matches the 0-arg row above first; .fn_have_lparen switches to this
-; index when the call has an argument. FREE(1) = bytes free in array segment 2.
-    db 4, "FREE", 1, 29, 0
-; COS/TAN (fn_index 26-27): R10.7, R10.25 class C. Int-only argument
-; (matching RAD/DEG/SIN's own contract), always a real float result.
-    db 3, "COS", 1, 26, 0
-    db 3, "TAN", 1, 27, 0
-    db 2, "IN", 1, 30, 0          ; STUDY: IN(port), full 16-bit port address
-    db 5, "STICK", 1, 31, 0       ; STICK(1|2): Timex joystick n via AY port A, 0-31
+        ld b,a
+        call FARCALL             ; P2.3: bank 2
+        db BANK_NAMES
+        dw NAME_FN_ADDR
+        ret                      ; carry + A = fn_index ($FF = reserved, not built yet: NOT YET is raised at COMPILE_FACTOR.fn_call, after the
+                                 ; call site's own bit-7 test, so a variable named like a reserved function still compiles: plan review M2)
 
 ; BUG FOUND (real hardware, R8.5 Group 5): a literal 128-255 has TOK_VAL
 ; high byte 0, so this used to take the PUSH_I8 path below -- but
@@ -3914,6 +3624,11 @@ COMPILE_STATEMENT_LIST:
         jp z,.ident_stmt
         cp TOK_STR_IDENT
         jp z,.str_ident_stmt
+        cp TOK_NEW_FIRST         ; P2.3: the words of P3-P12 (68 up), one table
+        jr c,.not_new
+        ld a,NOT_YET_CODE        ; no handler is filled in yet (P2.3): each part adds its own cp TOK_x / jr z above this line
+        rst $30                  ; a tail jump to COMPILE_RAISE_ERROR: returns to the caller of this routine, as ERR_UNEXPECTED_TOKEN does
+.not_new:
         jp ERR_UNEXPECTED_TOKEN   ; R10.9 2D (defect D3): anything else is not a
                                    ; statement. It used to end compilation
                                    ; "cleanly" and silently drop the rest of

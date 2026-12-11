@@ -122,7 +122,7 @@ export function installHooks(rec, m, imgs, opts = {}) {
   // The $0055 fetch count (P1.1 review finding 7): a second watcher on a fetch address the doors already watch, on a machine that has doors. The
   // fetch wrapper above is not touched.
   if (m.added?.doors) bus.watchFetches([0x0055], () => { counts.f55++; });
-  rec.machines.push({ m, f, r, counts, inv: opts.invariant === true });
+  rec.machines.push({ m, f, r, counts, inv: opts.invariant === true, gate: opts.gate ?? null });
   // bankDump(m, copyBank) reads the added RAM directly [R tools/machine.mjs bankDump]: with the copy rules on, that is a look at all of HOME chunk 0 [F5b].
   m.onBankDump = (bank) => { if (copyRules && bank === copyBank && homeFp) homeFp.fill(1, 0, CHUNK); };
 
@@ -164,7 +164,7 @@ export function hookProblems(rec) {
 // -> [{ check, text }]; check is one of slot0, protect, startups, vectors, entries, errors, command.
 export function invariantFaults(rec) {
   const out = [];
-  rec.machines.forEach(({ m, inv }, i) => {
+  rec.machines.forEach(({ m, inv, gate }, i) => {
     if (!inv) return;
     const mem = m.added.memory, d = m.added.doors, c = m.added.commands;
     const want = ramBank(Math.min(mem.bankCount, MOST_FIRST_BANKS) - 1), got = mem.slots[0];
@@ -176,6 +176,12 @@ export function invariantFaults(rec) {
     if (c && c.seen.entries.some((n) => n !== 0)) add('entries', `commands.seen.entries = [${c.seen.entries.join(',')}]`);
     if (c && c.seen.errors !== 0) add('errors', `commands.seen.errors = ${c.seen.errors}`);
     if (mem.command !== null) add('command', `a command bank (${mem.command}) is shown over slot 1`);
+    // P2.3 (P2.2 code review L5): the gate's RAM cells (addresses from the build's home.sym). No unit ends inside a far call, so at the end they are $C3 and $FF.
+    if (gate) {
+      const jp = m.memory.ram[gate.jp], shown = m.memory.ram[gate.shown];
+      if (jp !== 0xC3) add('gatejp', `GATE_JP is $${jp.toString(16)}, not $C3`);
+      if (shown !== 0xFF) add('gateshown', `GATE_SHOWN is $${shown.toString(16)}, not $FF`);
+    }
   });
   return out;
 }

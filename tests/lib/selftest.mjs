@@ -396,8 +396,9 @@ export default async function (ctx) {
     check(8, 'N10: --force with an unknown unit id leaves a STOP line (exit 2), not a green summary', sr.code === 2 && sr.text !== null && /^STOP no unit has the id t2:no-such-unit/.test(sr.text) && /fail=1/.test(sr.text) && !/pass=9/.test(sr.text), JSON.stringify(sr.text?.split('\n').slice(0, 2)));
     sr = stopRun(['--all', 't2:no-such-unit'], {});
     check(8, 'N10: any unknown unit id with --all is a STOP too', sr.code === 2 && /^STOP no unit has the id/.test(sr.text ?? ''), JSON.stringify(sr.text?.split('\n').slice(0, 2)));
-    sr = stopRun(['--tier', 't1'], {});
-    check(8, 'N10: a tier with no units is a STOP, not pass=0 fail=0', sr.code === 2 && /^STOP no units selected/.test(sr.text ?? '') && /fail=1/.test(sr.text ?? ''), JSON.stringify(sr.text?.split('\n').slice(0, 2)));
+    // every tier has units now (t1 since P2.2), so an empty selection is made by a tier and a unit of another tier
+    sr = stopRun(['--tier', 't1', '--force', 't2:p0-boot-stock', '--reason', 'selftest N10'], {});
+    check(8, 'N10: an empty selection (a tier and a unit outside it) is a STOP, not pass=0 fail=0', sr.code === 2 && /^STOP no units selected/.test(sr.text ?? '') && /fail=1/.test(sr.text ?? ''), JSON.stringify(sr.text?.split('\n').slice(0, 2)));
     // N2: a harness module that fails to load must not leave the old green summary. A COPY of the runner and tests/lib is planted with a syntax error.
     const n2 = `${W}/n2`;
     mkdirSync(abs(`${n2}/tests/lib`), { recursive: true });
@@ -486,6 +487,8 @@ export default async function (ctx) {
       ['a command door entered (commands.seen.entries[3])', 'entries', (b) => { b.m.added.commands.seen.entries[3] = 1; }],
       ['a door error counted (commands.seen.errors)', 'errors', (b) => { b.m.added.commands.seen.errors = 1; }],
       ['a command bank left over slot 1', 'command', (b) => b.m.added.memory.showCommand(0)],
+      ['GATE_JP overwritten (P2.3 M1)', 'gatejp', (b) => { b.m.memory.ram[b.ctx.sym('build-home', 'GATE_JP')] = 0; }],
+      ['GATE_SHOWN overwritten (P2.3 M1)', 'gateshown', (b) => { b.m.memory.ram[b.ctx.sym('build-home', 'GATE_SHOWN')] = 0x12; }],
     ];
     for (const [name, want, plant] of planted) {
       const b = bootedBuild();

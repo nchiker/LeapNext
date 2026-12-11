@@ -9,6 +9,7 @@ V2_RD_NEWROW    EQU $BEC4       ; STUDY: scratch of the two-line path
 V2_RD_NEWH      EQU $BEC5
     INCLUDE "include/sysvars.inc"
     INCLUDE "include/v2_layout.inc"
+    INCLUDE "include/ln_names.inc"
     INCLUDE "build/v2_crossbank.inc"
     INCLUDE "include/keys.inc"
     INCLUDE "include/v2_ktab.inc"

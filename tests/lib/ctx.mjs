@@ -49,7 +49,10 @@ export function makeCtx(unitId, { list = false } = {}) {
       for (const [role, bytes] of [['home', home], ['ex', ex], ['banks', banks]]) if (bytes) imgs[role] = { key: addImage(rec, role, bytes), bytes };
       const armed = home?.src === BUILD_HOME && (m.added?.memory?.bankCount ?? 0) > 0;
       const loop = copyLoop ?? (armed ? { start: ctx.sym('build-home', 'SHIM_COPY_START'), end: ctx.sym('build-home', 'SHIM_COPY_END') } : null);
-      installHooks(rec, m, imgs, { copyLoop: loop, forceCopyBank, invariant: armed && off === null });
+      // P2.3 (P2.2 code review L5, P2.3 code review M1): the gate's two RAM cells join the invariant when the build has them.
+      const gate = armed && off === null && readSym('build-home', 'GATE_JP') !== null && readSym('build-home', 'GATE_SHOWN') !== null
+        ? { jp: ctx.sym('build-home', 'GATE_JP'), shown: ctx.sym('build-home', 'GATE_SHOWN') } : null;
+      installHooks(rec, m, imgs, { copyLoop: loop, forceCopyBank, invariant: armed && off === null, gate });
       return m;
     },
     // set: build | leap | stock | commands | dir:<path>. Returns { home?, ex?, banks?, files }. The bytes are in the unit's hands, so

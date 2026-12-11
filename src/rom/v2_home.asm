@@ -3,6 +3,7 @@
     DEFINE V2_COMPACT_SYSVARS   ; R10.7 P5: drop V1-only sysvars (see include/sysvars.inc)
     INCLUDE "include/sysvars.inc"
     INCLUDE "include/v2_layout.inc"
+    INCLUDE "include/ln_names.inc"
     DEFINE V2_PRODUCTION
     DEFINE V2_KTAB_HOME
     INCLUDE "include/v2_ktab.inc"

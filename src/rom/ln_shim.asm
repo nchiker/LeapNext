@@ -8,10 +8,10 @@ SHIM_START:
     out ($27),a              ; select register 0: the only write before the check (HARDWARE_CONTROL.md:41)
     in a,($2F)
     cp $4C                   ; signature "L"
-    jr nz,SHIM_GO            ; no register pair: plain Leap
+    jr nz,SHIM_HALT          ; no register pair: halt (P2.3: the names are in bank 2, so plain Leap cannot run)
     in a,($27)               ; the selected register reads back 0
     or a
-    jr nz,SHIM_GO
+    jr nz,SHIM_HALT
     ld c,$A5                 ; scratch test, values $A5 then $5A ($5A = $A5 xor $FF)
 SHIM_SCRATCH:
     ld a,2
@@ -20,25 +20,32 @@ SHIM_SCRATCH:
     out ($2F),a              ; scratch := C
     in a,($2F)
     cp c
-    jr nz,SHIM_GO
+    jr nz,SHIM_HALT
     ld a,3
     out ($27),a
     in a,($2F)               ; register 3 = scratch inverted
     xor c
     inc a                    ; A = 0 only if (inverted xor C) = $FF
-    jr nz,SHIM_GO
+    jr nz,SHIM_HALT
     ld a,c
     cpl
     ld c,a
     cp $A5
     jr nz,SHIM_SCRATCH       ; second pass with $5A; after it C = $A5 again
+    ld a,$35
+    out ($27),a
+    in a,($2F)               ; P2.3: command banks fitted (mapper.romBanks, a documented read-only register)
+    cp BANKS_NEEDED          ; HOME's far calls name bank 2 (the names): fewer than BANKS_NEEDED banks cannot run
+    jr c,SHIM_HALT
+    cp 9
+    jr nc,SHIM_HALT          ; more than 8: not a bank count (an unclaimed register that reads high)
     ld a,$18
     out ($27),a
     in a,($2F)               ; banks fitted (at most 224)
     or a
     jr nz,SHIM_BANKS
 SHIM_HALT:
-    halt                     ; pair present, no added RAM: unsupported, doors would be live (review finding 4)
+    halt                     ; no pair, too few command banks, or no added RAM: unsupported, doors would be live (P1.1 review finding 4; P2.3)
 SHIM_BANKS:
     dec a                    ; the copy bank = the last fitted bank
     ex af,af'                ; park it in A' (no stack, and BC is needed for the LDIR)
