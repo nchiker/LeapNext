@@ -8,13 +8,9 @@ V2_DRAW_SUBROW EQU $BE77
 V2_DRAW_LEN EQU $BE78
 V2_DRAW_COL EQU $BE79
 V2_CMD_PTR EQU $BE7A
-V2_NAME_PTR EQU $BE7C
-V2_NAME_LEN EQU $BE7E
 ; The retained EXROM editor's LEFT/RIGHT fast path reads this shared row.
 V2_ACTIVE_ROW EQU BASIC_ACTIVE_ROW
-V2_REQUEST_TYPE EQU $BE81
-V2_PACKAGE_LEN EQU $BE82
-; R10.9: the package ABI / tape format versions live in include/v2_package_abi.inc.
+; P2.1: the package ABI and the tape format versions (include/v2_package_abi.inc) are gone.
 ; R10 correction: single-error return-to-line (docs/POST_R9_
 ; SEMANTIC_MILESTONE.md's own editor-audit findings). Placed in the
 ; $BE84-$BED7 reserved gap (R9_CUTOVER_LEDGER.md's RAM table) -- fixed
@@ -64,18 +60,8 @@ V2_LINE_COUNT EQU $BEA6
 ; ($BEA8 + 20 = $BEBC -- 28 bytes of the original 84-byte gap
 ; ($BE84-$BED7) remain free after all three R10 editor additions)
 
-; Dynamic Data Phase 2 -- SAVE/LOAD "name" ARRAY arrname. V2_PARSE_
-; NAME's own new ARRAY-qualifier branch sets these the same way its
-; existing EXT-qualifier branch already sets V2_REQUEST_TYPE. Placed in
-; the same $BEBC-$BED7 remaining free span noted above.
-V2_ARRAY_NAME_PTR EQU $BEBC
-V2_ARRAY_NAME_LEN EQU $BEBE
-V2_ARRAY_IS_STR   EQU $BEBF
-; v2.1.2 (item D): SAVE/LOAD/VERIFY "name" CODE [start [,length]], set by V2_PARSE_NAME (0 = not given).
-V2_CODE_START     EQU $BEC7
-V2_CODE_LEN       EQU $BEC9
-; ($BEC0-$BECA were V2_ARRAY_INDEX / V2_RECEIVE_DEST / V2_ARRAY_NAME_CANON, used only by the
-; pre-R10.9 pool-path V2_LOAD_ARRAY and its 8-character name fold; free again in Phase 2C.)
+; (P2.1: V2_NAME_*, V2_REQUEST_TYPE, V2_PACKAGE_LEN, V2_ARRAY_NAME_*, V2_ARRAY_IS_STR, V2_CODE_START/LEN, the SAVE/LOAD
+; parse cells at $BE7C-$BE7F, $BE81-$BE83, $BEBC-$BEBF, $BEC7-$BECA, are unused now and not reused.)
 
 V2_COMMAND_LOOP:
     call KTAB_GFX_CLS
@@ -91,14 +77,6 @@ V2_COMMAND_LOOP:
                                   ; uses (see V2_EXROM_ENTRY's own single
                                   ; caller, confirmed via `grep -n
                                   ; V2_COMMAND_LOOP rom/*.asm`)
-    IFDEF V2_AUTOLOAD_TEST
-    ; Test-only entry: start the production loader immediately after the
-    ; emulator's tape-insert reset, while the real pilot is still playing.
-    xor a
-    ld (V2_REQUEST_TYPE),a
-    ld (V2_NAME_LEN),a
-    call V2_LOAD
-    ENDIF
 .loop:
     call V2_RESET_DISPLAY        ; STUDY (U6): video mode 0, white border, default colour state
     call EDITOR_INIT
@@ -777,51 +755,6 @@ V2_COMPILE_AT_BASE:
     ret
 ; V2_SESSION_START -- the program just compiled becomes the session: fresh variables (VM_INIT, the Array
 ; Store bound), its code ends at SESS_CODE_END (immediate statements are compiled after it).
-; SA_BUILD -- RC (rom/v2_saveall.asm): lay the session out as a SAVE ... ALL block (a session existing): the span moves down to
-; ARRAYS_END, the cells and the CRCs follow it (segment 2 is block 2, sent in place). SA_BUILT is set: V2_SHOW_MESSAGE calls
-; SA_UNBUILD before the next message, so every SAVE / VERIFY outcome puts the span back.
-; Out: CF = the image would pass V2_CODE_LIMIT (nothing moved); else DE = its length from
-; PROG_AREA_START. Destroys everything else.
-SA_BUILD:
-        ld hl,(ARRAYS_END)
-        ld (SA_AE),hl
-        call SA_SIZES
-        ld de,SA_TAIL
-        add hl,de
-        ld de,(ARRAYS_END)
-        add hl,de
-        ex de,hl                          ; DE = the image's end
-        ld hl,V2_CODE_LIMIT
-        or a
-        sbc hl,de
-        ret c
-        ld de,(ARRAYS_END)
-        ld hl,(RT_SYMTAB_PTR)
-        ld bc,(SA_W)
-        ldir                              ; tables, zone, bytecode: down to ARRAYS_END
-        ld hl,SYM_COUNTS
-        ld bc,SA_K_LEN
-        ldir                              ; the session cells
-        ld a,1
-        ld (SA_BUILT),a
-        jp SA_SEAL
-
-    ASSERT SA_FLAG_DATA = STORAGE_TYPE_DATA && SA_HDR_LEN_OFF = STORAGE_HEADER_LENGTH_OFF && SA_HDR_PROGLEN_OFF = STORAGE_HEADER_PROGLEN_OFF
-; V2_RECV_S -- v2.1.2: block 2 of a SAVE ... ALL tape: entry CF clear = receive it into segment 2 (LOAD), CF set =
-; compare it with segment 2 (VERIFY) (SA_S_SETUP complements the carry for the receiver). SA_S bytes.
-; Out: CF = failed; B nonzero = SPACE was held (ABORTED).
-V2_RECV_S:
-        call SA_S_SETUP
-        call STORAGE_RECEIVE_BLOCK
-        ei
-        ret nc
-        call STORAGE_LOAD.space_held
-        sbc a,a
-        cpl
-        ld b,a
-        scf
-        ret
-
 ; V2_ENSURE_SESSION -- RC: the session of the last RUN, or a new one (fresh variables) for the stored
 ; program. NZ = the program does not compile: no session.
 V2_ENSURE_SESSION:
@@ -927,59 +860,10 @@ V2_DISPATCH:
     or a
     ret
 .not_new:
-    ld hl,EDIT_LINE_BUF
-    ld de,V2_KW_SAVE
-    call V2_MATCH_PREFIX
-    jr c,.not_save
-    call V2_PARSE_NAME
-    jr c,.bad_command
-    ld a,(V2_REQUEST_TYPE)
-    cp STORAGE_ARRAY_TYPE
-    jr nz,.save_plain
-    call V2_SAVE_ARRAY
-    or a
-    ret
-.save_plain:
-    call V2_SAVE
-    or a
-    ret
-.not_save:
-    ld hl,EDIT_LINE_BUF
-    ld de,V2_KW_LOAD
-    call V2_MATCH_PREFIX
-    jr c,.not_load
-    call V2_PARSE_NAME
-    jr c,.bad_command
-    ld a,(V2_REQUEST_TYPE)
-    cp STORAGE_ARRAY_TYPE
-    jr nz,.load_plain
-    call V2_LOAD_ARRAY
-    or a
-    ret
-.load_plain:
-    call V2_LOAD
-    or a
-    ret
-.not_load:
-    ld hl,EDIT_LINE_BUF
-    ld de,V2_KW_VERIFY
-    call V2_MATCH_PREFIX
-    jr c,.not_verify
-    call V2_PARSE_NAME
-    jr c,.bad_command
-    call V2_VERIFY
-    or a
-    ret
-.not_verify:
     ld a,(EDIT_LINE_BUF)
     cp ':'
     jr nz,.unknown
     call V2_RUN_IMMEDIATE
-    or a
-    ret
-.bad_command:
-    ld hl,V2_MSG_SYNTAX
-    call V2_SHOW_MESSAGE
     or a
     ret
 .unknown:
@@ -988,11 +872,11 @@ V2_DISPATCH:
 
 ; EXROM can reset the generic line store without reaching the V1 ABI.
 ; V2_CLEAR_ARRAYS -- R10.7 P0/P3. Discards every DIM'd array and the compile
-; symbol table (so "never DIM'd" is what SAVE/LOAD ... ARRAY see), and gives
-; the pool its full height back. Called whenever the line store changes (ENTER-store, LOAD, NEW,
+; symbol table (so "never DIM'd" is what a later array file would see), and gives
+; the pool its full height back. Called whenever the line store changes (ENTER-store, NEW,
 ; CLEAR) so source text can never overwrite live array descriptors, and
-; SAVE/LOAD ... ARRAY can never read stale ones. The two tables are
-; contiguous (ASSERTed).
+; a later array save/load (P5.3) can never read stale ones. The two tables are
+; contiguous (ASSERTed). (P2.1: SAVE/LOAD ... ARRAY are gone.)
 V2_CLEAR_ARRAYS:
     call SYM_RESET               ; the compile symbol table lives at PROG_END and
                                    ; is invalidated by the same events
@@ -1012,9 +896,6 @@ MEM_INIT_V2:
     call V2_CLEAR_ARRAYS
     ld hl,V2_SOURCE_END
     ld (VARS_START),hl
-    call KTAB_EXT2_CLEAR_ALL
-    ld hl,0
-    ld (V2_PACKAGE_LEN),hl
     ret
 
 ; MEM_CLEAR_V2 -- CLEAR statement, run-scoped (R10.9 Phase 2C, D8). Called by HOME's
@@ -1082,540 +963,13 @@ V2_MATCH_PREFIX:
     ret
 
 ; V2_SKIP_SP -- HL -> text: steps over spaces. Out: A = (HL), the first other character.
+; P2.1: uncalled (its callers were the tape name parsers, gone); kept, 7 B, for P2.5's c: name parser [G].
 V2_SKIP_SP:
     ld a,(hl)
     cp ' '
     ret nz
     inc hl
     jr V2_SKIP_SP
-
-; V2_NUM -- v2.1.2 (item D): HL -> text: spaces, then a decimal number 0-65535 into DE (the range-checked
-; accumulate of HOME's lexer, LEX_ACCUM_DIGIT). Out: CF = no digit (DE = 0) or more than 65535 (HL then
-; still points at a digit, which the caller's end-of-line test refuses); HL -> after the number.
-; Destroys AF, BC.
-V2_NUM:
-    call V2_SKIP_SP
-    ld de,0
-    sub '0'
-    cp 10
-    ccf
-    ret c                        ; not a digit
-.digit:
-    push hl
-    call LEX_ACCUM_DIGIT         ; DE = DE * 10 + A; CF = past 65535
-    pop hl
-    ret c
-    inc hl
-    ld a,(hl)
-    sub '0'
-    cp 10
-    jr c,.digit
-    ret                          ; (NC)
-
-; HL follows SAVE or LOAD. Return filename pointer and length.
-V2_PARSE_NAME:
-    xor a
-    ld (V2_REQUEST_TYPE),a
-    call V2_SKIP_SP
-    cp '"'
-    jr nz,.bad
-    inc hl
-    ld (V2_NAME_PTR),hl
-    ld b,0
-.scan:
-    ld a,(hl)
-    cp '"'
-    jr z,.closed
-    or a
-    jr z,.bad
-    inc hl
-    inc b
-    ld a,b
-    cp 11
-    jr nc,.bad
-    jr .scan
-.closed:
-    ld a,b
-    ld (V2_NAME_LEN),a
-    inc hl
-    call V2_SKIP_SP
-    or a
-    ret z
-.qualifier:
-    ld de,V2_KW_EXT
-    call V2_MATCH_EXACT
-    ld a,STORAGE_EXTENSION_TYPE
-    jr nc,.set_type
-    push hl
-    ld de,V2_KW_ALL              ; RC: SAVE "name" ALL (V2_MATCH_PREFIX moves HL on a partial match)
-    call V2_MATCH_EXACT
-    pop hl
-    ld a,$80
-    jr nc,.set_type
-    ld de,V2_KW_CODE
-    call V2_MATCH_PREFIX         ; (on a partial match it moves HL; CODE and ARRAY share no first letter)
-    jr nc,.code
-    ld de,V2_KW_ARRAY
-    call V2_MATCH_PREFIX      ; leaves HL right after "ARRAY" (its own
-                                ; comparison loop advances HL per
-                                ; matched char, same as every other
-                                ; V2_MATCH_PREFIX call site)
-    jr c,.bad
-    call V2_SCAN_ARRAY_NAME
-    jr c,.bad
-    ld a,STORAGE_ARRAY_TYPE
-.set_type:
-    ld (V2_REQUEST_TYPE),a
-    or a
-    ret
-.bad:
-    scf
-    ret
-; v2.1.2 (item D): CODE [start [,length]] -- V2_CODE_START, V2_CODE_LEN (0 = not given). start + length
-; past 65536 is refused; a length of 0 is refused too (SAVE refuses an absent one) except in CODE 0,0.
-.code:
-    call V2_NUM                  ; DE = start (0: none)
-    ld (V2_CODE_START),de
-    jr c,.code_len               ; none (DE = 0), or too big (the end test refuses it)
-    call V2_SKIP_SP
-    cp ','
-    ld de,0                      ; (flags kept) no length
-    jr nz,.code_len
-    inc hl
-    call V2_NUM                  ; DE = length
-    jr c,.bad
-    push hl
-    ld hl,(V2_CODE_START)
-    dec de
-    add hl,de                    ; start + length - 1 past $FFFF: too long
-    inc de
-    pop hl
-    jr c,.bad
-.code_len:
-    ld (V2_CODE_LEN),de
-    call V2_SKIP_SP
-    or a
-    jr nz,.bad                   ; anything else on the line
-    ld a,STORAGE_CODE_TYPE
-    jr .set_type
-
-; V2_SCAN_ARRAY_NAME -- HL follows "ARRAY" (pointing at the space
-; before the array name). Scans a bare array identifier: letters/
-; digits, up to 8 significant characters, optionally ending in '$'
-; (the SAME TOK_IDENT/TOK_STR_IDENT-by-trailing-'$' convention rom/
-; exrom_v2_compiler.asm's own lexer uses, reused here rather than
-; inventing a second way to spell "this is a string array"). Output:
-; carry clear + V2_ARRAY_NAME_PTR/LEN set (LEN excludes a trailing '$')
-; + V2_ARRAY_IS_STR = 0/1; carry set (bad command) if no valid name
-; follows. Destroys: AF, B, HL.
-V2_SCAN_ARRAY_NAME:
-    xor a
-    ld (V2_ARRAY_IS_STR),a
-    call V2_SKIP_SP
-.have_char:
-    cp 'A'
-    jr c,.bad
-    cp 'Z'+1
-    jr c,.start_ok
-    cp 'a'
-    jr c,.bad
-    cp 'z'+1
-    jr nc,.bad
-.start_ok:
-    ld (V2_ARRAY_NAME_PTR),hl
-    ld b,0
-.scan:
-    ld a,(hl)
-    or a
-    jr z,.done
-    cp ' '
-    jr z,.done
-    cp '$'
-    jr z,.dollar
-    inc hl
-    inc b
-    jr .scan
-.dollar:
-    ld a,1
-    ld (V2_ARRAY_IS_STR),a
-.done:
-    ld a,b
-    or a
-    jr z,.bad
-    cp IDENT_MAX_LEN+1
-    jr nc,.bad
-    ld (V2_ARRAY_NAME_LEN),a
-    or a
-    ret
-.bad:
-    scf
-    ret
-
-V2_SAVE:
-    ld a,(V2_REQUEST_TYPE)
-    cp $80
-    jr z,.all
-    ld (STORAGE_REQUEST_TYPE),a
-    or a
-    jr z,.program
-    cp STORAGE_CODE_TYPE
-    jr z,.code
-    ld de,(V2_PACKAGE_LEN)
-    ld a,d
-    or e
-    jr z,.missing_package
-    ld ix,EXTENSION_MODULE_BASE
-    jr .call
-.program:
-    ld hl,(PROG_END)
-    ld de,-PROG_AREA_START
-    add hl,de
-    ex de,hl                    ; DE = the program's length
-.prog_ix:                       ; (SAVE ... ALL joins here: DE = the block length)
-    ld ix,PROG_AREA_START
-.call:                          ; (B and HL, the name, are loaded here for every kind)
-    ld a,(V2_NAME_LEN)
-    ld b,a
-    ld hl,(V2_NAME_PTR)
-    call STORAGE_SAVE
-    jr c,.saved_or_aborted
-    ld a,(SA_BUILT)
-    or a                        ; (CF clear)
-    jr z,.saved_or_aborted
-    ld (STORAGE_OP_STATE),a     ; SAVE ... ALL: STORAGE_SAVE said SAVED; back to SAVING (A = SA_BUILT = 1)
-    call STORAGE_REPORT_PROGRESS
-    call SA_GAP                 ; block 1's checks need their time before block 2's pilot; NC = SPACE
-    call c,STORAGE_SEND_BLOCK   ; (SA_GAP set IX, DE, A) segment 2 in place, as the second block: CF = whole
-    ccf                         ; CF = SPACE stopped it
-.saved_or_aborted:              ; carry set: SPACE stopped the SAVE (plan item 2.1)
-    ei
-    ld hl,V2_MSG_SAVED
-    jp nc,V2_SHOW_MESSAGE
-    ld hl,V2_MSG_ABORTED
-    jp V2_SHOW_MESSAGE
-.missing_package:
-    ld hl,V2_MSG_NO_PACKAGE
-    jp V2_SHOW_MESSAGE
-; v2.1.2 (item D): SAVE "name" CODE start,length -- the range as it is (the length checked by V2_PARSE_NAME;
-; an absent or zero one is a SYNTAX error). The header's PROGLEN carries the start (STORAGE_SAVE).
-.code:
-    ld ix,(V2_CODE_START)
-    ld de,(V2_CODE_LEN)
-    ld a,d
-    or e
-    jr nz,.call
-    jp V2_LOAD.missing_name      ; SYNTAX
-; RC: SAVE "name" ALL -- the program, its variable session and the Array Store in one program
-; block (rom/v2_saveall.asm, docs/V2_SAVE_ALL_FORMAT.md). Without a session since the last
-; edit, a new one (fresh variables) is started first.
-.all:
-    call V2_ENSURE_SESSION
-    jp nz,V2_COMPILE_RUN.error   ; the program does not compile: its message
-    call SA_BUILD                ; DE = the block length; CF = no room for it
-    ld hl,V2_MSG_NOMEM
-    jp c,V2_SHOW_MESSAGE
-    xor a
-    ld (STORAGE_REQUEST_TYPE),a
-    jr .prog_ix
-
-; ============================================================================
-; Dynamic Data Phase 2 -- array persistence. SAVE "name" ARRAY arrname /
-; LOAD "name" ARRAY arrname, reusing STORAGE_SAVE/STORAGE_LOAD's entire
-; transport/checksum/retry machinery exactly as-is (same "write RAM
-; verbatim" principle a saved program's own source text already uses).
-; The array's own compile-time index/declared size come from ARRSYMTAB/
-; STRARRSYMTAB -- the SAME real RAM the current program's own last
-; compile left behind (COMPILER_INIT only resets it on the NEXT compile,
-; not between a RUN finishing and a command typed afterward) -- reached
-; here via the build/v2_crossbank.inc binding to rom/exrom_v2_compiler.
-; asm's own ARRSYM_LOOKUP/STRARRSYM_LOOKUP, no new lookup logic
-; duplicated. See docs/R10_7_CAPABILITY_RESTORATION.md for the full
-; design (stored object format, write-once LOAD policy).
-; ============================================================================
-
-; V2_SAVE_ARRAY -- entry: V2_NAME_PTR/LEN (tape filename) and V2_ARRAY_
-; NAME_PTR/LEN/IS_STR (target array) already set by V2_PARSE_NAME/V2_
-; SCAN_ARRAY_NAME.
-V2_SAVE_ARRAY:
-    ld a,(V2_ARRAY_IS_STR)
-    or a
-    jr nz,.string_array
-    ld hl,(V2_ARRAY_NAME_PTR)
-    ld a,(V2_ARRAY_NAME_LEN)
-    ld b,a
-    call ARRSYM_LOOKUP
-    jr c,.not_dimd
-    ld c,a
-    ld h,0
-    ld l,c
-    add hl,hl
-    ld de,(RT_ARRPTR_PTR)
-    add hl,de
-    ld e,(hl)
-    inc hl
-    ld d,(hl)             ; DE = descriptor address (0 = never DIM'd
-                            ; this run, even though compile-time known)
-    ld a,d
-    or e
-    jr z,.not_dimd
-    push de                ; descriptor address, saved for IX below
-    ld hl,(ARR_SIZE_TMP)
-    add hl,hl               ; count*2
-    ld de,ARR_DESC_DATA_OFF
-    add hl,de                ; HL = total descriptor length
-    jr .send
-.string_array:
-    ld hl,(V2_ARRAY_NAME_PTR)
-    ld a,(V2_ARRAY_NAME_LEN)
-    ld b,a
-    call STRARRSYM_LOOKUP
-    jr c,.not_dimd
-    ld c,a
-    ld h,0
-    ld l,c
-    add hl,hl
-    ld de,(RT_STRARRPTR_PTR)
-    add hl,de
-    ld e,(hl)
-    inc hl
-    ld d,(hl)             ; DE = descriptor address
-    ld a,d
-    or e
-    jr z,.not_dimd
-    push de
-    ld h,0
-    ld a,(STRARR_WIDTH_TMP)
-    ld l,a
-    ld de,(STRARR_SIZE_TMP)
-    call MATH_MULTIPLY16    ; HL = count*width
-    ld de,STRARR_DESC_DATA_OFF
-    add hl,de                ; HL = total descriptor length
-.send:
-    ex de,hl                ; DE = length
-    pop ix                   ; IX = descriptor address
-    ld hl,(V2_NAME_PTR)
-    ld a,(V2_NAME_LEN)
-    ld b,a
-    ld a,STORAGE_ARRAY_TYPE
-    ld (STORAGE_REQUEST_TYPE),a   ; D13
-    call STORAGE_SAVE
-    jp V2_SAVE.saved_or_aborted
-.not_dimd:
-    jp ARR_SAVE_STORE
-
-; V2_VERIFY -- R10.25 class B item. VERIFY only ever applies to the
-; program itself (stock BASIC has no "VERIFY package" concept), so this
-; forces V2_REQUEST_TYPE=0 and reuses V2_LOAD's entire real name-parse/
-; STORAGE_LOAD-call path unchanged; only STORAGE_VERIFY_MODE (consulted
-; by STORAGE_LOAD's own data-block receive, and by V2_LOAD's own
-; success/failure message branches above) distinguishes this from a
-; real LOAD.
-V2_VERIFY:
-    ld a,(V2_REQUEST_TYPE)
-    and STORAGE_CODE_TYPE        ; v2.1.2 (item D): VERIFY ... CODE (3) compares the range; EXT, ARRAY and
-    ld (V2_REQUEST_TYPE),a       ; ALL ($80) verify the program (0), as before
-    jr nz,.verify_mode           ; (the range as it is: no SAVE ... ALL layout)
-    ld a,(SESS_VALID)
-    or a
-    call nz,SA_BUILD             ; RC: memory as a SAVE ... ALL tape of the session holds it (no room: as is)
-.verify_mode:
-    ld a,1
-    ld (STORAGE_VERIFY_MODE),a
-    ASSERT STORAGE_CODE_TYPE = 3 && (STORAGE_EXTENSION_TYPE & 3) = 0 && (STORAGE_ARRAY_TYPE & 3) = 0 && ($80 & 3) = 0
-    ; RC shrink: falls through to V2_LOAD (was jp)
-
-V2_LOAD:
-    ld a,(V2_REQUEST_TYPE)
-    and $7F                      ; RC: LOAD "name" ALL is LOAD "name" (the tape says what it holds)
-    ld (V2_REQUEST_TYPE),a
-    ld (STORAGE_REQUEST_TYPE),a
-    or a
-    jr z,.name
-    ld a,(V2_NAME_LEN)
-    or a
-    jp z,.missing_name
-    ld hl,SESS_VALID             ; EXT and CODE end the session (the session's code may call the package
-    ld a,(STORAGE_VERIFY_MODE)   ; being replaced; v2.1.2: LOAD ... CODE ends it too -- program, store and
-    and (hl)                     ; packages stay); VERIFY ... CODE writes nothing and keeps it: SESS_VALID
-    ld (hl),a                    ; AND STORAGE_VERIFY_MODE (both 0 or 1)
-.name:
-    ld a,(V2_NAME_LEN)
-    or a
-    jr z,.wildcard
-    call V2_PAD_NAME_V
-    ld hl,STORAGE_LOAD_NAME_BUF
-    ld b,10
-    jr .receive
-.wildcard:
-    ld hl,(V2_NAME_PTR)
-    ld b,0
-.receive:
-    ld a,(V2_REQUEST_TYPE)
-    or a
-    jr z,.program_receive
-    cp STORAGE_CODE_TYPE
-    jr z,.code_receive
-    call KTAB_EXT2_CLEAR_ALL     ; (the session was ended above)
-    ld hl,STORAGE_LOAD_NAME_BUF
-    ld b,10
-    ld de,EXTENSION_MODULE_LIMIT-EXTENSION_MODULE_BASE
-    ld ix,EXTENSION_MODULE_BASE
-    jr .load_call
-.code_receive:                  ; v2.1.2 (item D): IX = start, DE = length (0 = not given: STORAGE_LOAD
-    ld ix,(V2_CODE_START)        ; bounds it by 65536 - start; start 0 = the address the tape names)
-    ld de,(V2_CODE_LEN)
-    jr .load_call
-.program_receive:
-    ld de,V2_CODE_LIMIT-PROG_AREA_START   ; RC: a SAVE ... ALL image may run past the pool
-    ld ix,PROG_AREA_START
-.load_call:
-    call STORAGE_LOAD
-    ei
-    jr c,.failed
-    ld a,(STORAGE_VERIFY_MODE)
-    or a
-    jp nz,.verified          ; VERIFY never touches PROG_END/VARS_START/
-                               ; edit state -- V2_VERIFY already forced
-                               ; V2_REQUEST_TYPE=0 (program-only), so the
-                               ; package path below is never reached here
-    ld a,(V2_REQUEST_TYPE)
-    or a
-    jr z,.program_loaded
-    cp STORAGE_CODE_TYPE
-    jr z,.loaded_msg             ; v2.1.2: CODE -- the bytes are where they belong
-    ld (V2_PACKAGE_LEN),de
-    call EXTENSION_MODULE_BASE   ; R10.9: the ABI version word was already checked by
-                                   ; STORAGE_LOAD against the header, before any byte of
-                                   ; the package reached the window (docs/PACKAGE_ABI.md s6)
-    jr c,.invalid_package
-.loaded_msg:
-    ld hl,V2_MSG_LOADED
-    jp V2_SHOW_MESSAGE
-.invalid_package:
-    xor a                        ; the clean failure of a package: .failed clears the registry and says LOAD FAILED
-    ld b,a
-    jr .failed
-.program_loaded:
-    ; RC: a SAVE ... ALL block has a header PROGLEN below its length (DE); the rest is the
-    ; variable session (SA_RESTORE: A = 0 restored, 1 unusable -- program only, 2 block CRC bad)
-    call SA_IS_ALL               ; (DE = the header's length, as STORAGE_LOAD left it)
-    add hl,de                    ; HL = PROGLEN
-    ld bc,PROG_AREA_START
-    jr c,.with_state
-    ex de,hl                     ; a plain program: the whole block
-    add hl,bc
-    ld (PROG_END),hl
-    ld de,V2_SOURCE_END
-    ex de,hl
-    sbc hl,de                    ; (no carry from the add) longer than the pool: not ours
-    jr c,.state_crc_bad
-    ld a,3
-    jr .loaded
-.with_state:                    ; (SA_RESTORE sets PROG_END: BC = PROG_AREA_START, HL = PROGLEN, DE = the length)
-    call SA_RESTORE              ; NZ: 1 = program only, 2 = block 1's CRC failed
-    jr nz,.state_done
-    call V2_RECV_S               ; block 2: segment 2, straight from the tape (NC on entry; CF = it failed)
-    call SA_FINISH               ; its CRC; A = 0 restored, 1 program only (the store emptied if it failed)
-.state_done:
-    cp 2
-    jr z,.state_crc_bad
-.loaded:
-    push af
-    or a
-    call nz,V2_CLEAR_ARRAYS      ; no restored session: no variables
-    call V2_RESET_EDIT
-    call V2_COUNT_LINES
-    ld (CUR_EDIT_INDEX),de
-    pop af
-    ld hl,V2_MSG_LOADED
-    dec a
-    jp nz,V2_SHOW_MESSAGE
-    ld hl,V2_MSG_NO_VARS         ; the program loaded, its variables could not be used
-    jp V2_SHOW_MESSAGE
-.state_crc_bad:                  ; the block is corrupt: nothing in it can be trusted
-    call MEM_INIT_V2
-    call V2_RESET_EDIT
-    ld hl,V2_MSG_LOAD_FAILED
-    jp V2_SHOW_MESSAGE
-.failed:
-    ; R10.9 failure classes (STORAGE_LOAD: A = class, B = user-abort flag):
-    ;   A=0        nothing was stored: program/package state untouched
-    ;   A=$FF      destination was partly overwritten: the old program cannot be
-    ;              trusted and cannot be restored (no staging buffer), so fall
-    ;              into the known-safe empty state (same as NEW)
-    ;   A=$FE      unsupported tape version: refused before any byte arrived
-    ; STORAGE_LOAD never reports $FF in VERIFY mode, so VERIFY cannot wipe.
-    push bc
-    push af
-    ld a,(V2_REQUEST_TYPE)
-    or a
-    jr z,.program_failed
-    cp STORAGE_CODE_TYPE
-    jr z,.pop_classify           ; v2.1.2: CODE -- nothing to undo (a partly loaded range stays as it is)
-    call KTAB_EXT2_CLEAR_ALL
-    ld hl,0
-    ld (V2_PACKAGE_LEN),hl
-.pop_classify:
-    pop af
-    jr .classify
-.program_failed:
-    pop af
-    cp STORAGE_LOAD_DATA_TOUCHED
-    jr nz,.classify
-    call MEM_INIT_V2
-    call V2_RESET_EDIT
-    xor a
-.classify:
-    pop bc
-    cp STORAGE_LOAD_BAD_VERSION
-    jr z,.bad_version
-.clean_failure:                ; B = abort flag (0 when arriving from .verified)
-    ld hl,V2_MSG_LOAD_FAILED
-    ld a,(STORAGE_VERIFY_MODE)
-    or a
-    jr z,.pick_msg
-    xor a
-    ld (STORAGE_VERIFY_MODE),a
-    ld hl,V2_MSG_VERIFY_FAILED
-.pick_msg:
-    ld a,b
-    or a
-    jr z,.show_msg
-    ld hl,V2_MSG_ABORTED
-.show_msg:
-    jp V2_SHOW_MESSAGE
-.missing_name:                  ; (VERIFY "" CODE gets here with STORAGE_VERIFY_MODE set: cleared below)
-    ld hl,V2_MSG_SYNTAX
-    jr .verify_off
-.bad_version:                ; R10.9: header version word not ours; nothing was touched
-    ld hl,V2_MSG_BAD_VERSION
-.verify_off:
-    xor a
-    ld (STORAGE_VERIFY_MODE),a
-    jp V2_SHOW_MESSAGE
-.verified:
-    ld a,(V2_REQUEST_TYPE)
-    cp STORAGE_CODE_TYPE
-    jr z,.verified_ok            ; v2.1.2: CODE -- the range matched
-    ; R10.9 (D2): the transport compared the first <tape length> bytes; the
-    ; programs are only equal if the tape ALSO ends where the program does
-    ; (DE = tape length).  A shorter or longer tape would otherwise verify
-    ; against stale RAM or match a prefix.
-    ld hl,(STORAGE_HEADER_BUF + STORAGE_HEADER_PROGLEN_OFF)   ; RC: the program part (all of a
-    ld de,PROG_AREA_START                                     ; plain tape; a SAVE ... ALL tape's
-    add hl,de                                                 ; state is compared byte for byte)
-    ld de,(PROG_END)
-    or a
-    sbc hl,de
-    jr nz,.clean_failure
-    call SA_IS_ALL               ; v2.1.2: a SAVE ... ALL tape (CF) has a second block: compare it too
-    call c,V2_RECV_S             ; (CF set on entry = verify; out: B = abort flag)
-    jr c,.clean_failure
-.verified_ok:
-    xor a
-    ld (STORAGE_VERIFY_MODE),a
-    ld hl,V2_MSG_VERIFIED
-    jp V2_SHOW_MESSAGE
 
 V2_LIST:
     call KTAB_GFX_CLS
@@ -2518,9 +1872,6 @@ V2_STATUS_SET_BAR_ATTR:
 ; above uses, since V2_REDRAW's next call naturally redraws the status
 ; line back over a dismissed message; no separate arbitration needed.
 V2_SHOW_MESSAGE:
-    ld a,(SA_BUILT)
-    or a
-    call nz,SA_UNBUILD           ; RC: a SAVE ... ALL / VERIFY laid the session out: put it back (keeps HL)
     xor a
     ld (V2_REDRAW_SCOPE),a       ; STUDY: row 23 is about to be overwritten -> the next redraw must be a full one
     push hl
@@ -2542,13 +1893,6 @@ V2_SHOW_MESSAGE:
 V2_KW_RUN: DB "RUN",0
 V2_KW_LIST: DB "LIST",0
 V2_KW_NEW: DB "NEW",0
-V2_KW_SAVE: DB "SAVE",0
-V2_KW_LOAD: DB "LOAD",0
-V2_KW_VERIFY: DB "VERIFY",0
-V2_KW_EXT: DB "EXT",0
-V2_KW_ARRAY: DB "ARRAY",0
-V2_KW_ALL: DB "ALL",0
-V2_KW_CODE: DB "CODE",0
 V2_MSG_SYNTAX: DB "SYNTAX ERROR ",0    ; trailing space: V2_COMPILE_MSG appends the code after it
 V2_MSG_RUNTIME: DB "RUNTIME ERROR ",0   ; trailing space: V2_RUNTIME_MSG appends the code
 V2_MSG_BREAK: DB "BREAK",0
@@ -2559,16 +1903,4 @@ V2_MSG_NAMELEN: DB "NAME TOO LONG",0
 V2_MSG_NEST: DB "NESTING TOO DEEP",0
 V2_MSG_UNEXPECTED: DB "UNEXPECTED TOKEN",0
 V2_MSG_TOOMANY: DB "TOO MANY VARIABLES",0
-V2_MSG_SAVED: DB "SAVED",0
-V2_MSG_LOADED: DB "LOADED",0
-V2_MSG_LOAD_FAILED: DB "LOAD FAILED",0
-V2_MSG_NO_VARS: DB "NO VARIABLES",0
-V2_MSG_NO_PACKAGE: DB "NO PACKAGE",0
-V2_MSG_ARRAY_NOT_DIMD: DB "ARRAY NOT DIMD",0
-V2_MSG_STORE_FULL: DB "ARRAY STORE FULL",0
-V2_MSG_BAD_ARRAY: DB "BAD ARRAY TAPE",0
 V2_MSG_ARRAY_SHAPE: DB "ARRAY SIZE MISMATCH",0
-V2_MSG_VERIFIED: DB "VERIFIED",0
-V2_MSG_VERIFY_FAILED: DB "VERIFY FAILED",0
-V2_MSG_BAD_VERSION: DB "BAD TAPE VERSION",0
-V2_MSG_ABORTED: DB "ABORTED",0

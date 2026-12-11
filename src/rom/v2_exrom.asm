@@ -12,8 +12,6 @@ V2_RD_NEWH      EQU $BEC5
     INCLUDE "build/v2_crossbank.inc"
     INCLUDE "include/keys.inc"
     INCLUDE "include/v2_ktab.inc"
-    INCLUDE "include/v2_package_abi.inc"   ; R10.9: version words (macros are not expanded here)
-    DEFINE STORAGE_VERSIONED               ; R10.9: stamp and check the tape version word
     V2_KTAB_LIST
     DEVICE NOSLOT64K
     ORG V2_EXROM_ENTRY_ADDR
@@ -62,14 +60,6 @@ V2_VERIFY_KTAB:
     jr .mismatch
 
     INCLUDE "rom/exrom_v2_fuse.asm"        ; 5.4: the compiler's combined-opcode peepholes
-    INCLUDE "kernel/storage/storage.asm"
-    IFDEF STORAGE_TEST_FAKE_RECEIVE
-        INCLUDE "rom/exrom_storage_test.asm"
-    ELSE
-        IFDEF STORAGE_TEST_FAKE_SEND
-            INCLUDE "rom/exrom_storage_test.asm"
-        ENDIF
-    ENDIF
     INCLUDE "rom/exrom_format.asm"
     INCLUDE "rom/exrom_calc.asm"
     INCLUDE "rom/exrom_v2_float_fn.asm"    ; 5.9: the float built-ins

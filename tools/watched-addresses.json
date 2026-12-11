@@ -21,7 +21,7 @@
    "kind": "fetch",
    "name": "ERROR_READ",
    "file": "core/command-hw.js:223",
-   "live": "LIVE AFTER THE SHIM (home: 0, no stockInFirst16K guard): stale() changes scratch[0] from 1 or 3 to 4, and onError() runs network.failed() (drops open link handles) [command-hw.js:201-210]. Harmless in P1-P3 (Leap's xor d; Leap opens no link); from P4 no instruction may fetch it (T0 no0055)"
+   "live": "LIVE AFTER THE SHIM (home: 0, no stockInFirst16K guard): stale() changes scratch[0] from 1 or 3 to 4, and onError() runs network.failed() (drops open link handles) [command-hw.js:201-210]. From P2.1 $0055 holds the KTAB pairing byte as data; nothing fetches it (T0 no0055 is a gate from P2.1)"
   },
   {
    "addr": 85,

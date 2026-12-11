@@ -262,7 +262,6 @@ PROC_PARAM_INDEX_TMP: equ $BA31  ; COMPILE_PROC scratch (1 byte): the
                                   ; entries 0-3 (unchanged address/size)
 
 ; --- R6 addition: decimal literals ($BA39-$BA3A were the divisor scratch until 5.1) ---
-    INCLUDE "include/v2_ext_kinds.inc"   ; 6.1: EXT_KIND_* (also where the registry is stubbed)
 CMP_END:            equ $BA39   ; 5.4: EMIT_PTR just after the last relational operator emitted (2 bytes);
                                 ; 0 at the start of every compile (a stale value could equal EMIT_PTR)
 LEX_NUM_START:      equ $BA3B   ; LEX_SCAN_NUMBER: the literal's first character (2 bytes)
@@ -843,7 +842,7 @@ LEX_NUMBER_TOO_BIG:
 ; second byte: '$' (0x24) and every decimal digit (0x30-0x39) each have
 ; bit 5 set, so an unconditional AND $DF silently corrupts them (a real
 ; regression found by this session's own regression suite: ext_registry.
-; asm's EXT2_LOOKUP uses "LPRINT$" as an internal registration name, and
+; asm's EXT2_LOOKUP (gone in P2.1; the lesson stands) used "LPRINT$" as an internal registration name, and
 ; a blind fold turned its own '$' into 0x04, permanently failing to
 ; match its own stored copy; the same blind mistake would have broken
 ; any symbol name containing a digit, e.g. the decompiler's own
@@ -1732,8 +1731,6 @@ COMPILE_FACTOR:
         bit 7,e
         jr z,.fn_call
 .not_builtin_fn:
-        ld c,EXT_KIND_FN
-        call EXT_FN_TRY          ; 6.1: a package's numeric function (compiled, and returns, if one)
         ld hl,(SRC_PTR)          ; RC (N-4): an array name is read as the array only when '(' follows;
 .peek:                           ; otherwise it is the scalar of the same name (separate namespaces)
         ld a,(hl)
@@ -1824,8 +1821,6 @@ COMPILE_FACTOR:
         rst $30
 .fn_have_rparen:
         rst $08                        ; consume ')'
-        bit 7,d                        ; 6.1: D = $80 + slot: a package function
-        jp nz,COMPILE_EXT_EMIT
         ld a,39        ; QUAL shrink: inlined EMIT_OP_CALL_FN
         rst $20
         ld a,d
@@ -2929,8 +2924,6 @@ COMPILE_STR_FACTOR:
                                        ; so no separate string-context
                                        ; emit path is needed
 .plain_str_ident:
-        ld c,EXT_KIND_STR
-        call EXT_FN_TRY          ; 6.1: a package's string function (compiled, and returns, if one)
         ; Dynamic Data Phase 2 -- a string-array NAME used as a value is
         ; a string-array read, "STR_IDENT(expr)". Checked by NAME lookup
         ; (STRARRSYMTAB is a separate lexical namespace from STRSYMTAB),
@@ -3346,78 +3339,13 @@ COMPILE_PRINT:
         rst $20
         ret                      ; RC shrink: tail call through the RST (was jp EMIT_BYTE)
 
-; COMPILE_LPRINT -- printer-package ROM reconciliation: LPRINT is no
-; longer a resident opcode. Its own real body (rom/exrom_printer.asm's
-; BASIC_STMT_LPRINT_EXROM) moved to a loadable extension package (rom/
-; ext_printer_module.asm), registered through the SAME R7.5 EXT2_
-; REGISTER/OP_CALL_EXT mechanism SPRITE/MODE already use.
-;
-; WHY THIS SHELL STAYS RESIDENT (a real limitation, not an avoided
-; special case): the new generic typed-argument mechanism (see
-; COMPILE_EXT_CALL's own header) gives each argument POSITION a FIXED
-; type, chosen once at registration time -- exactly right for GRAB's
-; own shape (5 arguments, each always the same type) but NOT expressive
-; enough for LPRINT's real grammar, where the SAME single argument
-; position can be EITHER a numeric or a string expression depending on
-; what the caller actually writes (a union, not a fixed per-position
-; type). Resolving that union at compile time genuinely needs to peek
-; the argument's own shape BEFORE deciding which registered slot to
-; target -- there is no way to express "this argument is numeric OR
-; string" as a single registry argtypes bit. So this routine keeps
-; exactly the same peek PRINT/COMPILE_PRINT already does, but resolves
-; ONE of two internal extension names (LPRINT_NUM_NAME for the numeric
-; case, LPRINT_STR_NAME for the string case -- the module registers
-; both; only "LPRINT" is ever user-visible, since COMPILE_STATEMENT_
-; LIST's own TOK_KW_LPRINT dispatch is what reaches this routine, not
-; the generic identifier-driven EXT2_LOOKUP path) and emits a plain
-; OP_CALL_EXT, argcount=1, the same encoding COMPILE_EXT_CALL's own
-; `.emit:` tail produces -- just without that routine's own `call LEX_
-; NEXT_TOKEN` (there is no separate keyword token left to consume here;
-; LPRINT itself was already consumed by this routine's own first line).
+; COMPILE_LPRINT -- P2.1: the printer package is gone; LPRINT stays a keyword (until P2.3) that is a compile error 32.
 COMPILE_LPRINT:
+        ; P2.1: no printer package (the registry is gone): LPRINT is a compile error 32, exactly as
+        ; before when no package was loaded. The word stays a keyword until P2.3 (PLAN 6).
         rst $08                 ; consume LPRINT
-        ld a,(TOK_TYPE)
-        cp TOK_STRING
-        jr z,.str_arg
-        cp TOK_STR_IDENT
-        jr z,.str_arg
-        ld hl,LPRINT_NUM_NAME
-        ld bc,LPRINT_NUM_NAME_LEN << 8 | EXT_KIND_STMT
-        call EXT2_LOOKUP
-        jr c,.not_loaded
-        push af                  ; 6.1: the slot, kept on the stack across the argument
-        call COMPILE_EXPR
-        jr COMPILE_LPRINT_EMIT
-.str_arg:
-        ld hl,LPRINT_STR_NAME
-        ld bc,LPRINT_STR_NAME_LEN << 8 | EXT_KIND_STMT
-        call EXT2_LOOKUP
-        jr c,.not_loaded
-        push af
-        call COMPILE_STR_EXPR
-        jr COMPILE_LPRINT_EMIT
-.not_loaded:
-        ld a,32                  ; LPRINT used but the printer package
+        ld a,32
         rst $30
-
-LPRINT_NUM_NAME: db "LPRINT",0
-LPRINT_NUM_NAME_LEN: equ $-LPRINT_NUM_NAME-1
-LPRINT_STR_NAME: db "LPRINT$",0
-LPRINT_STR_NAME_LEN: equ $-LPRINT_STR_NAME-1
-
-; COMPILE_LPRINT_EMIT -- shared tail for both COMPILE_LPRINT branches:
-; checks COMPILE_ERROR_CODE (set by the just-compiled argument
-; expression), then emits OP_CALL_EXT [slot][gen][argcount=1] through
-; COMPILE_EXT_EMIT, so .op_call_ext's existing generic decompile path
-; needs no LPRINT-specific code at all. 6.1: the slot comes off the
-; stack (a package function in the argument would have overwritten the
-; old CEXT_* cells).
-COMPILE_LPRINT_EMIT:
-        pop de                   ; D = the slot
-        call CHK_ERR           ; RC shrink: return if a compile error is pending
-        ld b,1                   ; one argument
-        ld e,b                   ; signature: a statement (bits 7-6 clear)
-        jp COMPILE_EXT_EMIT
 
 ; COMPILE_GOTO — GOTO <label>
 COMPILE_GOTO:
@@ -4101,25 +4029,13 @@ COMPILE_STATEMENT_LIST:
         call COMPILE_EXIT_FOR
         jr .after_stmt
 .ident_stmt:
-        ; R7.5 addition: BEFORE assuming this identifier starts an
-        ; assignment or a label definition, check whether its exact name
-        ; matches a currently-registered V2-native extension (kernel/
-        ; extensions/ext_registry.asm) — extension keywords take
-        ; priority over "just a variable name," matching V1's own
-        ; BASIC_TRY_EXTENSION ordering (checked before BASIC_TRY_
-        ; ASSIGNMENT there too). This is safe to check at COMPILE time
-        ; (not just runtime) because compiling happens with the same
-        ; extension module(s) already loaded that running the equivalent
-        ; V1 line would have needed — the same precondition V1 itself
-        ; already imposes (see the regression suite's own `*_unloaded`
-        ; tests). If nothing matches, this identifier is genuinely just
-        ; a variable/label, exactly as before this addition.
-        ld c,EXT_KIND_STMT
-        call EXT_FIND_TOK        ; 6.1: a statement only (a function name is not one)
-        jr c,.not_extension
-        call COMPILE_EXT_CALL
-        jr .after_stmt
-.not_extension:
+        ; P2.1: there is no package registry. An identifier that starts a statement
+        ; is a label definition (`name:`) or an assignment (`name = ...`), looked up as
+        ; a label or variable name; the package words (CIRCLE, FILL, MODE ...) are
+        ; ordinary unknown names here, so a line starting with one stops at compile
+        ; error 2. (Until P2.1 the exact name was first checked against the registered
+        ; extensions, which took priority over a variable name. P2.3 adds its own
+        ; registry of words at this point.)
         ; genuine one-token lookahead: save this identifier's name, then
         ; fetch the NEXT token. If it's ':', this was a label definition —
         ; the ':' is consumed as an ordinary TOK_COLON here, not specially
@@ -4524,132 +4440,6 @@ COMPILE_DEF_FN:
         inc hl
         ld (hl),d
         ret
-
-; ===========================================================================
-; COMPILE_EXT_CALL — R7.5, extended for typed arguments (printer-package
-; ROM reconciliation). Called with A = the matched extension's slot id
-; (from EXT2_LOOKUP, kernel/extensions/ext_registry.asm), TOK_TYPE still
-; the un-consumed identifier token. Compiles "KEYWORD <expr>[,<expr>]*"
-; (argcount comma-separated expressions, read from the matched slot's
-; own registration -- no V1-shaped "grammar 0/1/3" special-casing; any
-; argcount 0-4 uses this one path) and emits OP_CALL_EXT with the
-; resolved [slot_id][generation][argcount] operand.
-;
-; TYPED ARGUMENTS: the registry record now also carries an argtypes
-; bitmask (one bit per argument position, bit N set = argument N is a
-; STRING expression, compiled via COMPILE_STR_EXPR instead of
-; COMPILE_EXPR) -- generalizes the SAME concept rom/exrom_v2_compiler.
-; asm's own BUILTIN_FN_TABLE argtype column already established for
-; LEN/CODE/VAL (R8.5 Group 6), just per-ARGUMENT-POSITION here instead
-; of per-function, since an extension can have several arguments of
-; different types (LPRINT: exactly one argument, either type). The
-; VM's own OP_CALL_EXT needed NO change for this -- it only ever pops
-; and stores raw 16-bit values, and a string "value" is already just a
-; plain STRTAB index pushed via the ordinary PUSH_I16 opcode (same
-; convention every other string-carrying V2 opcode already uses); the
-; type distinction is purely a COMPILE-TIME (which grammar to parse)
-; and DECOMPILE-TIME (how to render the fragment back) concern.
-; ===========================================================================
-COMPILE_EXT_CALL:
-        push af
-        call EXT2_SLOT_ADDR      ; HL -> registry record
-        pop de                   ; D = slot (6.1: in a register, as a function's
-        ld bc,12                 ; call nested in an argument would overwrite a cell)
-        add hl,bc
-        ld b,(hl)                   ; B = argcount, C = arguments remaining,
-        ld c,b                      ; D = slot, E = argtypes: pushed across each
-        inc hl                      ; argument compile below
-        ld e,(hl)                   ; argtypes bitmask
-        rst $08                     ; consume the extension keyword
-        inc c
-        dec c
-        jr z,.emit                  ; 0-argument extension — nothing to
-                                    ; compile, straight to the opcode
-.arg_loop:
-        push bc
-        push de
-        ; this argument's own 0-based index = argcount - remaining
-        ld a,b
-        sub c
-        ld b,a                      ; B = rotate count for the bit test
-        ld a,e
-        call VM_TEST_ARGTYPE_BIT  ; Z = numeric, NZ = string (bounded
-                                    ; ROM consolidation pass -- shared
-                                    ; with the decompiler's identical
-                                    ; need, see rom/exrom_v2_vm_core.
-                                    ; asm's own header)
-        jr z,.arg_numeric
-        call COMPILE_STR_EXPR
-        jr .arg_checked
-.arg_numeric:
-        call COMPILE_EXPR
-.arg_checked:
-        pop de
-        pop bc
-        call CHK_ERR           ; RC shrink: return if a compile error is pending
-        dec c
-        jr z,.emit
-        ld a,(TOK_TYPE)
-        cp TOK_COMMA
-        jr z,.have_comma
-        ld a,28                     ; expected ',' between an
-                                    ; extension call's own arguments
-        rst $30
-.have_comma:
-        rst $08                     ; consume ','
-        jr .arg_loop
-.emit:
-; COMPILE_EXT_EMIT -- OP_CALL_EXT [slot][generation][argcount byte] for a package
-; statement or function (6.1). In: D = slot (bit 7 ignored: COMPILE_FACTOR.fn_call's
-; $80 + slot), B = argument count, E = signature (bits 7-6, the kind, go into the
-; argcount byte: OP_CALL_EXT pushes a function's value). Destroys AF, BC, HL.
-COMPILE_EXT_EMIT:
-        ld a,e
-        and EXT_KIND_MASK | EXT_SIG_FLOAT   ; 6.2: the float form travels with the kind
-        or b
-        ld c,a                   ; C = the argcount byte
-        ld a,34        ; QUAL shrink: inlined EMIT_OP_CALL_EXT
-        rst $20
-        ld a,d
-        and $7F
-        rst $20                  ; slot (A kept: EMIT_BYTE preserves it)
-        push bc
-        call EXT2_SLOT_ADDR
-        pop bc
-        ld a,(hl)
-        rst $20                  ; generation
-        ld a,c
-        rst $20
-        ret                      ; RC shrink: tail call through the RST (was jp EMIT_BYTE)
-
-; EXT_FN_TRY -- 6.1: the identifier token as a package function of kind C
-; (EXT_KIND_FN from a numeric factor, EXT_KIND_STR from a string factor).
-; Not one: returns with carry set. One: NAME(args) is compiled by
-; COMPILE_FACTOR.fn_call exactly as a built-in's call (the arguments typed
-; by the signature's bits 4-0), with D = $80 + slot, and this returns for
-; its CALLER (the return address is dropped). Destroys AF, BC, DE, HL.
-EXT_FN_TRY:
-        call EXT_FIND_TOK
-        ret c
-        push af
-        call EXT2_SLOT_ADDR
-        ld de,12
-        add hl,de
-        ld b,(hl)                ; B = argument count
-        inc hl
-        ld e,(hl)                ; E = signature
-        pop af
-        pop hl                   ; drop the return address
-        or $80                   ; A = $80 + slot (fn_call: D)
-        jp COMPILE_FACTOR.fn_call
-
-; EXT_FIND_TOK -- 6.1: EXT2_LOOKUP of the current identifier token. In: C =
-; the kind wanted. Out and Destroys as EXT2_LOOKUP.
-EXT_FIND_TOK:
-        ld hl,(TOK_NAME)
-        ld a,(TOK_LEN)
-        ld b,a
-        jp EXT2_LOOKUP
 
 ; COMPILE_TEST_ARGTYPE_BIT removed (bounded ROM consolidation pass) --
 ; was byte-identical to rom/exrom_v2_decompiler.asm's own DECOMP_TEST_

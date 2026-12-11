@@ -76,8 +76,6 @@ EDIT_LINE_BUF        EQU $F228
 ; its retained filename must not share STATUS_BUF: STORAGE_LOAD invokes the
 ; progress redraw before header comparison. Keep the semantic alias explicit
 ; so the cross-subsystem lifetime rule is assembly-checked below.
-STORAGE_LOAD_NAME_BUF EQU EDIT_LINE_BUF
-    ASSERT STORAGE_LOAD_NAME_BUF != STATUS_BUF
 
 ; ---- kernel/memory label table (top-level scope only, for now) ----
 ; TODO: per-procedure scopes (see docs/v1/basic_language_reference.md,
@@ -1103,12 +1101,12 @@ PORT_FE_SHADOW:      DEFS 1           ; 1 byte — fits the 5-byte gap
 ; (many small checksummed blocks with a bitmap) that kept finding
 ; genuine real-signal timing bugs with no ground truth to calibrate
 ; against. Replaced with a direct port of the real ROM's own SA-BYTES/
-; LD-BYTES protocol — see kernel/storage/storage.asm's own header for
+; LD-BYTES protocol — see kernel/storage/storage.asm's own header (deleted in P2.1) for
 ; the full design writeup and kernel/storage/archive/README.md for why
 ; the old design was abandoned. The new protocol needs far less state:
 ; exactly two blocks (header + one data block, no chunking), no bitmap,
 ; no per-chunk retry bookkeeping.
-STORAGE_SEND_LEN:    DEFS 2           ; 2 bytes — STORAGE_SAVE's own
+        DEFS 2           ; 2 bytes — STORAGE_SAVE's own  ; P2.1: was STORAGE_SEND_LEN
                                  ; scratch: the caller's data length,
                                  ; stashed here while HL/BC get reused
                                  ; building the header (not a live
@@ -1116,14 +1114,14 @@ STORAGE_SEND_LEN:    DEFS 2           ; 2 bytes — STORAGE_SAVE's own
                                  ; — STORAGE_SEND_BLOCK/RECEIVE_BLOCK
                                  ; both keep that in the DE register the
                                  ; whole time, matching the real ROM).
-STORAGE_CHECKSUM:    DEFS 1           ; 1 byte — header-search retry
+        DEFS 1           ; 1 byte — header-search retry  ; P2.1: was STORAGE_CHECKSUM
                                  ; count scratch for STORAGE_LOAD. The
                                  ; current real-ROM-derived send/receive
                                  ; routines keep their running XOR in H,
                                  ; so this former checksum sysvar is free
                                  ; for that purpose without moving later
                                  ; sysvars.
-STORAGE_HEADER_BUF:  DEFS 17          ; Stock TS2068 BASIC header payload:
+        DEFS 17          ; Stock TS2068 BASIC header payload:  ; P2.1: was STORAGE_HEADER_BUF
                                  ; type (1), filename (10, space-padded),
                                  ; data length (2), autostart (2), and
                                  ; program length (2). The tape block's
@@ -1138,7 +1136,6 @@ STORAGE_HEADER_BUF:  DEFS 17          ; Stock TS2068 BASIC header payload:
                                  ; + 17 real + trailing checksum) on
                                  ; its own from DE=17; no caller-side
                                  ; +1 is needed.
-STORAGE_HEADER_FILENAME_LEN EQU 10 ; NOT a sysvar address — a plain
                                  ; protocol constant (the filename
                                  ; field width baked into STORAGE_
                                  ; HEADER_BUF's own 17-byte layout
@@ -1150,21 +1147,17 @@ STORAGE_HEADER_FILENAME_LEN EQU 10 ; NOT a sysvar address — a plain
                                  ; calling into EXROM — same shared-
                                  ; constant pattern as STORAGE_MAX_LEN
                                  ; below.
-STORAGE_PROGRAM_TYPE   EQU 0
-STORAGE_EXTENSION_TYPE EQU 4
-STORAGE_CODE_TYPE      EQU 3      ; v2.1.2 (item D): SAVE/LOAD/VERIFY "name" CODE; the header's
                                    ; PROGLEN field holds the start address. Type 3 as stock, but the
                                    ; header is Leap's own (version word): not a stock CODE tape
-STORAGE_ARRAY_TYPE     EQU 8      ; Dynamic Data Phase 2 -- SAVE/LOAD
                                    ; "name" ARRAY arrname (rom/exrom_v2_
                                    ; shell.asm's V2_SAVE_ARRAY/V2_LOAD_
                                    ; ARRAY); a third STORAGE_REQUEST_TYPE
                                    ; value, clear of the two above
-STORAGE_REQUEST_TYPE: DEFS 1      ; requested header type for SAVE/LOAD
-STORAGE_CMD_INVALID_FLAG:DEFS 1          ; 1 byte, 0/1 — SAVE/LOAD command
+        DEFS 1      ; requested header type for SAVE/LOAD  ; P2.1: was STORAGE_REQUEST_TYPE
+        DEFS 1          ; 1 byte, 0/1 — SAVE/LOAD command  ; P2.1: was STORAGE_CMD_INVALID_FLAG
                                  ; syntax validation, unrelated to the
                                  ; tape protocol itself.
-STORAGE_OP_STATE:    DEFS 1           ; 1 byte — what BASIC_DRAW_STATUS_
+        DEFS 1           ; 1 byte — what BASIC_DRAW_STATUS_  ; P2.1: was STORAGE_OP_STATE
                                  ; LINE shows: 0=idle (nothing to
                                  ; show), 1=SAVING in progress, 2=save
                                  ; completed OK (one-shot "SAVED"),
@@ -1187,7 +1180,7 @@ STORAGE_OP_STATE:    DEFS 1           ; 1 byte — what BASIC_DRAW_STATUS_
                                  ; advances out of them, since only it
                                  ; knows when the operation is actually
                                  ; still running vs finished.
-STORAGE_PROGRESS_PCT:DEFS 1           ; 1 byte — timing-safe milestone
+        DEFS 1           ; 1 byte — timing-safe milestone  ; P2.1: was STORAGE_PROGRESS_PCT
                                  ; progress: 0 at entry, 10 after the
                                  ; header block, 100 after the data
                                  ; block. Never updated by drawing from
@@ -1195,11 +1188,11 @@ STORAGE_PROGRESS_PCT:DEFS 1           ; 1 byte — timing-safe milestone
 ; STORAGE_USED_BACKUP was a one-byte compatibility hole left by the removed
 ; private backup-copy state. Addresses are assembler-derived now, so keeping a
 ; dead gap no longer serves a compatibility purpose.
-STORAGE_ENTRY_RETRY: DEFS 2           ; 2 bytes — STORAGE_RECEIVE_
+        DEFS 2           ; 2 bytes — STORAGE_RECEIVE_  ; P2.1: was STORAGE_ENTRY_RETRY
                                  ; BLOCK's own internal .entry_start
                                  ; retry budget (see STORAGE_ENTRY_
                                  ; RETRY_MAX in kernel/storage/
-                                 ; storage.asm for the full reasoning).
+                                 ; storage.asm, deleted in P2.1).
                                  ; Bounds a single call's own leader-
                                  ; search loop, which the real ROM
                                  ; leaves genuinely unbounded (fine for
@@ -1217,7 +1210,7 @@ STORAGE_ENTRY_RETRY: DEFS 2           ; 2 bytes — STORAGE_RECEIVE_
                                  ; seconds of lead-in silence before a
                                  ; leader tone starts) doesn't fit in 1.
 
-STORAGE_PROGRESS_HOOK:DEFS 2           ; 2 bytes — address of a caller-
+        DEFS 2           ; 2 bytes — address of a caller-  ; P2.1: was STORAGE_PROGRESS_HOOK
                                  ; supplied "redraw current status"
                                  ; routine, or 0 for none. Same
                                  ; contract and pattern as kernel/
@@ -1228,7 +1221,7 @@ STORAGE_PROGRESS_HOOK:DEFS 2           ; 2 bytes — address of a caller-
                                  ; jumped) since STORAGE_SAVE/LOAD need
                                  ; control back afterward — see
                                  ; STORAGE_REPORT_PROGRESS in kernel/
-                                 ; storage/storage.asm.
+                                 ; storage/storage.asm (deleted in P2.1).
 
 ; ---- statement separator (:) ----
 ; BASIC_FIND_STATEMENT_BOUNDARY/BASIC_EXEC_MULTI_STATEMENT/BASIC_CHECK_
@@ -1486,17 +1479,17 @@ GFX_CLIP_OVER:       DEFS 1           ; 1 byte
 ; (observed up to +/-238 across tested radii — well outside an 8-bit
 ; signed byte's -128..127 range), not the 8-bit SUB an unverified
 ; implementation would reach for.
-GFX_CIRCLE_XC:       DEFS 1           ; 1 byte — center x (0-255)
-GFX_CIRCLE_YC:       DEFS 1           ; 1 byte — center y (0-191)
-GFX_CIRCLE_R:        DEFS 1           ; 1 byte — radius (0-255; off-screen
+        DEFS 1           ; 1 byte — center x (0-255)  ; P2.1: was GFX_CIRCLE_XC
+        DEFS 1           ; 1 byte — center y (0-191)  ; P2.1: was GFX_CIRCLE_YC
+        DEFS 1           ; 1 byte — radius (0-255; off-screen  ; P2.1: was GFX_CIRCLE_R
                                  ; points from a large radius are
                                  ; clipped by GFX_PLOT_CLIPPED, not
                                  ; rejected here)
-GFX_CIRCLE_ATTR:     DEFS 1           ; 1 byte
-GFX_CIRCLE_OVER:     DEFS 1           ; 1 byte
-GFX_CIRCLE_X:        DEFS 1           ; 1 byte — current octant x offset
-GFX_CIRCLE_Y:        DEFS 1           ; 1 byte — current octant y offset
-GFX_CIRCLE_D:        DEFS 2           ; 2 bytes ($61A9-$61AA) — signed
+        DEFS 1           ; 1 byte  ; P2.1: was GFX_CIRCLE_ATTR
+        DEFS 1           ; 1 byte  ; P2.1: was GFX_CIRCLE_OVER
+        DEFS 1           ; 1 byte — current octant x offset  ; P2.1: was GFX_CIRCLE_X
+        DEFS 1           ; 1 byte — current octant y offset  ; P2.1: was GFX_CIRCLE_Y
+        DEFS 2           ; 2 bytes ($61A9-$61AA) — signed  ; P2.1: was GFX_CIRCLE_D
                                  ; 16-bit decision variable
 
 ; GFX_MODE / PORT_FF_SHADOW — MODE's own state. GFX_MODE is this
@@ -1548,24 +1541,21 @@ CURRENT_BRIGHT:      DEFS 1          ; 1 byte, 0/1, default 0
 ; bitmap at $C000 it occupies $C000-$E7FF only while FILL is executing.
 ; FILL is HOME-ROM code and makes no EXROM calls, so EXROM temporarily
 ; hiding $C000-$DFFF can never overlap a live fill operation.
-GFX_FILL_STACK       EQU $D800         ; V1: 4096 bytes (2048 x/y entries)
     IFDEF V2_COMPACT_SYSVARS
 ; R10.7 P5: the V2 package FILL is a scanline span fill that keeps one seed per
 ; run on the neighbouring rows; its measured peak is 184 bytes on a worst-case
 ; comb pattern (4 bytes for discs), so 1 KB (512 seeds) is ample, and the
 ; transient FILL footprint ends at $DC00, entirely inside the hidden chunk.
-GFX_FILL_STACK_END     EQU GFX_FILL_STACK + 1024
     ELSE
-GFX_FILL_STACK_END     EQU GFX_FILL_STACK + 4096
     ENDIF
-GFX_FILL_SP:         DEFS 2           ; 2 bytes — pointer into GFX_FILL_
+        DEFS 2           ; 2 bytes — pointer into GFX_FILL_  ; P2.1: was GFX_FILL_SP
                                    ; STACK; == GFX_FILL_STACK means
                                    ; empty, == GFX_FILL_STACK_END means
                                    ; full
-GFX_FILL_TARGET:     DEFS 1           ; 1 byte — the pixel value (0 or 1)
+        DEFS 1           ; 1 byte — the pixel value (0 or 1)  ; P2.1: was GFX_FILL_TARGET
                                    ; being replaced, read from the seed
-GFX_FILL_ATTR:       DEFS 1           ; 1 byte — fill color
-GFX_FILL_X:          DEFS 1           ; 1 byte — the pixel currently
+        DEFS 1           ; 1 byte — fill color  ; P2.1: was GFX_FILL_ATTR
+        DEFS 1           ; 1 byte — the pixel currently  ; P2.1: was GFX_FILL_X
                                    ; being expanded (popped from the
                                    ; stack); NOT reused as scratch by
                                    ; GFX_FILL_TRY_NEIGHBOR/PUSH/POP —
@@ -1574,7 +1564,7 @@ GFX_FILL_X:          DEFS 1           ; 1 byte — the pixel currently
                                    ; this while the outer loop is still
                                    ; using it to compute all 4
                                    ; neighbors of the SAME pixel
-GFX_FILL_Y:          DEFS 1           ; 1 byte
+        DEFS 1           ; 1 byte  ; P2.1: was GFX_FILL_Y
 
 ; ---- kernel/editor word-wrap tables ----
 ; Populated by EDITOR_WRAP_CALC (kernel/editor/editor.asm) from a line
@@ -1908,7 +1898,7 @@ FOR_NEXT_NEWVAL:     DEFS 2           ; 2 bytes
 ; field is read (.name_matches, before any data block is requested) —
 ; failing there is strictly cheaper than failing mid-transfer, and
 ; means nothing is ever written past the bound in the first place.
-STORAGE_MAX_LEN:     DEFS 2           ; 2 bytes — caller's max allowed
+        DEFS 2           ; 2 bytes — caller's max allowed  ; P2.1: was STORAGE_MAX_LEN
                                  ; data length, passed in via DE at
                                  ; STORAGE_LOAD's entry
 
@@ -1921,7 +1911,7 @@ STORAGE_MAX_LEN:     DEFS 2           ; 2 bytes — caller's max allowed
 ; never affects the header search, which always still LOADS into its
 ; own scratch STORAGE_HEADER_BUF regardless. Set by V2_VERIFY, cleared
 ; by V2_LOAD's own success/failure exit once consumed.
-STORAGE_VERIFY_MODE: DEFS 1
+        DEFS 1  ; P2.1: was STORAGE_VERIFY_MODE
 
 ; BFN_MID_START_TMP — R10.7 MID$ scratch (1 byte): the resolved 0-based
 ; start offset, parked in memory across VM_STR_ALLOC_TEMP/VM_STR_ADDR
@@ -2031,19 +2021,19 @@ STMT_TARGET_MASK:    DEFS 1           ; 1 byte — AND mask applied before
 ; (which cell, how far through the buffer) has to survive those calls
 ; via memory, not registers, same defensive pattern GFX_FILL/GFX_CPLOT
 ; already established for their own scratch state.
-SPRITE_BUF_PTR:      DEFS 2           ; 2 bytes — next unwritten (CAPTURE) or
+        DEFS 2           ; 2 bytes — next unwritten (CAPTURE) or  ; P2.1: was SPRITE_BUF_PTR
                                 ; unread (DRAW) byte in the caller's
                                 ; buffer; advances by 9 per cell
-SPRITE_TOP_ROW:      DEFS 1           ; 1 byte — the rectangle's own top
+        DEFS 1           ; 1 byte — the rectangle's own top  ; P2.1: was SPRITE_TOP_ROW
                                 ; character row (0-23), fixed for the
                                 ; whole call
-SPRITE_TOP_COL:      DEFS 1           ; 1 byte — same, top column (0-31)
-SPRITE_W:            DEFS 1           ; 1 byte — width in cells (1-32)
-SPRITE_H:            DEFS 1           ; 1 byte — height in cells (1-24)
-SPRITE_ROW_IDX:      DEFS 1           ; 1 byte — 0-based row offset from
+        DEFS 1           ; 1 byte — same, top column (0-31)  ; P2.1: was SPRITE_TOP_COL
+        DEFS 1           ; 1 byte — width in cells (1-32)  ; P2.1: was SPRITE_W
+        DEFS 1           ; 1 byte — height in cells (1-24)  ; P2.1: was SPRITE_H
+        DEFS 1           ; 1 byte — 0-based row offset from  ; P2.1: was SPRITE_ROW_IDX
                                 ; SPRITE_TOP_ROW, current cell
-SPRITE_COL_IDX:      DEFS 1           ; 1 byte — same, column offset
-SPRITE_XFER_DIR:     DEFS 1           ; 1 byte — GFX_SPRITE_TRANSFER's own
+        DEFS 1           ; 1 byte — same, column offset  ; P2.1: was SPRITE_COL_IDX
+        DEFS 1           ; 1 byte — GFX_SPRITE_TRANSFER's own  ; P2.1: was SPRITE_XFER_DIR
                                 ; direction flag: 0 = capture (screen
                                 ; -> buffer), nonzero = draw (buffer ->
                                 ; screen). Set by GFX_SPRITE_CAPTURE/
@@ -2060,7 +2050,6 @@ SPRITE_XFER_DIR:     DEFS 1           ; 1 byte — GFX_SPRITE_TRANSFER's own
 ; cells (4x4 = 32x32 pixels), fixing every slot's buffer at exactly
 ; SPRITE_SLOT_BYTES regardless of what GRAB actually captures (a
 ; smaller w/h just leaves the unused tail of the buffer alone).
-SPRITE_SLOT_MAX     EQU 8       ; number of slots (0-7). Doubled from
                                 ; 4 (2026-08-23) — free in ROM terms
                                 ; (the slot-offset math is a `djnz`
                                 ; loop, not unrolled per-slot code, and
@@ -2071,30 +2060,28 @@ SPRITE_SLOT_MAX     EQU 8       ; number of slots (0-7). Doubled from
                                 ; image/background buffers now live at
                                 ; $E800-$F0FF; only the small per-slot
                                 ; metadata remains below PROG_AREA_START.
-SPRITE_CELL_MAX     EQU 4       ; max cells per dimension per slot
-SPRITE_SLOT_BYTES   EQU 144     ; SPRITE_CELL_MAX*SPRITE_CELL_MAX*9
                                 ; (GFX_SPRITE_CAPTURE/DRAW's own 9-
                                 ; bytes-per-cell buffer format)
 
-SPRITE_SLOT_DEFINED: DEFS 8           ; 8 bytes (1/slot) — has GRAB been
+        DEFS 8           ; 8 bytes (1/slot) — has GRAB been  ; P2.1: was SPRITE_SLOT_DEFINED
                                 ; called for this slot yet (SHOW
                                 ; refuses otherwise)
-SPRITE_SLOT_SHOWN:   DEFS 8           ; 8 bytes (1/slot) — currently drawn
+        DEFS 8           ; 8 bytes (1/slot) — currently drawn  ; P2.1: was SPRITE_SLOT_SHOWN
                                 ; on screen (HIDE/MOVE refuse
                                 ; otherwise; SHOW refuses if already
                                 ; shown — call MOVE, or HIDE then SHOW,
                                 ; to reposition a shown sprite)
-SPRITE_SLOT_W:       DEFS 8           ; 8 bytes (1/slot) — width in cells,
+        DEFS 8           ; 8 bytes (1/slot) — width in cells,  ; P2.1: was SPRITE_SLOT_W
                                 ; as given to the slot's own GRAB
                                 ; (1-4)
-SPRITE_SLOT_H:       DEFS 8           ; 8 bytes (1/slot) — height in cells
+        DEFS 8           ; 8 bytes (1/slot) — height in cells  ; P2.1: was SPRITE_SLOT_H
                                 ; (1-4)
-SPRITE_SLOT_ROW:     DEFS 8           ; 8 bytes (1/slot) — current display
+        DEFS 8           ; 8 bytes (1/slot) — current display  ; P2.1: was SPRITE_SLOT_ROW
                                 ; row, meaningful only while SHOWN
                                 ; (HIDE/MOVE need this to know where
                                 ; the saved background goes back)
-SPRITE_SLOT_COL:     DEFS 8           ; 8 bytes (1/slot) — same, column
-SPRITE_DISPLAY_DEPTH: DEFS 1          ; number of slots currently shown
+        DEFS 8           ; 8 bytes (1/slot) — same, column  ; P2.1: was SPRITE_SLOT_COL
+        DEFS 1          ; number of slots currently shown  ; P2.1: was SPRITE_DISPLAY_DEPTH
     IFNDEF V2_COMPACT_SYSVARS
 SPRITE_DISPLAY_STACK: DEFS 8          ; slot numbers in SHOW order;
     ENDIF
@@ -2105,18 +2092,14 @@ SPRITE_DISPLAY_STACK: DEFS 8          ; slot numbers in SHOW order;
 ; PROG_AREA_START to BASIC. V2: only the SPRITE package uses them (it runs
 ; with EXROM paged out), so hidden chunk 6 would also do -- see
 ; docs/RAM_EFFICIENCY_RESULTS.md s5 (a package-ABI major change).
-SPRITE_SLOT_IMG_BUF  EQU $E800         ; 1152 bytes — captured sprite
                                 ; image itself (SPRITE_SLOT_MAX *
                                 ; SPRITE_SLOT_BYTES), filled once per
                                 ; GRAB, read (never written) by every
                                 ; SHOW/MOVE
-SPRITE_SLOT_BG_BUF   EQU $EC80         ; 1152 bytes — saved background
                                 ; under the sprite, captured fresh by
                                 ; each SHOW/MOVE, consumed by the
                                 ; matching HIDE/MOVE
 
-    ASSERT SPRITE_SLOT_IMG_BUF + (SPRITE_SLOT_MAX * SPRITE_SLOT_BYTES) == SPRITE_SLOT_BG_BUF
-    ASSERT SPRITE_SLOT_BG_BUF + (SPRITE_SLOT_MAX * SPRITE_SLOT_BYTES) == $F100
     ASSERT $F100 <= $FF00              ; preserve machine-stack headroom
 
 ; Parse-time scratch for GRAB/SHOW's own multi-argument grammar (slot,
@@ -2150,15 +2133,10 @@ SPRITE_ARG_H:        DEFS 1           ; 1 byte
 ; at the start of every FILL call. This is transient scratch in the reserved
 ; HOME-RAM EXROM window, not persistent storage: $C000-$D7FF is available
 ; whenever HOME is mapped, and no EXROM call occurs while the bitmap is live.
-GFX_FILL_VISITED     EQU $C000         ; 6144 bytes, through $D7FF
 
-    ASSERT GFX_FILL_VISITED + 6144 == GFX_FILL_STACK
     IFDEF V2_COMPACT_SYSVARS
-    ASSERT GFX_FILL_STACK_END == $DC00
     ELSE
-    ASSERT GFX_FILL_STACK_END == $E800
     ENDIF
-    ASSERT GFX_FILL_STACK_END <= $FF00 ; keep clear of machine stack
 
 ; Calculator engine (RST $28) working storage — RPN stack, calculator
 ; "memory" cells, and recursive-entry counter, matching the real
@@ -2705,24 +2683,11 @@ DEF_FN_ACTIVE        EQU $F3AE
 ; invalidates the editor's cached checker verdict. NEW/cold init clear magic.
 ; The module payload itself is loaded at EXTENSION_MODULE_BASE and must remain
 ; below EXTENSION_MODULE_LIMIT, leaving more than 2K of stack headroom.
-EXTENSION_MAGIC       EQU $F3AF       ; 2 bytes; zero means no extension
-EXTENSION_NAME_PTR    EQU $F3B1       ; 2 bytes; null-terminated RAM keyword
-EXTENSION_EXEC_PTR    EQU $F3B3       ; 2 bytes; callback after two args parsed
 INSTR_POS             EQU $F3B5       ; current 1-based candidate position
-EXT_SERVICE_VERSION_ADDR EQU $F3B6
-EXT_SERVICE_REGISTER     EQU $F3B7    ; three-byte callable JP veneer
-EXT_SERVICE_PRINT_ATTR   EQU $F3BA
-EXT_SERVICE_WRITE_PIXEL  EQU $F3BD
-EXT_SERVICE_READ_OVER    EQU $F3C0
-EXT_SERVICE_TABLE_END    EQU $F3C3
-EXTENSION_GRAMMAR        EQU $F3C3       ; 0=expr,expr; 1=LINE-shaped
 EXTENSION_ARG0           EQU $F3C4
 EXTENSION_ARG1           EQU $F3C5
 EXTENSION_ARG2           EQU $F3C6
 EXTENSION_ARG3           EQU $F3C7
-EXT_SERVICE_ABI_VERSION  EQU 1
-EXTENSION_REG_MAGIC   EQU $5845       ; "EX" little-endian
-EXTENSION_MODULE_BASE EQU $F400
 ; Function-slot expansion (2026-09-19, Phase 0 P0.3 -- HIT()-to-loadable-
 ; extension conversion). REAL DESIGN REVERSAL, caught before any build/
 ; test was run: this originally also added THREE statement slots
@@ -2751,9 +2716,6 @@ EXTENSION_MODULE_BASE EQU $F400
 ; independently confirms "name+arity+entry" as the minimal sufficient
 ; SHAPE for a function extension, but this project's own HOME budget,
 ; not that shape, is what decided this specific implementation).
-EXTENSION_FUNC_ACTIVE    EQU $F3C8       ; 1 byte; nonzero = function registered
-EXTENSION_FUNC_NAME_PTR  EQU $F3C9       ; (2 bytes)
-EXTENSION_FUNC_EXEC_PTR  EQU $F3CB       ; (2 bytes)
 ; Second statement slot + grammar 3 (2026-09-19, Phase 0 P0.4 -- CIRCLE+
 ; FILL combined loadable extension). Unlike sprite's SHOW/MOVE/HIDE
 ; (one keyword, sub-verbs parsed internally, see the function-slot
@@ -2770,10 +2732,6 @@ EXTENSION_FUNC_EXEC_PTR  EQU $F3CB       ; (2 bytes)
 ; value's low byte is stashed in the pre-existing EXTENSION_ARG0 scratch
 ; byte (already used by grammar 1 for an unrelated purpose -- safe to
 ; reuse since only one grammar/module is ever active at a time).
-EXTENSION_SLOT_COUNT     EQU $F3CD       ; 1 byte; 0, 1, or 2
-EXTENSION_NAME_PTR1      EQU $F3CE       ; slot 1 (2 bytes)
-EXTENSION_EXEC_PTR1      EQU $F3D0       ; (2 bytes)
-EXTENSION_GRAMMAR1       EQU $F3D2       ; (1 byte)
 ; Enlarged from $F600 (512-byte window) to $F800 (1,024 bytes) for the
 ; combined CIRCLE+FILL module (~643 bytes of ported algorithm plus its
 ; own install/dispatch overhead) -- kept 4-page-aligned ($F400-$F7FF)
@@ -2783,18 +2741,7 @@ EXTENSION_GRAMMAR1       EQU $F3D2       ; (1 byte)
 ; project's own real-build-tested lesson from the HIT() milestone about
 ; that check's relative cost, applied proactively here instead of
 ; re-discovered the hard way again.
-EXTENSION_MODULE_LIMIT EQU $F800
     ASSERT INSTR_POS + 1 == $F3B6
-    ASSERT EXT_SERVICE_VERSION_ADDR == INSTR_POS + 1
-    ASSERT EXT_SERVICE_REGISTER == EXT_SERVICE_VERSION_ADDR + 1
-    ASSERT EXT_SERVICE_PRINT_ATTR == EXT_SERVICE_REGISTER + 3
-    ASSERT EXT_SERVICE_WRITE_PIXEL == EXT_SERVICE_PRINT_ATTR + 3
-    ASSERT EXT_SERVICE_READ_OVER == EXT_SERVICE_WRITE_PIXEL + 3
-    ASSERT EXT_SERVICE_TABLE_END == EXT_SERVICE_READ_OVER + 3
-    ASSERT EXTENSION_ARG3 + 1 <= EXTENSION_MODULE_BASE
-    ASSERT EXTENSION_FUNC_EXEC_PTR + 2 <= EXTENSION_MODULE_BASE
-    ASSERT EXTENSION_GRAMMAR1 + 1 <= EXTENSION_MODULE_BASE
-    ASSERT EXTENSION_MODULE_LIMIT <= $FF00
 STR_FUNC_POOL_NEXT:  DEFS 1           ; 1 byte — next free slot (0-4); reset
                                 ; to 0 at MEM_INIT/BASIC_RUN as a safety
                                 ; net, same precedent GOSUB_STACK_DEPTH
@@ -2928,16 +2875,16 @@ HILITE_TABLE_PTR:    DEFS 2           ; 2 bytes — KEYWORD_HILITE_TABLE's own
 ; (PRINT_RASTER_ROW polls a hardware ready bit per dot column), so the
 ; extra lookups cost nothing observable; the 224 bytes saved go back to
 ; user program space, matching this project's standing RAM priority.
-PRINT_ROW_BUF:       DEFS 32          ; current raster row's 32 bytes
-PRINT_ROW_IDX:       DEFS 1           ; 0-7: row within the current
+        DEFS 32          ; current raster row's 32 bytes  ; P2.1: was PRINT_ROW_BUF
+        DEFS 1           ; 0-7: row within the current  ; P2.1: was PRINT_ROW_IDX
                                 ; 32-column printed line
-PRINT_CHUNK_ADDR:    DEFS 2           ; source text for the CURRENT
+        DEFS 2           ; source text for the CURRENT  ; P2.1: was PRINT_CHUNK_ADDR
                                 ; <=32-char chunk being rendered/sent
-PRINT_CHUNK_LEN:     DEFS 1           ; 0-32: real characters in this
+        DEFS 1           ; 0-32: real characters in this  ; P2.1: was PRINT_CHUNK_LEN
                                 ; chunk; the rest are space-padded
-PRINT_REMAINING:     DEFS 2           ; LPRINT's own remaining character
+        DEFS 2           ; LPRINT's own remaining character  ; P2.1: was PRINT_REMAINING
                                 ; count across multiple chunks
-PRINT_CUR_ADDR:      DEFS 2           ; LPRINT's own current source
+        DEFS 2           ; LPRINT's own current source  ; P2.1: was PRINT_CUR_ADDR
                                 ; pointer across multiple chunks
     IFNDEF V2_COMPACT_SYSVARS
 PRINT_LLIST_LINE:    DEFS 2           ; LLIST's own current program-line

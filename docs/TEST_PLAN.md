@@ -16,7 +16,7 @@ Names: **T3c** = compile parity, **T3r** = run parity. Plain "parity" is not use
 
 | Tier | What | Command | Created in |
 |---|---|---|---|
-| T0 | build checks (R9): sizes, headers, CRC; no instruction at `$0055` (from P4.4); no watched address run before the shim (from P1.1); no cross-bank `CALL`/`JP` (from P2.2). Always runs with the build | `node tools/build.mjs` (`--selftest` for the planted faults) | P0.5 |
+| T0 | build checks (R9): sizes, headers, CRC; no instruction at `$0055` (a gate from P2.1; the KTAB pairing byte is data there); no watched address run before the shim (from P1.1); no cross-bank `CALL`/`JP` (from P2.2); removed names (`removed`, from P2.1, section 9). Always runs with the build | `node tools/build.mjs` (`--selftest` for the planted faults) | P0.5 |
 | T1 | routine tests: one routine called with registers and memory set | `node tests/run.mjs --tier t1` | runner P0.3; the first T1 test comes with P2.2 |
 | T2 | ROM behaviour: boot, type, run, screen, files, registers. From P1.1, every unit that runs LeapNext's images on a full machine with added RAM ends with the **invariant check** (slot 0 is the RAM copy and protected; `startups`, `vectors`, command door entries and errors 0; no command bank left over slot 1; the `$0055` fetch count logged, and 0 from P4.4). It is on automatically when HOME is loaded from `out/build/leapnext-0.rom`; the only opt-out is an explicit, logged `invariant: { off: reason }` (`p0-boot-stock` runs the stock ROM on the full machine and cannot meet it) | `node tests/run.mjs --tier t2` | P0.2 (boot tests), P0.3 (invariant) |
 | T3c | compile parity, one unit per case: compile error code, error line, bytecode (until P6.3) | `node tests/run.mjs --tier t3c --jobs N` | P0.4 |
@@ -39,6 +39,8 @@ Names: **T3c** = compile parity, **T3r** = run parity. Plain "parity" is not use
 | `node tools/pin.mjs` (`--verify`) | the pins | P0.1, P0.2 |
 | `python3 -I tools/export_corpus.py vendor/leap` | exports the cases | P0.4 |
 | `node tools/oracle.mjs` (`--rebuild --reason`) | the oracle | P0.4 |
+| `node tools/gen-expected-diffs.mjs [--jobs N] [--check]` | writes (or with `--check` compares) `expected_diffs.json` for P2.1's 57 package cases; refuses when a case outside `tools/p21-package-cases.json` differs, a listed case does not, or a pinned field disagrees | P2.1 |
+| `node tests/speed.mjs --part P2.1 --column P2-P4` | T5 for a part with no column of its own in `tests/t5/budgets.json` (`--part P2.1` alone stops); informational until P2.6 | P2.1 |
 
 ## 3. The baseline (PLAN 7.2)
 Captured **once**, keyed by the Leap image hashes, the case files and `vendor/PINS.json`. It is rebuilt only in the
@@ -53,7 +55,7 @@ cases of section 7.
 | Leap's own results | `vendor/leap-results/` (copied once by P0.2b, hashed in `PINS.json`) | the oracle is cross-checked against them; an unexplained mismatch is a stop |
 | T3c records | `out/baseline/t3c.json` | stop at `V2_COMPILE_RUN.compiled`, a message, the command loop or a key wait `IO_READ_KEY` (200M budget): `ce`, stop, error line, code base, bytecode. Not cross-checked: Leap saved no bytecode |
 | T3r records | `out/baseline/t3r.json` | `call_routine`'s loop (screen taken at the message, a per-segment budget, a return to the command loop ends the run): status, `ce`, `ve`, message, line, rows, attributes, pixel hash |
-| `expected_diffs.json` | repo root | each entry gives the unit (a `*` suffix is a prefix wildcard), field, baseline value, new value (`*` = any), reason and part or decision (B1-B3, removed words, reserved names, lifted limits). The first matching entry wins; an entry that matches no unit is listed as `WARN unused` in `summary.txt` |
+| `expected_diffs.json` | repo root | each entry gives the unit (a `*` suffix is a prefix wildcard), field, baseline value, new value (`*` = any), reason and part or decision (B1-B3, removed words, reserved names, lifted limits). The first matching entry wins; an entry that matches no unit is listed as `WARN unused` in `summary.txt`. **P2.1's entries (742, exact: no `*` field) are generated** by `node tools/gen-expected-diffs.mjs --jobs 8` from `tools/p21-package-cases.json` (never hand-edited; `--check` re-runs it and compares), and pinned independently by `t2:p21-excused-pins` |
 
 **Rules:**
 - The pin hashes are printed in `summary.txt`. A mismatch is a stop (RUNBOOK 7).
@@ -61,6 +63,12 @@ cases of section 7.
 - The oracle never runs LeapNext code. It holds only Leap's results.
 - Limit tests name their machine: 128K for boot, refusal and out-of-memory; 512K by default; 1,792K for maximums
   (PLAN 3.3).
+- **From P2.1 a T3 unit uses LeapNext's own symbols and runs every case without its packages.** `unitRun` looks the
+  build's names up **one at a time** (`ctx.sym('build-exrom', name)`, then `'build-home'`; the unit records only the
+  names it used, so adding a label reruns no T3 unit) and runs `{ ...case, packages: [] }` (LeapNext has no package
+  registry). The `V2_MSG_*` names still come from Leap's unchanging `.sym` files. The oracle is unchanged on purpose: it
+  still installs the packages and runs Leap (`tools/oracle.mjs`, `tools/pin.mjs`, `export_corpus.py`). `makeEnv` takes an
+  optional `symbols` parameter for this (absent: as before).
 
 ## 4. Skip rule: the byte footprint (PLAN 7.3; P0.3 note)
 **What is recorded.** While a unit passes, the harness records every byte it **fetched or read** from a ROM image, as
@@ -119,9 +127,26 @@ rules.
 | P1 | T0, T2 (invariant), T3c, T3r | P1.2 creates T5 and the baseline | doors 0, startups 0 over the whole suite |
 | P2 | T0, T1, T2, T3c, T3r, T4 (P2.2) | P2.6, column P2-P4 | |
 | P3 | T0, T1, T2, T3c, T3r | P3.7, column P2-P4 | P3.1: the pixel hash becomes an expected diff; P3.2: the row-23 T2 unit is added, and the manual's `keys`/`session` examples and `LIST` cases become T2 units; then part H1 (in HW, under HW's own tests) |
-| P4 | T0, T1, T2, T3c, T3r, T4 (P4.4) | P4.6, column P2-P4 | `$0055` check in T0; P4.2 adds T2 units for the 4 `crash.*` `post` checks (that the program store is kept); **first T6** at the end of P4 |
+| P4 | T0, T1, T2, T3c, T3r, T4 (P4.4) | P4.6, column P2-P4 | `$0055` check in T0 (a gate since P2.1); P4.2 adds T2 units for the 4 `crash.*` `post` checks (that the program store is kept); **first T6** at the end of P4 |
 | P5 | T0, T1, T2, T3c, T3r | P5.6, column P5-P6 | T2 units for the other 16 `post` checks (P5.2, P5.3, P5.4); T6 |
 | P6 | T0, T1, T2, T3c (bytecode ends at P6.3), T3r, T4 (P6.4 unwind) | P6.7, column P5-P6 | the P6.0 spike gives a table, not a test; T6 |
 | P7, P8, P9, P10 | T0, T1, T2, T3c, T3r | P7.3, P8.4, P9.3, P10.4, column Final | one phase at a time; T6 at each end |
 | P11 | everything, plus T6 | P11.1, Final and 6.2 (Pi 400 run by the owner) | first release |
 | P12 | T0, T1, T2, T3c, T3r per design note | P12.8, Final | T6 at P12.8 |
+
+## 9. T0 gate `removed` (from P2.1)
+`tools/removed-symbols.json` lists, by intent, the Leap names that left LeapNext: `features` (the P2.1 census, by feature),
+`also_lost` (names the census does not name, in groups that each give a reason), `locals` (labels of surviving routines whose
+branch was deleted). The gate checks: (a) no listed name, and no `listed.x` local of one, is defined in `out/build/home.sym` or
+`exrom.sym`; (b) every Leap symbol (`vendor/leap/build/exrom.sym`, `test_basic.sym`) missing from the build is listed, or is a
+local `name.x` of a listed name; (c) no byte-bearing line of `home.lst` or `exrom.lst` names a listed name as a whole word
+(string literals, comments, skipped `IF` bodies and unexpanded macro bodies do not count). `--selftest` plants each failure and
+controls each exemption.
+- **A later part that brings a name back removes it from the list in its own note, with the reason** (P2.5: the tape and
+  `SAVE`/`LOAD` names; P3.3: `GFX_SET_MODE` branches; P3.5: `GFX_CIRCLE_*`, `GFX_FILL_*`; P5.3: the array-file helpers; P7.2:
+  `GFX_SPRITE_*`, `SPRITE_*`). A part that removes or renames any other Leap symbol adds it to `also_lost`, with its reason.
+  The code review checks both. A gate that fails is never weakened to pass.
+- Limit: the list was written from P2.1's own build, so (b) is a ledger against further loss, not an independent oracle for the
+  names in `also_lost`.
+- Limit: a `DEFINE` of a listed name (`DEFINE STORAGE_SAVE $3000`, then `call STORAGE_SAVE`) is **not seen** by the gate: a `DEFINE` puts
+  no name in a `.sym` file and the listing shows the substituted text. The code review checks for it (P2.1 code review finding 6).

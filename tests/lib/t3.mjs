@@ -28,11 +28,16 @@ export const symLookup = (S) => (n) => { const v = S.get(n); if (v === undefined
 
 // env: { newMachine(), sym(name), msgNames: Map(address -> name after V2_MSG_), glyphs: Map(hex of 8 cell bytes -> char), pkg(name) -> bytes }
 // glyphFile (P1.1, optional): the LeapNext-relative path of a glyph table to read instead of the one keyed by `images` (then `images` is not needed).
-export function makeEnv({ read, newMachine, images, glyphFile }) {
-  const { S, order } = parseSyms(SYM_FILES.map((f) => Buffer.from(read(f)).toString('utf8')));
-  const sym = symLookup(S);
-  const msgNames = new Map();
-  for (const n of order) if (n.startsWith('V2_MSG_')) msgNames.set(S.get(n), n.slice(7));   // later wins, as the dict comprehension in LP
+// symbols (P2.1, optional): { sym(name), msgNames } to use instead of Leap's .sym files (a T3 unit gives LeapNext's, name by name through ctx.sym).
+export function makeEnv({ read, newMachine, images, glyphFile, symbols }) {
+  let sym, msgNames;
+  if (symbols) ({ sym, msgNames } = symbols);
+  else {
+    const { S, order } = parseSyms(SYM_FILES.map((f) => Buffer.from(read(f)).toString('utf8')));
+    sym = symLookup(S);
+    msgNames = new Map();
+    for (const n of order) if (n.startsWith('V2_MSG_')) msgNames.set(S.get(n), n.slice(7));   // later wins, as the dict comprehension in LP
+  }
   const glyphs = new Map(Object.entries(JSON.parse(Buffer.from(read(glyphFile ?? glyphPath(imageKey(images.home, images.ex)))).toString('utf8'))));
   return { newMachine, sym, msgNames, glyphs, pkg: (n) => read(`vendor/leap/build/v2_package_${n}.bin`) };
 }
@@ -298,8 +303,13 @@ export function unitRun(ctx, tier, id) {
   // The glyph table is the oracle's own (Leap's font is unchanged until P3.1): its name is the image key recorded in out/baseline/meta.json.
   const kase = ctx.case(set, cid), base = ctx.baseline(tier, id);
   const glyphFile = glyphPath(JSON.parse(Buffer.from(ctx.file('out/baseline/meta.json')).toString('utf8')).images.key);
-  const env = makeEnv({ read: (p) => ctx.file(p), newMachine: () => ctx.machine('full', { images: 'build' }), glyphFile });
-  const got = runCase(env, kase, tier === 't3c' ? 'compile' : 'run')[tier];
+  // P2.1: LeapNext's symbols, one name at a time (a unit records only the names it uses; exrom.sym first, then home.sym, as Leap's SYM_FILES order).
+  // The V2_MSG_* names come from Leap's unchanging .sym files; a name LeapNext no longer has (the tape messages) is simply absent.
+  const sym = (n) => { try { return ctx.sym('build-exrom', n); } catch { return ctx.sym('build-home', n); } };
+  const msgNames = new Map();
+  for (const n of parseSyms(SYM_FILES.map((f) => Buffer.from(ctx.file(f)).toString('utf8'))).order) if (n.startsWith('V2_MSG_')) { try { msgNames.set(sym(n), n.slice(7)); } catch { /* removed */ } }
+  const env = makeEnv({ read: (p) => ctx.file(p), newMachine: () => ctx.machine('full', { images: 'build' }), glyphFile, symbols: { sym, msgNames } });
+  const got = runCase(env, { ...kase, packages: [] }, tier === 't3c' ? 'compile' : 'run')[tier];   // P2.1: no package registry; the case runs without its packages
   const unit = `${tier}:${id}`, res = compare(tier, kase, base, got, unit, ctx.expected(unit));
   const note = res.excused.length ? ` (${res.excused.length} field(s) excused by expected_diffs: ${res.excused.map((e) => `${e.field} [${e.entry.part ?? ''} ${e.entry.reason ?? ''}]`).join(', ')})` : '';
   return { pass: res.pass, detail: res.pass ? `${tier} equal to baseline${note}` : describe(res.diffs) };

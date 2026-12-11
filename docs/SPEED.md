@@ -57,6 +57,27 @@ Ticks per frame 469,504. Leap image SHA-256: HOME `5d2aa71d`, EXROM `c52f9669`.
 
 Information only (P1.2 has no column of its own; the numbers are checked against the `P2-P4` limits for reading).
 <!-- T5:part:P1.2:end -->
+
+### P2.1
+<!-- T5:part:P2.1:begin -->
+| part | column | benchmark | class | Leap frames | LN frames | delta | limit | result |
+|---|---|---|---|---|---|---|---|---|
+| P2.1 | P2-P4 | `int-for.run` | loops | 248.99 | 248.99 | +0.00% | +3.01% | info: PASS |
+| P2.1 | P2-P4 | `int-goto.run` | loops | 262.30 | 262.19 | -0.04% | +3.01% | info: PASS |
+| P2.1 | P2-P4 | `proc-call.run` | loops | 74.64 | 74.64 | -0.01% | +3.01% | info: PASS |
+| P2.1 | P2-P4 | `proc-fib.run` | loops | 177.93 | 177.95 | +0.01% | +3.01% | info: PASS |
+| P2.1 | P2-P4 | `float-arith.run` | float | 166.15 | 166.09 | -0.04% | +3.01% | info: PASS |
+| P2.1 | P2-P4 | `float-step.run` | float | 214.38 | 214.38 | -0.00% | +3.01% | info: PASS |
+| P2.1 | P2-P4 | `str-concat.run` | strings | 76.08 | 76.15 | +0.09% | +3.01% | info: PASS |
+| P2.1 | P2-P4 | `str-slice.run` | strings | 73.05 | 73.15 | +0.14% | +3.01% | info: PASS |
+| P2.1 | P2-P4 | `arr-num.run` | arrays | 80.45 | 80.40 | -0.06% | +3.01% | info: PASS |
+| P2.1 | P2-P4 | `arr-str.run` | arrays | 57.83 | 57.77 | -0.10% | +3.01% | info: PASS |
+| P2.1 | P2-P4 | `print-scroll.run` | print | 507.43 | 506.66 | -0.15% | +0.01% | info: PASS |
+| P2.1 | P2-P4 | `compile-long.compile` | compile | 255.44 | 231.67 | -9.30% | +10.01% | info: PASS |
+| P2.1 | P2-P4 | `compile-sum` | compile | 317.35 | 289.60 | -8.75% | +10.01% | info: PASS |
+
+Information only (P1.2 has no column of its own; the numbers are checked against the `P2-P4` limits for reading).
+<!-- T5:part:P2.1:end -->
 <!-- T5:parts:end -->
 
 ## Host time (PLAN 6.2)

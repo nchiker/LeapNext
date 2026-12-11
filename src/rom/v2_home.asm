@@ -6,8 +6,6 @@
     DEFINE V2_PRODUCTION
     DEFINE V2_KTAB_HOME
     INCLUDE "include/v2_ktab.inc"
-    DEFINE PKG_ABI_HOME          ; R10.9: emit the package service table / assert the pins
-    INCLUDE "include/v2_package_abi.inc"
     DEVICE NOSLOT64K
     ORG $0000
     di
@@ -20,42 +18,10 @@ V2_RST_38:
     ei
     reti
     ORG V2_KTAB_BASE
-; RC: no KTAB jump table in production (include/v2_ktab.inc); the space holds the CRC routines of
-; SAVE ... ALL instead.
-    INCLUDE "rom/v2_saveall_crc.asm"
-    ASSERT $ <= V2_KTAB_MAGIC_ADDR
+; P2.1: the tape CRC routines (SAVE ... ALL) and the package service table that filled $0040-$00FF are gone.
+; Nothing runs here: the zone is $FF (no instruction at $0055, PLAN 1.3 R9) except the HOME/EXROM pairing byte.
     DS V2_KTAB_MAGIC_ADDR - $, $FF
     DB V2_KTAB_MAGIC
-; R10.9 Phase 1: versioned package service table (docs/PACKAGE_ABI.md), in what used
-; to be unused $FF padding -- zero HOME-budget cost.  Header, the `jp` slots, the reserved slots
-; (append-only; each a trap, 6.4), then the one slot that needs a few bytes of code of its own.
-    ASSERT $ == PKG_SVC_HEADER
-    DB PKG_SVC_MAGIC, PKG_ABI_MAJOR, PKG_ABI_MINOR, PKG_SVC_COUNT
-    ASSERT $ == PKG_SVC_ENTRIES
-    PKG_SVC_LIST
-    ASSERT PKG_SVC_INDEX == PKG_SVC_COUNT
-    ASSERT $ == PKG_SVC_ENTRIES + 3*PKG_SVC_COUNT
-    ASSERT $ <= PKG_SVC_MAX_END
-; 6.4: each reserved slot traps: a package calling a service this ROM does not have stops with
-; runtime error 9 (as a package name that is gone does), instead of running the $FF padding.
-    ASSERT (PKG_SVC_CODE - $) % 3 == 0
-    DUP (PKG_SVC_CODE - $) / 3
-    jp VM_ERR_EXTENSION_NOT_FOUND
-    EDUP
-    ASSERT $ == PKG_SVC_CODE
-; VM_NUM_TO_TEXT ends in a jump to EXROM code (BASIC_NUM_TO_STRING_EXROM, $C09C), but a
-; package runs with chunk 6 paged to RAM (OP_CALL_EXT), so calling it directly executes
-; whatever RAM is at $C09C.  This slot pages EXROM in around the call (nest-safe: BANK_*
-; keep a depth count) and restores the caller's view.  In/Out as VM_NUM_TO_TEXT.
-PKG_NUM_TO_TEXT_SAFE:
-    push af
-    call BANK_PAGE_EXROM_IN
-    pop af
-    call VM_NUM_TO_TEXT
-    push hl
-    call BANK_PAGE_EXROM_OUT
-    pop hl
-    ret
     ASSERT $ <= $0100
     DS $0100 - $, $FF
 
@@ -68,7 +34,6 @@ V2_COLD_START:
     call MEM_INIT
     ld hl, V2_SOURCE_END
     ld (VARS_START), hl
-    call EXT2_CLEAR_ALL
     call KBD_ISR_INIT
     im 1
     ei
@@ -114,13 +79,19 @@ AY_BEEP EQU V2_EXROM_AY_BEEP_ADDR        ; MAINT (AY BEEP)
     INCLUDE "kernel/memory/memory.asm"
     INCLUDE "kernel/io/io.asm"
     INCLUDE "kernel/graphics/graphics.asm"
+; P2.1 room 2 (slot 0): the cell-sprite code, GFX_SPRITE_INVALIDATE's calls and MODE 1's code left graphics.asm; math.asm
+; resumes at its Leap address, so everything from here to $2007 stays where it was and the freed bytes are one free run.
+    ASSERT $ <= $0CD5
+    DS $0CD5 - $, $FF
     INCLUDE "kernel/math/math.asm"
     IFNDEF V2_MAINT_AY_BEEP              ; MAINT (AY BEEP): the port-$FE beeper is not used
     INCLUDE "kernel/sound/sound.asm"
     ENDIF
     INCLUDE "kernel/interrupt/interrupt.asm"
     INCLUDE "kernel/bank/bank.asm"
-    INCLUDE "kernel/extensions/ext_registry.asm"
+; P2.1 room 3 (slot 0): the package registry (ext_registry.asm, $0EDB-$1012 in Leap) is gone; the VM resumes at its Leap address.
+    ASSERT $ <= $1013
+    DS $1013 - $, $FF
     INCLUDE "rom/exrom_v2_vm_core.asm"
     IFDEF V2_MAINT_AY_BEEP
     INCLUDE "rom/v2_ay_beep.asm"            ; MAINT (AY BEEP): the HOME pieces
@@ -129,15 +100,9 @@ AY_BEEP EQU V2_EXROM_AY_BEEP_ADDR        ; MAINT (AY BEEP)
     INCLUDE "rom/exrom_sound.asm"           ; v2.1.2 (G2): SOUND_EXROM is HOME code (the name kept)
     ENDIF
     INCLUDE "rom/exrom_v2_compiler.asm"
-    INCLUDE "rom/v2_saveall.asm"            ; RC: SAVE ... ALL (owner decision 2)
     INCLUDE "rom/v2_session_undo.asm"
     INCLUDE "rom/v2_version.asm"            ; VER: the ROM's version on the status row at power-on
-    INCLUDE "rom/v2_pkg_fp.asm"             ; 6.2: FP_OP, package service 17
-; R10.9: the package ABI pins -- every package-visible sysvar / constant must still live
-; where include/v2_package_abi.inc says (a mismatch fails the build).
     INCLUDE "rom/v2_lowrom_fill.asm"        ; RC shrink: small routines in the RST-slot padding
-    PKG_CONST_LIST
-    PKG_PIN_LIST
     INCLUDE "rom/ln_shim.asm"               ; P1.1: LeapNext's boot shim in the free run at $3EF2 (PLAN 1.3)
     DS V2_HOME_IMAGE_END - $, $FF
     SAVEBIN "v2_home.bin", $0000, V2_HOME_IMAGE_END

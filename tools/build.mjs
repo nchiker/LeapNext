@@ -110,7 +110,9 @@ export function loadBuild() {
   const start = val('SHIM_START'), end = val('SHIM_END'), copyStart = val('SHIM_COPY_START'), copyEnd = val('SHIM_COPY_END');
   return {
     home: rd('leapnext-0.rom'), ex: rd('leapnext-1.rom'), banks: rd('leapnext-banks.bin'), json,
-    homeLst: rd('home.lst').toString(),
+    homeLst: rd('home.lst').toString(), exromLst: rd('exrom.lst').toString(), homeSym: sym, exromSym: rd('exrom.sym').toString(),
+    removed: JSON.parse(readFileSync(join(LN, 'tools', 'removed-symbols.json'), 'utf8')),
+    leapNames: [...new Set(['exrom.sym', 'test_basic.sym'].flatMap((f) => [...readFileSync(join(LN, 'vendor/leap/build', f), 'utf8').matchAll(/^(\S+?):* EQU /gm)].map((m) => m[1])))],
     bankLsts: json.banks.map((b) => readFileSync(join(OUT, 'banks', String(b.index), 'bank.lst'), 'utf8')),
     shim: start !== null && end !== null ? { start, end, ...(copyStart !== null && copyEnd !== null ? { copyStart, copyEnd } : {}) } : null,
     coldStart: val('V2_COLD_START'),
@@ -144,7 +146,7 @@ function selftest() {
   const base = loadBuild();
   for (const k of Object.keys(ACTIVE)) ACTIVE[k] = false;   // the gates of the real build are off here: a plant forces the one check it is about
   const clone = () => ({ ...base, home: Buffer.from(base.home), banks: Buffer.from(base.banks), json: JSON.parse(JSON.stringify(base.json)), bankLsts: [...base.bankLsts], shim: base.shim ? { ...base.shim } : null });
-  const N = { wiring: 'shim wiring', sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP' };
+  const N = { wiring: 'shim wiring', sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP', removed: 'removed names' };
   let bad = 0;
   const tally = (ok, line) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${line}`); if (!ok) bad++; };
   const failing = (b, force) => runT0(b, { force }).filter((r) => r.status === 'FAIL').map((r) => r.name);
@@ -169,7 +171,7 @@ function selftest() {
   plant('a listing line with an address and bytes in a layout the parser does not know', N.listings, (b) => { b.homeLst += '12*   0055 AA           nop\n'; return b; });
 
   // $0055: every way an instruction can fetch it (the real Leap listing has `xor d` there too)
-  plant('the real Leap listing: `xor d` at $0055 (check forced on)', N.f55, (b) => b, ['no0055']);
+  clean('the real build with the no0055 check forced on (P2.1: nothing is at $0055; Leap\'s `xor d` is gone)', (b) => b, ['no0055']);
   const f55 = [
     ['a 4-space nop at $0055', 0x55, '    nop'], ['a tab-indented ret at $0055', 0x55, '\tret'], ['a tab-indented nop at $0055', 0x55, '\tnop'], ['a 1-space nop at $0055', 0x55, ' nop'],
     ['READBYTE xor d: a label, then the instruction', 0x55, 'READBYTE xor d'], ['a labelled `lbl: nop`', 0x55, 'lbl: nop'],
@@ -183,6 +185,21 @@ function selftest() {
   [['a DB byte at $0055', 0x55, '    DB $AA'], ['`ld a,$AA` at $0054 (the byte at $0055 is an operand, read not fetched)', 0x54, '    ld a,$AA'], ['a nop at $0056', 0x56, '    nop'],
     ['`NAME:DEFS 2` at $0055 (label with a colon, then data)', 0x55, 'NAME:DEFS 2'], ['`lbl: DB $AA` at $0055', 0x55, 'lbl: DB $AA'], ['a DW at $0055', 0x55, '    DW $1234'],
   ].forEach(([label, org, line], i) => clean(`${label} (check forced on)`, home(homeAt(`f55c_${i}`, org, line)), ['no0055']));
+
+  // P2.1: the removed names (plan review finding 3). The listings come from the pinned assembler; the name lists are those of tools/removed-symbols.json.
+  const R = ['removed'], rm = (f) => (b) => { b.removed = JSON.parse(JSON.stringify(b.removed)); f(b.removed); return b; };
+  clean('the real build with the removed-names gate forced on', (b) => b, R);
+  plant('a listed name defined in home.sym (OP_CALL_EXT)', N.removed, (b) => { b.homeSym += 'OP_CALL_EXT: EQU 0x0000200A\n'; return b; }, R);
+  plant('a listed name defined in exrom.sym (STORAGE_SAVE)', N.removed, (b) => { b.exromSym += 'STORAGE_SAVE: EQU 0x0000C523\n'; return b; }, R);
+  plant('a local of a listed name defined (SA_GAP.big)', N.removed, (b) => { b.homeSym += 'SA_GAP.big: EQU 0x00003CD0\n'; return b; }, R);
+  plant('a Leap symbol lost and on no list (V2_NUM taken off also_lost)', N.removed, rm((r) => { for (const g of r.also_lost) g.names = g.names.filter((n) => n !== 'V2_NUM'); }), R);
+  plant('a byte-bearing line that names a listed name through a DEFINE alias (the listing shows the substituted text)', N.removed,
+    (b) => { b.homeLst = assemble('rm_alias', at(0x1000, 'SA_W EQU $2000', '    DEFINE ALIAS SA_W', '    call ALIAS')); return b; }, R);
+  plant('a byte-bearing line `call EXT2_LOOKUP` in the EXROM listing', N.removed, (b) => { b.exromLst = assemble('rm_call', at(0x1000, 'EXT2_LOOKUP EQU $2000', '    call EXT2_LOOKUP')); return b; }, R);
+  clean('a listed name inside a string literal on a byte-bearing line (DB "SA_W")', (b) => { b.homeLst = assemble('rm_str', at(0x1000, '    DB "SA_W"')); return b; }, R);
+  clean('a listed name in a skipped IF 0 body', (b) => { b.homeLst = assemble('rm_if', at(0x1000, 'SA_W EQU $2000', '    IF 0', '    call SA_W', '    ENDIF', '    nop')); return b; }, R);
+  clean('a listed name in a macro definition body that is never expanded', (b) => { b.homeLst = assemble('rm_mac', at(0x1000, 'SA_W EQU $2000', 'M1 MACRO', '    call SA_W', '    ENDM', '    nop')); return b; }, R);
+  clean('a listed name in a comment, and a longer name that contains it (MY_SA_GAP_X)', (b) => { b.homeLst = assemble('rm_word', at(0x1000, 'MY_SA_GAP_X EQU $2000', '    call MY_SA_GAP_X ; SA_GAP', '    nop')); return b; }, R);
 
   // the watched list against the shim range
   plant('a shim range containing $0D31 (check forced on)', N.watched, (b) => { b.shim = { start: 0x0D00, end: 0x0D40 }; return b; }, ['watched']);

@@ -175,17 +175,10 @@
 ;                 platform primitive" reason as VM_COMPUTE_PRINT_ATTR)
 ;   33 = RANDOMISE (R7 Phase 2; pops n, calls the real, unmodified
 ;                 MATH_RND_SEED)
-;   34 = CALL_EXT (R7.5; operand [slot_id:1][generation:1][argcount:1];
-;                 pops argcount values into EXT_CALL_ARG0..3 (kernel/
-;                 extensions/ext_registry.asm), re-checks the matched
-;                 slot's current generation against the compiled-in
-;                 value, and calls through its exec_ptr — a real,
-;                 V2-native loadable-extension dispatch mechanism, NOT a
-;                 port of V1's own register-passed/name-rescanned
-;                 mechanism; see ext_registry.asm's own header and docs/
-;                 v2/ARCHITECTURE_B_IMPLEMENTATION_PLAN.md's R7.5 section
-;                 for the full design and the quantitative comparison it
-;                 was chosen from)
+;   34 = (R7.5 CALL_EXT; removed in P2.1) a trap: VM_ERR_ILLEGAL_OPCODE
+;                 (runtime error 1), never emitted by the compiler. OP_CALL_EXT
+;                 and the package registry it used (kernel/extensions/
+;                 ext_registry.asm) are gone; the slot number stays reserved
 ;
 ; VM error codes (VM_ERROR_CODE, set on any abnormal halt):
 ;   0 = no error (normal HALT)
@@ -200,10 +193,9 @@
 ;   8 = invalid SOUND register (R7 Phase 2; SOUND_EXROM's own real 1-16
 ;       range check failed — a real, caught error, matching V1's own
 ;       MSG_INVALID_SOUND_REGISTER, not silently ignored)
-;   9 = extension not found (R7.5; OP_CALL_EXT's own registry generation
-;       check failed — the module was never loaded, was unloaded, or a
-;       different module now occupies that slot; see kernel/extensions/
-;       ext_registry.asm's own header for the full design)
+;   9 = extension not found (R7.5; no longer raised since P2.1: OP_CALL_EXT and
+;       the package registry (kernel/extensions/ext_registry.asm) are gone;
+;       the number stays reserved)
 ;  10 = array index out of bounds (R8.5 Group 4; OP_ARR_LOAD/STORE's own
 ;       runtime bounds check against the operand-baked declared size)
 ;  11 = array index must be an integer (a FLOAT-tagged value popped where
@@ -324,7 +316,6 @@ VM_PARAM_BIND_INDEX_TMP: equ VM_PARAM_FLOAT_ADDR_TMP+2 ; (1 byte): the
                                      ; symbol index this instruction's own
                                      ; operand names (compiled-index design)
 
-    INCLUDE "include/v2_ext_kinds.inc"   ; 6.1: EXT_KIND_* (also where the registry is stubbed)
 TAG_INT:            equ 0
 TAG_FLOAT:          equ 1
 TAG_STR:            equ 2   ; QUAL (Q-02): a string TEMP index on the operand stack (variable refs stay 0)
@@ -512,14 +503,7 @@ VM_PLOT_OVER_TMP:   equ $B6C0    ; VM_CLAMP_Y191 rather than kept live in
                                   ; standing discipline as every other
                                   ; scratch cell above, applied up front
                                   ; this time instead of found via a bug
-VM_EXT_SLOT:        equ $B6C1    ; R7.5 (OP_CALL_EXT) scratch, 1 byte
-VM_EXT_GEN:         equ $B6C2    ; each unless noted: the operand's own
-VM_EXT_ARGCOUNT:    equ $B6C3    ; [slot_id][generation][argcount], and
-VM_EXT_REMAINING:   equ $B6C4    ; a countdown used while popping args
-VM_EXT_POPVAL:      equ $B6C5    ; (2 bytes): this iteration's popped value
-VM_EXT_RECPTR:      equ $B6C7    ; (2 bytes): the matched registry record
-VM_EXT_EXEC_PTR:    equ $BA5C    ; (2 bytes): preserve package target while
-                                  ; paging chunk 6 back to Home for execution
+; (P2.1: VM_EXT_SLOT..VM_EXT_EXEC_PTR, $B6C1-$B6C8 and $BA5C-$BA5D, were OP_CALL_EXT's scratch; unused now, not reused)
 
 ; --- R8.5 addition: text I/O (PRINT/LPRINT/INPUT). BASIC_OUTPUT_ROW/COL
 ; (basic.asm) are NOT reused here -- basic.asm is V1's own language
@@ -884,8 +868,8 @@ VM_CARVE_DESC:
 ; when VM_HALTED becomes nonzero (normal HALT or any error-halt).
 ; 5.2 (BREAK poll rule): VM_HALTED is tested at .loop only, not before every opcode. An ordinary
 ; handler ends `jp (iy)` (.next, no test). Every taken jump (OP_JMP: JMP, JMPZ, JMP_ELSE,
-; JMP_DEFFN, AND_SC/OR_SC, FOR's skip), FOR_NEXT's back branch, every CALL (PROC, FN), the
-; re-entry after a package (OP_CALL_EXT -> VM_RUN) and the waits (PAUSE, BEEP, INPUT) end at
+; JMP_DEFFN, AND_SC/OR_SC, FOR's skip), FOR_NEXT's back branch, every CALL (PROC, FN) and
+; the waits (PAUSE, BEEP, INPUT) end at
 ; .loop. Every cycle in a program passes one of them: a loop needs a backward transfer, and RET
 ; (the only other one) returns from a CALL in the same cycle. A new opcode that jumps must end
 ; at .loop too.
@@ -893,8 +877,8 @@ VM_CARVE_DESC:
 VM_RUN:
         ld (VM_RUN_SP),sp       ; QUAL: any VM error returns straight to VM_RUN's caller
         ld iy,.next             ; RC shrink: handlers end `jp (iy)` (2 bytes, was jp VM_RUN.loop).
-                                ; VM_RUN destroys IY; code that runs foreign code (packages:
-                                ; OP_CALL_EXT re-enters at VM_RUN; USR: the trampoline keeps IY)
+                                ; VM_RUN destroys IY; code that runs foreign code (USR: the trampoline
+                                ; keeps IY; packages left in P2.1)
 .loop:
         ld a,(VM_HALTED)        ; 5.2: the BREAK poll (see above)
         or a
@@ -977,7 +961,7 @@ VM_OP_TABLE:
         dw OP_POKE                    ; 31
         dw OP_PAUSE                    ; 32
         dw OP_RANDOMISE                 ; 33
-        dw OP_CALL_EXT                   ; 34 (R7.5)
+        dw VM_ERR_ILLEGAL_OPCODE         ; 34 (R7.5 OP_CALL_EXT; removed in P2.1, the compiler never emits it)
         dw OP_PRINT_NUM                   ; 35 (R8.5)
         dw OP_PRINT_STR                    ; 36
         dw OP_FLASH                           ; 37 (was OP_LPRINT_NUM;
@@ -4056,12 +4040,9 @@ OP_RANDOMISE:
         jp (iy)
 
 ; ===========================================================================
-; R7.5 — V2-native loadable-extension dispatch. See kernel/extensions/
-; ext_registry.asm's own header for the full design (compile-time-
-; resolved slot id + a runtime generation check, chosen over a V1-shaped
-; runtime name-rescan — the quantitative comparison lives in docs/
-; ARCHITECTURE_B_IMPLEMENTATION_PLAN.md's R7.5 section) and docs/
-; REWRITE_VM_DESIGN.md's own cross-link.
+; P2.1: R7.5's loadable-extension dispatch (OP_CALL_EXT) and its registry
+; (kernel/extensions/ext_registry.asm) are gone; only VM_CALL_INDIRECT below stays
+; (OP_CALL_FN uses it).
 ; ===========================================================================
 
 ; VM_CALL_INDIRECT — input: DE = target address. `call VM_CALL_INDIRECT`
@@ -4074,133 +4055,6 @@ OP_RANDOMISE:
 VM_CALL_INDIRECT:
         ex de,hl
         jp (hl)
-
-; OP_CALL_EXT — operand: [slot_id:1][generation:1][argcount:1]. Pops
-; `argcount` values (tag ignored — this milestone's extension ABI is
-; plain-int-only, matching V1's own extension ABI, which was also always
-; 16-bit ints) into EXT_CALL_ARG0..(argcount-1) in call order (the LAST
-; value popped — since VM_POP is LIFO — is the FIRST argument, so this
-; fills from the highest index down), verifies the matched slot's
-; CURRENT generation against the one baked into the bytecode, and calls
-; through its exec_ptr. A mismatch (module unloaded, or a different
-; module now occupying that slot) is a real, caught VM error.
-OP_CALL_EXT:
-        ld hl,(VM_IP)
-        ld a,(hl)
-        ld (VM_EXT_SLOT),a
-        inc hl
-        ld a,(hl)
-        ld (VM_EXT_GEN),a
-        inc hl
-        ld a,(hl)
-        ld (VM_EXT_ARGCOUNT),a
-        inc hl
-        ld (VM_IP),hl
-        ld a,(VM_EXT_ARGCOUNT)
-        and EXT_COUNT_MASK          ; 6.1/6.2: bits 7-6 the kind, bit 5 the float form
-        ld (VM_EXT_REMAINING),a
-.pop_loop:
-        ld a,(VM_EXT_REMAINING)
-        or a
-        jr z,.args_done
-        dec a
-        ld (VM_EXT_REMAINING),a   ; A = the arg index this value fills
-                                    ; (argcount-1 on the first iteration,
-                                    ; counting down to 0)
-        ld hl,VM_EXT_ARGCOUNT
-        bit 5,(hl)                 ; 6.2: EXT_SIG_FLOAT
-        jr nz,.float_arg
-        call VM_POP_ADDR           ; QUAL (Q-33): HL = the value as a 16-bit int (a FLOAT is
-                                     ; truncated; it used to arrive as its slot index)
-.popped:
-        ld (VM_EXT_POPVAL),hl
-        ld a,(VM_EXT_REMAINING)
-        cp 4                        ; the 5th slot (index 4, GRAB's own
-        jr z,.arg4                   ; w/h/etc.) is NOT contiguous with
-                                       ; ARG0-3 (kernel/extensions/
-                                       ; ext_registry.asm's own header
-                                       ; explains why) -- needs its own
-                                       ; base address, not index*2 math
-        add a,a                    ; *2 (each arg slot is 2 bytes)
-        ld hl,EXT_CALL_ARG0
-        ld e,a
-        ld d,0
-        add hl,de
-        jr .store
-.arg4:
-        ld hl,EXT_CALL_ARG4
-.store:
-        ld de,(VM_EXT_POPVAL)
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        jr .pop_loop
-.float_arg:                         ; 6.2: argument n -> calculator slot n (an INT converted);
-        ld (CALC_SP),a              ; the argument is that slot's address. Slots 0-4 are the
-        rst $10                     ; package's for the call (FP_OP works in slots 5-6)
-        call VM_FLOAT_PUSH_TAGGED
-        call CALC_SP_TO_NEXT_FREE_PTR   ; DE -> slot n + 1
-        ld hl,-FLOAT_REC_LEN
-        add hl,de
-        jr .popped
-.args_done:
-        ld a,(VM_EXT_SLOT)
-        call EXT2_SLOT_ADDR        ; HL -> registry record
-        ld (VM_EXT_RECPTR),hl
-        ld a,(hl)                   ; the slot's CURRENT generation
-        ld b,a
-        ld a,(VM_EXT_GEN)
-        cp b
-        jp nz,VM_ERR_EXTENSION_NOT_FOUND
-        ld hl,(VM_EXT_RECPTR)
-        ld de,10                     ; record layout: [gen:1][name_len:1]
-                                     ; [name:8][exec_ptr:2][argcount:1] —
-                                     ; exec_ptr always starts at +10,
-                                     ; regardless of the real name's own
-                                     ; length (the 8-byte name FIELD is
-                                     ; fixed-width, zero-padded)
-        add hl,de
-        ld e,(hl)
-        inc hl
-        ld d,(hl)                    ; DE = exec_ptr
-        ; V2 extensions execute from the package window at $F400. Return
-        ; chunk 6 to Home while they run so RAM scratch at $C000-$DFFF
-        ; (notably the 6KB flood-fill visited bitmap) is visible. Package
-        ; RAM at $F400 and fixed V2 tables remain mapped in either state.
-        ld (VM_EXT_EXEC_PTR),de
-        IFDEF V2_PRODUCTION
-        call BANK_PAGE_EXROM_OUT
-        ENDIF
-        ld hl,(VM_EXT_EXEC_PTR)
-        ex de,hl
-        call VM_CALL_INDIRECT
-        IFDEF V2_PRODUCTION
-        call BANK_PAGE_EXROM_IN
-        ENDIF
-        ld a,(VM_EXT_ARGCOUNT)   ; 6.1: the kind (EXT_KIND_*, bits 7-6)
-        add a,a                  ; carry = a string, sign = a function
-        jp p,VM_RUN              ; RC: re-enter (IY again) -- the package may have used IY
-        ld de,VM_RUN
-        push de                  ; the push below returns into VM_RUN
-        ld hl,(EXT_CALL_RESULT)
-        jr c,.str_result
-        add a,a                  ; 6.2: sign = the float form
-        jp p,VM_PUSH_INT         ; a numeric function: its 16-bit value, an INT
-        ld de,CALC_STACK         ; a float: HL -> its 5 bytes, stored as a FLOAT temp
-        ld bc,FLOAT_REC_LEN
-        ldir
-        jp VM_FLOAT_STORE_RESULT
-.str_result:
-        push hl                  ; a string function: HL -> [len 0-31][text], copied
-        call VM_STR_ALLOC_TEMP   ; A = a string temp, HL -> its record
-        pop de
-        push af                  ; (VM_PUSH_STR_RESULT pops the index)
-        ex de,hl
-        ld c,(hl)
-        ld b,0
-        inc bc
-        ldir
-        jp VM_PUSH_STR_RESULT
 
 ; ===========================================================================
 ; R8.5 — text I/O (PRINT/LPRINT). V1's own real scope, matched (not
@@ -5490,10 +5344,6 @@ VM_ERR_INVALID_SOUND_REGISTER:
         ld a,8
         jr VM_ERR_COMMON
 
-VM_ERR_EXTENSION_NOT_FOUND:
-        ld a,9
-        jr VM_ERR_COMMON
-
 VM_ERR_ARRAY_BOUNDS:
         ld a,10
         jr VM_ERR_COMMON
@@ -5597,7 +5447,7 @@ VM_ERR_COMMON:
 ; reachable) as the ONE real copy; both call sites now just `call
 ; VM_TEST_ARGTYPE_BIT` across the file boundary, the same cross-file
 ; call pattern this codebase already uses throughout (e.g. compiler.asm
-; calling kernel/extensions/ext_registry.asm's own EXT2_LOOKUP).
+; calling the package registry's EXT2_LOOKUP, which P2.1 removed with ext_registry.asm).
 ;
 ; Input: A = argtypes bitmask, B = argument index (0-7). Output: Z flag
 ; set if that bit is clear (numeric), NZ if set (string). Destroys: AF,

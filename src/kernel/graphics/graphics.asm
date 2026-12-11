@@ -104,7 +104,6 @@ BORDER_DEFAULT  EQU 7     ; white — matches ATTR_DEFAULT's white PAPER,
 ; Destroys: AF, BC, DE, HL
 ; ============================================================================
 GFX_CLS:
-    call GFX_SPRITE_INVALIDATE
     ld   hl, SCREEN_ADDR
     ld   de, SCREEN_ADDR + 1
     ld   bc, 6144 - 1           ; bitmap is 6144 bytes ($4000-$57FF)
@@ -139,25 +138,6 @@ GFX_PAINT_ATTR:
     ld   bc, 768 - 1
     ld   (hl), a
     ldir
-    ret
-
-; ============================================================================
-; GFX_SPRITE_INVALIDATE
-; Forget displayed/save-under state before a global screen transformation.
-; Captured images and dimensions remain defined and may be SHOWn again.
-; In: none
-; Out: SPRITE_SLOT_SHOWN[0..7]=0, SPRITE_DISPLAY_DEPTH=0
-; Destroys: AF, B, HL
-; ============================================================================
-GFX_SPRITE_INVALIDATE:
-    xor  a
-    ld   hl, SPRITE_SLOT_SHOWN
-    ld   b, SPRITE_SLOT_MAX
-.loop:
-    ld   (hl), a
-    inc  hl
-    djnz .loop
-    ld   (SPRITE_DISPLAY_DEPTH), a
     ret
 
 ; ============================================================================
@@ -200,7 +180,6 @@ GFX_ROW_BASE_ADDR:
 ; Destroys: AF, BC, DE, HL
 ; ============================================================================
 GFX_SCROLL_OUTPUT_UP:
-    call GFX_SPRITE_INVALIDATE
     ld   hl, ATTR_ADDR + 32         ; rows 1-23's attributes -> rows 0-22
     ld   de, ATTR_ADDR
     ld   a, 23*32/16
@@ -304,7 +283,6 @@ GFX_COPY_ROW_BITMAP:
 ; Destroys: AF, BC, DE, HL
 ; ============================================================================
 GFX_SCROLL_TEXT_UP:
-    call GFX_SPRITE_INVALIDATE
     ld   hl, ATTR_ADDR + 32          ; row 1's attributes (linear memory
     ld   de, ATTR_ADDR               ; — the whole 22-row block moves in
     ld   bc, 22*32                   ; one shot, no per-row loop needed)
@@ -343,7 +321,6 @@ GFX_SCROLL_TEXT_UP:
 ; ============================================================================
     IFNDEF V2_PRODUCTION          ; RC: unused by the V2 images (legacy builds keep it)
 GFX_SCROLL_TEXT_DOWN:
-    call GFX_SPRITE_INVALIDATE
     ld   hl, ATTR_ADDR + 22*32 - 1   ; last byte of rows 0-21 (source)
     ld   de, ATTR_ADDR + 23*32 - 1   ; last byte of rows 1-22 (dest) —
     ld   bc, 22*32                   ; overlapping, dst > src, needs the
@@ -1070,110 +1047,26 @@ GFX_SET_ATTR:
 
 ; ============================================================================
 ; GFX_SET_MODE
-; Switches between Normal and High Resolution Graphics video modes —
-; MODE's mechanism. Real port $FF write, done safely: $FF is a shared,
-; multi-function register (see hardware.inc's PORT_SCLD comment for
-; the full bit layout), so this always reads PORT_FF_SHADOW, replaces
-; only the video-mode bits (0-2), and writes the merged byte back to
-; both the shadow and the port — same established pattern as GFX_SET_
-; BORDER already uses for port $FE, adopted here from the start rather
-; than repeating the bug that pattern exists to prevent (an earlier
-; version of GFX_SET_BORDER had no shadow and silently zeroed bits it
-; didn't mean to touch).
-;
-; Entering High Resolution Graphics mode clears its attribute region
-; (SECOND_DISPLAY_ADDR, 6144 bytes) to ATTR_DEFAULT first — that
-; memory has never been written by anything in this ROM before (real
-; hardware-topology consequence of the RAM migration: this region is
-; now genuinely unused by anything except this mode, not just
-; "probably zero"), so its content is whatever was there at power-on,
-; not necessarily zero. Left uninitialized, the first real pixels
-; drawn there would render with an unpredictable — possibly identical
-; ink/paper — color. Clearing to ATTR_DEFAULT (PAPER 7/INK 0, the same
-; default GFX_CLS already uses) rather than to raw zero deliberately
-; avoids repeating the exact "invisible white-on-white" class of
-; confusion a real test program already hit once with INK/PAPER (see
-; docs/v1/programmers_reference.md's Tier-2 session writeup) — zero would
-; decode as PAPER 0/INK 0 here, black-on-black, same trap.
-; In:  A = mode (0 = Normal, 1 = High Resolution Graphics — this
-;      project's own friendly numbering, NOT the raw port $FF value;
-;      caller (BASIC_STMT_MODE) validates this is 0 or 1 first)
-; Out: none
-; Destroys: AF, BC, DE, HL
-; ============================================================================
-; ============================================================================
-; GFX_SET_MODE
-; Switches video mode via port $FF (PORT_SCLD) — 0 (Normal) or 1 (High
-; Resolution Graphics). Mode 2 (64-Column) was removed 2026-08-20 —
-; real overhead vs. value trade-off, freed for more core language
-; features (see this project's own working memory for the accounting;
-; the routine itself, GFX_SET_PALETTE, and the PALETTE statement were
-; the only things that existed purely to serve it).
-; In:  A = mode (0 or 1 — BASIC_STMT_MODE validates this before
-;      calling)
-; Out: none
-; Destroys: AF, BC, DE, HL
-; v2.1.2 (V2 production, item C): MODE 1's attribute file ($6000-$77FF) lies in array segment 2
-; ($5B00-$77FF). Entering MODE 1 while the segment reaches above $6000 (ARR2_END > $6000; ARR2_END >=
-; PAS_END, so the Array Store is covered) raises run-time error 64 (OUT OF MEMORY) through
-; VM_ERR_ARRAY_SPACE before anything changes -- here, not in the MODE package, so every MODE package
-; (old tapes included) is held to it. MODE 0 (also the editor's reset) is never refused.
+; P2.1: Normal video mode only. Writes the mode bits (0-2) of port $FF as 0: it reads PORT_FF_SHADOW,
+; clears those bits, and writes the merged byte back to the shadow and the port ($FF is a shared,
+; multi-function register: see hardware.inc's PORT_SCLD comment; same shadow pattern as
+; GFX_SET_BORDER for port $FE). Hi-colour MODE 1, its attribute-file clear and its out-of-memory
+; refusal (v2.1.2 item C) left in P2.1; P3.3 gives MODE back. The one caller is the editor's display
+; reset (V2_RESET_DISPLAY, A = 0); A is ignored.
+; In:  A (ignored)
+; Out: GFX_MODE = 0, port $FF mode bits 0
+; Destroys: AF
 ; ============================================================================
 GFX_SET_MODE:
-    IFDEF V2_PRODUCTION
-    dec  a
-    jr   nz, .mode_ok               ; not MODE 1 (A is put back below)
-    ld   hl, (ARR2_END)
-    dec  hl
-    ld   a, h
-    cp   SECOND_DISPLAY_ADDR >> 8   ; ARR2_END - 1 >= $6000: the segment reaches into the attributes
-    jp   nc, VM_ERR_ARRAY_SPACE     ; (unwinds to VM_RUN's caller)
+    ; P2.1: Normal (mode 0) only -- the hi-colour MODE 1 and its attribute-file clear are gone; the one
+    ; caller is the editor's display reset (A = 0). GFX_MODE stays (always 0 now: GFX_LINE, GFX_PLOT_CLIPPED
+    ; and ARR2_TOP still read it).
     xor  a
-.mode_ok:
-    inc  a
-    ENDIF
-    push af
-    call GFX_SPRITE_INVALIDATE
-    pop  af
     ld   (GFX_MODE), a
-    cp   1
-    jr   z, .highres
-
-    ; Normal (or any other value — BASIC_STMT_MODE validates 0-1, so
-    ; this path is really just "0"): video byte = 0, bits 0-2 clear
     ld   a, (PORT_FF_SHADOW)
-    and  %11111000
-    jr   .write_port
-
-.highres:
-    ld   a, (PORT_FF_SHADOW)
-    and  %11111000                 ; clear bits 0-2, keep 3-7 (ink/
-                                   ; paper select, INTEN, EXROM —
-                                   ; none of them this project's to
-                                   ; disturb)
-    or   2
-
-.write_port:
+    and  %11111000                  ; clear bits 0-2, keep 3-7 (ink/paper select, INTEN, EXROM)
     ld   (PORT_FF_SHADOW), a
     out  (PORT_SCLD), a
-
-    ld   a, (GFX_MODE)
-    cp   1
-    jr   z, .clear_highres
-    ret                              ; Normal mode needs no memory
-                                    ; initialization — the primary
-                                    ; screen is already maintained by
-                                    ; every existing routine
-
-.clear_highres:
-    ; clear the High Resolution Graphics attribute region to
-    ; ATTR_DEFAULT
-    ld   hl, SECOND_DISPLAY_ADDR
-    ld   de, SECOND_DISPLAY_ADDR + 1
-    ld   bc, 6144 - 1
-    ld   a, ATTR_DEFAULT
-    ld   (hl), a
-    ldir
     ret
 
 ; ============================================================================
@@ -1844,64 +1737,6 @@ FONT_TABLE:
     DB   $70, $88, $08, $10, $20, $00, $20, $00
 
 ; ============================================================================
-; Sprites — GFX_SPRITE_CAPTURE / GFX_SPRITE_DRAW (2026-08-19)
-;
-; A save/restore pair for a rectangular region of the screen (bitmap +
-; attributes), on top of the same screen-addressing math GFX_CHAR_SETUP/
-; GFX_SET_ATTR already use and have hardware-confirmed. Together these
-; two also implement a generic screen-to-screen COPY (capture from one
-; position, draw at another) — matching this project's own deferred
-; design note ("COPY/sprite save-restore") with one reusable pair
-; rather than two separate mechanisms.
-;
-; Deliberately CELL-ALIGNED ONLY: the rectangle's top-left and size are
-; always whole 8x8 character cells (row 0-23, col 0-31), never
-; arbitrary pixel positions. This is the same "coarse but correct"
-; scoping precedent GFX_CPLOT's own quadrant granularity already set —
-; and here it's not just simplicity, it sidesteps a real ambiguity:
-; a screen attribute belongs to a whole 8x8 cell, so a pixel-unaligned
-; sprite would have no single well-defined attribute to capture at its
-; own edges. Smooth pixel-level sprite movement is real future work,
-; not attempted here — moving a sprite means capture-background/
-; restore-background/draw-again, one 8-pixel step at a time.
-;
-; Buffer format: one 9-byte record per cell, row-major (top-left to
-; bottom-right, rows outer) — 8 bitmap scanline bytes (top to bottom)
-; followed by 1 attribute byte. Total buffer size needed = width_cells
-; * height_cells * 9 bytes. The caller owns this buffer (no dynamic
-; allocation exists in this project) — typically one "sprite" buffer
-; and one "background save" buffer per on-screen sprite, sized for
-; whatever cell rectangle that sprite uses.
-; ============================================================================
-
-; ============================================================================
-; GFX_CELL_BITMAP_ADDR
-; Row/col -> bitmap screen address, scanline 0 of that cell. Exactly
-; the same ROW_BASE_TABLE[row]+col math GFX_CHAR_SETUP already uses and
-; has hardware-confirmed (see that routine) — factored out here as its
-; own small routine rather than reused directly, matching this file's
-; own established precedent of small parallel address-math routines
-; for contexts that don't need GFX_CHAR_SETUP's other half (font
-; lookup) — GFX_CPLOT's own ROW_BASE_TABLE use is the same pattern.
-; In:  B = row (0-23), C = col (0-31) — NOT bounds-checked here; callers
-;      in this file always validate via GFX_SPRITE_BOUNDS_CHECK first
-; Out: HL = bitmap address (scanline 0 of the cell)
-; Destroys: AF, DE
-; ============================================================================
-GFX_CELL_BITMAP_ADDR:
-    ld   a, b
-    call GFX_ROW_BASE_ADDR
-    ex   de, hl                       ; DE = row_base
-    ld   a, c
-    add  a, e
-    ld   e, a
-    jr   nc, .no_carry
-    inc  d
-.no_carry:
-    ex   de, hl                        ; HL = row_base + col
-    ret
-
-; ============================================================================
 ; GFX_CELL_ATTR_ADDR
 ; Row/col -> attribute byte address. Shared by GFX_ATTR_SWAP, GFX_SET_ATTR,
 ; and the sprite paths so the bounds and address formula have one owner.
@@ -1933,258 +1768,3 @@ GFX_CELL_ATTR_ADDR:
     scf
     ret
 
-; ============================================================================
-; GFX_SPRITE_BOUNDS_CHECK
-; Shared by GFX_SPRITE_CAPTURE and GFX_SPRITE_DRAW — both need the
-; identical "does this whole rectangle fit on the 32x24 cell grid"
-; check before touching anything.
-; In:  B = top row, C = top col, D = width cells, E = height cells
-; Out: carry clear if the whole rectangle fits; carry set otherwise
-;      (width or height 0, or top+size overflowing the 32x24 grid) —
-;      REJECTED outright rather than clipped, unlike GFX_PLOT_CLIPPED's
-;      own convention: clipping here would silently leave the caller's
-;      fixed-size buffer mismatched against what actually got
-;      written/read, corrupting its own internal layout rather than
-;      just drawing less on screen.
-; Destroys: AF
-; ============================================================================
-GFX_SPRITE_BOUNDS_CHECK:
-    ld   a, d
-    or   a
-    jr   z, .fail                      ; width 0 is invalid
-    ld   a, e
-    or   a
-    jr   z, .fail                      ; height 0 is invalid
-
-    ld   a, b
-    add  a, e
-    jr   c, .fail
-    cp   25
-    jr   nc, .fail                     ; top_row + height > 24
-
-    ld   a, c
-    add  a, d
-    jr   c, .fail
-    cp   33
-    jr   nc, .fail                     ; top_col + width > 32
-
-    or   a
-    ret
-.fail:
-    scf
-    ret
-
-; ============================================================================
-; GFX_SPRITE_CELL_ROWCOL
-; SPRITE_TOP_ROW/COL + SPRITE_ROW_IDX/COL_IDX -> the real screen cell
-; for CAPTURE/DRAW's current loop iteration. Small enough it could be
-; inlined at both call sites, but it's called twice per cell in both
-; routines (once for the bitmap address, again for the attribute
-; address, since the scanline-copy loop between them clobbers B/C) —
-; worth the one shared definition.
-; In:  none (reads SPRITE_TOP_ROW/TOP_COL/ROW_IDX/COL_IDX)
-; Out: B = real row, C = real col
-; Destroys: AF, HL
-; ============================================================================
-GFX_SPRITE_CELL_ROWCOL:
-    ld   a, (SPRITE_TOP_ROW)
-    ld   hl, SPRITE_ROW_IDX
-    add  a, (hl)
-    ld   b, a
-    ld   a, (SPRITE_TOP_COL)
-    ld   hl, SPRITE_COL_IDX
-    add  a, (hl)
-    ld   c, a
-    ret
-
-; ============================================================================
-; GFX_SPRITE_SETUP (internal)
-; Shared prologue for GFX_SPRITE_CAPTURE/GFX_SPRITE_DRAW — bounds-checks
-; the rectangle and stages it into SPRITE_BUF_PTR/TOP_ROW/TOP_COL/W/H/
-; ROW_IDX, exactly the same regardless of which direction (capture vs
-; draw) the caller's own row/col loop below will go. Confirmed
-; byte-identical between the two routines before factoring this out.
-; In:  B = top row (0-23), C = top col (0-31), D = width cells (1-32),
-;      E = height cells (1-24), HL = buffer address
-; Out: carry clear on success (staged); carry set if the rectangle
-;      doesn't fit (GFX_SPRITE_BOUNDS_CHECK) — SPRITE_* state untouched
-; Destroys: AF, BC, DE, HL
-; ============================================================================
-GFX_SPRITE_SETUP:
-    call GFX_SPRITE_BOUNDS_CHECK
-    ret  c
-
-    ld   (SPRITE_BUF_PTR), hl
-    ld   a, b
-    ld   (SPRITE_TOP_ROW), a
-    ld   a, c
-    ld   (SPRITE_TOP_COL), a
-    ld   a, d
-    ld   (SPRITE_W), a
-    ld   a, e
-    ld   (SPRITE_H), a
-    xor  a
-    ld   (SPRITE_ROW_IDX), a
-    ret
-
-; ============================================================================
-; GFX_SPRITE_TRANSFER (internal)
-; Shared row/col loop behind GFX_SPRITE_CAPTURE/GFX_SPRITE_DRAW — same
-; nested cell loop, cell-address computation, and DE-clobber protection
-; (see the "REAL BUG FOUND 2026-08-19" note below) either way; only the
-; copy DIRECTION differs, set by SPRITE_XFER_DIR (0 = capture: screen
-; -> buffer; nonzero = draw: buffer -> screen). HL is always the screen
-; address, DE always the buffer address, in both directions — this
-; canonical convention (DRAW previously used the opposite: HL=buffer,
-; DE=screen) is what lets the two directions share one attribute-copy
-; sequence below without needing the original's two different orders
-; (CAPTURE read-after-address-compute vs DRAW read-before-address-
-; compute) — confirmed identical to the original per-direction
-; behavior by direct A/B comparison under live ZEsarUX before this
-; replaced the two separate routines.
-; Caller must have already called GFX_SPRITE_SETUP.
-; In:  none (reads SPRITE_TOP_ROW/COL/W/H/ROW_IDX and SPRITE_BUF_PTR,
-;      staged by GFX_SPRITE_SETUP; SPRITE_XFER_DIR set by the caller)
-; Out: carry clear (matches both wrappers' own "always succeeds once
-;      SETUP has passed" contract)
-; Destroys: AF, BC, DE, HL
-; ============================================================================
-GFX_SPRITE_TRANSFER:
-.row_loop:
-    xor  a
-    ld   (SPRITE_COL_IDX), a
-.col_loop:
-    call GFX_SPRITE_CELL_ROWCOL         ; B = real row, C = real col
-    call GFX_CELL_BITMAP_ADDR           ; HL = screen bitmap addr
-                                        ; (scanline 0) — B/C untouched
-                                        ; by this call (see its own
-                                        ; header)
-    ld   de, (SPRITE_BUF_PTR)           ; DE = buffer pointer
-
-    ld   a, (SPRITE_XFER_DIR)
-    or   a
-    ld   b, 8
-    jr   nz, .draw_scan
-.cap_scan:
-    ld   a, (hl)
-    ld   (de), a
-    inc  de
-    ld   a, h
-    add  a, 1                          ; next scanline: +256 to the
-                                       ; SCREEN address (same non-linear
-                                       ; screen layout GFX_PUTCHAR/
-                                       ; GFX_CPLOT already step through
-                                       ; this same way)
-    ld   h, a
-    djnz .cap_scan
-    jr   .scan_done
-.draw_scan:
-    ld   a, (de)
-    ld   (hl), a
-    inc  de
-    ld   a, h
-    add  a, 1
-    ld   h, a
-    djnz .draw_scan
-.scan_done:
-    ; DE now holds the buffer's attribute-slot address (buf_ptr+8)
-    ; either way — canonical DE=buffer convention, unlike the two
-    ; routines this replaced. HL (screen) is stale past this cell's
-    ; last scanline and gets recomputed below regardless.
-    ;
-    ; REAL BUG FOUND (2026-08-19, z80sim, not caught by inspection or
-    ; check_asm.py, in the original two-routine version this replaced):
-    ; DE holds the buffer's attribute-slot address at this point — but
-    ; GFX_CELL_ATTR_ADDR's own documented contract destroys DE (it uses
-    ; DE as scratch internally, same as GFX_SET_ATTR's proven address
-    ; math it mirrors). An earlier version called GFX_SPRITE_CELL_
-    ; ROWCOL/GFX_CELL_ATTR_ADDR here with no protection, silently
-    ; clobbering DE before the attribute copy below ever ran — exactly
-    ; lesson 1's register-survival bug class. Fix (still in force here):
-    ; stash DE across both calls.
-    push de
-    call GFX_SPRITE_CELL_ROWCOL
-    call GFX_CELL_ATTR_ADDR             ; HL = screen attr addr
-    pop  de                             ; DE = buffer's attribute slot,
-                                        ; restored
-    ld   a, (SPRITE_XFER_DIR)           ; re-read fresh — the two calls
-                                        ; above destroy AF, so a value
-                                        ; loaded before them wouldn't
-                                        ; survive
-    or   a
-    jr   nz, .draw_attr
-    ld   a, (hl)                        ; capture: read screen attr
-    ld   (de), a                        ; write buffer
-    jr   .attr_done
-.draw_attr:
-    ld   a, (de)                        ; draw: read buffer attr
-    ld   (hl), a                        ; write screen
-.attr_done:
-    inc  de
-    ld   (SPRITE_BUF_PTR), de           ; advance past this cell's 9
-                                        ; bytes total
-
-    ld   a, (SPRITE_COL_IDX)
-    inc  a
-    ld   (SPRITE_COL_IDX), a
-    ld   hl, SPRITE_W
-    cp   (hl)
-    jr   c, .col_loop
-
-    ld   a, (SPRITE_ROW_IDX)
-    inc  a
-    ld   (SPRITE_ROW_IDX), a
-    ld   hl, SPRITE_H
-    cp   (hl)
-    jr   c, .row_loop
-
-    or   a                              ; success
-    ret
-
-; ============================================================================
-; GFX_SPRITE_CAPTURE
-; Captures a rectangular region of the screen (bitmap + attributes)
-; into a caller-provided buffer — the "save" half of a save/restore
-; sprite pair (GFX_SPRITE_DRAW is the "restore/show" half). See this
-; section's own header above for the buffer format and cell-alignment
-; scoping.
-; In:  B = top row (0-23), C = top col (0-31), D = width cells (1-32),
-;      E = height cells (1-24), HL = buffer address
-; Out: carry clear on success (buffer filled); carry set + buffer
-;      untouched if the rectangle doesn't fit (GFX_SPRITE_BOUNDS_CHECK)
-; Destroys: AF, BC, DE, HL
-; ============================================================================
-GFX_SPRITE_CAPTURE:
-    call GFX_SPRITE_SETUP
-    ret  c
-    xor  a
-    ld   (SPRITE_XFER_DIR), a           ; 0 = capture
-    jr   GFX_SPRITE_TRANSFER
-
-; ============================================================================
-; GFX_SPRITE_DRAW
-; Draws a buffer previously filled by GFX_SPRITE_CAPTURE back onto the
-; screen at a (possibly different) cell position — the "restore/show"
-; half of the pair. A straight overwrite (bitmap + attribute both
-; replaced outright), not an OR/XOR blend — this is the classic "save-
-; under" sprite technique: showing a sprite means capturing the
-; background first, then drawing the sprite buffer; hiding/moving it
-; means drawing the saved background buffer back, exactly this same
-; routine either way. No XOR-drawing is used anywhere, deliberately —
-; on attribute-clash hardware, XOR-plotting individual sprite pixels
-; can't cleanly erase against a background of different colors, while
-; save-under works uniformly regardless of what's underneath.
-; In:  B = top row (0-23), C = top col (0-31), D = width cells (1-32),
-;      E = height cells (1-24), HL = buffer address (must have been
-;      filled by a prior GFX_SPRITE_CAPTURE call with the SAME width/
-;      height — this routine has no way to verify that)
-; Out: carry clear on success (screen updated); carry set + screen
-;      untouched if the rectangle doesn't fit (GFX_SPRITE_BOUNDS_CHECK)
-; Destroys: AF, BC, DE, HL
-; ============================================================================
-GFX_SPRITE_DRAW:
-    call GFX_SPRITE_SETUP
-    ret  c
-    ld   a, 1
-    ld   (SPRITE_XFER_DIR), a           ; nonzero = draw
-    jr   GFX_SPRITE_TRANSFER

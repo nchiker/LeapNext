@@ -98,8 +98,7 @@ MEM_COLD_INIT:
 ; inspection.
 ; In:  none
 ; Out: PROG_END = PROG_AREA_START; ARRAYS_END = PROG_END (no arrays
-;      exist yet); VARS_START = PROG_AREA_MAX (no scalars exist yet);
-;      all sprite slots undefined/unshown
+;      exist yet); VARS_START = PROG_AREA_MAX (no scalars exist yet)
 ; Destroys: AF, BC, DE, HL
 ; ============================================================================
 MEM_INIT:
@@ -127,52 +126,10 @@ MEM_INIT:
                                        ; evaluation should always leave
                                        ; this at 0 anyway (see sysvars.
                                        ; inc's own STR_FUNC_POOL header)
-    ld   (EXTENSION_MAGIC), a           ; unregister RAM module before NEW/
-    ld   (EXTENSION_MAGIC+1), a         ; cold boot can leave a stale target
-    ld   (EXTENSION_SLOT_COUNT), a      ; real bug caught before any build:
-                                        ; without this, a stale nonzero
-                                        ; count from a PREVIOUS module's
-                                        ; registration would make a fresh
-                                        ; module's own first statement
-                                        ; registration wrongly land on
-                                        ; slot 1 (or refuse slot 0/1
-                                        ; entirely if count was already 2)
-                                        ; instead of starting clean
-    IFDEF FULL_ENGINE_PRESENT
-    IFNDEF STACK_AUDIT
-    ld   hl, EXT_SERVICE_TABLE_TEMPLATE
-    ld   de, EXT_SERVICE_VERSION_ADDR
-    ld   bc, EXT_SERVICE_TABLE_TEMPLATE_END - EXT_SERVICE_TABLE_TEMPLATE
-    ldir
-    ENDIF
-    ENDIF
-    ld   hl, SPRITE_SLOT_DEFINED
-    ld   bc, SPRITE_SLOT_MAX * 2        ; DEFINED and SHOWN are contiguous
-    call MEM_FILL_ZERO
-    ld   (SPRITE_DISPLAY_DEPTH), a       ; MEM_FILL_ZERO returns A=0
     IFDEF FULL_ENGINE_PRESENT
     call BASIC_RESET_TEXT_ATTR           ; cold boot/NEW shared default
     ENDIF
     ret
-
-    IFDEF FULL_ENGINE_PRESENT
-    IFNDEF STACK_AUDIT
-; Fixed RAM ABI copied at NEW/cold initialization. Modules CALL the veneer
-; addresses directly; each JP preserves the caller's stack and registers.
-EXT_SERVICE_TABLE_TEMPLATE:
-    DB EXT_SERVICE_ABI_VERSION
-    DB $C3
-    DW BASIC_EXTENSION_REGISTER
-    DB $C3
-    DW BASIC_COMPUTE_PRINT_ATTR
-    DB $C3
-    DW GFX_WRITE_PIXEL
-    DB $C3
-    DW BASIC_EXTENSION_READ_OVER
-EXT_SERVICE_TABLE_TEMPLATE_END:
-    ASSERT EXT_SERVICE_TABLE_TEMPLATE_END - EXT_SERVICE_TABLE_TEMPLATE == 13
-    ENDIF
-    ENDIF
 
 ; MEM_LABEL_TABLE_CLEAR removed (R10.7 dormant-ROM audit, docs/R10_7_
 ; DORMANT_ROM_CONSOLIDATION_AUDIT.md): it reset LABEL_TABLE_TOP/USED, state
