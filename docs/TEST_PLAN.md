@@ -62,8 +62,8 @@ cases of section 7.
 - The pin hashes are printed in `summary.txt`. A mismatch is a stop (RUNBOOK 7).
 - A difference from the oracle without an `expected_diffs.json` entry is a failure, not a new baseline.
 - The oracle never runs LeapNext code. It holds only Leap's results.
-- Limit tests name their machine: 128K for boot, refusal and out-of-memory; 512K by default; 1,792K for maximums
-  (PLAN 3.3).
+- Limit tests name their machine: 512K by default; 1,792K for maximums (PLAN 3.3). A machine below 512K does not boot (OD19): a 128K or a stock 48K machine is used only to test the refusal screen. **Out-of-memory is not testable on a 512K machine by a corpus case** (the 11 error-64 baseline cases all fit [E review H3]): it is tested by (a) P5.1's T1 units with a reduced free-bank count, and (b) T2 units that ask for more than any machine holds, such as `DIM a(32767,32767)` giving error 64 with the program kept (PLAN 7.2).
+- Cases that stop giving a Leap error because a limit is lifted are listed with their part (PLAN 7.2): ve6 at P6.4; lit.str.32 and ce70 at P5.4; ce1 and ce39 at P6.2; the error-64 cases at P5.2/P5.4. `corpus:proc.runaway` must still end in error 6 in bounded time.
 - **From P2.1 a T3 unit uses LeapNext's own symbols and runs every case without its packages.** `unitRun` looks the
   build's names up **one at a time** (`ctx.sym('build-exrom', name)`, then `'build-home'`; the unit records only the
   names it used, so adding a label reruns no T3 unit) and runs `{ ...case, packages: [] }` (LeapNext has no package
@@ -128,8 +128,8 @@ rules.
 | P1 | T0, T2 (invariant), T3c, T3r | P1.2 creates T5 and the baseline | doors 0, startups 0 over the whole suite |
 | P2 | T0, T1, T2, T3c, T3r, T4 (P2.2) | P2.6, column P2-P4 | |
 | P3 | T0, T1, T2, T3c, T3r | P3.7, column P2-P4 | P3.1: `pixels` are compared by the stock-layout reading plus a purity count, and the differences become generated expected diffs by class; P3.2: the row-23 T2 unit is added, and the manual's `keys`/`session` examples and `LIST` cases become T2 units; then part H1 (in HW, under HW's own tests) |
-| P4 | T0, T1, T2, T3c, T3r, T4 (P4.4) | P4.6, column P2-P4 | `$0055` check in T0 (a gate since P2.1); P4.2 adds T2 units for the 4 `crash.*` `post` checks (that the program store is kept); **first T6** at the end of P4 |
-| P5 | T0, T1, T2, T3c, T3r | P5.6, column P5-P6 | T2 units for the other 16 `post` checks (P5.2, P5.3, P5.4); T6 |
+| P4 | T0, T1, T2, T3c, T3r, T4 (P4.4) | P4.6, column P2-P4 | `$0055` check in T0 (a gate since P2.1); P4.2 adds T2 units for the 4 `crash.*` `post` checks (that the program store is kept); **first T6** at the end of P4; a T2 unit boots a 128K machine (`plus-128k`) and a stock 48K machine and checks the refusal screen text and the halt (from the part that builds the 1.9 check) |
+| P5 | T0, T1, T2, T3c, T3r | P5.6, column P5-P6 | T2 units for the other 16 `post` checks (P5.2, P5.3, P5.4); T6; P5.1's T1 units test exhaustion without a small machine (the pinned core offers only 0, 128K, 512K and 1,792K of added RAM [R config.js:33] and cannot change, PLAN 0): a T1 unit builds the manager on a 512K machine, then claims banks (or writes the bitmap) until only N free banks remain above the floor, for N = 0, 1, 2, 4, 5 [G]; it checks that a claim fails with error 64, that the floor is kept, that FILL and the editor still claim, that a statement-lifetime claim is released on an error and on `BREAK`, and that rebuilding the bitmap from the clients' maps gives the live bitmap; the same unit records the T-state cost of a claim, a release and a `MAP_DATA` hit and miss (PLAN 5.1 P5.1); the out-of-memory T2 units of P5.2, P5.4 and P6.2 |
 | P6 | T0, T1, T2, T3c (bytecode ends at P6.3), T3r, T4 (P6.4 unwind) | P6.7, column P5-P6 | the P6.0 spike gives a table, not a test; T6 |
 | P7, P8, P9, P10 | T0, T1, T2, T3c, T3r | P7.3, P8.4, P9.3, P10.4, column Final | one phase at a time; T6 at each end |
 | P11 | everything, plus T6 | P11.1, Final and 6.2 (Pi 400 run by the owner) | first release |

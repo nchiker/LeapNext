@@ -5,7 +5,7 @@ banks, DMA, second AY, storage `c:`, network `w:`/`n:`, new keys and settable sp
 
 **PLAN.md rev 1** is the revision of `PLAN_DRAFT.md` (kept unchanged for history) after `PLAN_REVIEW_1.md`. The owner
 approved it on 2026-12-10. The same day it had a consistency pass, and a pass applying the P0 reviews
-(`docs/parts/P0.1-P0.2_check.md`, `P0.3_plan_review.md`, `P0.4_plan_review.md`). A further pass on 2026-12-11 made PLAN match the build after P3.5 (`docs/PLAN_EDITS_PROPOSED.md`; owner-approved as a batch, apart from the entries marked DECIDE there, which are not applied). Section 9 answers every finding of the review;
+(`docs/parts/P0.1-P0.2_check.md`, `P0.3_plan_review.md`, `P0.4_plan_review.md`). A further pass on 2026-12-11 made PLAN match the build after P3.5 (`docs/PLAN_EDITS_PROPOSED.md`; owner-approved as a batch, apart from the entries marked DECIDE there, which are not applied). A second pass on 2026-12-11 applied `docs/PLAN_EDITS_MEMORY_MANAGER.md` and the 512K entries of `docs/PLAN_EDITS_PROPOSED.md`, on the owner's decisions of that day: **OD19** (design A of `docs/MEMORY_MANAGER_STUDY.md` is the definition of P5.1: one owner of the non-fixed bank pool, owner and lifetime per claim, reserve floor, statement-time claims; FILL's four banks become a claim released on error or BREAK); P4.2 keeps Leap's one 15K run-time carve (design C not adopted, B deferred); LeapNext refuses to boot below 512K RAM with a message (minimum 512K, O5); string temporaries capped at **4** (Leap's own count; the 768 B attribute copy stays at `$E800`); FILL's far-call ceiling applies at normal speed only; FILL works in all modes. It also added the P3.7 far-call acceptance and the P3.6 note's hold-rule edits to 1.8 and 1.9. The handle count (P8.3 / P2.5) and the `$0055` threshold stay DECIDE-open and are untouched. Section 9 answers every finding of the review;
 section 0.2 lists the owner's decisions.
 
 Nothing in these two trees was changed, built or run:
@@ -31,13 +31,13 @@ Nothing in these two trees was changed, built or run:
 | SIM1-SIM6 | survey 03's proposed simulator changes. None is needed | section 8 |
 | R1-R9 | interrupt and switch rules | 1.8 |
 | B1-B3 | compatibility breaks | 1.7 |
-| OD1-OD18 | owner decisions | 0.2 |
+| OD1-OD19 | owner decisions | 0.2 |
 | P0.1 ... P12.n | parts | 5.1 |
 | T0-T6, T3c, T3r | test tiers. T3c = compile parity, T3r = run parity | 7.1 |
 | Q-nn, N-n, D11-DISP (a big-float display defect, fixed in Leap) | ids from LP's defect register and decision reviews; each use names its LP file | LP `docs/V2_DEFECT_REGISTER.md` |
 | F / C / L | review levels: full, code-only, light | 5.0 |
 
-## 0.2 Owner decisions (all 2026-12-10)
+## 0.2 Owner decisions (OD1-OD18 on 2026-12-10, OD19 on 2026-12-11)
 | # | Decision |
 |---|---|
 | OD1 | LeapNext is a replacement ROM for the Hardware-IDE machine. It is used in the lab and on the Pi 400 |
@@ -58,6 +58,7 @@ Nothing in these two trees was changed, built or run:
 | OD16 | Leap's memory layout may change freely |
 | OD17 | **Approved:** H1 (after P3; P11 at the latest); breaks B1-B3, old cell-sprite and hi-colour `MODE 1` programs, and new reserved words; the P12 scope as listed in 5.1; `INPUT "prompt"; v` (one variable; section 2); the 20 corpus `post` memory-safety checks become T2 units in P4.2, P5.2, P5.3 and P5.4, not dropped (7.2) |
 | OD18 | **Not approved:** H2, H3 and H4. They are optional and not needed now |
+| OD19 | **Memory manager** (`docs/MEMORY_MANAGER_STUDY.md`, design A; owner, 2026-12-11): P5.1 is **one owner of the non-fixed bank pool**, with an owner and a lifetime for every claim, a reserve floor, and statement-time claims. FILL's four scratch banks become a claim, released on error and `BREAK`; this replaces the fixed banks `$18`-2..-5 of O1 and O5. P4.2 keeps **Leap's one 15K carve** for the run tables and the control stack (no run-time arena). The sub-bank string heap is **deferred**; its spike comes before P5.4. P4 caps string temporaries at **4** (Leap's own count) so the 768 B attribute copy stays at `$E800`; FILL's touched-cell table may leave fixed RAM. The far-call ceiling applies to FILL at normal speed only, and FILL works in all modes. **Below 512K LeapNext refuses to boot, with a message** (minimum 512K, O5) |
 
 ---
 
@@ -80,152 +81,21 @@ Nothing in these two trees was changed, built or run:
    | 1 | `$2000-$3FFF` | ROM bank window (bank H = HOME's upper half) |
    | 2-3 | `$4000-$7FFF` | data-window pair |
    | 4 | `$8000-$9FFF` | code window |
-   | 5-6 | `$A000-$CBFF` | 11K control stack |
-   | 6 | `$CC00-$DFFF` | 4K variable tables, then the 1K operand stack |
-   | 7 | `$E000-$FFFF` | system area, buffers, user characters, 2K machine stack |
-
-   `PEEK`/`POKE`/`USR` at `$4000-$9FFF` reach the hidden stock RAM, so Leap's machine-code area at 30720 still works.
-4. **Dropped:** packages, tape, ULAplus, hi-colour `MODE 1` and cell sprites. Their useful features are built in
-   (OD7, OD13, OD15). The program file is **plain text `.BAS`**, fixed now (section 4).
-5. **Speed:** the float core sits in the default run bank. Each phase has a speed check against Leap V2.1.2 and a host
-   (Pi 400) budget (section 6).
-6. **Tests:**
-   - the HW core is pinned as a copy in `vendor/hw-core`;
-   - a test is skipped only when none of the ROM bytes it read or ran changed;
-   - T3c (compile parity) is kept apart from T3r (run parity);
-   - the oracle is Leap V2.1.2's release images on the pinned core (section 7).
-7. **Work split (OD10):**
-   - Sonnet builds.
-   - Haiku does routine work.
-   - Opus reviews the plan and the code of every part at level F, and the code at level C (5.0).
-   - Anything above Opus needs the owner, except Fable after an Opus "cannot reasonably fix" verdict.
-8. **H1 is approved (OD17).** It is done as part H1 right after P3 (5.1). Owner typed tests (T6) start at the end of
-   P4, the first phase end with H1 in place.
-
----
-
-## 1. Target architecture
-
-### 1.1 Machine facts used (verified)
-| Fact | Source |
-|---|---|
-| Slot registers are `$10-$17` (`$FF` = stock) and RAM banks `$00-$DF`. A mapped slot is fast and carries no slow-door tags | [R mapper.js:1-5,73-82,110-116] |
-| `$19` write-protects slots, one bit each. Writes to a protected mapped slot go nowhere | [R mapper.js:50,78,117] |
-| The largest memory choice is 224 banks, so one-byte bank numbers always suffice | [R config.js:33; mapper.js:22-23] |
-| DMA, the second AY, storage, network and new keys are fitted only with a command ROM | [R config.js:128-157] |
-| Reset resets every register part: slots to stock, `$19` = 0, `$32` = none, `$08` = ceiling | [R bus.js:199-206; hwregs.js:72; mapper.js:101] |
-| HOME must be 16K and the EXROM 8K | [R memory.js:10-11] |
-| Fetch doors watch the CPU address, whatever is mapped there | [R bus.js:58-66,136] |
-| DMA place 0 is stock RAM `$4000-$FFFF` only. The DMA cannot read ROM | [R DMA.md:25-31] |
-| The SCLD 2 starts in mode 0 and refuses engine commands there. In modes 1-6, text is the ROM sending letter patterns (command 10) | [R SCLD2_REGISTERS.md:188-199,250,284] |
-| The FPGA memory table allows 64K of command ROM | [R FPGA_ARCHITECTURE.md:125] |
-| An interrupt handler may use `$27/$2F` if it puts `$27` back | [R HARDWARE_CONTROL.md:34-35] |
-| The video ROM's doors are `home: 0`, so it must not be fitted with LeapNext | [R core/video-rom.js:54-58] |
-| Leap's release HOME (LP `build/test_basic.bin`, 16,384 B) is byte-identical to HW `roms/leap-0.rom` (SHA-256 `5d2aa71d…`). The EXROM (`build/exrom.bin`) equals `roms/leap-1.rom` (`c52f9669…`) | [R sha256sum] |
-| In that HOME, `MATH_COMPARE16` is at `$0D31`. `$0055` (`xor d`), `$0EC8` (`ei`), `$3D00` (`jr z`) and `$13CD` (`call`) are instruction starts | [R LP build/test_basic.sym:935; test_basic.lst:20860-20864] |
-| Leap's HOME has one free run, 270 B at `$3EF2-$3FFF`. `$0000` holds `DI; JP $0100` (`V2_COLD_START`). Leap has 304 B free in its two images, about 208 above its reserves | [R scan of test_basic.bin; test_basic.sym:1457; Survey 03 citing LP `V2_1_2_RELEASE_STATUS.md:62`] |
-| Leap uses every RST: `$08` lexer, `$10`/`$18` VM pop, `$20` emit, `$28` calculator, `$30` compile error, `$38` ISR | [Rev1-H2; R LP rom/v2_rst_vectors.inc:1-20 for `$08-$20`] |
-| The machine pieces the tests use are `machineFor(slots, roms, {storageHost, netHost})`, `bootsStockRom()`, `m.cpu.state`, `m.memory.ram`, `m.added.{memory,doors,commands}.seen`/`slots`, `m.bus.cpuBus`, which a test may wrap. HW `core/` imports nothing outside `core/` | [R config.js:96-157,170-196; machine.js:69-93; bus.js:134-197; mapper.js:63-72; command-hw.js:112,217; doors.js:26,72] |
-
-### 1.2 ROM images
-| File | Size | Contents |
-|---|---|---|
-| `leapnext-0.rom` (HOME) | 16K | `$0000-$1FFF`: the core, which runs from its RAM copy in slot 0. `$2000-$3FFF`: **bank H**, shown in slot 1 while `$32` = `$FF`: boot stub, cold start, hardware check, refusal screen, warm start, rare routines |
-| `leapnext-1.rom` (EXROM) | 8K | P1-P3: Leap's EXROM as LeapNext builds it (P2.1 removed the tape code from HOME and EXROM, and the package ABI, registry, `$F400` window and cell sprites from HOME; ULAplus had no code in the built images) [D P2.1.md:228]. From P4: a version stamp, never paged |
-| `leapnext-banks.bin` | N x 8K. **N <= 8 (64K)** is the budget; more would need H3, which is not approved (OD18) | command banks 0..N-1, ORG `$2000`, shown by `$32` |
-
-**Bank header:** 16 bytes at `$2000`: `"LN"`, format, bank number, ROM build id (2 bytes), then a `JP` entry table from
-`$2010`. At boot the ROM checks only `$35` >= N and each header's signature, bank number and build id. The full CRC
-check runs at build time (T0), so boot reads no other bank bytes (this keeps test footprints small, 7.3). In P2-P3 the shim checks only that `$35` is at least `BANKS_NEEDED` (7 now) and at most 8; the header check starts at P4 [D P2.3.md:300, P2.4.md:221].
-
-**Bank plan (from P4) [G]:**
-| Bank | Contents | Shown |
-|---|---|---|
-| H | boot, hardware check, refusal, memory test, allocator init, warm start, machine restore | `$32` = `$FF` |
-| 0 | **VM part 2 + float core** (add, subtract, multiply, divide, compare, convert); strings, arrays, index maths, `INPUT`, error texts | RUN default |
-| 1 | `SIN COS TAN ASN ACS ATN SQR EXP LN`, number <-> text, number display | far call |
-| 2 | compiler A: lexer, **name table (keywords and functions)**, statements, expressions | compile default |
-| 3 | compiler B: compile space (symbols, fix-ups), code-bank emission, session compile | far call |
-| 4 | editor, shell, chip text driver, messages | prompt default |
-| 5 | graphics, pictures, sprites | far call |
-| 6 | storage and network: file words, handles, `SAVE`/`LOAD`/`VERIFY`, `SAVE ... ALL` | far call |
-| 7 | sound, speed, keys, `REG`, `MEMCOPY`, spare | far call |
-
-**Slot-0 budget (8K) [G]:**
-
-These figures are for the P4 layout and are measured at P4.4. Until P4, slot 0 holds Leap's own HOME chunk 0, and new
-code fits only in the room P2.1 freed: 1,900 B of HOME (slot 0 803 B in four runs, chunk 1 1,097 B) and 2,404 B of EXROM [M P2.1.md:229]. Use by later parts is in the STATUS.md part log (after P3.4: slot-0 rooms free 21 / 51 / 483 / 29 B; after P3.5 room 2 free 468 B, chunk 1 largest free run 893 B, EXROM free 2,310 B) [M P3.4.md:122, P3.5.md:147]; these are the last measured figures and later parts change them.
-
-| Item | Size |
-|---|---|
-| Vectors and ISR | 0.3K |
-| Gate and mappers | 0.3K |
-| VM dispatch and hot opcodes | 3.5K |
-| Error entry and restore stub | 0.3K |
-| Font, codes 32-127 (all printable ASCII has had a glyph since Leap v2.1.0, LP Q-26 [R LP V2_DEFECT_REGISTER.md:48]) | 0.77K |
-| Key read and letter primitive | 0.5K planned; built 0.96K (961 B) at P3.2: text driver 678 B (657 B in room 2, 18 B `CHIP_ERR_RESET`, 3 B call) + keys 283 B [M P3.1.md:257, P3.2.md:191] |
-| Spare | 2.3K |
-
-The name table is in bank 2, not in slot 0 (Rev1-M9).
-
-### 1.3 Boot shim, and why the doors cannot act
-**Where the shim lives:** HOME `$2000-$3FFF` from P4; Leap's free run at `$3EF2` in P1-P3. It is reached by changing
-the target of the `JP` at `$0001`, so the RST `$08` at `$0008` is not touched (Rev1-H2).
-
-**What it does:**
-1. `DI` (already at `$0000`). Probe the register pair: `$27`=0, `$2F` must read `$4C`, then the scratch test
-   [R HARDWARE_CONTROL.md:39-44]. If the pair is missing: halt (P2.3 on; before P2.3 go on as plain Leap); from P4, show the refusal
-   screen (1.9). `$18` = 0 (pair present, no added RAM) also halts. The shim halts if `$35` is below `BANKS_NEEDED` or above 8 [D P1.1.md:350, P2.3.md:298].
-2. Take the last fitted RAM bank (`$18` - 1). Map it into slot 2 with `$12`, then `LDIR` HOME `$0000-$1FFF` into
-   `$4000-$5FFF`. That is 8,192 x 21 T = 172K T, about 49 ms at 1x. The DMA cannot do this copy, because it cannot
-   read ROM.
-3. Write `$19` = `%00000001` first, then `$10` = that bank (there is no instruction boundary at which slot 0 is writable RAM). Execution carries on unbroken, because the bytes are identical.
-   Put `$12` back to `$FF`. Initialise `GATE_SHOWN` = `$FF` and the `C3` of `GATE_JP` (P2.2) [D P1.1.md:349, P2.2.md:276].
-4. Leave register 0 selected (`$27` = 0), as Reset does [D P1.1.md:351]. Continue: `JP $0100` (P1) or into bank H (P4).
-
-**Why the doors are then dead [R]:**
-- `homeIn(mask)` is false for chunk 0 once `mapper.slots[0] !== STOCK` [doors.js:30-37]. Whatever slot 1 shows, that
-  kills:
-  - start-up `$0D31` [doors.js:79];
-  - report path `$0EC8` [config.js:135,157];
-  - character reads `$001B`/`$007B` [command-hw.js:226];
-  - the word latch on reads of `$1946-$1949` [command-hw.js:222];
-  - every door that tests `stockInFirst16K()` [command-hw.js:116,160-197];
-  - the tape doors, which need `mapper.slots[0] === STOCK` [doors.js:41-43].
-- **Bank H with `$32` = `$FF` is therefore safe** (Rev1-H1), so H stays HOME's upper half.
-- **Invariant:** from the shim on, slot 0 is never stock HOME. T2 checks it at the end of every test (7.1).
-- **Still live: `$0055`** (`home: 0`). It calls `stale()` and `network.failed()`, which drops open link handles
-  [R command-hw.js:201-210; net-part.js:296].
-  - From P2.1 `$0055` holds the KTAB pairing byte as data; nothing fetches it, and T0 `no0055` is a gate from P2.1. The fetch count is taken with `bus.watchFetches([0x0055], ...)` and logged [D P1.1.md:352, P2.1.md:230].
-- **Before the shim** the CPU runs only `$0000-$0003` and the shim's own bytes; T0 proves none of them is a watched
-  address. Reads by the copy loop can set the `word` latch, but that latch acts only through `stockInFirst16K()`,
-  which is false from step 3 on. Reset clears it.
-- **Slow-door tags:** the mapped slot 0 has none [R mapper.js:81], and the tagged HOME ranges are all below `$2000`
-  [R slow-door.js:12-16], so no tag-placement rule is needed.
-- **Cost:** one RAM bank and 129 B in HOME chunk 1 (107 B at P1.1; 115 B with P2.2's gate cells; 129 B with P2.3's halt and bank-count check; `SHIM_END` `$3F72`) [M P1.1.md:348, P2.2.md:276, P2.3.md:176-186, P3.1.md:284]. It is FPGA-neutral: it uses only existing registers.
-- **Rejected alternative:** move `MATH_COMPARE16` off `$0D31` and keep HOME in place. `$3D00`, `$13CD` and the bank-H
-  case would each still need their own rule.
-
-### 1.4 Memory-slot map (final, from P4)
-| Slot | Address | Holds | Register | Changes |
-|---|---|---|---|---|
-| 0 | `$0000-$1FFF` | RAM copy of the HOME core, write-protected | `$10`, `$19` | at boot only |
-| 1 | `$2000-$3FFF` | ROM window: a command bank, or bank H | `$32` | by the gate |
-| 2 | `$4000-$5FFF` | window A: data space or compile space (paired with B); FILL's scratch banks for the statement only (P3.5) | `$12` | cached by a shadow |
-| 3 | `$6000-$7FFF` | window B: A's next logical bank, or a source block during `CHUNK_REFILL`; FILL's scratch banks for the statement only (P3.5) | `$13` | cached by a shadow |
-| 4 | `$8000-$9FFF` | code window: the bytecode bank holding `VM_IP` | `$14` | far jump/call/return |
-| 5-6 | `$A000-$CBFF` | **control stack, 11K** (`FOR`/`PROC` frames; the compile stack while compiling) | stock | never |
-| 6 | `$CC00-$DBFF` | run-time tables, 4K: numbers 5 B each; string and array locators 3 B each | stock | never |
+   | 5-6 | `$A000-$DBFF` | **run-time region, 15K, carved as Leap carves it** (OD19): at `RUN` the run tables (numbers 5 B each; string and array locators 3 B each) are cut at their exact size from the top, and the control stack (`FOR`/`PROC` frames; the compile stack while compiling) grows down to one limit cell [D review H1; Leap's `VM_CS_ALLOC` not re-read] | stock | never |
 | 6 | `$DC00-$DFFF` | VM operand stack and calculator stack, 1K (Leap: 124 B) | stock | never |
-| 7 | `$E000-$E3FF` | system variables, ISR state, bank and window shadows, allocator bitmap (28 B), data-space map (256 B), array descriptor cache (8 x 16 B) | stock | never |
-| 7 | `$E400-$EBFF` | string temporaries: up to 8 x 256 B, the count fixed per program as Leap sizes its temps [R LP v2_layout.inc:98] | stock | never |
+| 7 | `$E000-$E3FF` | system variables, ISR state, bank and window shadows, allocator bitmap (28 B), **one 256-entry logical map** (data space counts up from 0, compile space down from 255; there are at most 224 physical banks), the manager's claim cells and floor (about 16-32 B [E review]), array descriptor cache (8 x 16 B) | stock | never |
+| 7 | `$E400-$E7FF` | string temporaries 1-4 (4 x 256 B): **capped at 4, Leap's own count** (`STRTAB_TEMP_COUNT equ 4`, a constant, not sized per program [D review H2]) (OD19) | stock | never |
+| 7 | `$E800-$EAFF` | the text driver's **768 B attribute copy** (`ATTR_ADDR`, 1K-aligned: the code ANDs the address with 3; `hardware.inc` ASSERTs it) [R src/include/hardware.inc:70-71] | stock | never |
+| 7 | `$EB00-$EBFF` | spare 256 B [G, from the address arithmetic] | stock | never |
 | 7 | `$EC00-$F17F` | edit and list buffers (2 x 256), `CHUNK_BUF` 520, identifier buffer, file and network driver state, float temps | stock | never |
 | 7 | `$F180-$F4FF` | user characters, codes 144-255. **Leap's address 61824 is kept** | stock | never |
-| 7 | `$F500-$F7FF` | spare 768 B | stock | never |
+| 7 | `$F500-$F7FF` | P3's cells (text driver, keys, pixels, FILL; `F5_TCH` 384 B at `$F5C0-$F73F`), then spare. P4.1's census lists what is left | stock | never |
 | 7 | `$F800-$FFFF` | machine stack, 2K | stock | never |
 | hidden | stock RAM `$4000-$9FFF` under slots 2-4 | **the user's**: `PEEK`/`POKE`/`USR` addresses there (1.7) | - | - |
 
 In P2-P3 (before P4.2) Leap's user-character table is `$F180-$F227` (21 characters) [R sysvars.inc:2439-2448, from P2.2]; `$F180-$F4FF` is P4's map. The gate cells are at `$F500-$F504` (P4.2 moves them to `$E000-$E3FF`). Cells in the spare run: P3.1 `$F510-$F51A`, P3.2 `$F520-$F526`, P3.4 `$F540-$F556` (23 B) [D P2.2.md:277, P3.1.md:260, P3.2.md:191, P3.4.md:72]. P3.3 and P3.5 also added cells; their addresses are not listed here (P4.1's census finds them).
+
+FILL's touched-cell table (`F5_TCH`, 384 B) is in fixed RAM only because the write-back wrote the attribute copy under slot 2 (P3.5) [R docs/parts/P3.5.md:21]; with the copy at `$E800` it may move into FILL's stack bank and leave fixed RAM (OD19). Which part moves it is not assigned.
 
 **Why this map:**
 - Slot 1 is the only place a command bank can show [R mapper.js:83-89].
@@ -238,15 +108,13 @@ In P2-P3 (before P4.2) Leap's user-character table is `$F180-$F227` (21 characte
 
 **Recursion depth: the one rule (Rev1-M3).**
 - Depth is **never below Leap's 739** [R LP 07_appendices.md:323]. P4.2's acceptance test is 739.
-- The 11K control stack holds about **804** frames of 14 B (Leap's 12 B frame plus 3-byte code addresses from P6).
-  That figure is an estimate [G], measured at P4.2.
+- The control stack shares the 15K run-time region with the run tables. With an empty program it holds about **1,097** frames of 14 B (Leap's 12 B frame plus 3-byte code addresses from P6) [E, review H1]; every added name takes table room from it. The 739 rule above still holds. These figures are estimates, measured at P4.2.
 - From P6.4, frames spill to banks and depth is limited only by memory.
 - Every other place in the LeapNext documents says "at least 739".
 
-**Names (run tables, 4K):**
+**Names (run-time region, 15K shared with the control stack):**
 - All of Leap's maximums at once (251 numbers, 251 strings, 255 arrays) need 2.8K and fit.
-- WIDE ids raise the id limit to 4,095 per kind. The total is bounded by the 4K table: about 800 numbers, or 1,365
-  strings or arrays.
+- WIDE ids raise the id limit to 4,095 per kind. The total is bounded by the region: with the stack at its 739-frame minimum (about 10.3K) about 5.0K is left for tables, which is about 1,000 numbers or 1,670 strings or arrays [G, arithmetic: 15,360 - 739 x 14 = 5,014 B; /5 and /3]. P4.2 replaces this with a measurement.
 
 ### 1.5 Program data and window use
 | Thing | Where | Format |
@@ -257,6 +125,12 @@ In P2-P3 (before P4.2) Leap's user-character table is `$F180-$F227` (21 characte
 | Data space | logical banks mapped to physical ones by a 256-byte table. Element address = 24-bit base + index x size. Window A = L and B = L+1, so a record crossing an edge is contiguous | from P5 |
 | Array descriptors (Rev1-M4) | **a descriptor block in the data space**: 16 B each (kind, number of dims, 4 x dim, element size or width, 24-bit base, 24-bit count). Slot 6 holds a 3-byte locator per array; slot 7 holds an **8-entry descriptor cache** (LRU by array id), so `a(i) = b(i) + c(i)` maps no descriptor bank inside the loop | P5 |
 | Scalar strings | 256-byte records (length + 255) in the data space, aligned on 256 bytes so they never cross a bank edge. A 3-byte locator in slot 6 | P5 |
+
+**Lifetimes and claims (OD19).** Every claim has an owner and a lifetime, as Leap has them [R LP v2_layout.inc:113-127, via review M3; not re-read]:
+- **statement**: FILL scratch, `LOAD` buffers; released on the statement's end, on an error and on `BREAK` (R6);
+- **program**: data-space arrays and session variables, until any edit, `LOAD` or `NEW`; the compile space (symbols, fix-ups) lives with the program text;
+- **until `NEW`**: the Array Store (it survives `RUN` and edits), source blocks, code banks.
+The Array Store sits in its own logical range of the data space so it can grow without moving the run arrays [G]. A code-bank index is a physical bank number (banks never move).
 
 **Compiler windows (Rev1-M4) [G]:**
 - **Compile space** is a second logical space, like the data space, reached only through 3-byte references. It holds
@@ -284,12 +158,13 @@ In P2-P3 (before P4.2) Leap's user-character table is `$F180-$F227` (21 characte
   - `CTX_BANK` is the bank the error path selects.
 - **Mappers (all in slot 0):**
   - `MAP_DATA L`: slots 2+3 = `map[L]`, `map[L+1]`;
-  - `MAP_CSPACE L`: the compile-space pair;
+  - `MAP_CSPACE L`: the compile-space pair (logical bank counted down from the top of the one 256-entry map);
   - `MAP_SRC b`: slot 3 only;
   - `MAP_CODE c`: slot 4;
   - `MAP_VIDEO v`: `$E0`/`$E1` with `$48` = v;
   - `MAP_STOCK n`: slot n = `$FF`.
   - Each mapper skips the `OUT` when its shadow already matches.
+- **The manager's entry points** (claim a bank for an owner and lifetime; release one; release a whole lifetime; free count above the floor) are in bank 0 behind the gate, because claims happen at statement time or when a client grows by a bank. A slot-0 fast path is built only if P5.1's T1 measurement of a claim shows a need (the review's estimate is 0-120 B of slot 0 [E]). Names and registers are set by P5.1's note.
 
 ### 1.7 BASIC's address view: `PEEK`, `POKE`, `USR` (Rev1-H3)
 | Address | `PEEK` | `POKE` | `USR` |
@@ -321,12 +196,12 @@ In P2-P3 (before P4.2) Leap's user-character table is `$F180-$F227` (21 characte
 | R3 | Only slot-0 code writes `$32`. Banks reach each other only through the gate. Checked at build time from the listing. The T0 check `r3` finds writes to `$32` by pattern at opcode positions, with an allowance table in `tools/t0.mjs` (bank 6 has 11 rows); a run-time port (`OUT` by a computed value) is outside it (guarded in P4.5) [D P2.2.md:274, P2.4.md:223] |
 | R4 | Mappers write the shadow before the `OUT`. No raw pointer into a window is held across a map call |
 | R5 | `$27` belongs to its writer until that routine's next call: select, then access at once. One routine may poll on its own earlier select (P3.1; `t4:p31-sel-isr` is the proof) [D P3.1.md:262-263] |
-| R6 | The error/`BREAK` path, in order: SP; `CTX_BANK`; window shadows marked unknown; wait for the engine and select the ROM's register set; DMA STOP; AY 2 silent; `$08` back to the user's speed; handles opened by the failing statement DISCARDed [R STORAGE.md:49]. P2.2 builds steps 1-2 for errors a bank routine raises by `jp GATE_ERR`, under a live `VM_RUN_SP`; each later step is added to `GATE_ERR` by the part that creates what it undoes; the chip-text reset (step 4) is a slot-0 call at the head of `VM_ERR_COMMON`; the handle DISCARD (last step) is built by P2.4 in `GATE_ERR` (`FS_UNWIND` when `FS_OWN` is not 0, 14 B). The order on the `GATE_ERR` path is `FS_UNWIND` before `CHIP_ERR_RESET`; they touch different parts [D P2.2.md:274, P2.4.md:222] |
+| R6 | The error/`BREAK` path, in order: SP; `CTX_BANK`; window shadows marked unknown; wait for the engine and select the ROM's register set; DMA STOP; AY 2 silent; `$08` back to the user's speed; handles opened by the failing statement DISCARDed [R STORAGE.md:49]; statement-lifetime bank claims released (FILL's scratch; the step is added to `GATE_ERR` by P5.1; its place in the order is P5.1's note, after the chip steps that need slots 2-3 stock again [G]). P2.2 builds steps 1-2 for errors a bank routine raises by `jp GATE_ERR`, under a live `VM_RUN_SP`; each later step is added to `GATE_ERR` by the part that creates what it undoes; the chip-text reset (step 4) is a slot-0 call at the head of `VM_ERR_COMMON`; the handle DISCARD (last step) is built by P2.4 in `GATE_ERR` (`FS_UNWIND` when `FS_OWN` is not 0, 14 B). The order on the `GATE_ERR` path is `FS_UNWIND` before `CHIP_ERR_RESET`; they touch different parts [D P2.2.md:274, P2.4.md:222] |
 | R7 | DMA only from main code, looping on MORE, with `BREAK` checked between pieces [R DMA.md:37-46] |
 | R8 | Engine commands only from main code, after a not-busy wait [R SCLD2_REGISTERS.md:167-169,245-250] |
 | R9 | T0 build checks: no instruction at `$0055` (a gate from P2.1); no instruction at a watched address among those run before the shim maps slot 0; no `CALL`/`JP` from a bank into another bank's `$2000-$3FFF`; bank sizes and headers; per-bank CRC |
 
-Rules G1-G9 (P2.2 note) are the gate's contract [D P2.2.md:172]. **hold** (`$45` = 9) only around the driver's own stock writes: no gate call or error exit inside it [D P3.1.md:262-263].
+Rules G1-G9 (P2.2 note) are the gate's contract [D P2.2.md:172]. **hold** (`$45` = 9) only around the driver's own stock writes: no gate call or error exit inside it [D P3.1.md:262-263]. **Retired in P3.6:** `$45` is 0 for the life of the ROM and there is no `HOLD` [D P3.6.md section 12 item 3].
 
 ### 1.9 Boot, reset, `NEW`, refusal screen
 **Cold start (from P4):**
@@ -334,10 +209,10 @@ Rules G1-G9 (P2.2 note) are the gate's contract [D P2.2.md:172]. **hold** (`$45`
 2. Requirements check:
    - `$04` bits 0 memory, 1 video, 2 sound, 4 DMA, 6 command banks, 7 storage [R HARDWARE_CONTROL.md:52];
    - `$40` = 2;
-   - `$18` >= 16 banks;
+   - `$18` >= 64 banks (512K at 8K a bank [R vendor/hw-core/core/config.js:33; 64 = 512K / 8K, my arithmetic]; OD19). Below that the refusal screen says how much RAM was found and that 512K is needed, then the machine halts. P2-P3's shim is not changed here: whether it also checks 512K is an open owner question;
    - `$35` >= N and the bank headers check out;
    - the network (`$05` bit 0) is optional: its words give an error when it is absent.
-3. Fixed RAM is zeroed; the allocator and maps are built.
+3. Fixed RAM is zeroed; the allocator, the logical map and the manager's cells are built; the source chain (warm start) and the shim's copy bank are marked owned **before the first claim** [D review L3].
 4. **Warm start:** banks survive Reset [R mapper.js:14,41], so a source-chain signature offers the program back (P6.6).
 5. `MACHINE_RESTORE`, `MODE 2`, the editor.
 
@@ -345,7 +220,7 @@ Rules G1-G9 (P2.2 note) are the gate's contract [D P2.2.md:172]. **hold** (`$45`
 
 **`NEW`** calls `MACHINE_RESTORE`, which sets:
 - mode default, the reset palette, sprites hidden and cleared, pictures 0/0, view 0, windows reset;
-- `$4A` = the ROM's register set, `$45` = 0 (P2-P3: `$45` stays 1, watch only; `$45` = 0 is P4's);
+- `$4A` = the ROM's register set, `$45` = 0 (`$45` = 0 from P3.6);
 - AY 2 off, DMA STOP, storage ABORT with its handles closed, network handles closed;
 - storage statements' open handles closed by `FS_RESET` (P2.4) [D P2.4.md:222];
 - `$24` bit 0 = 1, `$08` = `$09`.
@@ -402,7 +277,7 @@ numbers or `#` streams.
 | Text output, `CLS`, scroll | **chip**: command 10 for letters, commands 1 and 2 |
 | `PLOT`, `LINE`, `POINT` | **chip** commands 8 and 7, question `$80`. Leap's rule wins: the start point is plotted too [R SCLD2_REGISTERS.md:104-106]. `PIXEL()` returns the colour number; it is separate from `POINT`; off-screen it clamps like `POINT`; in the wide modes y counts from the top with clamping [D P3.4.md:44, 114] |
 | `FLASH`, `BRIGHT`, `OVER`, `INVERSE` (Rev1-L7) | chip semantics: `FLASH` by the display from cell records; `BRIGHT` turns colours 0-7 into 8-15; `OVER` and `INVERSE` by window flags and parameter 28 [R SCLD2_REGISTERS.md:108-112,152,265,312-313] |
-| `CIRCLE`, `FILL`, `INVERT` | software over the chip. `FILL` and `INVERT` do not use `MAP_VIDEO`: they use the chip's `$81` colour question and per-cell command 10, because writing video RAM directly bypasses the cell records (I1) and Leap's clash rule. `FILL` works in all modes (O1), scratch in four fixed high banks [D P3.5.md:124, 60] |
+| `CIRCLE`, `FILL`, `INVERT` | software over the chip. `FILL` and `INVERT` do not use `MAP_VIDEO`: they use the chip's `$81` colour question and per-cell command 10, because writing video RAM directly bypasses the cell records (I1) and Leap's clash rule. `FILL` works in all modes (O1). Its scratch is four banks `$18`-2..-5 (32K), fixed through P4 and a **statement-time claim from P5.1** (OD19): claimed when the statement starts, released at its end, on an error and on `BREAK`, and kept above the manager's floor so `FILL` never gives a new error [D P3.5.md:124, 60] |
 | `BLOCK`, `FRAME`, `CPLOT` | chip boxes and lines in the wide modes (commands 4 and 10); in the narrow path `BLOCK`, `FRAME` and `CPLOT` use `$81` questions and per-cell command 10 (command 4 cannot do the clash). `CPLOT` is a 4 x 4 block on a grid of width/4 by height/4 (128 x 48 or 128 x 96 in the wide modes), values clamped [D P3.5.md:62, 124] |
 | Stock-screen code, hi-colour `MODE 1`, ULAplus, cell sprites, package ABI, tape, printer `LPRINT`/`LLIST` | **dropped** (OD7, OD13, OD15). The machine has no printer device [Survey 03] |
 | `CBEEP` | software; writes `$08` = 0 around its loop |
@@ -435,8 +310,7 @@ numbers or `#` streams.
 | `*put`, `*get`, `*store`, `*fetch`, `*sprites`, `*keys`, `*tape`, windows | none | not adopted: they are workarounds, a 2-D array form, ROM-managed, or tape. Windows: P12.7 (option) |
 
 ### 3.3 Limits (OD11) (Survey 01 section 3; Leap Appendix D [R LP 07_appendices.md:299-326])
-Limit tests name their machine: 128K for boot, refusal and out-of-memory; 512K by default; 1,792K for maximums
-(Rev1-L8). LeapNext assumes at least 512K (owner decision O5 of the P3.5 note, 2026-12-11).
+Limit tests name their machine: 512K by default; 1,792K for maximums (Rev1-L8). A machine below 512K does not boot (OD19), so a 128K machine is used only to test the refusal screen. Memory-exhaustion is tested in P5.1's T1 units with a reduced free-bank count (7.1). LeapNext assumes at least 512K (owner decision O5 of the P3.5 note, 2026-12-11; OD19).
 
 | Limit | Leap now | LeapNext |
 |---|---|---|
@@ -445,7 +319,8 @@ Limit tests name their machine: 128K for boot, refusal and out-of-memory; 512K b
 | Bytecode | 4,011 B | memory-limited |
 | Arrays | 1 dimension, integers, 16,383 (4,063 fit) | 4 dimensions, full numbers, 32,767 per dimension, memory-limited |
 | Strings | 31 | 255 |
-| Names | 251 / 251 / 255 | ids up to 4,095 per kind; the total is limited by the 4K table (Leap's maximums all fit) |
+| Names | 251 / 251 / 255 | ids up to 4,095 per kind; the total is limited by the 15K run-time region it shares with the control stack (Leap's maximums all fit) |
+| Out of memory | error 64 for `DIM`, string growth, `LOAD`, source insert and `FILL`; error 6 `STACK` for runaway recursion; compile codes 5, 6, 55, 62 | kept as Leap's (OD19): the manager raises them where memory truly runs out; the floor keeps the editor able to delete a line |
 | Recursion | 739 | **at least 739** from P4 (1.4); memory-limited from P6.4 |
 | Operand nesting | about 40 | about 300 [G] |
 | Labels, waiting `GOTO`s, session names | 440 / 274 / about 10 | memory-limited (compile space) |
@@ -524,27 +399,27 @@ Budgets are [G]. "Tests" are acceptance tests; "T3c, T3r" means both tiers pass 
 | **P3.2** Editor on the chip | F | editor and status row; native keys (`$24`, `$20-$23`, ISR latch R1) | 0.28K slot 0 (283 B) [M P3.2_code_review.md:32] | typed editing cases, a T2 unit compares status row 23 (the row-23 unit moved here from P3.1); including the manual's 19 `keys` and 8 `session` examples as T2 units; `LIST` text cases; a tap during a long `LIST` is not lost | key model / ISR `$27` save |
 | **P3.3** Modes | F | `MODE 1-6` (0 = 2), `PALETTE`, `INK`/`PAPER` 0-255, 64-column text in modes 3-6 | bank 5 331 B; the mode-switch core is in bank 4 (bank 4 grew 598 B) [M P3.3.md:175] | each mode: text, clear, scroll; palette read back | numbering and defaults / mode-switch side effects [R SCLD2_REGISTERS.md:188,458] |
 | **P3.4** Pixels | F | `PLOT`, `LINE`, `POINT`, `PIXEL()`, `ATTR` on the chip | bank 4 pixel code 1,335 B (slot 0 net -336 B, chunk 1 -10 B, RAM 23 B) [M P3.4.md:111, 122, 72; final figure after the code review fixes, the first build was 1,212 B] | pixel-exact against the oracle's mode-0 screens | end-point rule, clipping / coordinates |
-| **P3.5** Built-in graphics | F | `CIRCLE FILL BLOCK FRAME INVERT CPLOT COPY` | about 4.5K bank 5 (shared pixel primitives 796 B, FILL about 1.5K); owner accepted (O4) [M P3.5.md:10, 131, 147]; no end address is given (the notes disagree on the last code byte) | Leap package fixtures (`v2_fill_check` [Survey 03]) as pixel oracles; `FILL` BREAK and worst case | `FILL` memory, visited bitmap in a bank / BREAK paths |
+| **P3.5** Built-in graphics | F | `CIRCLE FILL BLOCK FRAME INVERT CPLOT COPY` | about 4.5K bank 5 (shared pixel primitives 796 B, FILL about 1.5K); owner accepted (O4) [M P3.5.md:10, 131, 147]; no end address is given (the notes disagree on the last code byte) | Leap package fixtures (`v2_fill_check` [Survey 03]) as pixel oracles; `FILL` BREAK and worst case | `FILL` memory, visited bitmap in a bank / BREAK paths; FILL's four banks are fixed to P4 and a claim from P5.1 (OD19); `F5_TCH` may later move into the stack bank |
 | **P3.6** Stock screen out | F | remove the stock-screen code; display watch off | frees about 0.5K [G] | T3c, T3r; no writes to `$4000-$5AFF` during T3r | what still reads the stock screen / dead code |
-| **P3.7** Speed check | L | T5 for P3 | none | within 6.1, column P2-P4 | - / numbers vs 6.1 |
+| **P3.7** Speed check | L | T5 for P3 | none | within 6.1, column P2-P4; far-call mean non-zero and under 100 per frame at SPEED 1 (SPEED 8 recorded, not budgeted) [D docs/parts/P3.7.md section 2; docs/STATUS.md] | - / numbers vs 6.1 |
 | **H1** Lab ROM choice | F (HW's own two Opus reviews) | **the HW change approved on 2026-12-10 (OD17)**, made under HW's `CLAUDE.md` rules (section 8) | in HW: one ROM choice, 3 files in `roms/` | in HW: LeapNext boots to its editor in the lab; HW's impacted tests pass; the picture-tape auto-upgrade leaves a LeapNext machine alone | scope kept to section 8's row / `config.js`, `main.js` diff |
-| **P4.1** Re-home census | F | census of every absolute RAM cell and every cross-bank call (a listing tool) | none | the census covers 100% of the `EQU`s in the layout includes | completeness / tool |
-| **P4.2** Fixed RAM | F | system variables, VM cells, buffers and stacks to slots 5-7 (1.4); 1K operand stack; user characters stay at `$F180` | slots 5-7 | T3c, T3r; recursion depth 739 passes and the measured maximum is recorded; canary over unused fixed RAM (Leap's method [R v2_layout.inc:8-9]); T2 units for the 4 corpus `crash.*` `post` checks | addresses / every `ASSERT` |
+| **P4.1** Re-home census | F | census of every absolute RAM cell and every cross-bank call (a listing tool); the census lists the manager's cells, `ATTR_ADDR` (768 B, 1K-aligned) and every P3 cell in `$F500-$F7FF`, and shows what spare remains (1.4) | none | the census covers 100% of the `EQU`s in the layout includes | completeness / tool |
+| **P4.2** Fixed RAM | F | system variables, VM cells, buffers and the run-time region (Leap's 15K carve, 1.4) to slots 5-7; 1K operand stack; user characters stay at `$F180`; string temporaries capped at 4 and the attribute copy at `$E800` placed (OD19); the manager's cells (at most about 32 B [E]) | slots 5-7 | T3c, T3r; recursion depth 739 passes and the measured maximum is recorded; canary over unused fixed RAM (Leap's method [R v2_layout.inc:8-9]); T2 units for the 4 corpus `crash.*` `post` checks; a unit that runs Leap's Appendix D maxima (about 170 strings and 251 numbers [D review H1; not re-read]) in the carve and records the stack depth with an empty program | addresses / every `ASSERT` |
 | **P4.3** Windows | F | the pool into the window pair (fixed banks); bytecode into slot 4 (one bank); still Leap's formats | slot-0 mappers 0.2K | T3c, T3r; pool 16K and code 8K limits | shadow discipline / R4 |
 | **P4.4** Code into banks | F | EXROM code to command banks; EXROM retired; RSTs re-assigned (`RST $30` = FARCALL); `$0055` made data | RST rewrite 0.3K | T3c, T3r; T0 `$0055` check; T4 again | call graph / RST sites |
 | **P4.5** Address view | F | `PEEK`/`POKE`/`USR` view and `OUT` guard (1.7) | 0.2K | the 30720 `USR` example works; B1 recorded in `expected_diffs.json` | rules / slot restore |
 | **P4.6** Speed check | L | T5 for P4 | none | within 6.1, column P2-P4 | - / numbers vs 6.1 |
-| **P5.1** Allocator | F | bank allocator, data-space map, `MAP_DATA`; reserves the four scratch banks `$18`-2 .. -5 (32K) for FILL, or makes the reservation a statement-time allocation | 0.5K slot 0 + bank 0 | allocate and free until full, then recover; 512K machine; P5.1 must not hand out banks `$18`-2 .. -5 (O1) | fragmentation / shadows |
-| **P5.2** Arrays | F | descriptor block, 8-entry cache, 1-4 dims, run-time `DIM` size | 1.2K bank 0 | 32,767 per dim; 4 dims; an element crossing a bank edge; cache thrash case; T2 units for the corpus `post` checks `mem.oob_*` (4) and `dim.big.*` (5) | descriptor format / index-maths overflow |
+| **P5.1** Memory manager | F | **one owner of the non-fixed bank pool** (OD19): bank allocator and bitmap, the one 256-entry logical map used from both ends, `MAP_DATA`; an owner and a lifetime on every claim (statement, program, until `NEW`; 1.5); a **reserve floor** (4 banks for FILL and the editor's share, so `DIM` cannot take them [G study]); **statement-time claims**: claim everything, then commit; release in `GATE_ERR` (R6); FILL's four banks become a claim, replacing the fixed `$18`-2 .. -5; `FREE()` reads it | bank 0 about +0.15-0.3K on the old 0.5K [G study]; slot 7 at most 32 B [E review]; slot 0 0-120 B only if T1 shows a fast path is needed [G] (to be measured) | T1: cost in T-states of a `MAP_DATA` hit and miss and of a claim and a release, and remaps a frame (the review's estimates: about 45 T a hit, about 160 T a miss on the window pair, about 100-150 T a string allocation [E]); allocate and free until full, then recover; 512K machine; claim and release of a statement lifetime on an error and on `BREAK` leaves the bitmap as before; `DIM` cannot take the floor; FILL on a machine with free banks only at the floor; rebuilding the bitmap from the clients' maps gives the live bitmap; the shim's copy bank is owned from the start | fragmentation, lifetimes, error and `BREAK` release / shadows |
+| **P5.2** Arrays | F | descriptor block, 8-entry cache, 1-4 dims, run-time `DIM` size | 1.2K bank 0 | 32,767 per dim; 4 dims; an element crossing a bank edge; cache thrash case; T2 units for the corpus `post` checks `mem.oob_*` (4) and `dim.big.*` (5); a unit for `DIM` out of memory (error 64, with the program kept; for example `DIM a(32767,32767)`); the corpus `dim.big.*`, `arr.dim_huge` and `manual:app.verr.ve64` cases are lifted limits (7.2) | descriptor format / index-maths overflow |
 | **P5.3** Elements and Array Store | F | full-number elements; `.ARR` files; the Array Store in the data space | 0.8K | `SAVE`/`LOAD ARRAY` round trip; the store survives `RUN`; T2 unit for the corpus `post` check `mem.float_store` | format / persistence rules |
-| **P5.4** Strings | F | 255-character records; temps counted per program, up to 8; string arrays up to width 255; `INSTR` | 1K bank 0 | 255-length edge cases; join overflow; `INSTR` table; T2 units for the corpus `post` checks `mem.strarr_*` (2) and `dim.bigstr.*` (4) | temp sizing / copy paths |
+| **P5.4** Strings | F | 255-character records; temps **at most 4** (Leap's own count; OD19); string arrays up to width 255; `INSTR`; **before P5.4's plan review, a go/no-go spike for a sub-bank string heap (design B, deferred; owner 2026-12-11): the cost of an allocation against `str-concat`, and the string-record waste in the corpus** | 1K bank 0 | 255-length edge cases; join overflow; `INSTR` table; T2 units for the corpus `post` checks `mem.strarr_*` (2) and `dim.bigstr.*` (4); `corpus:lit.str.32` and `manual:app.cerr.ce70` stop giving their compile error here (7.2); a string-growth out-of-memory unit (error 64) | temp sizing / copy paths |
 | **P5.5** Numbers | F | `EXP LN ASN ACS ATN`, `FREE()`, `BANKS()` (plus integral float display only if the owner says so, section 11) | 1K bank 1 | values against a host reference to 9 digits | accuracy / calculator reuse |
 | **P5.6** Speed check | L | T5 for P5 | none | within 6.1, column P5-P6 | - / numbers vs 6.1 |
 | **P6.0** Window spike | L | remaps per compile over the corpus | none | a table, and a go/no-go for P6.2 | method / - |
-| **P6.1** Source blocks | F | banked source, DMA editing, 255-character lines | 1K bank 4 | 200K of source on a 512K machine; editor cases | split and merge rules / DMA use |
-| **P6.2** Compile space | F | symbols, fix-ups and session tables in banks; WIDE ids | 1.5K banks 2-3 | 3,000 names; T3c | reference discipline (and P6.0's go) / hash |
+| **P6.1** Source blocks | F | banked source, DMA editing, 255-character lines; its banks are claims on the manager (OD19) | 1K bank 4 | 200K of source on a 512K machine; editor cases | split and merge rules / DMA use |
+| **P6.2** Compile space | F | symbols, fix-ups and session tables in banks; WIDE ids; the compile space is the top end of the one logical map (1.4) | 1.5K banks 2-3 | 3,000 names; T3c; `manual:app.cerr.ce1` (252 number names) and `manual:app.cerr.ce39` (256 arrays) stop giving their errors (WIDE ids; 7.2); a compile-space exhaustion unit (a compile out of memory, codes 5, 6, 55, 62; the floor keeps the editor usable) | reference discipline (and P6.0's go) / hash |
 | **P6.3** Code banks | F | 3-byte targets, far jumps, bank-end padding | 0.5K + slot 0 0.1K | a 64K-bytecode program runs; T3r; **T3c's bytecode compare ends here** | jump encoding / bank crossing |
-| **P6.4** Spill | F | the control stack spills to banks; list of every pointer into a frame | 0.4K | 5,000-deep recursion; error unwind across a spill | pointer list / unwind |
+| **P6.4** Spill | F | the control stack spills to banks; list of every pointer into a frame; its banks are claims on the manager (OD19) | 0.4K | 5,000-deep recursion; error unwind across a spill; `manual:app.verr.ve6` (`CALL r(5000)`) stops giving error 6 here; `corpus:proc.runaway` must still end in error 6 in bounded time (a runaway recursion drains the pool toward the floor, so a cap on the control stack's share is P6.4's decision [D review L6]) | pointer list / unwind |
 | **P6.5** `ELSEIF` | F | `ELSEIF` | 0.2K bank 2 | compile and run cases | grammar / fix-up chains of `ELSEIF`/`ELSE`/`ENDIF` |
 | **P6.6** Session file and warm start | F | `SAVE ... ALL` (`.LNS`); the program offered back after Reset | 1K | round trip; recovery after Reset | format / validation |
 | **P6.7** Speed check | L | T5 for P6 | none | within 6.1, column P5-P6 | - / numbers vs 6.1 |
@@ -700,7 +575,7 @@ The native-key ISR costs +392 T (0.67%) a frame with the part present (+89 T whe
   - The `LIST` text Rev1-H4 asked for is not recorded: programs are put into the store directly, so `LIST` would only
     echo the input. The editor and `LIST` get their own T2 cases in P3.2.
 - **`expected_diffs.json`:** each entry gives the unit (a `*` suffix is a prefix wildcard), the field, the values and
-  the part or decision that explains it (B1-B3, a removed word, a reserved name, a lifted limit). The first matching
+  the part or decision that explains it (B1-B3, a removed word, a reserved name, a lifted limit). Cases that give an error in Leap and stop at a named part (lifted limits, OD11): `manual:app.verr.ve6` at P6.4; `corpus:lit.str.32` and `manual:app.cerr.ce70` at P5.4; `manual:app.cerr.ce1` and `manual:app.cerr.ce39` at P6.2; the 11 error-64 run cases (`arr.dim_huge`, `dim.big.*`, `dim.bigstr.*`, `manual:app.verr.ve64`) at P5.2 and P5.4 [G: which part each leaves at is my reading of the names; P5.2/P5.4 confirm; all fit in 512K, review H3 [E]]. Cases that must keep their error: `corpus:proc.runaway` (error 6, in bounded time), `manual:app.cerr.ce61`, `corpus:lex.ident.32`, `manual:app.cerr.ce60`. The first matching
   entry wins; `"*"` for a value matches any value; an entry that matches no unit is reported as a warning. From P2.1 the file is written only by `tools/gen-expected-diffs.mjs`, which refuses any difference that no class explains (classes in `tests/lib/classes.mjs`: B, F, H, E, W, P, O, I; P2.3 pins are generated from `tools/p23-reserved-cases.json`). Entries are exact (one per field, want/got) [D P3.1.md:179, P2.3.md:341, P3.5.md:150].
 
 ### 7.3 Skip rule: the byte footprint (Rev1-H4)
@@ -769,7 +644,7 @@ The full rule is in `docs/parts/P0.3.md`.
 | Rev1-M8 Opus reviews | OD10 and the levels in 5.0 |
 | Rev1-M9 parts, collisions | numbered parts (5.1); P2.3 owns the name table; P7-P10 in sequence |
 | Rev1-L1 always-acting addresses | after the slot-0 copy only `$0055` is left (1.3) |
-| Rev1-L2 fixed string temps | temps counted per program, up to 8 (1.4) |
+| Rev1-L2 fixed string temps | temps at most 4, Leap's own count (1.4; OD19) |
 | Rev1-L3 operand nesting | lifted: a 1K stack |
 | Rev1-L4 dirty Leap tree | `git archive 29356c7` (P0.1) |
 | Rev1-L5 EXROM "unchanged" | corrected (1.2) |

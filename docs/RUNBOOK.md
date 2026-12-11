@@ -211,7 +211,7 @@ PLAN row: section 5.1 row Pn.m. Sections used: ...
 (what changes versus the oracle; lines for expected_diffs.json)
 ## Risks
 ## Acceptance tests (by name)
-(tier, name, machine: 128K / 512K / 1,792K, expected result)
+(tier, name, machine: 512K / 1,792K, or 128K for a refusal test; expected result)
 ## Tiers to run
 (which of T0-T6, and why)
 ## Changes to PLAN

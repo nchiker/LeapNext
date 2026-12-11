@@ -155,6 +155,7 @@ Entries run in PLAN order (section 1 to 7), then TEST_PLAN. Part B lists items t
 - Reason: owner decision O5. On a 128K machine the four banks would leave about 88K (PLAN says about 90K).
 - Evidence: `docs/parts/P3.5.md:11` (O5), 126-127 (items 3, 4), 7; STATUS.md line 4.
 - Status: approved (session) for the principle and for the P5.1 reservation. **DECIDE** for (a) line 331, `$18` >= 16 banks (128K): raise to 64 banks (512K) or keep 16 as the refusal threshold? The notes do not say; (b) the "128K for boot, refusal and out-of-memory" tests (RUNBOOK.md:214 and TEST_PLAN line 64 too): keep a 128K machine only to test the refusal screen, or drop it; (c) line 732, the H1 "needs" rule in HW (`at least 128K`): that is HW's rule and H1 is not started; whether it becomes 512K is for H1's note. **[applied 2026-12-11 in part (O5 sentence in 3.3, line 436, P5.1 row); lines 331, 431, 732 and TEST_PLAN 64: DECIDE, open]**
+- **Tick 2026-12-11: (a) line 331 and (b) 431 / TEST_PLAN 64 / RUNBOOK 214 applied (512K refusal, 64 banks; 128K machine only for refusal tests), per MEMORY_MANAGER entries 10, 13, 21; (c) the H1 "needs" rule: skipped, no PLAN edit (H1's note). Entry 17 closed.**
 
 ### Section 4 File formats
 
@@ -347,6 +348,7 @@ Rows keep their cells; only the named cell changes.
 - Current (21): `the `$0055` fetch count logged, and 0 from P4.4`. Current (64): `Limit tests name their machine: 128K for boot, refusal and out-of-memory; 512K by default; 1,792K for maximums`.
 - Proposed: 21: see entry 7 (open). 64: as entry 17.
 - Status: line 21 **DECIDE** (with entry 7); line 64 approved (session) for the principle, **DECIDE** for the 128K refusal tests (entry 17 (b)). **[DECIDE: open]**
+- **Tick 2026-12-11: line 64 applied (MEMORY_MANAGER entry 21); line 21 (`$0055` 0 from P4.4) left: open, DECIDE.**
 
 ---
 
