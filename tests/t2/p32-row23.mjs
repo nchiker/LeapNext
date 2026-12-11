@@ -55,7 +55,7 @@ export default async function run(ctx) {
   if (classB.length !== compiled.length) bad.push(`(b) ${classB.length} class-B ce entries (got 0) but ${compiled.length} pinned cases compiled`);
   notes.push(`(b) ALL ${plain} unpinned T3r cases run, each compared with its own oracle triple (${groups.size} distinct triples; ${skipped} BREAK cases not run), equal; ${wideEnd.length} cases end in a wide mode (class E, not compared); ${compiled.length} pinned cases compile now and are exactly the class-B ones; ${pinned} pinned cases (ce excused by expected_diffs) show the oracle's banner triple`);
   if (groups.size < 7) bad.push(`(b) only ${groups.size} distinct row-23 triples among the unpinned cases (the baseline had 7)`);
-  if (pinned < 57) bad.push(`(b) ${pinned} pinned cases, expected at least the 57 of P2.1`);
+  if (pinned < 42) bad.push(`(b) ${pinned} pinned cases, expected at least 42 (P3.5: the CIRCLE...CPLOT cases of P2.1's 57 now run and are classes B/I)`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

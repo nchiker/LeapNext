@@ -4,31 +4,18 @@
   "corpus:str.instr",
   "corpus:if.elseif_kw",
   "corpus:proc.fn_arg2",
-  "corpus:pkg.unloaded",
-  "corpus:pkg.shapes.circle",
-  "corpus:pkg.shapes.fill",
-  "corpus:pkg.shapes.argc",
   "corpus:pkg.mode.palette",
   "corpus:pkg.sprite.cycle",
   "corpus:pkg.sprite.badslot",
-  "corpus:pkg.graphics.all",
   "corpus:pkg.printer.lprint",
   "corpus:pkg.sprite.move_restore",
   "corpus:ns.hit",
   "corpus:ns.atn",
   "corpus:ns.exp",
   "corpus:ns.elseif",
-  "corpus:pkg.shapes.float_radius",
-  "manual:guide.pkg.1",
-  "manual:kw.block.1",
   "manual:kw.cbeep.1",
-  "manual:kw.circle.1",
-  "manual:kw.cplot.1",
-  "manual:kw.fill.1",
-  "manual:kw.frame.1",
   "manual:kw.grab.1",
   "manual:kw.hide.1",
-  "manual:kw.invert.1",
   "manual:kw.llist.1",
   "manual:kw.lprint.1",
   "manual:kw.move.1",
@@ -40,14 +27,8 @@
   "manual:pkg.sprite.2",
   "manual:pkg.sprite.3",
   "manual:pkg.printer.1",
-  "manual:pkg.shapes.1",
-  "manual:pkg.shapes.2",
-  "manual:pkg.graphics.1",
-  "manual:pkg.graphics.2",
   "manual:pkg.cbeep.1",
-  "manual:prog.ball.1",
   "manual:prog.ship.1",
-  "manual:app.cerr.ce28",
   "manual:app.verr.ve13",
   "manual:app.verr.ve15.g",
   "manual:app.verr.ve16",
@@ -80,34 +61,6 @@
    "part": "P7.2",
    "origin": "P2.3"
   },
-  "corpus:pkg.unloaded": {
-   "ce": 72,
-   "line": 0,
-   "word": "CIRCLE",
-   "part": "P3.5",
-   "origin": "P2.3"
-  },
-  "corpus:pkg.shapes.circle": {
-   "ce": 72,
-   "line": 0,
-   "word": "CIRCLE",
-   "part": "P3.5",
-   "origin": "P2.1"
-  },
-  "corpus:pkg.shapes.fill": {
-   "ce": 72,
-   "line": 0,
-   "word": "CIRCLE",
-   "part": "P3.5",
-   "origin": "P2.1"
-  },
-  "corpus:pkg.shapes.argc": {
-   "ce": 72,
-   "line": 0,
-   "word": "CIRCLE",
-   "part": "P3.5",
-   "origin": "P2.1"
-  },
   "corpus:pkg.mode.palette": {
    "ce": 2,
    "line": 0,
@@ -126,13 +79,6 @@
    "line": 0,
    "word": "HIDE",
    "part": "P7.2",
-   "origin": "P2.1"
-  },
-  "corpus:pkg.graphics.all": {
-   "ce": 72,
-   "line": 0,
-   "word": "CPLOT",
-   "part": "P3.5",
    "origin": "P2.1"
   },
   "corpus:pkg.printer.lprint": {
@@ -177,60 +123,11 @@
    "part": "P6.5",
    "origin": "P2.3"
   },
-  "corpus:pkg.shapes.float_radius": {
-   "ce": 72,
-   "line": 1,
-   "word": "CIRCLE",
-   "part": "P3.5",
-   "origin": "P2.1"
-  },
-  "manual:guide.pkg.1": {
-   "ce": 72,
-   "line": 1,
-   "word": "CIRCLE",
-   "part": "P3.5",
-   "origin": "P2.1"
-  },
-  "manual:kw.block.1": {
-   "ce": 72,
-   "line": 1,
-   "word": "BLOCK",
-   "part": "P3.5",
-   "origin": "P2.1"
-  },
   "manual:kw.cbeep.1": {
    "ce": 72,
    "line": 1,
    "word": "CBEEP",
    "part": "P10.2",
-   "origin": "P2.1"
-  },
-  "manual:kw.circle.1": {
-   "ce": 72,
-   "line": 1,
-   "word": "CIRCLE",
-   "part": "P3.5",
-   "origin": "P2.1"
-  },
-  "manual:kw.cplot.1": {
-   "ce": 72,
-   "line": 2,
-   "word": "CPLOT",
-   "part": "P3.5",
-   "origin": "P2.1"
-  },
-  "manual:kw.fill.1": {
-   "ce": 72,
-   "line": 7,
-   "word": "FILL",
-   "part": "P3.5",
-   "origin": "P2.1"
-  },
-  "manual:kw.frame.1": {
-   "ce": 72,
-   "line": 2,
-   "word": "FRAME",
-   "part": "P3.5",
    "origin": "P2.1"
   },
   "manual:kw.grab.1": {
@@ -245,13 +142,6 @@
    "line": 6,
    "word": "GRAB",
    "part": "P7.2",
-   "origin": "P2.1"
-  },
-  "manual:kw.invert.1": {
-   "ce": 72,
-   "line": 1,
-   "word": "BLOCK",
-   "part": "P3.5",
    "origin": "P2.1"
   },
   "manual:kw.llist.1": {
@@ -327,34 +217,6 @@
    "part": "built",
    "origin": "P2.1"
   },
-  "manual:pkg.shapes.1": {
-   "ce": 72,
-   "line": 2,
-   "word": "CIRCLE",
-   "part": "P3.5",
-   "origin": "P2.1"
-  },
-  "manual:pkg.shapes.2": {
-   "ce": 72,
-   "line": 0,
-   "word": "CIRCLE",
-   "part": "P3.5",
-   "origin": "P2.1"
-  },
-  "manual:pkg.graphics.1": {
-   "ce": 72,
-   "line": 9,
-   "word": "BLOCK",
-   "part": "P3.5",
-   "origin": "P2.1"
-  },
-  "manual:pkg.graphics.2": {
-   "ce": 72,
-   "line": 0,
-   "word": "BLOCK",
-   "part": "P3.5",
-   "origin": "P2.1"
-  },
   "manual:pkg.cbeep.1": {
    "ce": 72,
    "line": 2,
@@ -362,25 +224,11 @@
    "part": "P10.2",
    "origin": "P2.1"
   },
-  "manual:prog.ball.1": {
-   "ce": 72,
-   "line": 5,
-   "word": "FRAME",
-   "part": "P3.5",
-   "origin": "P2.3"
-  },
   "manual:prog.ship.1": {
    "ce": 72,
    "line": 7,
    "word": "GRAB",
    "part": "P7.2",
-   "origin": "P2.1"
-  },
-  "manual:app.cerr.ce28": {
-   "ce": 72,
-   "line": 0,
-   "word": "CIRCLE",
-   "part": "P3.5",
    "origin": "P2.1"
   },
   "manual:app.verr.ve13": {

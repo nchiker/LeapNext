@@ -306,15 +306,19 @@ export function runCase(env, kase, phase = 'run', opts = {}) {
 }
 
 // P3.4 (plan review M1): class I's graphics half has no text-only detector that cannot miss it (a pixel plotted with INK equal to the cell's paper is stored as the paper and is lost at the next recolour, so the
-// final screen can look normal). The LeapNext run is therefore watched: every pixel entry of bank 4 on the narrow path (PX_PLOT for PLOT and CIRCLE's clipped plot, B4_LINES for both LINE entries) is
-// fetched with A = the 3-bit attribute; when its INK equals its PAPER the run is marked { clash: true }. `syms` is the bank 4 symbol Map (out/build/banks/4/bank.sym). Returns the live marker.
-export function watchClash(m, syms) {
+// final screen can look normal). The LeapNext run is therefore watched: every pixel entry of bank 4 on the narrow path (PX_PLOT for PLOT, B4_LINES for both LINE entries) is
+// fetched with A = the 3-bit attribute; when its INK equals its PAPER the run is marked { clash: true }. `syms` is the bank 4 symbol Map (out/build/banks/4/bank.sym).
+// P3.5 (code review L3): bank 5 draws too (CIRCLE plots through its own PX_PLOT; BLOCK, FRAME, INVERT, CPLOT, COPY and the FILL write-back draw a narrow cell through B5_PUT with the attribute in A), so with `syms5`
+// (out/build/banks/5/bank.sym) the same two checks are made on bank 5's PX_PLOT and B5_PUT while bank 5 is the bank shown (GATE_SHOWN = 5). Returns the live marker.
+export function watchClash(m, syms, syms5 = null) {
   const w = { clash: false }, ram = m.memory.ram, shown = syms.get('GATE_SHOWN'), textX = syms.get('TXT_X');
-  m.bus.watchFetches(['PX_PLOT', 'B4_LINES'].map((n) => syms.get(n)), () => {
-    if (ram[shown] !== 4 || ram[textX] !== 0) return;
+  const on = (map, names, bank) => m.bus.watchFetches(names.map((n) => map.get(n)), () => {
+    if (ram[shown] !== bank || ram[textX] !== 0) return;
     const a = m.cpu.state.a;
     if ((a & 7) === ((a >> 3) & 7)) w.clash = true;
   });
+  on(syms, ['PX_PLOT', 'B4_LINES'], 4);
+  if (syms5) on(syms5, ['PX_PLOT', 'B5_PUT'], 5);
   return w;
 }
 

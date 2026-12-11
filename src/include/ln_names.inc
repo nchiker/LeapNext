@@ -8,13 +8,6 @@ TOK_NEW_FIRST EQU 68
 BANKS_NEEDED EQU 7
 OPC_POOL_FIRST EQU 106   ; helper opcodes of P4-P6 and the opcodes of P12 come from here in build order (allocation rule b/c/g)
 ; new keyword tokens (reserved; NY until the part named builds the word)
-TOK_KW_CIRCLE EQU 70   ; P3.5
-TOK_KW_FILL EQU 71   ; P3.5
-TOK_KW_BLOCK EQU 72   ; P3.5
-TOK_KW_FRAME EQU 73   ; P3.5
-TOK_KW_INVERT EQU 74   ; P3.5
-TOK_KW_CPLOT EQU 75   ; P3.5
-TOK_KW_COPY EQU 76   ; P3.5
 TOK_KW_ELSEIF EQU 77   ; P6.5
 TOK_KW_PICTURE EQU 78   ; P7.1
 TOK_KW_FLIP EQU 79   ; P7.1
@@ -65,7 +58,7 @@ OPC_FRAME EQU 83   ; P3.5
 OPC_INVERT EQU 84   ; P3.5
 OPC_CPLOT EQU 85   ; P3.5
 OPC_COPY_BOX EQU 86   ; P3.5
-OPC_COPY_FILE EQU 87   ; P3.5
+OPC_COPY_FILE EQU 87   ; P8.1
 OPC_PICTURE EQU 88   ; P7.1
 OPC_FLIP EQU 89   ; P7.1
 OPC_CAMERA EQU 90   ; P7.1

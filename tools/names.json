@@ -45,12 +45,13 @@
   {
    "name": "COPY_BOX",
    "op": 86,
-   "part": "P3.5"
+   "part": "P3.5",
+   "row": "COPY"
   },
   {
    "name": "COPY_FILE",
    "op": 87,
-   "part": "P3.5"
+   "part": "P8.1"
   },
   {
    "name": "PICTURE",
@@ -805,7 +806,7 @@
    "cls": "KW",
    "tok": 70,
    "sym": "TOK_KW_CIRCLE",
-   "ny": true,
+   "ny": false,
    "part": "P3.5"
   },
   {
@@ -813,7 +814,7 @@
    "cls": "KW",
    "tok": 71,
    "sym": "TOK_KW_FILL",
-   "ny": true,
+   "ny": false,
    "part": "P3.5"
   },
   {
@@ -821,7 +822,7 @@
    "cls": "KW",
    "tok": 72,
    "sym": "TOK_KW_BLOCK",
-   "ny": true,
+   "ny": false,
    "part": "P3.5"
   },
   {
@@ -829,7 +830,7 @@
    "cls": "KW",
    "tok": 73,
    "sym": "TOK_KW_FRAME",
-   "ny": true,
+   "ny": false,
    "part": "P3.5"
   },
   {
@@ -837,7 +838,7 @@
    "cls": "KW",
    "tok": 74,
    "sym": "TOK_KW_INVERT",
-   "ny": true,
+   "ny": false,
    "part": "P3.5"
   },
   {
@@ -845,7 +846,7 @@
    "cls": "KW",
    "tok": 75,
    "sym": "TOK_KW_CPLOT",
-   "ny": true,
+   "ny": false,
    "part": "P3.5"
   },
   {
@@ -853,7 +854,7 @@
    "cls": "KW",
    "tok": 76,
    "sym": "TOK_KW_COPY",
-   "ny": true,
+   "ny": false,
    "part": "P3.5"
   },
   {

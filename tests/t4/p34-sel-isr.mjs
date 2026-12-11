@@ -29,13 +29,13 @@ export default async function run(ctx) {
   const byteAt = (pc) => (pc < 0x2000 ? home[pc] : bank[pc - 0x2000]), byteAt5 = (pc) => (pc < 0x2000 ? home[pc] : bank5[pc - 0x2000]);
   let gateRun = 0;
   for (const [name, op, stride, setup, mustStep = 1] of OPS) {
-    const sites = [];
+    const sites = [], shown = [];
     const pass = (at, leave) => {
       const { m, K } = fresh(leave, setup); let k = 0, injected = false;
       const st = m.cpu.state;
       const each = (n, pc) => {
         if (pc >= 0x4000) return;
-        if (at < 0 && !leave) sites.push(pc);
+        if (at < 0 && !leave) { sites.push(pc); shown.push(m.memory.ram[S('GATE_SHOWN')]); }   // P3.5: the bank shown with each site (bank 5 grew over the addresses of bank 4's code, so a pair in the other bank's image is not a boundary)
         if (k++ !== at || injected) return;
         injected = true; const sp0 = st.sp;
         if (!m.cpu.irq()) { injected = false; return; }
@@ -49,7 +49,7 @@ export default async function run(ctx) {
     const base = pass(-1, false), N = sites.length;
     const step = stride === 1 ? Math.max(1, Math.floor(N / 400)) : stride;
     const must = new Set();
-    for (let i = 0; i < N; i++) { const pc = sites[i]; if ((pc >= GS && pc < GE) || ((isPair(byteAt(pc), byteAt(pc + 1)) || isPair(byteAt5(pc), byteAt5(pc + 1))) && i % mustStep === 0)) must.add(i); }
+    for (let i = 0; i < N; i++) { const pc = sites[i]; if ((pc >= GS && pc < GE) || ((shown[i] === 5 ? isPair(byteAt5(pc), byteAt5(pc + 1)) : isPair(byteAt(pc), byteAt(pc + 1))) && i % mustStep === 0)) must.add(i); }
     const todo = [...new Set([...must, ...Array.from({ length: Math.ceil(N / step) }, (_, j) => j * step)])].sort((a, b) => a - b);
     let diff = 0, hit = 0, first = null;
     for (const at of todo) { const r = pass(at, false); if (r.injected) hit++; if (r.s !== base.s) { diff++; first ??= `at ${at} ($${sites[at]?.toString(16)})`; } }

@@ -86,6 +86,7 @@ AY_BEEP EQU V2_EXROM_AY_BEEP_ADDR        ; MAINT (AY BEEP)
     INCLUDE "kernel/io/io.asm"
     INCLUDE "kernel/graphics/graphics.asm"
     INCLUDE "kernel/graphics/ln_text.asm"      ; P3.1: the text driver's slot-0 half (the old text bodies left graphics.asm)
+    INCLUDE "kernel/graphics/ln_scr.asm"       ; P3.5: the slot mapper of FILL's scratch banks
 ; P2.1 room 2 (slot 0): the cell-sprite code, GFX_SPRITE_INVALIDATE's calls and MODE 1's code left graphics.asm; math.asm
 ; resumes at its Leap address, so everything from here to $2007 stays where it was and the freed bytes are one free run.
     ASSERT $ <= $0CD5

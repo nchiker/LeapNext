@@ -395,6 +395,13 @@ TOK_KW_INK:         equ 29
 TOK_KW_PAPER:       equ 30
 TOK_KW_MODE:        equ 68   ; P3.3: built (the row of tools/names.json has ny false; ln_names.inc keeps only the NY rows' EQUs)
 TOK_KW_PALETTE:     equ 69
+TOK_KW_CIRCLE:      equ 70   ; P3.5: built (ny false in tools/names.json)
+TOK_KW_FILL:        equ 71
+TOK_KW_BLOCK:       equ 72
+TOK_KW_FRAME:       equ 73
+TOK_KW_INVERT:      equ 74
+TOK_KW_CPLOT:       equ 75
+TOK_KW_COPY:        equ 76
 TOK_KW_PLOT:        equ 31
 TOK_KW_LINE:        equ 32   ; R7 Phase 2: the REAL remainder of this
 TOK_KW_BEEP:        equ 33    ; ROM's own graphics/system statement set
@@ -2865,6 +2872,88 @@ COMPILE_PALETTE:
         rst $20
         ret
 
+; P3.5 (docs/parts/P3.5.md): CIRCLE x,y,r  FILL x,y  BLOCK/FRAME/INVERT x0,y0,x1,y1  CPLOT x,y  COPY x0,y0,x1,y1 TO tx,ty. A missing comma is error 28, as Leap's package statements gave it.
+; COMPILE_ARGS: B = the number of expressions, comma separated; the keyword (or TO) is already consumed. Returns with the token after the last one, or at once when an error is pending.
+COMPILE_ARGS:
+        push bc
+        push de
+        call COMPILE_EXPR
+        pop de
+        pop bc
+        call CHK_ERR
+        dec b
+        ret z
+        ld a,(TOK_TYPE)
+        cp TOK_COMMA
+        jr z,.comma
+        ld a,28
+        rst $30
+.comma:
+        rst $08
+        jr COMPILE_ARGS
+; D = the opcode, B = the number of arguments: the whole statement.
+COMPILE_NARG:
+        rst $08                 ; consume the keyword
+        push de
+        call COMPILE_ARGS
+        pop de
+        call CHK_ERR
+        ld a,d
+        rst $20
+        ret
+COMPILE_CIRCLE:
+        ld d,OPC_CIRCLE
+        ld b,3
+        jr COMPILE_NARG
+COMPILE_FILL:
+        ld d,OPC_FILL
+        ld b,2
+        jr COMPILE_NARG
+COMPILE_BLOCK:
+        ld d,OPC_BLOCK
+        jr COMPILE_4ARGS
+COMPILE_FRAME:
+        ld d,OPC_FRAME
+        jr COMPILE_4ARGS
+COMPILE_INVERT:
+        ld d,OPC_INVERT
+COMPILE_4ARGS:
+        ld b,4
+        jr COMPILE_NARG
+COMPILE_CPLOT:
+        ld d,OPC_CPLOT
+        ld b,2
+        jr COMPILE_NARG
+COMPILE_COPY:
+        rst $08                 ; consume COPY
+        ld a,(TOK_TYPE)
+        cp TOK_STRING           ; COPY "a" TO "b": the file copy, P8.1
+        jr z,.not_yet
+        cp TOK_STR_IDENT
+        jr z,.not_yet
+        ld b,4
+        call COMPILE_ARGS
+        call CHK_ERR
+        ld a,(TOK_TYPE)
+        cp TOK_KW_TO
+        jr z,.to
+        ld a,24                 ; expected TO (LINE's code)
+        rst $30
+.to:
+        rst $08
+        ld b,2
+        call COMPILE_ARGS
+        call CHK_ERR
+        ld a,(TOK_TYPE)
+        cp TOK_COMMA            ; a 7th value (the picture number): not built
+        jr z,.not_yet
+        ld a,OPC_COPY_BOX
+        rst $20
+        ret
+.not_yet:
+        ld a,NOT_YET_CODE
+        rst $30
+
 ; COMPILE_CLEAR — CLEAR, no arguments (R10.7).
     IFNDEF V2_PRODUCTION          ; RC: production places it in the low-ROM padding (rom/v2_lowrom_fill.asm)
 COMPILE_CLEAR:
@@ -3622,21 +3711,21 @@ COMPILE_STATEMENT_LIST:
         cp TOK_KW_EXIT
         jp z,.exit_for
         cp TOK_KW_FLASH
-        jr z,.flash
+        jp z,.flash
         cp TOK_KW_BRIGHT
-        jr z,.bright
+        jp z,.bright
         cp TOK_KW_OVER
-        jr z,.over
+        jp z,.over
         cp TOK_KW_INVERSE
-        jr z,.inverse
+        jp z,.inverse
         cp TOK_KW_AT
-        jr z,.at
+        jp z,.at
         cp TOK_KW_TAB
-        jr z,.tab
+        jp z,.tab
         cp TOK_KW_CLEAR
-        jr z,.clear
+        jp z,.clear
         cp TOK_KW_OUT
-        jr z,.out
+        jp z,.out
         cp TOK_IDENT
         jp z,.ident_stmt
         cp TOK_STR_IDENT
@@ -3645,6 +3734,20 @@ COMPILE_STATEMENT_LIST:
         jr z,.mode
         cp TOK_KW_PALETTE
         jr z,.palette
+        cp TOK_KW_CIRCLE         ; P3.5
+        jp z,.circle
+        cp TOK_KW_FILL
+        jp z,.fill
+        cp TOK_KW_BLOCK
+        jp z,.block
+        cp TOK_KW_FRAME
+        jp z,.frame
+        cp TOK_KW_INVERT
+        jp z,.invert
+        cp TOK_KW_CPLOT
+        jp z,.cplot
+        cp TOK_KW_COPY
+        jp z,.copy
         cp TOK_NEW_FIRST         ; P2.3: the words of P3-P12 (68 up), one table
         jr c,.not_new
         ld a,NOT_YET_CODE        ; no handler is filled in yet (P2.3): each part adds its own cp TOK_x / jr z above this line
@@ -3698,6 +3801,27 @@ COMPILE_STATEMENT_LIST:
         jp .after_stmt
 .palette:
         call COMPILE_PALETTE
+        jp .after_stmt
+.circle:
+        call COMPILE_CIRCLE
+        jp .after_stmt
+.fill:
+        call COMPILE_FILL
+        jp .after_stmt
+.block:
+        call COMPILE_BLOCK
+        jp .after_stmt
+.frame:
+        call COMPILE_FRAME
+        jp .after_stmt
+.invert:
+        call COMPILE_INVERT
+        jp .after_stmt
+.cplot:
+        call COMPILE_CPLOT
+        jp .after_stmt
+.copy:
+        call COMPILE_COPY
         jp .after_stmt
 .plot:
         call COMPILE_PLOT

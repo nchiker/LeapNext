@@ -3,7 +3,7 @@
 ; Everything the layout pins ($0CD5-$2009) forbid to grow is patched IN PLACE to the same size and jumps here (plan review H2): the opcode table is extended by a second table (VM_OP_TABLE2)
 ; reached from VM_RUN's illegal-opcode jump, OP_INK/OP_PAPER/OP_AT/OP_TAB keep their labels and sizes.
 ; ============================================================================
-VM_OP_EXT_COUNT EQU 2                   ; the opcodes 78 and up that are built: OP_MODE 78, OP_PALETTE 79 (a part that builds the next one adds its `dw` here and raises this; t2:p23-registry counts both tables)
+VM_OP_EXT_COUNT EQU 9                   ; the opcodes 78 and up that are built: OP_MODE 78, OP_PALETTE 79 (a part that builds the next one adds its `dw` here and raises this; t2:p23-registry counts both tables)
 
 ; VM_RUN's `cp 78 / jp nc,VM_OP_EXT`: A = the opcode (78 or more). Out of the second table's range it is the illegal opcode as before.
 VM_OP_EXT:
@@ -24,6 +24,13 @@ VM_OP_EXT:
 VM_OP_TABLE2:
         dw OP_MODE                      ; 78
         dw OP_PALETTE                   ; 79
+        dw OP_CIRCLE                    ; 80 (P3.5)
+        dw OP_FILL                      ; 81
+        dw OP_BLOCK                     ; 82
+        dw OP_FRAME                     ; 83
+        dw OP_INVERT                    ; 84
+        dw OP_CPLOT                     ; 85
+        dw OP_COPY_BOX                  ; 86 (87, COPY_FILE, is P8.1)
         ASSERT ($ - VM_OP_TABLE2) == 2 * VM_OP_EXT_COUNT
 
 ; MODE n: 0-6 (0 is 2, PLAN 3.1); anything else, also a negative or above 255, is run-time error 12 before any chip write (Leap's own retired number).
@@ -73,6 +80,88 @@ OP_PALETTE:
         DB 5
         DW B5_E_PALETTE
         jp (iy)
+; P3.5 (docs/parts/P3.5.md): CIRCLE FILL BLOCK FRAME INVERT CPLOT COPY. The values pop as a package statement's did (VM_POP_ADDR: a float is cut, 32768-65535 stay patterns, 65536 or more is run-time
+; error 15) into S5_A0.. (the first value in S5_A0), then one far call into bank 5 with A = the print attribute and B = OVER (INVERT forces 1). The entry applies the mode's coordinate rule.
+OP_CIRCLE:
+        ld b,3
+        call GFX5_ARGS
+        call FARCALL
+        DB 5
+        DW B5_E_CIRCLE
+        jp (iy)
+OP_FILL:
+        ld b,2
+        call GFX5_ARGS
+        call FARCALL
+        DB 5
+        DW B5_E_FILL
+        jp c,VM_ERR_ARRAY_SPACE         ; fewer than 8 fitted banks: no scratch (the note's refusal)
+        jp (iy)
+OP_BLOCK:
+        ld b,4
+        call GFX5_ARGS
+        call FARCALL
+        DB 5
+        DW B5_E_BLOCK
+        jp (iy)
+OP_FRAME:
+        ld b,4
+        call GFX5_ARGS
+        call FARCALL
+        DB 5
+        DW B5_E_FRAME
+        jp (iy)
+OP_INVERT:
+        ld b,4
+        call GFX5_ARGS
+        ld b,1
+        call FARCALL
+        DB 5
+        DW B5_E_INVERT
+        jp (iy)
+OP_CPLOT:
+        ld b,2
+        call GFX5_ARGS
+        call FARCALL
+        DB 5
+        DW B5_E_CPLOT
+        jp (iy)
+OP_COPY_BOX:
+        ld b,6
+        call GFX5_ARGS
+        call FARCALL
+        DB 5
+        DW B5_E_COPY
+        jp (iy)
+; B = the count (1-6): pops B values into S5_A0 (the first) ... in order. Out: A = the print attribute, B = CURRENT_OVER. Destroys the other registers.
+GFX5_ARGS:
+        ld a,b
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,S5_A0 - 2
+        add hl,de                       ; HL = the last cell
+.pop:
+        push hl
+        push bc
+        call VM_POP_ADDR
+        ex de,hl
+        pop bc
+        pop hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        dec hl
+        dec hl
+        dec hl                          ; the cell before
+        djnz .pop
+        call VM_COMPUTE_PRINT_ATTR
+        ld c,a
+        ld a,(CURRENT_OVER)
+        ld b,a
+        ld a,c
+        ret
+
 ; Pops a value: A = its low byte if it is 0-255; else error 14 (a pushed value on the stack is dropped by the error unwind).
 VM_POP8:
         rst $18

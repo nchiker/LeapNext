@@ -473,6 +473,12 @@ export function textKit(m, S) {
 // P3.1 code review (finding 3): a log of the register traffic. Wraps the hardware-registers device's portRead/portWrite; each event is
 // { w: 1 for a write, sel: the register $27 selected, v: the value (a write) or the value read, d: 1 for the data port $2F, 0 for the select port $27 }.
 // stop() puts the device back. The CPU's own accesses go through the same two methods (core/bus.js:171,178).
+// P3.5: counts the CPU writes to the attribute shadow $5800-$5AFF made while the link register ($45) is not 9 (the hold); stop() restores the bus and returns the count
+export function shadowWatch(m) {
+  const cb = m.bus.cpuBus, w0 = cb.write; let n = 0;
+  cb.write = (a, v) => { if (a >= 0x5800 && a < 0x5B00 && m.added.video.link !== 9) n++; return w0(a, v); };
+  return { stop() { cb.write = w0; return n; } };
+}
 export function portTrace(m) {
   const hw = hwPorts(m), r0 = hw.portRead, w0 = hw.portWrite, ev = [];
   hw.portRead = (port, tick) => { const v = r0(port, tick); if ((port & 0xFF) === 0x2F) ev.push({ w: 0, d: 1, sel: hw.selectedNow(), v }); return v; };

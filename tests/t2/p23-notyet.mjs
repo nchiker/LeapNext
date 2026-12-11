@@ -9,9 +9,10 @@ import { typeKeys, runUntil, peek, chipText } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 // [program lines, expected line of the error (0-based) or null for a clean compile and run, expected screen row 0 text or null]
+// P3.5: CIRCLE FILL BLOCK FRAME INVERT CPLOT are built (t2:p35-programs); the cases that used them use the still reserved GRAB, HIDE, MOVE, CBEEP.
 const ERR = [
-  [['CIRCLE 1,2,3'], 0], [['a = KEY(1)'], 0], [['FILL 1,1'], 0], [['PRINT SPEED'], 0], [['FOR frame = 1 TO 2', 'NEXT frame'], 0], [['IF x THEN ELSEIF y'], 0], [['a$ = FLINE$(1)'], 0],
-  [['INK 1', 'PRINT 1', 'CPLOT 1,1'], 2], [['PRINT 1', 'PRINT INSTR("abc","b")'], 1], [['PRINT 1', 'x = EXP(1)'], 1], [['PRINT 1', 'FOR i = 1 TO 3', 'BLOCK 1,1,2,2'], 2],
+  [['GRAB 1,2,3'], 0], [['a = KEY(1)'], 0], [['HIDE 1'], 0], [['PRINT SPEED'], 0], [['FOR move = 1 TO 2', 'NEXT move'], 0], [['IF x THEN ELSEIF y'], 0], [['a$ = FLINE$(1)'], 0],
+  [['INK 1', 'PRINT 1', 'MOVE 1,1,1'], 2], [['PRINT 1', 'PRINT INSTR("abc","b")'], 1], [['PRINT 1', 'x = EXP(1)'], 1], [['PRINT 1', 'FOR i = 1 TO 3', 'CBEEP 1,1,1'], 2],
   [['IF 1 = 1 THEN', 'SHOW 0,1,1', 'ENDIF'], 1], [['CALL p(1)', 'END', 'PROC p(v):', 'CBEEP 1,2,3', 'ENDP'], 3], [['PRINT 1', 'LPRINT 2', 'CIRCLE 1,1,1'], 1],   // the last: ce 32, an earlier error line wins
   [['PRINT 1', 'x = frames'], 1], [['PRINT hit(1,2)'], 0], [['PRINT 1', 'ULAPLUS 1', 'CIRCLE 1,1,1'], 1],                                                     // ce 2 at line 1, before the CIRCLE
 ];
@@ -46,11 +47,11 @@ export default async function run(ctx) {
     const S = ctx.syms('build-exrom', 'build-home'), iok = S.get('IO_READ_KEY'), m = ctx.machine('full', { images: 'build' });
     const type = (s) => { typeKeys(m, S, [...Buffer.from(s, 'latin1'), 13], { maxInstr: 200_000_000 }); if (runUntil(m, [iok], { maxInstr: 200_000_000 }).status !== 'HIT') throw new Error(`no key wait after ${s}`); };
     if (runUntil(m, [iok], { maxInstr: 80_000_000 }).status !== 'HIT') throw new Error('boot did not reach IO_READ_KEY');
-    type(':CIRCLE 1,2,3');
+    type(':GRAB 1,2,3');
     const ce = peek(m, S.get('COMPILE_ERROR_CODE'))[0], text = chipText(m).join('\n'), end = peek(m, S.get('PROG_END'), 2), start = S.get('PROG_AREA_START');
-    if (ce !== 72) problems.push(`typed :CIRCLE 1,2,3: compile error ${ce}, not 72`);
-    if (!/NOT YET/.test(text)) problems.push('typed :CIRCLE 1,2,3: the screen does not show NOT YET');
-    if ((end[0] | (end[1] << 8)) !== start) problems.push('typed :CIRCLE 1,2,3: the immediate statement was stored');
+    if (ce !== 72) problems.push(`typed :GRAB 1,2,3: compile error ${ce}, not 72`);
+    if (!/NOT YET/.test(text)) problems.push('typed :GRAB 1,2,3: the screen does not show NOT YET');
+    if ((end[0] | (end[1] << 8)) !== start) problems.push('typed :GRAB 1,2,3: the immediate statement was stored');
     typeKeys(m, S, [32], { maxInstr: 200_000_000 }); runUntil(m, [iok], { maxInstr: 200_000_000 });   // the first key after a message only dismisses it
     type(':PRINT 7*6');
     if (!chipText(m).some((r) => r.trim() === '42')) problems.push('after NOT YET at the prompt, :PRINT 7*6 does not run (the session is not clean)');

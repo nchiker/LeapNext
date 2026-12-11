@@ -48,6 +48,15 @@ B4_E_POINT      EQU $2037    ; HL x, DE y (clamped) -> A = 1 if the pixel is not
 B4_E_ATTR       EQU $203A    ; B row, C col -> A = the stock-layout attribute of the cell (0 outside TXT_ROWS x TXT_COLS)
 B5_E_PALETTE    EQU $2010    ; bank 5 (P3.3): B entry, C red, D green, E blue
 B5_E_PRINT      EQU $2013    ; bank 5: HL text, B row, C col, A attribute, D OVER -> B/C (the wide path)
+; P3.5 (docs/parts/P3.5.md): the graphics statements, bank 5. Every entry: the values in S5_A0.. (raw 16-bit, as VM_POP_ADDR gave them, the first value in S5_A0), A = the print attribute, B = OVER (0/1;
+; INVERT passes 1). B5_E_FILL returns carry set when the machine has too few banks for its scratch (the VM then raises run-time error 64).
+B5_E_CIRCLE     EQU $2016    ; S5_A0 x, S5_A1 y, S5_A2 r
+B5_E_FILL       EQU $2019    ; S5_A0 x, S5_A1 y; ignores B (Leap passes OVER 0)
+B5_E_BLOCK      EQU $201C    ; S5_A0..A3 x0,y0,x1,y1
+B5_E_FRAME      EQU $201F
+B5_E_INVERT     EQU $2022
+B5_E_CPLOT      EQU $2025    ; S5_A0 x, S5_A1 y
+B5_E_COPY       EQU $2028    ; S5_A0..A3 x0,y0,x1,y1, S5_A4 tx, S5_A5 ty
 ; The status row's colours (the values of graphics.asm's ATTR_STATUS_BAR and ATTR_SWATCH_*; the EXROM no longer writes them).
 TXT_ATTR_BAR    EQU $07      ; PAPER 0, INK 7
 TXT_ATTR_RED    EQU $10      ; PAPER 2, INK 0
@@ -67,3 +76,56 @@ PX_CL       EQU $F54E        ; 1: nonzero = clamp (a statement), 0 = clip (a poi
 PX_XMAX     EQU $F54F        ; 2: the mode's largest x (255 or 511)
 PX_YMAX     EQU $F551        ; 2: the mode's largest y (191 or 383)
 PX_BOX      EQU $F553        ; 4: the line's cell box: column low, column high, row low, row high
+; P3.5: the statement cells (the spare run $F557-$F7FF, after the pixel cells), and FILL's state. Scratch: set before each use; nothing keeps them between statements.
+S5_A0       EQU $F557        ; 12: the statement's values (6 words), the first in S5_A0
+S5_X0       EQU $F563        ; 2: the box after clipping (signed 16-bit, ordered): x0 y0 x1 y1
+S5_Y0       EQU $F565        ; 2
+S5_X1       EQU $F567        ; 2
+S5_Y1       EQU $F569        ; 2
+S5_FL       EQU $F56B        ; 1: the box's edge flags (bit 0 top, 1 bottom, 2 left, 3 right visible); bit 7: draw the outline only (FRAME)
+S5_BUF      EQU $F56C        ; 11: a cell's question answer: 8 pattern bytes, ink, paper, flags
+S5_MASK     EQU $F577        ; 8: the cell's mask of the shape
+S5_R0       EQU $F57F        ; 1: first cell row, last cell row, first cell column, last cell column of the box
+S5_R1       EQU $F580        ; 1
+S5_C0       EQU $F581        ; 1
+S5_C1       EQU $F582        ; 1
+S5_R        EQU $F583        ; 1: the cell in hand
+S5_C        EQU $F584        ; 1
+S5_XM       EQU $F585        ; 1: the cell's x mask (bits of the box inside the cell); 1: its edge bits
+S5_EB       EQU $F586        ; 1
+S5_BX       EQU $F587        ; 2: command 4's box: x, y, w, h
+S5_BY       EQU $F589        ; 2
+S5_BW       EQU $F58B        ; 2
+S5_BH       EQU $F58D        ; 2
+F5_SP       EQU $F58F        ; 2: the seed stack's next free address (slot 2)
+F5_LIM      EQU $F591        ; 2: the address one past the last seed that fits (the unit tests lower it to overflow)
+F5_T        EQU $F593        ; 1: the target value 0/1
+F5_TX       EQU $F594        ; 1: $FF when the target is 1, else 0 (W xor TX: a 0 bit is a fillable pixel)
+F5_OVF      EQU $F595        ; 1
+F5_DIRTY    EQU $F596        ; 1
+F5_SCAN     EQU $F597        ; 1
+F5_PUSHED   EQU $F598        ; 1
+F5_XL       EQU $F599        ; 2
+F5_XR       EQU $F59B        ; 2
+F5_Y        EQU $F59D        ; 2
+F5_PREV     EQU $F59F        ; 1
+F5_BAND     EQU $F5A0        ; 1: the band shown in slot 3 ($FF none)
+F5_TOP      EQU $F5A1        ; 1: the stack bank (fitted - 2); the band banks are F5_TOP-1.. -3
+F5_RB       EQU $F5A2        ; 2: the base address of the row in hand (slot 3)
+F5_SX       EQU $F5A4        ; 2: the seed popped / pushed: x
+F5_SY       EQU $F5A6        ; 2: y
+F5_RR       EQU $F5A8        ; 1: the sweep cursor: cell row, cell column, scanline, bit
+F5_RC       EQU $F5A9        ; 1
+F5_RSL      EQU $F5AA        ; 1
+F5_RBIT     EQU $F5AB        ; 1
+F5_V        EQU $F5AC        ; 8: the visited bits of the cell in hand
+F5_IDX      EQU $F5B4        ; 2: a touched cell's index (row * columns + column)
+F5_CAP      EQU $F5B6        ; 2: a test's seed limit (0 = the whole bank: 2,048 seeds); FILL reads it at its start
+F5_YR       EQU $F5BD        ; 2: the row FILL seeds
+S5_YL       EQU $F5B8        ; 1: the cell row's first and last scanline of the box, its top and bottom edge scanline (8 = none), the scanline in hand
+S5_YH       EQU $F5B9
+S5_TR       EQU $F5BA
+S5_BR       EQU $F5BB
+S5_K        EQU $F5BC
+F5_STK      EQU $4000        ; slot 2 (the stack bank): the seed stack grows up from here to $6000 (4 bytes a seed)
+F5_TCH      EQU $F5C0        ; fixed RAM: the touched-cell bits, one per cell (up to 3,072 cells = 384 bytes, to $F73F)

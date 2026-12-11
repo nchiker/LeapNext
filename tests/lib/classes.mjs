@@ -33,8 +33,8 @@ export const CLASSES = [
   // ---- P3.3 (plan review finding 10): the words MODE and PALETTE are built. The oracle (Leap with its mode package unloaded or loaded) errors, or runs the hi-colour MODE 1 of OD15/OD17. ----
   // The text is checked with strings removed; MODE n is a statement `MODE <number>`, PALETTE a statement with four arguments.
   { id: 'B', name: 'word now built', ends: 'permanent', tiers: ['t3c', 't3r'],
-    reason: 'class B (word now built, P3.3): MODE and PALETTE compile and run (opcodes 78 and 79); the oracle stopped at compile error 2 (package unloaded) or ran Leap\'s package (run-time error 12 for a mode above 1); the bytecode, the error fields and the message differ by construction',
-    detect: (text) => MODE_STMT.test(text) || FOUR_ARGS.test(text),
+    reason: 'class B (word now built, P3.3, P3.5): MODE and PALETTE compile and run (opcodes 78 and 79), and so do CIRCLE, FILL, BLOCK, FRAME, INVERT and CPLOT (opcodes 80-85); the oracle stopped at compile error 2 (package unloaded) or ran Leap\'s package (run-time error 12 for a mode above 1; Leap\'s package statement is `22 nn` bytecode); the bytecode, the error fields and the message differ by construction',
+    detect: (text) => MODE_STMT.test(text) || FOUR_ARGS.test(text) || GFX5.test(NO_REM(text)),
     // P3.3 code review M2: when the oracle did not run the program (its compile error ce is not 0, e.g. the package unloaded) its screen is not a hi-colour screen either: the screen fields differ because the word is now built
     fields: (f, base) => ['ce', 'stop', 'line', 'bytecode', 'status', 've', 'msg'].includes(f) || (SCREEN_FIELDS(f) && (base?.ce ?? 0) !== 0) },
   { id: 'F', name: 'PALETTE takes four arguments', ends: 'permanent', tiers: ['t3c', 't3r'],
@@ -55,6 +55,8 @@ const STMT = '(?:^|:|(?<![A-Za-z0-9_])THEN|(?<![A-Za-z0-9_])ELSE)\\s*';
 const MODE_STMT = new RegExp(STMT + 'MODE\\s+[-0-9A-Za-z(]', 'im');
 const HICOLOUR = new RegExp(STMT + 'MODE\\s+1(?![0-9])', 'im');
 const WIDE_MODE = new RegExp(STMT + 'MODE\\s+[3-6](?![0-9])', 'im');
+const GFX5 = /(?<![A-Za-z0-9_$])(?:CIRCLE|FILL|BLOCK|FRAME|INVERT|CPLOT)(?![A-Za-z0-9_$])/i;   // P3.5: the six words are keywords now, so also a variable of that name (FOR frame = ...) stops at a compile error (COPY is new, no oracle case)
+const NO_REM = (text) => text.replace(/(?<![A-Za-z0-9_$])REM(?![A-Za-z0-9_$]).*$/gim, '');   // P3.5 code review L4: REM text is not code (a comment that says "fill" must not make a difference class B)
 const FOUR_ARGS = /(?<![A-Za-z0-9_])PALETTE\s+[^:,]+(,[^:,]+){3}(\s*:|$)/i;
 
 // -> the class id that explains the difference, or null (REFUSE). k = the case ({ lines }), base = the oracle's t3r record, d = { field, want, got }, tier = 't3c' or 't3r' (default), witness = { clash } of the LeapNext run (P3.4).

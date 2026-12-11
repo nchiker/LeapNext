@@ -27,7 +27,16 @@
     DS $2010 - $, $FF
 B5_TAB_PALETTE:  JP B5_PALETTE               ; $2010
 B5_TAB_PRINT:    JP B5_PRINT                 ; $2013
+B5_TAB_CIRCLE:   JP B5_CIRCLE                ; $2016
+B5_TAB_FILL:     JP B5_FILL                  ; $2019
+B5_TAB_BLOCK:    JP B5_BLOCK                 ; $201C
+B5_TAB_FRAME:    JP B5_FRAME                 ; $201F
+B5_TAB_INVERT:   JP B5_INVERT                ; $2022
+B5_TAB_CPLOT:    JP B5_CPLOT                 ; $2025
+B5_TAB_COPY:     JP B5_COPY                  ; $2028
     ASSERT B5_TAB_PALETTE == B5_E_PALETTE && B5_TAB_PRINT == B5_E_PRINT
+    ASSERT B5_TAB_CIRCLE == B5_E_CIRCLE && B5_TAB_FILL == B5_E_FILL && B5_TAB_BLOCK == B5_E_BLOCK && B5_TAB_FRAME == B5_E_FRAME
+    ASSERT B5_TAB_INVERT == B5_E_INVERT && B5_TAB_CPLOT == B5_E_CPLOT && B5_TAB_COPY == B5_E_COPY
     DS $2040 - $, $FF
 
 ; PALETTE: B entry, C red, D green, E blue (each 0-255; the caller checked). TXT_PALDIRTY = 1: the editor return restores the reset palette.
@@ -174,5 +183,8 @@ B5_CELL:
     ld a,10
     out (CH_DAT),a
     ret
+PXL_PAD EQU 1
+    INCLUDE "banks/ln_px.inc"
+    INCLUDE "banks/bank5-gfx.inc"
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

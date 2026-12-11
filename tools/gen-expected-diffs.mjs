@@ -41,6 +41,7 @@ function makeLeapNextEnv() {
   if (S.has('V2_MSG_NOTYET')) msgNames.set(S.get('V2_MSG_NOTYET'), 'NOTYET');   // P2.3
   const glyphFile = T3.glyphPath(JSON.parse(txt('out/baseline/meta.json')).images.key);
   const env = T3.makeEnv({ read: rd, newMachine: () => fullMachine({ home, ex, banks }), glyphFile, symbols: { sym, msgNames } });
+  env.bank5 = T3.parseSyms([txt('out/build/banks/5/bank.sym')]).S;   // P3.5 (code review L3): bank 5's pixel entries too
   env.bank4 = T3.parseSyms([txt('out/build/banks/4/bank.sym')]).S;   // P3.4: for the clash witness (class I)
   return env;
 }
@@ -49,7 +50,7 @@ if (!isMainThread) {
   const env = makeLeapNextEnv();
   for (const k of workerData.cases) {
     let out;
-    try { let w; out = { id: `${k.set}:${k.id}`, rec: T3.runCase(env, { ...k, packages: [] }, 'run', { onMachine: (m) => { w = T3.watchClash(m, env.bank4); } }), clash: w.clash }; } catch (e) { out = { id: `${k.set}:${k.id}`, error: String((e && e.stack) || e) }; }
+    try { let w; out = { id: `${k.set}:${k.id}`, rec: T3.runCase(env, { ...k, packages: [] }, 'run', { onMachine: (m) => { w = T3.watchClash(m, env.bank4, env.bank5); } }), clash: w.clash }; } catch (e) { out = { id: `${k.set}:${k.id}`, error: String((e && e.stack) || e) }; }
     parentPort.postMessage(out);
   }
   process.exit(0);

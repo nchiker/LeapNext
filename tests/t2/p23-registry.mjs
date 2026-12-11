@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 
 // A reserved word that its part has built (ny false in tools/names.json). Each part adds its own words here, in its own note. P3.3: MODE and PALETTE.
-const BUILT_LATER = new Set(['MODE:P3.3', 'PALETTE:P3.3', 'PIXEL:P3.4']);   // P3.4: PIXEL (fn_index 32, its jump-table entry and its decompiler row)
+const BUILT_LATER = new Set(['MODE:P3.3', 'PALETTE:P3.3', 'PIXEL:P3.4', ...['CIRCLE', 'FILL', 'BLOCK', 'FRAME', 'INVERT', 'CPLOT', 'COPY'].map((w) => `${w}:P3.5`)]);   // P3.4: PIXEL (fn_index 32, its jump-table entry and its decompiler row)
 
 export default async function run(ctx) {
   const txt = (p) => Buffer.from(ctx.file(p)).toString('utf8'), problems = [];
@@ -79,7 +79,7 @@ export default async function run(ctx) {
   };
   const slots1 = count('src/rom/exrom_v2_vm_core.asm', 'VM_OP_TABLE'), slots2 = count('src/rom/ln_modes.asm', 'VM_OP_TABLE2'), slots = slots1 + slots2;
   if (slots1 !== 78) bad(`(4) VM_OP_TABLE counted ${slots1} slots from the source (Leap's table has 78 and is pinned)`);
-  const builtOps = d.opcodes.filter((o) => rows.some((r) => r.name === o.name && !r.ny)).map((o) => o.op).sort((a, b) => a - b);
+  const builtOps = d.opcodes.filter((o) => rows.some((r) => r.name === (o.row ?? o.name) && !r.ny)).map((o) => o.op).sort((a, b) => a - b);
   if (builtOps.length !== slots2 || builtOps.some((o, i) => o !== 78 + i)) bad(`(4) the built opcodes ${builtOps.join(',')} are not contiguous from 78 or do not match the ${slots2} slots of VM_OP_TABLE2`);
   const lowest = Math.min(...d.opcodes.filter((o) => !builtOps.includes(o.op)).map((o) => o.op));
   if (lowest !== slots) bad(`(4) the lowest opcode not built yet is ${lowest}, the two tables have ${slots} slots`);

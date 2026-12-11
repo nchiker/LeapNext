@@ -4,7 +4,8 @@ import { pathToFileURL } from 'node:url';
 import { classify, CLASSES } from '../lib/t3.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
-const PIN = { W: 0, P: 0, O: 0, I: 0, B: 22, F: 18, H: 4, E: 25, total: 758 };   // P3.4: classes W and P ended (their 16 class-P entries, all in manual:app.chars.3, vanish: the pixel family is the chip's; total 774 -> 758)   // P3.3 (code review M2, L2): W stays 0 (the 4 hi-colour MODE 1 entries are class H; class H is tried before W), B/F/H/E are the P3.3 classes (part P3.3); E: pkg.mode.bad ends in MODE 5, whose end screen T3 now marks as wide (no stale stock memory)
+const PIN = { W: 0, P: 0, O: 0, I: 17, B: 59, F: 18, H: 4, E: 25, total: 480 };   // P3.5: the seven words are built: the 18 oracle cases of ce 72 (package and keyword cases) now run, so their ~278 NOT YET and carried screen entries leave (758 -> 480); class B 22 -> 59 (the six words are keywords, also as a variable name, as `FOR frame`); class I 0 -> 17 (manual:pkg.shapes.1: nested CIRCLEs plotted in INK 7 = the paper, then FILL; the chip stores them as paper)
+// earlier:   // P3.4: classes W and P ended (their 16 class-P entries, all in manual:app.chars.3, vanish: the pixel family is the chip's; total 774 -> 758)   // P3.3 (code review M2, L2): W stays 0 (the 4 hi-colour MODE 1 entries are class H; class H is tried before W), B/F/H/E are the P3.3 classes (part P3.3); E: pkg.mode.bad ends in MODE 5, whose end screen T3 now marks as wide (no stale stock memory)
 
 export default async function run(ctx) {
   const bad = [], entries = JSON.parse(Buffer.from(ctx.file('expected_diffs.json')).toString('utf8'));
@@ -33,6 +34,10 @@ export default async function run(ctx) {
   if (classify(k(['MODE 1', 'PLOT 1,1', 'PRINT "A"']), base, { field: 'rows[0]', want: 'a', got: '' }) !== 'H') bad.push('PLOT + MODE 1 rows[0] is not class H');
   if (classify(k(['MODE 3']), { ...base, ce: 2 }, { field: 'attrs', want: 'a', got: 'b' }) !== 'B') bad.push('MODE 3 with the oracle at ce 2: the screen is not class B');
   if (classify(k(['IF mode THEN PRINT 1']), base, { field: 'ce', want: 2, got: 0 }) !== null) bad.push('a variable called mode was taken for a MODE statement');
+  // P3.5 code review L4: REM text is not code: a comment that says fill or frame does not make a difference class B; the same word as a statement does
+  if (classify(k(['REM fill the frame', 'PRINT 1']), base, { field: 'ce', want: 2, got: 0 }) !== null) bad.push('a REM that says fill made a ce difference class B');
+  if (classify(k(['PRINT 1: REM block here']), base, { field: 'ce', want: 2, got: 0 }) !== null) bad.push('a REM after a colon that says block made a ce difference class B');
+  if (classify(k(['REM x', 'FILL 1,1']), base, { field: 'ce', want: 2, got: 0 }) !== 'B') bad.push('a FILL statement after a REM line is not class B');
   const gen = Buffer.from(ctx.file('tools/gen-expected-diffs.mjs')).toString('utf8');
   if (!/no class explains it/.test(gen)) bad.push('the generator has no refusal for an unexplained difference');
   // code review finding 4 (a unit may not spawn a process, so the generator's own planted run is `node tools/gen-expected-diffs.mjs --selftest`): it reads no previous output and carries the pinned screens from tools/p31-carried.json

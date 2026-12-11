@@ -10,8 +10,8 @@ import { standalone } from '../lib/standalone.mjs';
 export default async function run(ctx) {
   const bad = [], notes = [], env = ctxEnv(ctx), rec = JSON.parse(Buffer.from(ctx.file('out/baseline/p34.json')).toString('utf8'));
   ctx.file('tests/lib/p34-cases.mjs');   // an input of this unit (its programs)
-  env.bank4 = ctx.syms('file:out/build/banks/4/bank.sym');
-  const go = (lines, id = 'x') => { let w; const k = { set: 'p34', id, lines, keys: [], maxi: 60_000_000, packages: [], post_lost: false, tags: [] }; const r = runCase(env, k, 'run', { onMachine: (m) => { w = watchClash(m, env.bank4); } }); return { k, rec: r.t3r, w }; };
+  env.bank4 = ctx.syms('file:out/build/banks/4/bank.sym'); env.bank5 = ctx.syms('file:out/build/banks/5/bank.sym');   // P3.5 (code review L3): the witness also watches bank 5
+  const go = (lines, id = 'x') => { let w; const k = { set: 'p34', id, lines, keys: [], maxi: 60_000_000, packages: [], post_lost: false, tags: [] }; const r = runCase(env, k, 'run', { onMachine: (m) => { w = watchClash(m, env.bank4, env.bank5); } }); return { k, rec: r.t3r, w }; };
   CLASH_PROGRAMS.forEach((lines, i) => {
     const want = rec.programs[`c${i}`], g = go(lines, `c${i}`);
     if (!want || g.rec.ce !== 0 || want.ce !== 0) { bad.push(`c${i}: not a clean run`); return; }
@@ -34,8 +34,13 @@ export default async function run(ctx) {
     [['CLS', 'PAPER 0', 'INK 200', 'PLOT 10,10'], false, 'PAPER 0, INK 200 (TXT_X set, ink bits 0 = paper): the wide path has no clash emulation (review L1, mutant m22)'],
     [['CLS', 'PAPER 0', 'INK 0', 'BRIGHT 1', 'PLOT 1,1'], true, 'INK 0 on PAPER 0 with BRIGHT 1: the paper is compared as 3 bits (review L1, mutant m36)'],
     [['CLS', 'PAPER 0', 'INK 0', 'FLASH 1', 'LINE 0,0 TO 20,5'], true, 'INK 0 on PAPER 0 with FLASH 1, LINE (review L1, mutant m36)'],
+    [['CLS', 'INK 7', 'CIRCLE 100,100,20'], true, 'INK 7 on PAPER 7, CIRCLE (bank 5 PX_PLOT, P3.5 review L3)'],
+    [['CLS', 'INK 7', 'BLOCK 10,10,20,20'], true, 'INK 7 on PAPER 7, BLOCK (bank 5 B5_PUT)'],
+    [['CLS', 'INK 7', 'CPLOT 5,5'], true, 'INK 7 on PAPER 7, CPLOT (bank 5 B5_PUT)'],
+    [['CLS', 'INK 0', 'CIRCLE 100,100,20', 'BLOCK 10,10,20,20'], false, 'INK 0 on PAPER 7, CIRCLE and BLOCK'],
+    [['CLS', 'PAPER 0', 'INK 200', 'BLOCK 10,10,20,20'], false, 'INK 200, BLOCK: the wide path'],
   ]) { const g = go(lines); if (g.w.clash !== want) bad.push(`witness for ${why}: ${g.w.clash}, want ${want}`); }
-  notes.push('witness (watchClash on PX_PLOT and B4_LINES, narrow path, INK = PAPER): set for INK 7 / PAPER 7 PLOT and LINE and INK 0 / PAPER 0, clear for INK 0 / PAPER 7, INK 200 and a program with no pixel call');
+  notes.push('witness (watchClash on the PX_PLOT and B4_LINES of bank 4 and the PX_PLOT and B5_PUT of bank 5, narrow path, INK = PAPER): set for INK 7 / PAPER 7 PLOT and LINE and INK 0 / PAPER 0, clear for INK 0 / PAPER 7, INK 200 and a program with no pixel call');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

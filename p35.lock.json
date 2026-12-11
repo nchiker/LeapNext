@@ -1,0 +1,9 @@
+{
+ "date": "2026-12-11T14:24:37.705Z",
+ "sha256": "f69837e1c8b64bc9838ed571b9c231a2f4386b28046f45bb41c16826f62dd18e",
+ "programs": 174,
+ "leap_images": "295dfe2621ec",
+ "cases_sha256": "858a4c816daff8ca35efbfd9a2ca15c83379e36ef5efe70f930c2fe4a6033dad",
+ "previous": "b409f2a8c3e4d808e380bf15cc7d356cd0bcee0d114ae9faef0e9548cc93560b",
+ "reason": "first record had both packages installed at once (the second overwrote the first); one family per program"
+}

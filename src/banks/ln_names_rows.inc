@@ -15,7 +15,7 @@ G_B:
     DB 6|$00, "BORDER", 28   ; built
     DB 4|$00, "BEEP", 33   ; built
     DB 6|$00, "BRIGHT", 59   ; built
-    DB 5|$10, "BLOCK", 72   ; P3.5
+    DB 5|$00, "BLOCK", 72   ; P3.5
     DB 5|$30, "BANKS", 0, 39, $00   ; P5.5
     DB 0
 G_C:
@@ -25,9 +25,9 @@ G_C:
     DB 4|$20, "CODE", 1, 11, $01   ; built
     DB 3|$20, "CHR", 1, 13, $80   ; built
     DB 3|$20, "COS", 1, 26, $00   ; built
-    DB 6|$10, "CIRCLE", 70   ; P3.5
-    DB 5|$10, "CPLOT", 75   ; P3.5
-    DB 4|$10, "COPY", 76   ; P3.5
+    DB 6|$00, "CIRCLE", 70   ; P3.5
+    DB 5|$00, "CPLOT", 75   ; P3.5
+    DB 4|$00, "COPY", 76   ; P3.5
     DB 6|$10, "CAMERA", 80   ; P7.1
     DB 5|$10, "CLOSE", 89   ; P8.3
     DB 5|$10, "CBEEP", 93   ; P10.2
@@ -54,8 +54,8 @@ G_F:
     DB 5|$00, "FLASH", 58   ; built
     DB 4|$20, "FREE", 0, 25, $00   ; built
     DB 4|$20, "FREE", 1, 29, $00   ; built
-    DB 4|$10, "FILL", 71   ; P3.5
-    DB 5|$10, "FRAME", 73   ; P3.5
+    DB 4|$00, "FILL", 71   ; P3.5
+    DB 5|$00, "FRAME", 73   ; P3.5
     DB 4|$10, "FLIP", 79   ; P7.1
     DB 5|$10, "FILES", 86   ; P8.1
     DB 6|$10, "FPRINT", 90   ; P8.3
@@ -79,7 +79,7 @@ G_I:
     DB 3|$20, "INT", 1, 7, $00   ; built
     DB 5|$20, "INKEY", 0, 19, $80   ; built
     DB 2|$20, "IN", 1, 30, $00   ; built
-    DB 6|$10, "INVERT", 74   ; P3.5
+    DB 6|$00, "INVERT", 74   ; P3.5
     DB 5|$30, "INSTR", 2, 33, $03   ; P5.4
     DB 0
 G_J:
