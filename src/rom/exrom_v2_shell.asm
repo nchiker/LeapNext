@@ -1,13 +1,13 @@
 ; R9 production V2 interaction. The generic plain-text line store is the
 ; durable program; VM_CODE_BASE is regenerated from it on every RUN.
-V2_WORK_PTR EQU $BE70
-V2_WORK_INDEX EQU $BE72
-V2_DRAW_PTR EQU $BE74
-V2_DRAW_ROW EQU $BE76
-V2_DRAW_SUBROW EQU $BE77
-V2_DRAW_LEN EQU $BE78
-V2_DRAW_COL EQU $BE79
-V2_CMD_PTR EQU $BE7A
+V2_WORK_PTR EQU RAM_SHELL
+V2_WORK_INDEX EQU RAM_SHELL + $02
+V2_DRAW_PTR EQU RAM_SHELL + $04
+V2_DRAW_ROW EQU RAM_SHELL + $06
+V2_DRAW_SUBROW EQU RAM_SHELL + $07
+V2_DRAW_LEN EQU RAM_SHELL + $08
+V2_DRAW_COL EQU RAM_SHELL + $09
+V2_CMD_PTR EQU RAM_SHELL + $0A
 ; The retained EXROM editor's LEFT/RIGHT fast path reads this shared row.
 V2_ACTIVE_ROW EQU BASIC_ACTIVE_ROW
 ; P2.1: the package ABI and the tape format versions (include/v2_package_abi.inc) are gone.
@@ -16,16 +16,16 @@ V2_ACTIVE_ROW EQU BASIC_ACTIVE_ROW
 ; $BE84-$BED7 reserved gap (R9_CUTOVER_LEDGER.md's RAM table) -- fixed
 ; EQUs, not sequential sysvars.inc offsets, so this costs no address
 ; shift anywhere else.
-V2_RUN_IS_STORED EQU $BE84    ; 1 = the just-attempted RUN compiled from
+V2_RUN_IS_STORED EQU RAM_SHELL + $14    ; 1 = the just-attempted RUN compiled from
                                 ; the stored line-store via V2_BUILD_
                                 ; SOURCE (V2_RUN_STORED); 0 = an
                                 ; immediate colon-statement compiled
                                 ; from EDIT_LINE_BUF (V2_RUN_IMMEDIATE),
                                 ; which has no separate stored line to
                                 ; jump to
-V2_ERR_TARGET_OFS EQU $BE85   ; V2_JUMP_TO_ERROR_LINE's own target
+V2_ERR_TARGET_OFS EQU RAM_SHELL + $15   ; V2_JUMP_TO_ERROR_LINE's own target
                                 ; staging-buffer byte offset (2 bytes)
-V2_ERR_RUN_COUNT EQU $BE87    ; V2_JUMP_TO_ERROR_LINE's own running
+V2_ERR_RUN_COUNT EQU RAM_SHELL + $17    ; V2_JUMP_TO_ERROR_LINE's own running
                                 ; staged-byte counter (2 bytes)
 
 ; R10 keyword-bolding: same documented $BE84-$BED7 reserved gap,
@@ -38,14 +38,14 @@ V2_ERR_RUN_COUNT EQU $BE87    ; V2_JUMP_TO_ERROR_LINE's own running
 ; V2_KW_DETECT_SPANS's own header). KW_SPAN_TABLE holds up to
 ; KW_SPAN_MAX [start_offset][length] pairs, silently capped like this
 ; project's other small bounded tables.
-V2_DRAW_BOLD_ENABLE EQU $BE89
-V2_KW_LINE_BASE     EQU $BE8A
-V2_KW_WORD_START    EQU $BE8F
-V2_KW_SCAN_RESUME   EQU $BE91
-V2_KW_WORD_LEN      EQU $BE93
-V2_KW_TMP_OFFSET    EQU $BE94
-KW_SPAN_COUNT       EQU $BE95
-KW_SPAN_TABLE       EQU $BE96
+V2_DRAW_BOLD_ENABLE EQU RAM_SHELL + $19
+V2_KW_LINE_BASE     EQU RAM_SHELL + $1A
+V2_KW_WORD_START    EQU RAM_SHELL + $1F
+V2_KW_SCAN_RESUME   EQU RAM_SHELL + $21
+V2_KW_WORD_LEN      EQU RAM_SHELL + $23
+V2_KW_TMP_OFFSET    EQU RAM_SHELL + $24
+KW_SPAN_COUNT       EQU RAM_SHELL + $25
+KW_SPAN_TABLE       EQU RAM_SHELL + $26
 KW_SPAN_MAX: equ 8
 ; ($BE96 + 8*2 = $BEA6 -- next free byte for the status-line block
 ; below)
@@ -53,7 +53,7 @@ KW_SPAN_MAX: equ 8
 ; R10 status-line/error-display: same shared gap, placed right after
 ; the keyword-bolding block above (also originally claimed $BE84
 ; independently).
-V2_LINE_COUNT EQU $BEA6
+V2_LINE_COUNT EQU RAM_SHELL + $36
                               ; V2_STATUS_BUF ($BEA8): include/v2_layout.inc (VER)
 ; ($BEA8 + 20 = $BEBC -- 28 bytes of the original 84-byte gap
 ; ($BE84-$BED7) remain free after all three R10 editor additions)

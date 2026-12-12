@@ -1,0 +1,34 @@
+// P4.2 t2:p42-maxima (docs/parts/P4.2.md 8.1): Leap's Appendix D maxima in the unmoved carve [D vendor/leap/docs/manual/07_appendices.md "Limits"]: 251 number names, "about 170" one-character string values in distinct names,
+// 255 array names, FREE() on an empty machine, and the mixes of all three (100 each; the full 251 + 170 + 255). Each program runs on LeapNext through the T3r procedure and every outcome (status, compile error, run error, message,
+// screen rows 0-22, attrs, pixels) equals what tools/oracle-p42.mjs recorded from Leap's release ROM (out/baseline/p42.json). The unit never runs Leap. These are the reference of Part B (P4.4b): a carve move may not change one.
+// Controls: the same comparison against a record with one field changed must FAIL; and at least one program must end in a run-time error and one in a compile error (the limits are really reached).
+import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { ctxEnv, runCase, compare, describe } from '../lib/t3.mjs';
+import { maximaPrograms } from '../lib/p42-cases.mjs';
+import { standalone } from '../lib/standalone.mjs';
+
+export default async function run(ctx) {
+  const bad = [], text = Buffer.from(ctx.file('out/baseline/p42.json')), sha = (b) => createHash('sha256').update(b).digest('hex');
+  const rec = JSON.parse(text.toString('utf8')), lock = JSON.parse(Buffer.from(ctx.file('p42.lock.json')).toString('utf8'));
+  if (sha(text) !== lock.sha256) bad.push('out/baseline/p42.json does not match p42.lock.json');
+  if (sha(Buffer.from(ctx.file('tests/lib/p42-cases.mjs'))) !== rec.cases_sha256) bad.push('tests/lib/p42-cases.mjs changed since the oracle was recorded: node tools/oracle-p42.mjs --rebuild --reason "..." --relock');
+  const env = ctxEnv(ctx), seen = [];
+  let rtErr = 0, ceErr = 0, ctl = null;
+  for (const k of maximaPrograms()) {
+    const want = rec.maxima[k.id];
+    if (!want) { bad.push(`${k.id}: not recorded`); continue; }
+    const got = runCase(env, k, 'run').t3r;
+    if (got.ve !== 0) rtErr++;
+    if (got.ce !== 0) ceErr++;
+    const res = compare('t3r', k, want, got, `t2:p42-maxima:${k.id}`, []);
+    if (!res.pass) bad.push(`${k.id}: ${describe(res.diffs)}`);
+    seen.push(`${k.id}=${got.ce ? 'ce' + got.ce : got.ve ? 've' + got.ve : 'ok'}`);
+    if (k.id === 'arrs.255') ctl = compare('t3r', k, { ...want, ve: (want.ve + 1) & 255 }, got, 'control', []);
+  }
+  if (ctl === null || ctl.pass) bad.push('control: a changed error code was not detected');
+  if (rtErr < 1 || ceErr < 1) bad.push(`no limit was reached (run-time errors ${rtErr}, compile errors ${ceErr})`);
+  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 3).join(' | ') : `${seen.length} maxima programs equal Leap's recorded outcomes (${seen.join(' ')}) [reference of Part B]` };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p42-maxima');

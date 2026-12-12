@@ -15,7 +15,7 @@ CHUNK_SIZE      EQU 264
 IDENT_MAX_LEN   EQU 31                    ; R10.7 P2: significant identifier characters
 STMT_IDENT_NAME_BUF_LEN EQU IDENT_MAX_LEN + 1
 V2_ZONE_SIZE    EQU CHUNK_SIZE + 6 + STMT_IDENT_NAME_BUF_LEN ; chunk + 3 state words + ident buf = 302
-V2_ZONE_BASE    EQU $B850                 ; after the session cells, below FOR_FRAME_ADDR_TMP ($B9E9)
+V2_ZONE_BASE    EQU RAM_SYM + $50                 ; after the session cells, below FOR_FRAME_ADDR_TMP (RAM_FOR)
 V2_SOURCE_END   EQU V2_CODE_BASE          ; the pool top (= $A655)
 V2_SOURCE_STAGE EQU V2_ZONE_BASE
 
@@ -74,7 +74,7 @@ LEX_LINE            EQU CHUNK_FILL_PTR + 2             ; 2B: R10.9 2D -- zero-ba
 ; LOOKUP call site), so no behavior beyond this bug fix changes.
 STMT_IDENT_NAME_BUF EQU LEX_LINE + 2          ; STMT_IDENT_NAME_BUF_LEN (32) B: see above
     ASSERT STMT_IDENT_NAME_BUF + STMT_IDENT_NAME_BUF_LEN == V2_ZONE_BASE + V2_ZONE_SIZE
-    ASSERT V2_ZONE_BASE + V2_ZONE_SIZE <= $B9E9   ; FOR_FRAME_ADDR_TMP (also ASSERTed there)
+    ASSERT V2_ZONE_BASE + V2_ZONE_SIZE <= RAM_SYM + RAM_SYM_SIZE   ; P4.2: was $B9E9 (FOR_FRAME_ADDR_TMP): the zone ends the symbol/zone cluster
 
 ; R10.7 P2 -- tagged compile symbol table state (see rom/exrom_v2_symtab.asm).
 SYM_K_NUM       equ 0
@@ -83,20 +83,20 @@ SYM_K_ARR       equ 2
 SYM_K_SARR      equ 3
 SYM_K_LAB       equ 4
 
-SYM_COUNTS:     equ $B800   ; 5 bytes, one count per kind
-SYM_BASE_V:     equ $B805   ; 2: table start
-SYM_END_V:      equ $B807   ; 2: -> terminating 0 byte
-SYM_LIMIT_V:    equ $B809   ; 2: first byte the table may NOT use
-SS_NAME:        equ $B80B   ; 2: name pointer of the lookup in progress
+SYM_COUNTS:     equ RAM_SYM   ; 5 bytes, one count per kind
+SYM_BASE_V:     equ RAM_SYM + $05   ; 2: table start
+SYM_END_V:      equ RAM_SYM + $07   ; 2: -> terminating 0 byte
+SYM_LIMIT_V:    equ RAM_SYM + $09   ; 2: first byte the table may NOT use
+SS_NAME:        equ RAM_SYM + $0B   ; 2: name pointer of the lookup in progress
 ; R10.7 P3 -- run-time table bases, set by VM_CARVE_TABLES (rom/exrom_v2_vm_core.asm)
-RT_SYMTAB_PTR:    equ $B80D   ; 2 each: base of the exactly-sized run-time tables
-RT_FLOATTAB_PTR:  equ $B80F
-RT_STRTAB_PTR:    equ $B811
-RT_ARRPTR_PTR:    equ $B813
-RT_STRARRPTR_PTR: equ $B815
-RT_NUM_COUNT:     equ $B817   ; 1: numeric symbols (float temp slots follow them)
-RT_STR_COUNT:     equ $B818   ; 1: string symbols (string temp slots follow them)
-VM_CSP:           equ $B819   ; 2: control stack pointer (lowest used byte); R10.7 P4
+RT_SYMTAB_PTR:    equ RAM_SYM + $0D   ; 2 each: base of the exactly-sized run-time tables
+RT_FLOATTAB_PTR:  equ RAM_SYM + $0F
+RT_STRTAB_PTR:    equ RAM_SYM + $11
+RT_ARRPTR_PTR:    equ RAM_SYM + $13
+RT_STRARRPTR_PTR: equ RAM_SYM + $15
+RT_NUM_COUNT:     equ RAM_SYM + $17   ; 1: numeric symbols (float temp slots follow them)
+RT_STR_COUNT:     equ RAM_SYM + $18   ; 1: string symbols (string temp slots follow them)
+VM_CSP:           equ RAM_SYM + $19   ; 2: control stack pointer (lowest used byte); R10.7 P4
 ; R10.7 P5.4 -- second array segment. When an array does not fit in the main pool
 ; (ARRAYS_END .. VM_CSP), OP_DIM / array LOAD place it in segment 2. v2.1.2 (item C, owner
 ; decision G1): $5B00-$77FF (7424 bytes; was $E000-$E7FF, 2048 bytes, now idle), the RAM between
@@ -108,27 +108,27 @@ VM_CSP:           equ $B819   ; 2: control stack pointer (lowest used byte); R10
 ; descriptor addresses, so element access is unchanged. FREE(1) reports ARR2_TOP - ARR2_END.
 ARR2_BASE:        equ $5B00
 ARR2_LIMIT:       equ $7800
-ARR2_END:         equ $B81B   ; 2: next free byte of segment 2 (reset by VM_INIT)
-ARR2_SWAPPED:     equ $B81D   ; 1: nonzero while ARRAYS_END/ARR2_END are exchanged
+ARR2_END:         equ RAM_SYM + $1B   ; 2: next free byte of segment 2 (reset by VM_INIT)
+ARR2_SWAPPED:     equ RAM_SYM + $1D   ; 1: nonzero while ARRAYS_END/ARR2_END are exchanged
 ; R10.9 Phase 2C -- persistent Array Store (rom/exrom_v2_arrstore.asm). The store occupies
 ; ARR2_BASE .. PAS_END; entry = [len:2][kind:1 (2 numeric | 3 string)][namelen:1][name][descriptor].
 ; PAS_END is set at cold start (V2_EXROM_ENTRY) and by NEW only -- never by MEM_INIT_V2, which
 ; is also the failed-program-LOAD recovery. ARR2_END is always >= PAS_END.
-PAS_END:          equ $B81E   ; 2: first byte past the Array Store (ARR2_BASE = empty)
-ASV_KIND:         equ $B820   ; 1: DIM kind (SYM_K_ARR / SYM_K_SARR)
-ASV_IDX:          equ $B821   ; 1: array index
-ASV_ENT:          equ $B822   ; 2: store entry being built
-ASV_DESC:         equ $B824   ; 2: its descriptor
-ASV_NL:           equ $B826   ; 2: its total length
-ASV_EL:           equ $B828   ; 2: length of the entry being replaced
+PAS_END:          equ RAM_SYM + $1E   ; 2: first byte past the Array Store (ARR2_BASE = empty)
+ASV_KIND:         equ RAM_SYM + $20   ; 1: DIM kind (SYM_K_ARR / SYM_K_SARR)
+ASV_IDX:          equ RAM_SYM + $21   ; 1: array index
+ASV_ENT:          equ RAM_SYM + $22   ; 2: store entry being built
+ASV_DESC:         equ RAM_SYM + $24   ; 2: its descriptor
+ASV_NL:           equ RAM_SYM + $26   ; 2: its total length
+ASV_EL:           equ RAM_SYM + $28   ; 2: length of the entry being replaced
 ; RC -- session variables (owner decision 2026-10-11). The variables of the last RUN stay valid after the
 ; program stops; immediate ':' statements compile after the program's code against its symbol table.
 ; Any edit, LOAD or NEW (V2_CLEAR_ARRAYS) ends the session.
-SESS_VALID:       equ $B82A   ; 1: nonzero while a session exists
-SESS_CODE_END:    equ $B82B   ; 2: first byte after the session program's bytecode
-SESS_ARENA_BASE:  equ $B82D   ; 2: first byte of the array arena (SESS_GAP above the symbol table)
+SESS_VALID:       equ RAM_SYM + $2A   ; 1: nonzero while a session exists
+SESS_CODE_END:    equ RAM_SYM + $2B   ; 2: first byte after the session program's bytecode
+SESS_ARENA_BASE:  equ RAM_SYM + $2D   ; 2: first byte of the array arena (SESS_GAP above the symbol table)
 ; ($B82F-$B830 were SA_AE, SAVE ... ALL's ARRAYS_END cell: unused since P2.1, not reused)
-SESS_SAVE:        equ $B831   ; 23: copy of SYM_COUNTS..RT_STRARRPTR_PTR ($B800..$B816) taken before an
+SESS_SAVE:        equ RAM_SYM + $31   ; 23: copy of SYM_COUNTS..RT_STRARRPTR_PTR ($B800..$B816) taken before an
                               ; immediate statement is compiled (old counts at +kind, old bases at +$0D..)
 SESS_SAVE_OFS     equ SESS_SAVE - SYM_COUNTS
 SESS_GAP          equ 80      ; bytes kept free after the symbol table for symbols that immediate
@@ -149,11 +149,11 @@ STRARRSYM_COUNT: equ SYM_COUNTS + SYM_K_SARR
 
 
 ; Editor cells HOME's boot version (rom/v2_version.asm) shares with the EXROM shell (rom/exrom_v2_shell.asm).
-V2_STATUS_BUF   EQU $BEA8     ; R10: the status row's text, 20 bytes
-V2_REDRAW_SCOPE EQU $BEC0     ; STUDY: 1 = only the active line changed (set by EDITOR_LOOP, cleared by V2_REDRAW)
-V2_VER_FLAG     EQU $BEC6     ; VER: redraws left before the status row stops showing the version (2 at power-on)
+V2_STATUS_BUF   EQU RAM_SHELL + $38     ; R10: the status row's text, 20 bytes
+V2_REDRAW_SCOPE EQU RAM_SHELL + $50     ; STUDY: 1 = only the active line changed (set by EDITOR_LOOP, cleared by V2_REDRAW)
+V2_VER_FLAG     EQU RAM_SHELL + $56     ; VER: redraws left before the status row stops showing the version (2 at power-on)
 
-V2_DECOMP_END_ADDR EQU $BD9F
+V2_DECOMP_END_ADDR EQU RAM_DEC
 V2_MACHINE_STACK_TOP EQU $FF00
 V2_HOME_IMAGE_END EQU $4000
     ENDIF

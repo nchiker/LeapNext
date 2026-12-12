@@ -303,7 +303,7 @@ export const selected = (m) => hwPorts(m).portRead(0x27, 0);
 export const FS_ENTRY = { open: 0x2010, close: 0x2013, discard: 0x2016, read: 0x2019, write: 0x201C, erase: 0x201F, unwind: 0x2022, reset: 0x2025, tobasic: 0x2028, present: 0x202B };
 export function storageKit(m, S) {
   const st = m.cpu.state, FARCALL = S('FARCALL'), FRAMES = S('FRAMES'), HALT = S('VM_HALTED'), ERRC = S('VM_ERROR_CODE'), OWN = S('FS_OWN'), WR = S('FS_WR');
-  const STUB = 0xFA00, NAME = 0xF900, BUF = 0xE000, BUF2 = 0xEC00;   // $C000-$DFFF shows the EXROM; BUF is 3,072 B (5,376 B if BUF2 is not used), BUF2 is 2,304 B; the gate cells are $F500-$F504
+  const STUB = 0xFA00, NAME = 0xF900, BUF = 0x8400, BUF2 = 0x9000;   // P4.2: BUF and BUF2 left $E000/$EC00 (slot 7 holds the system variables and cells from P4.2) for the empty program pool, which no storage-driver unit uses and which stays until P4.3 moves it; BUF is 3,072 B ($8400-$8FFF), BUF2 is 2,304 B ($9000-$98FF); the gate cells are $F500-$F504
   const frames = () => w16(m, FRAMES);
   const bytes = (n, k = 1) => Uint8Array.from({ length: n }, (_, i) => (i * 7 + k) & 255);
   const boot = () => {

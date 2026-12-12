@@ -231,7 +231,7 @@ export function analyze(inp, over = {}) {
   }
   // mirrors: a name in the generated v2_crossbank.inc whose address another source also names (the same cell under the EXROM-side name) is not a cell of its own
   const byValue = new Map();
-  for (const r of rows.values()) if (r.value >= 0x4000 && (r.cls.startsWith('ram') || r.cls === 'bound') && r.file !== 'out/build/v2_crossbank.inc' && !r.macro) { const a = byValue.get(r.value) ?? []; a.push(r); byValue.set(r.value, a); }
+  for (const r of rows.values()) if (r.value >= 0x4000 && (r.cls.startsWith('ram') || r.cls === 'bound' || r.cls === 'alias') && r.file !== 'out/build/v2_crossbank.inc' && !r.macro) { const a = byValue.get(r.value) ?? []; a.push(r); byValue.set(r.value, a); }   // P4.2: an `ANCHOR + k` cell is still an alias here (converted below), so its crossbank mirror must find it
   for (const r of rows.values()) {
     if (r.file !== 'out/build/v2_crossbank.inc' || !(r.cls.startsWith('ram') || r.cls === 'bound')) continue;
     const o = byValue.get(r.value)?.[0];
@@ -253,12 +253,12 @@ export function analyze(inp, over = {}) {
   // (CSTK_BASE = SESS_SAVE + 23 is the 2 bytes after SESS_SAVE's 23). Sorted by value so that a chain (ASV_CHECK = CSTK_BASE + 2) sees its target's final class.
   const root = (x) => { for (let n = 0; n < 8 && x && (x.cls === 'alias' || x.cls === 'mirror'); n++) { const cur = x; x = [...rows.values()].find((y) => y !== cur && y.name === cur.of && y.value !== undefined) ?? null; } return x; };
   let converted = 0;
-  for (const r of [...rows.values()].filter((x) => x.cls === 'alias').sort((a, b) => a.value - b.value)) {
+  for (const r of [...rows.values()].filter((x) => x.cls === 'alias').sort((a, b) => a.value - b.value || (/[+]/.test(b.expr ?? '') ? 1 : 0) - (/[+]/.test(a.expr ?? '') ? 1 : 0))) {   // P4.2: at one value the `ANCHOR + k` cell is converted first (so an alias of it, GFX_LINE_X0 = EXTENSION_ARG0, finds a cell)
     const t = root(r);
     if (t && t.cls === 'bound' && r.value === t.value) continue;   // another name of a region edge
-    if (t && t.cls.startsWith('ram') && t.size && r.value >= t.value && r.value < t.value + t.size) continue;
+    if (t && t.cls.startsWith('ram') && (t.size ? r.value >= t.value && r.value < t.value + t.size : r.value === t.value)) continue;   // P4.2: a target converted a moment ago has no size yet: the same value is still another name of it
     const cm = r.comment ? SIZE_COMMENT.exec(r.comment) : null;
-    r.cls = r.value >= FIXED_LO ? 'ram-fixed' : 'ram-other'; r.of = undefined; const ov = sizesCfg.sizes?.[r.name]; r.size = ov ? ov.size : cm ? parseInt(cm[1], 10) : null; r.sizeFrom = ov ? `data: ${ov.why}` : cm ? 'comment' : ''; converted++;
+    r.cls = r.value >= FIXED_LO ? 'ram-fixed' : 'ram-other'; r.of = undefined; const ov = sizesCfg.sizes?.[r.name]; r.size = ov ? ov.size : cm ? parseInt(cm[1], 10) : null; r.sizeFrom = ov ? `data: ${ov.why}` : cm ? 'comment' : ''; if (ov?.union) r.union = ov.union; converted++;
   }
   if (converted) { for (const r of rows.values()) if (r.sizeFrom === 'gap (upper bound)') { r.size = null; r.sizeFrom = ''; } gapPass(); }
   const unknown = [...rows.values()].filter((r) => r.cls.startsWith('ram') && r.size === null).sort((a, b) => a.value - b.value);
@@ -526,7 +526,7 @@ export function selftest() {
   const p5 = run((i) => { i.images.find((x) => x.id === 'home').sym += '\nMYSTERY_NAME: EQU 0x0000E123\n'; });
   t('plant: a symbol no definition explains fails', p5.problems.some((x) => /MYSTERY_NAME/.test(x)), p5.problems[0]);
   // 6. [review M-2, mutant a] a RAM symbol inside the gap range of a cell: it gets a gap size, so only check (b) (macro-generated names must be KTAB_) can fail it
-  const gapCell = ctl.model.rows.find((r) => r.cls === 'ram-other' && r.sizeFrom.startsWith('gap') && r.size >= 2 && !ctl.model.rows.some((x) => x.value === r.value + 1));
+  const gapCell = ctl.model.rows.find((r) => r.cls.startsWith('ram') && r.sizeFrom.startsWith('gap') && r.size >= 2 && !ctl.model.rows.some((x) => x.value === r.value + 1));
   const p6 = run((i) => { i.images.find((x) => x.id === 'home').sym += `\nGHOST_CELL: EQU 0x0000${(gapCell.value + 1).toString(16).toUpperCase().padStart(4, '0')}\n`; });
   t(`plant: a RAM symbol inside the gap of ${gapCell.name} (check b only) fails`, p6.problems.some((x) => /GHOST_CELL/.test(x) && /not a KTAB_ macro name/.test(x)) && !p6.problems.some((x) => /^size unknown/.test(x)), p6.problems[0]);
   // 7. [review M-2, mutant b] a definition in an opened source that the assembler never saw and no IF or macro explains

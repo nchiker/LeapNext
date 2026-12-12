@@ -14,7 +14,11 @@
   "PROG_AREA_MAX": "top of program RAM $C000",
   "V2_COMPILE_STACK_FLOOR": "compile stack floor (stack headroom edge), not a cell [R exrom_v2_compiler.asm:4361]",
   "V2_MACHINE_STACK_TOP": "initial machine SP $FF00 [R v2_layout.inc:157]",
-  "PROG_AREA_START": "start of program RAM $825A (a bare label; the store's size is the program's)"
+  "PROG_AREA_START": "start of program RAM $825A (a bare label; the store's size is the program's)",
+  "SYSVARS_END": "end of the system-variable block (was the label PROG_AREA_START; P4.2)",
+  "UDG_RUN_END": "end of the 21 user characters at UDG_TABLE (P4.2: ln_ram.inc)",
+  "UDG_RESERVED_END": "end of the span PLAN 1.4 reserves for user characters ($F180-$F4FF) (P4.2: ln_ram.inc)",
+  "MACHINE_STACK_FLOOR": "the lowest address the machine stack may reach (P4.2: ln_ram.inc)"
  },
  "classes": {
   "V2_EXROM_ENTRY_ADDR": {
@@ -24,12 +28,53 @@
   "V2_EXROM_IMAGE_END": {
    "cls": "constant",
    "why": "end of the EXROM image ($E000), not RAM"
+  },
+  "SYSVARS_BASE": {
+   "cls": "constant",
+   "why": "layout anchor (P4.2): the base of a cell cluster in src/include/ln_ram.inc; the cells of the cluster are `anchor + offset` and are census cells of their own, not aliases of it"
+  },
+  "RAM_VM": {
+   "cls": "constant",
+   "why": "layout anchor (P4.2): the base of a cell cluster in src/include/ln_ram.inc; the cells of the cluster are `anchor + offset` and are census cells of their own, not aliases of it"
+  },
+  "RAM_VM2": {
+   "cls": "constant",
+   "why": "layout anchor (P4.2): the base of a cell cluster in src/include/ln_ram.inc; the cells of the cluster are `anchor + offset` and are census cells of their own, not aliases of it"
+  },
+  "RAM_SYM": {
+   "cls": "constant",
+   "why": "layout anchor (P4.2): the base of a cell cluster in src/include/ln_ram.inc; the cells of the cluster are `anchor + offset` and are census cells of their own, not aliases of it"
+  },
+  "RAM_FOR": {
+   "cls": "constant",
+   "why": "layout anchor (P4.2): the base of a cell cluster in src/include/ln_ram.inc; the cells of the cluster are `anchor + offset` and are census cells of their own, not aliases of it"
+  },
+  "RAM_CMP": {
+   "cls": "constant",
+   "why": "layout anchor (P4.2): the base of a cell cluster in src/include/ln_ram.inc; the cells of the cluster are `anchor + offset` and are census cells of their own, not aliases of it"
+  },
+  "RAM_DEC": {
+   "cls": "constant",
+   "why": "layout anchor (P4.2): the base of a cell cluster in src/include/ln_ram.inc; the cells of the cluster are `anchor + offset` and are census cells of their own, not aliases of it"
+  },
+  "RAM_SHELL": {
+   "cls": "constant",
+   "why": "layout anchor (P4.2): the base of a cell cluster in src/include/ln_ram.inc; the cells of the cluster are `anchor + offset` and are census cells of their own, not aliases of it"
+  },
+  "RAM_BUFS": {
+   "cls": "constant",
+   "why": "layout anchor (P4.2): the base of a cell cluster in src/include/ln_ram.inc; the cells of the cluster are `anchor + offset` and are census cells of their own, not aliases of it"
+  },
+  "RAM_FN": {
+   "cls": "constant",
+   "why": "layout anchor (P4.2): the base of a cell cluster in src/include/ln_ram.inc; the cells of the cluster are `anchor + offset` and are census cells of their own, not aliases of it"
   }
  },
  "sizes": {
   "STMT_IDENT_NAME_BUF": {
    "size": 32,
-   "why": "STMT_IDENT_NAME_BUF_LEN [R v2_layout.inc:75, ASSERT :76]"
+   "why": "a part of the compile zone V2_ZONE_BASE (P4.2: the zone is in fixed RAM now, so the overlap check sees it) [R v2_layout.inc:17-47]",
+   "union": "compile-zone"
   },
   "ATTR_ADDR": {
    "size": 768,
@@ -65,7 +110,8 @@
   },
   "V2_ZONE_BASE": {
    "size": 302,
-   "why": "V2_ZONE_SIZE = CHUNK_SIZE + 6 + STMT_IDENT_NAME_BUF_LEN [R v2_layout.inc:17]"
+   "why": "V2_ZONE_SIZE = CHUNK_SIZE + 6 + STMT_IDENT_NAME_BUF_LEN [R v2_layout.inc:17]",
+   "union": "compile-zone"
   },
   "VM_STRARR_VALUE_IDX_TMP": {
    "size": 1,
@@ -90,6 +136,60 @@
   "EXTENSION_ARG3": {
    "size": 1,
    "why": "one byte like EXTENSION_ARG0-2 at $F3C4-$F3C6 (consecutive) [C]"
+  },
+  "CHUNK_NEXT_REC": {
+   "size": 2,
+   "why": "a part of the compile zone V2_ZONE_BASE (P4.2: the zone is in fixed RAM now, so the overlap check sees it) [R v2_layout.inc:17-47]",
+   "union": "compile-zone"
+  },
+  "CHUNK_FILL_PTR": {
+   "size": 2,
+   "why": "a part of the compile zone V2_ZONE_BASE (P4.2: the zone is in fixed RAM now, so the overlap check sees it) [R v2_layout.inc:17-47]",
+   "union": "compile-zone"
+  },
+  "LEX_LINE": {
+   "size": 2,
+   "why": "a part of the compile zone V2_ZONE_BASE (P4.2: the zone is in fixed RAM now, so the overlap check sees it) [R v2_layout.inc:17-47]",
+   "union": "compile-zone"
+  },
+  "CSYM_COUNT": {
+   "size": 1,
+   "why": "the first byte of SYM_COUNTS (P4.2: now in fixed RAM)",
+   "union": "sym-counts"
+  },
+  "SYM_COUNTS": {
+   "size": 5,
+   "why": "one count per kind [R v2_layout.inc:86]",
+   "union": "sym-counts"
+  },
+  "FOR_FRAME_ADDR_TMP": {
+   "size": 23,
+   "why": "2 B used; 23 kept (RAM_FOR, P4.2 plan 1.4)"
+  },
+  "STRSYM_COUNT": {
+   "size": 1,
+   "why": "a count inside SYM_COUNTS [R v2_layout.inc:86,145-148]",
+   "union": "sym-counts"
+  },
+  "ARRSYM_COUNT": {
+   "size": 1,
+   "why": "a count inside SYM_COUNTS [R v2_layout.inc:86,145-148]",
+   "union": "sym-counts"
+  },
+  "STRARRSYM_COUNT": {
+   "size": 2,
+   "why": "a count inside SYM_COUNTS [R v2_layout.inc:86,145-148]",
+   "union": "sym-counts"
+  },
+  "BFN_STR_TMP": {
+   "size": 1,
+   "why": "two names for one byte since Leap (both at RAM_VM + $AE); P4.2 moved RAM_VM into fixed RAM, where the overlap check now sees it [R exrom_v2_vm_core.asm:439,464]",
+   "union": "vm-ae"
+  },
+  "VM_FLOAT_TEMP_NEXT": {
+   "size": 1,
+   "why": "two names for one byte since Leap (both at RAM_VM + $AE); P4.2 moved RAM_VM into fixed RAM, where the overlap check now sees it [R exrom_v2_vm_core.asm:439,464]",
+   "union": "vm-ae"
   }
  }
 }

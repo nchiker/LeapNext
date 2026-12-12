@@ -1,4 +1,4 @@
-// P2.4 T2 t2:p24-cells-cold: after a cold start the six FS_ cells (FS_OWN, FS_WR, FS_H, FS_G, FS_T0 = 6 bytes at $810D-$8112) are 0 (MEM_COLD_INIT zeroes $8000-$BFFF); after FS_RESET with 3 handles open
+// P2.4 T2 t2:p24-cells-cold: after a cold start the six FS_ cells (FS_OWN, FS_WR, FS_H, FS_G, FS_T0 = 6 bytes at $E10D-$E112 since P4.2; were $810D) are 0 (MEM_COLD_INIT zeroes $E000-$F227 and $8000-$BFFF); after FS_RESET with 3 handles open
 // (one owned, one user, one on m:) all four part handles are closed and FS_OWN and FS_WR are 0.
 import { pathToFileURL } from 'node:url';
 import { storageKit, diskHost, part, partHandle, runUntil, peek, poke, FS_ENTRY } from '../../tools/machine.mjs';
@@ -10,7 +10,7 @@ export default async function run(ctx) {
   if (runUntil(m, [S('IO_READ_KEY')], { maxInstr: 80_000_000 }).status !== 'HIT') throw new Error('boot');
   const cells = ['FS_OWN', 'FS_WR', 'FS_H', 'FS_G'].map((n) => peek(m, S(n), 1)[0]).concat(Array.from(peek(m, S('FS_T0'), 2)));
   if (cells.some((v) => v !== 0)) bad.push(`cells after a cold start: ${cells.join(',')}`);
-  if (S('FS_OWN') !== 0x810D || S('FS_T0') !== 0x8111) bad.push(`cell addresses moved: FS_OWN $${S('FS_OWN').toString(16)}, FS_T0 $${S('FS_T0').toString(16)}`);
+  if (S('FS_OWN') !== 0xE10D || S('FS_T0') !== 0xE111) bad.push(`cell addresses moved: FS_OWN $${S('FS_OWN').toString(16)}, FS_T0 $${S('FS_T0').toString(16)}`);
   notes.push('six cells 0 after a cold start');
   part(m, 0xC8, 4); part(m, 0xC9, 0); part(m, 0xCA, 0); part(m, 0xCB, 0); part(m, 0xC2, 10); K.idle(4);
   poke(m, K.BUF, K.bytes(100));

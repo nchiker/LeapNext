@@ -61,7 +61,7 @@
 ; see this file's own header ("assembler-computed addresses") for why
 ; everything from here on is DEFS-based instead of hand-typed hex EQUs
 SYSVARS_RETURN_ORG EQU $
-    ORG $8000
+    ORG SYSVARS_BASE      ; P4.2: the block's address is include/ln_ram.inc's (was ORG $8000)
 
 ; ---- kernel/editor working storage ----
 ; The original row/column cursor bytes were write-only after editing became a
@@ -71,7 +71,7 @@ EDIT_LINE_BUF_LEN   EQU 128
 ; Shared by the interactive editor and runtime string-function pool. Chunk 7
 ; stays mapped during EXROM editor/string calls; see the upper-RAM assertions
 ; beside UDG_TABLE for the complete packed layout and stack margin.
-EDIT_LINE_BUF        EQU $F228
+EDIT_LINE_BUF        EQU RAM_BUFS
 ; A blocking named LOAD may reuse the edit line after parsing its command, but
 ; its retained filename must not share STATUS_BUF: STORAGE_LOAD invokes the
 ; progress redraw before header comparison. Keep the semantic alias explicit
@@ -411,7 +411,7 @@ HILITE_ROW:          DEFS 1           ; 1 byte — which row
                                  ; simpler and safer than trying to
                                  ; keep it alive across those calls via
                                  ; push/pop juggling
-DETOK_BUF            EQU $F2A8         ; 128 bytes, follows EDIT_LINE_BUF
+DETOK_BUF            EQU RAM_BUFS + $80         ; 128 bytes, follows EDIT_LINE_BUF
                                  ; — scratch for converting one stored
                                  ; (tokenized) statement back into a
                                  ; null-terminated display string when
@@ -2445,11 +2445,11 @@ UDG_COUNT           EQU 21
 ; sprite extension); genuine stack headroom starts at `$FA00`.
 UDG_TABLE            EQU $F180
     ASSERT LABEL_TABLE_TOP + LABEL_TABLE_MAXLEN == UDG_TABLE
-    ASSERT UDG_TABLE + 168 == $F228
-    ASSERT UDG_TABLE + 168 == EDIT_LINE_BUF
+    ASSERT UDG_TABLE + UDG_COUNT * 8 == UDG_RUN_END               ; P4.2: against ln_ram.inc (was the literal $F228): the 21 characters end where Leap's buffers began
+    ASSERT RAM_BUFS == UDG_RUN_END || RAM_BUFS + RAM_BUFS_SIZE <= UDG_TABLE || RAM_BUFS >= UDG_RESERVED_END   ; P4.2: the buffers are Leap's (step 2) or outside the user-character run $F180-$F4FF
     ASSERT EDIT_LINE_BUF + EDIT_LINE_BUF_LEN == DETOK_BUF
-    ASSERT DETOK_BUF + 128 == $F328
-    ASSERT $F600 <= $FF00              ; 2304 bytes of stack headroom
+    ASSERT DETOK_BUF + 128 == STR_FUNC_POOL                       ; P4.2: was the literal $F328
+    ASSERT MACHINE_STACK_FLOOR <= $FF00   ; P4.2: was the literal $F600; the stack's floor is ln_ram.inc's
 BLOCK_GFX_SCRATCH:   DEFS 8           ; 8 bytes, through $B351
 
 ; ---- String scalars (Phase 3, 2026-08-22) ----
@@ -2664,30 +2664,30 @@ STR_FUNC_POOL_SLOTS EQU 4
 ; bytes; placing this at the former bottom of stack headroom still leaves
 ; fixed upper-RAM state and module window remain below the genuine stack
 ; headroom at `$F600-$FEFF` (2,304 bytes below SP=$FF00).
-STR_FUNC_POOL        EQU $F328
+STR_FUNC_POOL        EQU RAM_BUFS + $100
     ASSERT 128 == (STR_FUNC_POOL_SLOTS * 32)
-    ASSERT STR_FUNC_POOL + 128 == $F3A8
+    ASSERT STR_FUNC_POOL + 128 == RAM_BUFS + RAM_BUFS_SIZE        ; P4.2: was the literal $F3A8: the pool ends the buffer cluster
     ASSERT STR_FUNC_POOL + 128 <= $FF00
 ; Minimal numeric DEF FN runtime state. Kept beside the relocated string pool
 ; so the spike consumes no BASIC program RAM. Definitions are established when
 ; their DEF statement executes; recursive FN evaluation is rejected.
-DEF_FN_NAME          EQU $F3A8
-DEF_FN_PARAM         EQU $F3A9
-DEF_FN_EXPR_PTR      EQU $F3AA
-DEF_FN_ARG           EQU $F3AC
-DEF_FN_ACTIVE        EQU $F3AE
-    ASSERT DEF_FN_ACTIVE + 1 == $F3AF
+DEF_FN_NAME          EQU RAM_FN
+DEF_FN_PARAM         EQU RAM_FN + $01
+DEF_FN_EXPR_PTR      EQU RAM_FN + $02
+DEF_FN_ARG           EQU RAM_FN + $04
+DEF_FN_ACTIVE        EQU RAM_FN + $06
+    ASSERT DEF_FN_ACTIVE + 1 == RAM_FN + 7                        ; P4.2: was the literal $F3AF
     ASSERT DEF_FN_ACTIVE + 1 <= $FF00
 ; Single-slot loadable BASIC-extension proof registry. Registration is only
 ; valid through BASIC_EXTENSION_REGISTER, which writes the magic last and
 ; invalidates the editor's cached checker verdict. NEW/cold init clear magic.
 ; The module payload itself is loaded at EXTENSION_MODULE_BASE and must remain
 ; below EXTENSION_MODULE_LIMIT, leaving more than 2K of stack headroom.
-INSTR_POS             EQU $F3B5       ; current 1-based candidate position
-EXTENSION_ARG0           EQU $F3C4
-EXTENSION_ARG1           EQU $F3C5
-EXTENSION_ARG2           EQU $F3C6
-EXTENSION_ARG3           EQU $F3C7
+INSTR_POS             EQU RAM_FN + $0D       ; current 1-based candidate position
+EXTENSION_ARG0           EQU RAM_FN + $1C
+EXTENSION_ARG1           EQU RAM_FN + $1D
+EXTENSION_ARG2           EQU RAM_FN + $1E
+EXTENSION_ARG3           EQU RAM_FN + $1F
 ; Function-slot expansion (2026-09-19, Phase 0 P0.3 -- HIT()-to-loadable-
 ; extension conversion). REAL DESIGN REVERSAL, caught before any build/
 ; test was run: this originally also added THREE statement slots
@@ -2741,7 +2741,7 @@ EXTENSION_ARG3           EQU $F3C7
 ; project's own real-build-tested lesson from the HIT() milestone about
 ; that check's relative cost, applied proactively here instead of
 ; re-discovered the hard way again.
-    ASSERT INSTR_POS + 1 == $F3B6
+    ASSERT INSTR_POS + 1 == RAM_FN + $0E                          ; P4.2: was the literal $F3B6
 STR_FUNC_POOL_NEXT:  DEFS 1           ; 1 byte — next free slot (0-4); reset
                                 ; to 0 at MEM_INIT/BASIC_RUN as a safety
                                 ; net, same precedent GOSUB_STACK_DEPTH
@@ -2892,7 +2892,7 @@ PRINT_LLIST_LINE:    DEFS 2           ; LLIST's own current program-line
                                 ; pointer while walking MEM_LINE_FIRST/
                                 ; MEM_LINE_NEXT
 
-PROG_AREA_START:   ; V2 production (V2_COMPACT_SYSVARS): $825A -- read it
+SYSVARS_END:   ; P4.2: was the label PROG_AREA_START (now an EQU in include/ln_ram.inc, $825A). V2 production (V2_COMPACT_SYSVARS): $825A -- read it
                                 ; from build/test_basic.sym, not from here.
                                 ; Historical V1 value $8455 (confirmed against a real
                                 ; assembled build, not hand-computed —
@@ -3053,6 +3053,8 @@ PROG_AREA_START:   ; V2 production (V2_COMPACT_SYSVARS): $825A -- read it
                                 ; Before that: moved from $9554 to
                                 ; $9555 (1 byte), to make
 
+    ASSERT SYSVARS_END == SYSVARS_BASE + SYSVARS_SIZE   ; P4.2: the block is exactly the 602 B of Leap, as built
+    ASSERT SYSVARS_END == $825A || SYSVARS_BASE >= $E000   ; the block either ends at the pool start (Leap) or sits in slot 7 (P4.2)
     ORG SYSVARS_RETURN_ORG
 
     ENDIF

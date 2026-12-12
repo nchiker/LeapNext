@@ -49,6 +49,13 @@ export const CLASSES = [
     reason: 'class E (wide end screen, P3.3): the program ends in MODE 3-6 (64 columns or 48 rows), which has no stock layout and no oracle; the end screen is checked by its own units (t2:p33-modes), not by T3',
     detect: (text) => WIDE_MODE.test(text),
     fields: (f) => SCREEN_FIELDS(f) },
+  // ---- P4.2 (docs/parts/P4.2.md 1.4 item 4; PLAN 1.7 B2): the system variables moved from $8000 to slot 7. A program that PEEKs or POKEs the old system-variable block $8000-$8259 (32768-33369) reads or writes a cell that is
+  // no longer there. The detector keys on the CASE TEXT and the ADDRESS (not on a value: under the canary the vacated byte reads $A5, not 0, plan review M2); it excuses the screen fields only (the printed number differs).
+  // Corpus cases of this shape (read from out/baseline/cases.json): tag.pause_frames (PEEK 33141 = FRAMES $8175); it is tagged `timing`, so T3r does not compare its screen and no entry is needed (the generator decides).
+  { id: 'B2', name: 'system-variable addresses moved', ends: 'permanent', tiers: ['t3r'],
+    reason: 'class B2 (system-variable addresses moved from $8000 to slot 7, P4.2; PLAN 1.7): the program PEEKs or POKEs a cell of the old system-variable block $8000-$8259 (32768-33369), which now holds no cell; Leap reads its live value, LeapNext a dead byte; permanent',
+    detect: (text) => touchesOldSysvars(text),
+    fields: (f) => /^rows\[\d+\]$/.test(f) || f === 'pixels' || f === 'attrs' || f === 'attrs2' },
 ];
 // P3.3 code review L3: the statement detectors are anchored at a statement start (line start, `:`, THEN, ELSE), so a variable called mode (`IF mode THEN`) is not a MODE statement.
 const STMT = '(?:^|:|(?<![A-Za-z0-9_])THEN|(?<![A-Za-z0-9_])ELSE)\\s*';
@@ -56,6 +63,8 @@ const MODE_STMT = new RegExp(STMT + 'MODE\\s+[-0-9A-Za-z(]', 'im');
 const HICOLOUR = new RegExp(STMT + 'MODE\\s+1(?![0-9])', 'im');
 const WIDE_MODE = new RegExp(STMT + 'MODE\\s+[3-6](?![0-9])', 'im');
 const GFX5 = /(?<![A-Za-z0-9_$])(?:CIRCLE|FILL|BLOCK|FRAME|INVERT|CPLOT)(?![A-Za-z0-9_$])/i;   // P3.5: the six words are keywords now, so also a variable of that name (FOR frame = ...) stops at a compile error (COPY is new, no oracle case)
+// P4.2: a PEEK/POKE/DEEK/DOKE/USR (or a bare number) whose literal address is in the old system-variable block; `a + n` forms (addr.promoted_poke: 33370 = $825A, the first pool byte) are outside it.
+const touchesOldSysvars = (text) => [...text.matchAll(/(?<![A-Za-z0-9_$])(?:PEEK|POKE|DEEK|DOKE|USR)\s*\(?\s*(\d{4,5})(?![0-9.])/gi)].some((m) => Number(m[1]) >= 0x8000 && Number(m[1]) <= 0x8259);
 const NO_REM = (text) => text.replace(/(?<![A-Za-z0-9_$])REM(?![A-Za-z0-9_$]).*$/gim, '');   // P3.5 code review L4: REM text is not code (a comment that says "fill" must not make a difference class B)
 const FOUR_ARGS = /(?<![A-Za-z0-9_])PALETTE\s+[^:,]+(,[^:,]+){3}(\s*:|$)/i;
 

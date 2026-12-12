@@ -38,6 +38,13 @@ export default async function run(ctx) {
   if (classify(k(['REM fill the frame', 'PRINT 1']), base, { field: 'ce', want: 2, got: 0 }) !== null) bad.push('a REM that says fill made a ce difference class B');
   if (classify(k(['PRINT 1: REM block here']), base, { field: 'ce', want: 2, got: 0 }) !== null) bad.push('a REM after a colon that says block made a ce difference class B');
   if (classify(k(['REM x', 'FILL 1,1']), base, { field: 'ce', want: 2, got: 0 }) !== 'B') bad.push('a FILL statement after a REM line is not class B');
+  // P4.2: class B2 (the old system-variable block $8000-$8259 was PEEKed or POKEd) keys on the case text and the address; a planted control for each side
+  const scr = { field: 'rows[0]', want: '20', got: '0' };
+  if (classify(k(['t = PEEK(33141)', 'PAUSE 20', 'PRINT PEEK(33141) - t']), base, scr) !== 'B2') bad.push('PEEK(33141) with a screen difference is not class B2');
+  if (classify(k(['POKE 32768,1', 'PRINT PEEK(32768)']), base, scr) !== 'B2') bad.push('POKE 32768 with a screen difference is not class B2');
+  if (classify(k(['PRINT PEEK(33370)']), base, scr) !== null) bad.push('PEEK(33370) ($825A, the first pool byte) was taken for the old system-variable block');
+  if (classify(k(['PRINT PEEK(40000)']), base, scr) !== null) bad.push('PEEK(40000) was taken for the old system-variable block');
+  if (classify(k(['PRINT PEEK(33141)']), base, { field: 'ce', want: 0, got: 1 }) !== null) bad.push('a ce difference was classified B2');
   const gen = Buffer.from(ctx.file('tools/gen-expected-diffs.mjs')).toString('utf8');
   if (!/no class explains it/.test(gen)) bad.push('the generator has no refusal for an unexplained difference');
   // code review finding 4 (a unit may not spawn a process, so the generator's own planted run is `node tools/gen-expected-diffs.mjs --selftest`): it reads no previous output and carries the pinned screens from tools/p31-carried.json

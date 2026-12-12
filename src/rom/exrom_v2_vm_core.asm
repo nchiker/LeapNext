@@ -222,13 +222,13 @@
 ; will relocate these into include/sysvars.inc.
 ; ---------------------------------------------------------------------------
 VM_CODE_BASE:       equ V2_CODE_BASE ; base address bytecode JMP offsets are relative to
-VM_IP:              equ $B600   ; instruction pointer (2 bytes, absolute address)
-VM_SP:              equ $B602   ; operand-stack pointer (2 bytes, grows down)
-VM_STACK_TOP:       equ $B680   ; operand stack lives $B604-$B67F (initial SP)
-VM_STACK_FLOOR:     equ $B604   ; lowest legal SP value (overflow if SP-3 < this)
-VM_TOS_TAG:         equ $B682   ; tag of the value last pushed: 0=INT, 1=FLOAT
-VM_ERROR_CODE:      equ $B683   ; 0 = no error; see header for nonzero codes
-VM_HALTED:          equ $B684   ; nonzero once HALT (or an error-halt) executes
+VM_IP:              equ RAM_VM   ; instruction pointer (2 bytes, absolute address)
+VM_SP:              equ RAM_VM + $02   ; operand-stack pointer (2 bytes, grows down)
+VM_STACK_TOP:       equ RAM_VM + $80   ; operand stack lives RAM_VM + $04..$7F (Leap $B604-$B67F) (initial SP)
+VM_STACK_FLOOR:     equ RAM_VM + $04   ; lowest legal SP value (overflow if SP-3 < this)
+VM_TOS_TAG:         equ RAM_VM + $82   ; tag of the value last pushed: 0=INT, 1=FLOAT
+VM_ERROR_CODE:      equ RAM_VM + $83   ; 0 = no error; see header for nonzero codes
+VM_HALTED:          equ RAM_VM + $84   ; nonzero once HALT (or an error-halt) executes
                                 ; $B685-$B687: free (5.5: VM_PUSH needs no scratch)
 ; 5.5: VM_PUSH and VM_POP move only the low byte of VM_SP, so the pointer, the stack and its
 ; floor must share one page (the high byte of VM_SP stays $B6).
@@ -245,12 +245,12 @@ VM_HALTED:          equ $B684   ; nonzero once HALT (or an error-halt) executes
 ; relocated to $B79E-$B7A9 below (the confirmed-free 98-byte runtime gap
 ; between VM_ARR_VALUE_TMP's own real end, $B79E, and CSYMTAB_BASE,
 ; $B800) instead — no other runtime or compile-time cell moves.
-VM_FOR_LIMIT:       equ $B79E   ; FOR_INIT/FOR_NEXT: remembered loop limit (2
+VM_FOR_LIMIT:       equ RAM_VM2 + $0C   ; FOR_INIT/FOR_NEXT: remembered loop limit (2
                                 ; bytes) — single active loop, R1 scope only
-VM_FOR_NEXT_BRANCH: equ $B7A0  ; OP_FOR_NEXT scratch: branch target operand (2B)
-VM_FOR_NEXT_VALADDR: equ $B7A2 ; OP_FOR_NEXT scratch: loop var's value_lo addr (2B)
-VM_FOR_NEXT_NEWVAL: equ $B7A4  ; OP_FOR_NEXT scratch: incremented value (2B)
-VM_CALL_PUSH_TMP:   equ $B7A6  ; VM_CALL_PUSH scratch (2 bytes)
+VM_FOR_NEXT_BRANCH: equ RAM_VM2 + $0E  ; OP_FOR_NEXT scratch: branch target operand (2B)
+VM_FOR_NEXT_VALADDR: equ RAM_VM2 + $10 ; OP_FOR_NEXT scratch: loop var's value_lo addr (2B)
+VM_FOR_NEXT_NEWVAL: equ RAM_VM2 + $12  ; OP_FOR_NEXT scratch: incremented value (2B)
+VM_CALL_PUSH_TMP:   equ RAM_VM2 + $14  ; VM_CALL_PUSH scratch (2 bytes)
 ; R10.7 P4: the fixed call / param-save / FOR stacks are gone; all three are
 ; frames on the unified typed control stack (VM_CSP, include/v2_layout.inc).
 
@@ -305,7 +305,7 @@ SYM_REC_LEN:        equ 3       ; 3 bytes/record (tag + 2-byte value; no name
 ; (VM_PARAM_SYM_ADDR_TMP/FLOAT_ADDR_TMP/BIND_INDEX_TMP) are relocated to
 ; sit right after the NEW top instead, the same relative position they
 ; always had — confirmed free up to VM_ARR_ADDR_TMP ($B798, unchanged).
-VM_PARAM_SYM_ADDR_TMP:  equ $B792  ; OP_PARAM_BIND/UNBIND
+VM_PARAM_SYM_ADDR_TMP:  equ RAM_VM2  ; OP_PARAM_BIND/UNBIND
                                      ; scratch (2 bytes): the parameter's
                                      ; own SYMTAB record address, parked
                                      ; before a call
@@ -363,21 +363,21 @@ STRARR_DESC_DATA_OFF:  equ 4      ; offset of the data (string)
 ; scratch (10 bytes). RAM efficiency: moved from $B4E0 to the dead span after
 ; VM_FOR_STEP so that $B400-$B5FF could join the bytecode area (include/
 ; v2_layout.inc); the offsets inside the group are unchanged.
-VM_STRARR_INDEX_TMP: equ $B6E4  ; OP_STRARR_LOAD/STORE/DIM_STR: the
+VM_STRARR_INDEX_TMP: equ RAM_VM + $E4  ; OP_STRARR_LOAD/STORE/DIM_STR: the
                                    ; operand-baked array slot (1 byte)
-VM_STRARR_COUNT_TMP: equ $B6E5  ; OP_STRARR_LOAD/STORE: the operand-baked
+VM_STRARR_COUNT_TMP: equ RAM_VM + $E5  ; OP_STRARR_LOAD/STORE: the operand-baked
                                    ; declared element count (2 bytes)
                                    ; ($B6E7-$B6E8 deliberately left
                                    ; unused here -- the element-index
                                    ; scratch is VM_ARR_ELEM_TMP, shared
                                    ; with the numeric array opcodes, see
                                    ; VM_ARR_VALIDATE_INDEX's own header)
-VM_STRARR_WIDTH_TMP: equ $B6E9  ; VM_STRARR_ADDR's own resolved per-
+VM_STRARR_WIDTH_TMP: equ RAM_VM + $E9  ; VM_STRARR_ADDR's own resolved per-
                                    ; element width, read from the arena
                                    ; descriptor (1 byte) -- saved to memory
                                    ; because the immediately-following
                                    ; MATH_MULTIPLY16 call destroys A
-VM_STRARR_ADDR_TMP:  equ $B6EA  ; VM_STRARR_ADDR's own data-base address,
+VM_STRARR_ADDR_TMP:  equ RAM_VM + $EA  ; VM_STRARR_ADDR's own data-base address,
                                    ; parked across MATH_MULTIPLY16 (which
                                    ; destroys AF/BC/DE); OP_STRARR_STORE
                                    ; also reuses this cell (its own use of
@@ -385,7 +385,7 @@ VM_STRARR_ADDR_TMP:  equ $B6EA  ; VM_STRARR_ADDR's own data-base address,
                                    ; then) to park the resolved destination
                                    ; address across the following
                                    ; VM_STR_ADDR call (2 bytes)
-VM_STRARR_VALUE_IDX_TMP: equ $B6EC ; OP_STRARR_STORE only: the popped
+VM_STRARR_VALUE_IDX_TMP: equ RAM_VM + $EC ; OP_STRARR_STORE only: the popped
                                    ; source string's own STRTAB index,
                                    ; saved across the second VM_POP (the
                                    ; array index) that follows it (1 byte)
@@ -401,19 +401,20 @@ STRTAB_TEMP_COUNT:  equ 4       ; concatenation-result temp slots (indices
                                  ; milestone's own scoped grammar (string
                                  ; expressions are a flat '+' chain, never
                                  ; nested independently-live sub-results)
-VM_STR_TEMP_NEXT:   equ $B6A0   ; round-robin index into the temp slots (1B)
-VM_STR_LIT_LEN_TMP: equ $B6A1   ; OP_PUSH_STR_LIT scratch (1 byte)
-VM_STR_LIT_TEMPIDX_TMP: equ $B6A2  ; shared scratch (1 byte): the temp-slot
+    ASSERT STRTAB_TEMP_COUNT == 4   ; P4.2 (PLAN row, OD19, owner M1 2026-12-11): string temporaries are capped at 4, Leap's own count; a cap of 5 would overlap the attribute copy
+VM_STR_TEMP_NEXT:   equ RAM_VM + $A0   ; round-robin index into the temp slots (1B)
+VM_STR_LIT_LEN_TMP: equ RAM_VM + $A1   ; OP_PUSH_STR_LIT scratch (1 byte)
+VM_STR_LIT_TEMPIDX_TMP: equ RAM_VM + $A2  ; shared scratch (1 byte): the temp-slot
                                      ; index chosen for this operation,
                                      ; before it's turned into an absolute
                                      ; STRTAB index
-VM_STR_TARGET_TMP:  equ $B6A3   ; OP_STORE_STR_VAR scratch (1 byte)
-VM_STR_SRC_ADDR_TMP: equ $B6A4  ; shared scratch (2 bytes): a source
+VM_STR_TARGET_TMP:  equ RAM_VM + $A3   ; OP_STORE_STR_VAR scratch (1 byte)
+VM_STR_SRC_ADDR_TMP: equ RAM_VM + $A4  ; shared scratch (2 bytes): a source
                                   ; record's address, saved across a second
                                   ; VM_STR_ADDR call that would otherwise
                                   ; overwrite it
-VM_STR_DST_ADDR_TMP: equ $B6A6  ; OP_STR_CONCAT scratch (2 bytes)
-VM_STR_RUNNING_DST_TMP: equ $B6AC ; OP_STR_CONCAT scratch (2 bytes): the
+VM_STR_DST_ADDR_TMP: equ RAM_VM + $A6  ; OP_STR_CONCAT scratch (2 bytes)
+VM_STR_RUNNING_DST_TMP: equ RAM_VM + $AC ; OP_STR_CONCAT scratch (2 bytes): the
                                     ; running dest-content WRITE pointer,
                                     ; saved to memory across the second
                                     ; VM_STR_ADDR call (for b's record) —
@@ -430,12 +431,12 @@ VM_STR_RUNNING_DST_TMP: equ $B6AC ; OP_STR_CONCAT scratch (2 bytes): the
                                     ; stepping VM_STR_ADDR's own body live
                                     ; (the seventh real register-clobber
                                     ; bug found this way across R2-R5).
-VM_STR_CONCAT_B_TMP: equ $B6A8  ; OP_STR_CONCAT scratch (1 byte): the
+VM_STR_CONCAT_B_TMP: equ RAM_VM + $A8  ; OP_STR_CONCAT scratch (1 byte): the
                                   ; second operand's STRTAB index
-VM_STRCMP_LENA_TMP: equ $B6A9   ; VM_STR_COMPARE scratch (1 byte)
-VM_STRCMP_LENB_TMP: equ $B6AA   ; VM_STR_COMPARE scratch (1 byte)
-VM_STRCMP_MINLEN_TMP: equ $B6AB ; VM_STR_COMPARE scratch (1 byte)
-BFN_STR_TMP:        equ $B6AE   ; R8.5 Group 6 (string-result functions)
+VM_STRCMP_LENA_TMP: equ RAM_VM + $A9   ; VM_STR_COMPARE scratch (1 byte)
+VM_STRCMP_LENB_TMP: equ RAM_VM + $AA   ; VM_STR_COMPARE scratch (1 byte)
+VM_STRCMP_MINLEN_TMP: equ RAM_VM + $AB ; VM_STR_COMPARE scratch (1 byte)
+BFN_STR_TMP:        equ RAM_VM + $AE   ; R8.5 Group 6 (string-result functions)
                                   ; scratch, 1 byte: a value that must
                                   ; survive VM_STR_ALLOC_TEMP/VM_STR_ADDR
                                   ; (both destroy AF/HL) -- same "park it
@@ -460,23 +461,23 @@ FLOATTAB_TEMP_COUNT: equ 4      ; arithmetic-result temp slots, indices
                                   ; STRTAB's own temps: a temp is only
                                   ; ever live long enough to be
                                   ; immediately stored or compared
-VM_FLOAT_TEMP_NEXT: equ $B6AE   ; round-robin index into the temp slots (1B)
-VM_FLOAT_TEMPIDX_TMP: equ $B6AF ; VM_FLOAT_STORE_RESULT scratch (1 byte)
-VM_FLOAT_A_TAG:     equ $B6B0   ; OP_ADD/SUB/MUL/DIV scratch (1 byte each):
-VM_FLOAT_A_VAL:     equ $B6B1   ; operand A's tag/value, saved to memory
-VM_FLOAT_B_TAG:     equ $B6B3   ; the moment VM_POP returns them, since
-VM_FLOAT_B_VAL:     equ $B6B4   ; every one of these handlers pops TWICE
+VM_FLOAT_TEMP_NEXT: equ RAM_VM + $AE   ; round-robin index into the temp slots (1B)
+VM_FLOAT_TEMPIDX_TMP: equ RAM_VM + $AF ; VM_FLOAT_STORE_RESULT scratch (1 byte)
+VM_FLOAT_A_TAG:     equ RAM_VM + $B0   ; OP_ADD/SUB/MUL/DIV scratch (1 byte each):
+VM_FLOAT_A_VAL:     equ RAM_VM + $B1   ; operand A's tag/value, saved to memory
+VM_FLOAT_B_TAG:     equ RAM_VM + $B3   ; the moment VM_POP returns them, since
+VM_FLOAT_B_VAL:     equ RAM_VM + $B4   ; every one of these handlers pops TWICE
                                   ; and needs both operands' tag+value
                                   ; simultaneously afterward
-VM_FLOAT_OPERAND_TAG: equ $B6B6 ; VM_FLOAT_PUSH_OPERAND's own input (1 byte)
-VM_FLOAT_OPERAND_VAL: equ $B6B7 ; (2 bytes)
-VM_DIV_QUOTIENT_TMP: equ $B6B9  ; OP_DIV scratch (2 bytes): the fast-path
+VM_FLOAT_OPERAND_TAG: equ RAM_VM + $B6 ; VM_FLOAT_PUSH_OPERAND's own input (1 byte)
+VM_FLOAT_OPERAND_VAL: equ RAM_VM + $B7 ; (2 bytes)
+VM_DIV_QUOTIENT_TMP: equ RAM_VM + $B9  ; OP_DIV scratch (2 bytes): the fast-path
                                   ; int quotient, saved across the
                                   ; exactness-check multiply-back before
                                   ; either using it (exact) or discarding
                                   ; it in favour of a real float divide
                                   ; (inexact)
-VM_FLOAT_SRC_ADDR_TMP: equ $B6BB ; VM_FLOAT_PUSH_OPERAND's own dedicated
+VM_FLOAT_SRC_ADDR_TMP: equ RAM_VM + $BB ; VM_FLOAT_PUSH_OPERAND's own dedicated
                                   ; scratch (2 bytes): parks the source
                                   ; FLOATTAB address across the
                                   ; CALC_SP_TO_NEXT_FREE_PTR call inside
@@ -495,10 +496,10 @@ VM_FLOAT_SRC_ADDR_TMP: equ $B6BB ; VM_FLOAT_PUSH_OPERAND's own dedicated
                                   ; reusing B's own cell as scratch here
                                   ; would have reintroduced the exact same
                                   ; clobber bug one level up.
-VM_PLOT_X_TMP:      equ $B6BD    ; R7 (OP_PLOT) scratch, 1 byte each: x/y/
-VM_PLOT_Y_TMP:      equ $B6BE    ; attribute/OVER-flag, all parked in
-VM_PLOT_ATTR_TMP:   equ $B6BF    ; memory across VM_COMPUTE_PRINT_ATTR/
-VM_PLOT_OVER_TMP:   equ $B6C0    ; VM_CLAMP_Y191 rather than kept live in
+VM_PLOT_X_TMP:      equ RAM_VM + $BD    ; R7 (OP_PLOT) scratch, 1 byte each: x/y/
+VM_PLOT_Y_TMP:      equ RAM_VM + $BE    ; attribute/OVER-flag, all parked in
+VM_PLOT_ATTR_TMP:   equ RAM_VM + $BF    ; memory across VM_COMPUTE_PRINT_ATTR/
+VM_PLOT_OVER_TMP:   equ RAM_VM + $C0    ; VM_CLAMP_Y191 rather than kept live in
                                   ; a register across those calls — same
                                   ; standing discipline as every other
                                   ; scratch cell above, applied up front
@@ -512,17 +513,17 @@ VM_PLOT_OVER_TMP:   equ $B6C0    ; VM_CLAMP_Y191 rather than kept live in
 ; CLS/PLOT/COMPUTE_PRINT_ATTR directly: depending on it here would just
 ; create a dependency R9 has to unwind later). A small, self-contained
 ; VM-owned equivalent instead. ---
-VM_ARR_INDEX_TMP:   equ $B6D0  ; R8.5 Group 4 -- OP_ARR_LOAD/STORE scratch:
+VM_ARR_INDEX_TMP:   equ RAM_VM + $D0  ; R8.5 Group 4 -- OP_ARR_LOAD/STORE scratch:
                                   ; the operand-baked array slot, saved to
                                   ; memory before VM_POP (which uses HL/DE
                                   ; internally, same "never keep a value in
                                   ; a register across a call" discipline
                                   ; this whole file already follows)
-VM_ARR_SIZE_TMP:    equ $B6D1   ; R10.7 -- widened to 2 bytes (was 1): the
+VM_ARR_SIZE_TMP:    equ RAM_VM + $D1   ; R10.7 -- widened to 2 bytes (was 1): the
                                   ; operand-baked declared element count,
                                   ; now up to 65535 (arena-bounded, not a
                                   ; fixed 16-element pool)
-VM_ARR_ELEM_TMP:    equ $B6D3   ; the popped, bounds-checked element index
+VM_ARR_ELEM_TMP:    equ RAM_VM + $D3   ; the popped, bounds-checked element index
                                   ; (2 bytes, though only the low byte is
                                   ; ever nonzero for a valid access)
 ; VM_ARR_VALUE_TMP relocated to $B79C (below, with VM_ARR_ADDR_TMP/
@@ -539,13 +540,13 @@ VM_ARR_ELEM_TMP:    equ $B6D3   ; the popped, bounds-checked element index
 ; ($B792 + 2 + 2 + 1 = $B797, once VM_PARAM_NEST_MAX is 12 -- see that
 ; equ's own R10.7 update below) and before rom/exrom_v2_compiler.asm's
 ; own CSYMTAB_BASE ($B800).
-VM_ARR_ADDR_TMP:    equ $B798   ; R10.7 -- VM_ARR_ADDR's own resolved
+VM_ARR_ADDR_TMP:    equ RAM_VM2 + $06   ; R10.7 -- VM_ARR_ADDR's own resolved
                                   ; arena element address (2 bytes),
                                   ; parked across VM_ERR_* calls
-VM_DIM_COUNT_TMP:   equ $B79A   ; R10.7 OP_DIM scratch (2 bytes): the
+VM_DIM_COUNT_TMP:   equ RAM_VM2 + $08   ; R10.7 OP_DIM scratch (2 bytes): the
                                   ; requested element count, saved across
                                   ; the arena-bump arithmetic
-VM_ARR_VALUE_TMP:   equ $B79C   ; OP_ARR_STORE only: the popped value,
+VM_ARR_VALUE_TMP:   equ RAM_VM2 + $0A   ; OP_ARR_STORE only: the popped value,
                                   ; saved across the second VM_POP (the
                                   ; index) that follows it (2 bytes)
 
@@ -555,22 +556,22 @@ VM_ARR_VALUE_TMP:   equ $B79C   ; OP_ARR_STORE only: the popped value,
 ; GFX_PRINT_STRING_ATTR echo path PRINT already validated -- NOT a port
 ; of rom/exrom_input.asm's own V1 mechanism (confirmed basic.asm-
 ; dependent, not reusable).
-VM_INPUT_COUNT:      equ $B6D6  ; digits/chars accepted so far (1 byte)
-VM_INPUT_TARGET_TMP: equ $B6D7  ; the operand-baked SYMTAB/STRTAB index,
+VM_INPUT_COUNT:      equ RAM_VM + $D6  ; digits/chars accepted so far (1 byte)
+VM_INPUT_TARGET_TMP: equ RAM_VM + $D7  ; the operand-baked SYMTAB/STRTAB index,
                                    ; saved to memory before IO_READ_KEY
                                    ; (1 byte)
-VM_INPUT_NEG_TMP:    equ $B6D8  ; numeric INPUT only: 1 = a leading '-'
+VM_INPUT_NEG_TMP:    equ RAM_VM + $D8  ; numeric INPUT only: 1 = a leading '-'
                                    ; was seen (1 byte)
-VM_INPUT_CHARBUF:    equ $B6D9  ; a 2-byte [char][0] scratch buffer,
+VM_INPUT_CHARBUF:    equ RAM_VM + $D9  ; a 2-byte [char][0] scratch buffer,
                                    ; reprinted via GFX_PRINT_STRING_ATTR
                                    ; once per accepted character -- the
                                    ; SAME null-terminated-text contract
                                    ; VM_PRINT_COMMON already uses, not a
                                    ; new echo primitive
-VM_INPUT_STR_PTR:    equ $B6DB  ; string INPUT only: running write
+VM_INPUT_STR_PTR:    equ RAM_VM + $DB  ; string INPUT only: running write
                                    ; pointer into the target STRTAB
                                    ; record's own content area (2 bytes)
-VM_INPUT_DIGITS:     equ $B6DD  ; numeric INPUT only: up to 6 accepted
+VM_INPUT_DIGITS:     equ RAM_VM + $DD  ; numeric INPUT only: up to 6 accepted
                                    ; digit characters (max int magnitude
                                    ; is 5 digits + sign), parsed to a
                                    ; 16-bit value once ENTER closes input
@@ -578,7 +579,7 @@ VM_INPUT_DIGITS_MAX: equ 5
 VM_INPUT_TEXT_MAX:   equ 20     ; RC: numeric INPUT text in PRINT_BUF      ; -32768..32767 -- 5 digits, sign tracked
                                    ; separately in VM_INPUT_NEG_TMP
 
-VM_FOR_STEP:         equ $B6E2  ; R8.5 Group 5 -- FOR...STEP. Remembered
+VM_FOR_STEP:         equ RAM_VM + $E2  ; R8.5 Group 5 -- FOR...STEP. Remembered
                                    ; loop step (2 bytes) for the INNERMOST
                                    ; currently-running loop -- a cached
                                    ; top-of-VM_FOR_STACK copy, kept as a
@@ -616,18 +617,18 @@ VM_FOR_STEP:         equ $B6E2  ; R8.5 Group 5 -- FOR...STEP. Remembered
 ; ---------------------------------------------------------------------------
 ; R10.7 P4: the FOR frames live on the unified control stack (see
 ; VM_CS_ALLOC); VM_FOR_LIMIT/STEP above remain the live innermost values.
-VM_OUTPUT_ROW:       equ $B6C9    ; current PRINT row, 0-23 (1 byte)
-VM_OUTPUT_COL:        equ $B6CA    ; unused after a PRINT (V1's own real
+VM_OUTPUT_ROW:       equ RAM_VM + $C9    ; current PRINT row, 0-23 (1 byte)
+VM_OUTPUT_COL:        equ RAM_VM + $CA    ; unused after a PRINT (V1's own real
                                      ; PRINT always ends its own line --
                                      ; no ";"-suppressed-newline form
                                      ; exists in this dialect -- kept for
                                      ; symmetry/future AT support, always
                                      ; 0 today) (1 byte)
-VM_PRINT_TEXT_TMP:    equ $B6CB    ; (2 bytes): text pointer parked
+VM_PRINT_TEXT_TMP:    equ RAM_VM + $CB    ; (2 bytes): text pointer parked
                                      ; across VM_COMPUTE_PRINT_ATTR
-VM_PRINT_SIGN_TMP:    equ $B6CD    ; (1 byte): nonzero if a float being
+VM_PRINT_SIGN_TMP:    equ RAM_VM + $CD    ; (1 byte): nonzero if a float being
                                      ; printed was negative
-BFN_ABS_IDX_TMP:      equ $B6CE    ; (2 bytes): R8.5 Group 1 -- BUILTIN_
+BFN_ABS_IDX_TMP:      equ RAM_VM + $CE    ; (2 bytes): R8.5 Group 1 -- BUILTIN_
                                      ; FN_ABS's own float-index scratch,
                                      ; parked across the VM_FLOAT_ADDR/
                                      ; sign-check calls that would
@@ -641,7 +642,7 @@ BFN_ABS_IDX_TMP:      equ $B6CE    ; (2 bytes): R8.5 Group 1 -- BUILTIN_
 ; ---------------------------------------------------------------------------
 ; VM_INIT — call once before VM_RUN. Resets both stacks, error/halt flags.
 ; ---------------------------------------------------------------------------
-VM_RUN_SP:          equ $BED0   ; QUAL (Q-03/Q-18): SP of the VM's caller, restored by VM_ERR_COMMON
+VM_RUN_SP:          equ RAM_SHELL + $60   ; QUAL (Q-03/Q-18): SP of the VM's caller, restored by VM_ERR_COMMON
 VM_INIT:
         ld (VM_RUN_SP),sp       ; QUAL: errors raised while carving the tables / binding the store
         ld hl,(SYM_END_V)          ; R10.7 -- reset the array arena so a second RUN of the same
@@ -4815,7 +4816,7 @@ VM_TEMP_PICK:
         ld hl,(VM_SP)
 .scan:
         ld a,l
-        cp LOW VM_STACK_TOP      ; the operand stack lies in one page ($B604-$B680)
+        cp LOW VM_STACK_TOP      ; the operand stack lies in one page (RAM_VM page-aligned)
         jr nc,.free
         ld a,(hl)                ; value low
         inc hl

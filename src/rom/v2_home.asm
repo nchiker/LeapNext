@@ -1,5 +1,6 @@
 ; R9 production HOME image. The V1 interpreter is held in Git at cd2f1df.
     INCLUDE "include/hardware.inc"
+    INCLUDE "include/ln_ram.inc"         ; P4.2: where every fixed RAM cell group lives
     DEFINE V2_COMPACT_SYSVARS   ; R10.7 P5: drop V1-only sysvars (see include/sysvars.inc)
     INCLUDE "include/sysvars.inc"
     INCLUDE "include/v2_layout.inc"

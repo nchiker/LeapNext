@@ -77,12 +77,12 @@ LABEL_POS_SIZE      EQU 2
 ; RAM showed through those characters (back-port plan item 2.2, found by
 ; tools/qual/qpoweron.py as 2068-Leap-C found it).  NEW does not clear it.
 ; In: none
-; Out: $8000..PROG_AREA_MAX-1 = 0, UDG_TABLE = 0
+; Out: $E000..UDG_RUN_END-1 = 0 (P4.2: sysvars, packed cells, buffers, label table, UDG table) and $8000..PROG_AREA_MAX-1 = 0
 ; Destroys: AF, BC, DE, HL
 ; ============================================================================
 MEM_COLD_INIT:
-    ld   hl, UDG_TABLE
-    ld   bc, UDG_COUNT * 8
+    ld   hl, SYSVARS_BASE                       ; P4.2 M1: one range from the system variables ($E000) to the end of the 21 user characters,
+    ld   bc, UDG_TABLE + UDG_COUNT * 8 - SYSVARS_BASE   ; cleared with the rest of fixed RAM ($E000-$F227: cells, buffers, label table, UDG table)
     call MEM_FILL_ZERO
     ld   hl, $8000
     ld   bc, PROG_AREA_MAX - $8000

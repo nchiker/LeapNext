@@ -615,6 +615,6 @@ FS_END:
     ASSERT $ <= $4000
     ASSERT FS_END - $2000 <= 1228
     ASSERT FP_END - $2000 <= 2290           ; P2.5: driver + file commands (measured 2,240)
-    ASSERT FP_END - FS_END <= 1290          ; P2.5's own part (measured 1,247; PLAN 5.1 said 0.8K)
+    ASSERT FP_END - FS_END <= 1300          ; P2.5: 1290; the part was 1,286 B at the P4.2 baseline and is 1,297 B now (+6 FP_RANGE, +5 pad); 3 B under this bound (docs/parts/P4.2.md 13)
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

@@ -84,7 +84,7 @@ exist only because of memory.
 | P3.7 | Speed check | L | P3.6 | none | check (done) | check (done) | done |
 | H1 | Lab ROM choice (in HW, **approved**) | F (HW process) | P3.7 | HW: one ROM choice, 3 files | - | - | built, awaiting owner's Pi 400 run |
 | P4.1 | Re-home census | F | H1 | none | - | - | built, Opus code review answered (fix pass done) |
-| P4.2 | Fixed RAM | F | P4.1 | slots 5-7 | - | - | not started |
+| P4.2 | Fixed RAM | F | P4.1 | slots 5-7 | - | - | Part A built 2026-12-12 (build `b4af1a7a6904`), awaiting Opus code review; Part B open (Q1/Q2) |
 | P4.3 | Windows | F | P4.2 | 0.2K slot 0 | - | - | not started |
 | P4.4 | Code into banks | F | P4.3 | 0.3K RST rewrite | - | - | not started |
 | P4.5 | Address view | F | P4.4 | 0.2K | - | - | not started |

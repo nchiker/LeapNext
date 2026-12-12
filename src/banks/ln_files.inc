@@ -261,15 +261,17 @@ FP_NUM: call FP_SKIP
 .ov:    pop hl
         ret
 
-; FP_RANGE: HL = start, DE = length (not 0). Out: NC if the range lies in $4000-$BFFF or $E000-$FFFF and ends at or before $10000; else carry.
+; FP_RANGE: HL = start, DE = length (not 0). Out: NC if the range lies in $4000-$BFFF, or in the user characters LN_UDG_TABLE..LN_UDG_RESERVED_END-1 ($F180-$F4FF), or in $FF00-$FFFF, and ends at or before $10000; else carry.
 ; Not $0000-$3FFF (the bank is shown at $2000-$3FFF, ROM below), not $C000-$DFFF (the EXROM is shown there during a far call from HOME: a read there
-; "succeeds" and loses the data, P2.4 code review L1) and not $F228-$FEFF (P2.5 code review M1: EDIT_LINE_BUF $F228, DETOK_BUF $F2A8, the gate cells $F500-$F504 and the
-; machine stack below V2_MACHINE_STACK_TOP $FF00: a LOAD over them breaks the command that is running). $E000-$F227 (label table, UDG table at $F180) and $FF00-$FFFF stay. DE is kept.
+; "succeeds" and loses the data, P2.4 code review L1) and not $E000-$F17F or $F500-$FEFF (P4.2 H1: the fixed RAM cells moved there (system variables, VM and compiler cells,
+; the three buffers, the label table below the user characters), the gate cells $F500-$F504 and the machine stack: a LOAD over them breaks the command that is running).
+; $F180-$F4FF (the 21 user characters, and the vacated old buffer span) and $FF00-$FFFF stay. DE is kept; BC is not.
 FP_RANGE:
         ld a,h
         cp $40
         ret c
-        ld b,h                               ; B = the start's high byte
+        ld b,h                               ; BC = the start
+        ld c,l
         add hl,de                            ; HL = the end (exclusive), low 16 bits
         jr nc,.in
         ld a,h
@@ -278,26 +280,33 @@ FP_RANGE:
         ret nz                               ; past $10000
 .in:    dec hl                               ; HL = the last byte (an end of $10000 gives $FFFF)
         ld a,b
-        cp $E0
-        jr nc,.ok                            ; starts at $E000 or above
+        cp HIGH LN_SYSVARS_BASE              ; $E0
+        jr nc,.hi                            ; starts at $E000 or above
         ld a,h
         cp $C0
         ccf
         ret c                                ; ends at $C000 or above and starts below $E000: it touches $C000-$DFFF
-.fine:  or a
+        or a
         ret
-.ok:    ld a,b
-        cp $FF
-        ret z                                ; starts in $FF00-$FFFF (above the stack top $FF00): fine (NC)
-        ld a,h
-        cp $F2
-        jr c,.fine
-        jr nz,.bad
-        ld a,l
-        cp $28
-        jr c,.fine                           ; last byte below $F228
-.bad:   scf                                  ; M1: it touches $F228-$FEFF (EDIT_LINE_BUF, DETOK_BUF, the gate cells $F500-$F504, the machine stack below $FF00)
+.hi:    cp $FF
+        ret z                                ; starts in $FF00-$FFFF: fine (NC)
+        cp HIGH LN_UDG_TABLE                 ; $F1
+        jr c,.bad                            ; starts below the user characters
+        jr nz,.s2
+        ld a,c
+        cp LOW LN_UDG_TABLE                  ; $80
+        jr c,.bad
+.s2:    ld a,h
+        cp HIGH LN_UDG_RESERVED_END          ; $F5: the last byte must be below $F500
+        jr nc,.bad
+        or a
         ret
+.bad:   scf                                  ; it touches $E000-$F17F or $F500-$FEFF
+        ret
+        ASSERT LN_SYSVARS_BASE == $E000 && LOW LN_SYSVARS_BASE == 0   ; P4.2 code review L1: the low bound is the sysvars' base
+        ASSERT HIGH LN_UDG_TABLE == $F1 && LOW LN_UDG_TABLE == $80      ; P4.2 H1: one ASSERT per bound
+        ASSERT HIGH LN_UDG_RESERVED_END == $F5 && LOW LN_UDG_RESERVED_END == 0
+        ASSERT LN_UDG_TABLE == $F180 && LN_UDG_RESERVED_END == $F500
 
 ; ---- programs ----
 FP_OPEN: ld hl,LN_DETOK_BUF                  ; D = mode (1 read, 2 write)
@@ -308,7 +317,7 @@ FP_OPEN: ld hl,LN_DETOK_BUF                  ; D = mode (1 read, 2 write)
         ld a,d
         jp FS_OPEN
 
-        DS 3                                 ; pad (unreachable: FP_OPEN ends in a jp): keeps every instruction off the watched fetch address $25C8 (t1:p25-bank6-watched)
+        DS 8                                 ; pad (unreachable: FP_OPEN ends in a jp): keeps every instruction off the watched fetch addresses $25C8 and (since P4.2, FP_RANGE grew) $25D4 (t1:p25-bank6-watched); DS 8 puts FP_SAVE_BAS at $25CC
 ; SAVE: each record's text and its CR, one FS_WRITE a line (the record is 2 bytes of length, then the length's worth of bytes).
 FP_SAVE_BAS:
         ld d,2

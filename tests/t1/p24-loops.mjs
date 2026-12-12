@@ -63,7 +63,7 @@ export default async function run(ctx) {
   const idx = lines.findIndex((l) => l.includes('out (FS_SEL),a') && /^D3 27/.test(l.slice(11, 23)));
   plant('ld a,$32 before an out ($27),a', (t) => { const L = t.split('\n'); L[idx - 1] = L[idx - 1].replace('3E C1', '3E 32'); return L.join('\n'); });
   plant('a 14th backward jump', (t) => `${t}\n9999  3FFE ${'18 F0'.padEnd(12)} jr $3FF0\n`);
-  plant('FS_WRITE: the FS_G reset stores to another cell', (t) => { const L = t.split('\n'); const w = L.findIndex((l) => /FS_WRITE: ld a,\(FS_G\)|FS_WRITE: call FS_SELH/.test(l)); const k = L.findIndex((l, i) => i > w && l.includes('.next0:')); L[k + 1] = L[k + 1].replace('32 10 81', '32 11 81'); return L.join('\n'); });
+  plant('FS_WRITE: the FS_G reset stores to another cell', (t) => { const L = t.split('\n'); const w = L.findIndex((l) => /FS_WRITE: ld a,\(FS_G\)|FS_WRITE: call FS_SELH/.test(l)); const k = L.findIndex((l, i) => i > w && l.includes('.next0:')); L[k + 1] = L[k + 1].replace(`32 ${(S('FS_G') & 255).toString(16).toUpperCase().padStart(2, '0')} ${(S('FS_G') >> 8).toString(16).toUpperCase()}`, `32 ${((S('FS_G') + 1) & 255).toString(16).toUpperCase().padStart(2, '0')} ${((S('FS_G') + 1) >> 8).toString(16).toUpperCase()}`); return L.join('\n'); });
   notes.push('3 plants caught');
   // ---- L1 ----
   {

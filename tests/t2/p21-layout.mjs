@@ -1,7 +1,7 @@
 // P2.1: the layout the part promises (replaces p1-leapnext-diff-from-leap, which fails by construction once code is removed). Builds no machine.
 // Each check says which part updates or retires it (plan review finding 2):
 //   (1) the build adds only SHIM_* names                                   P2.2 adds its gate's names; P2.3 the registry's (from tools/names.json) and ten fixed ones; P2.4 the storage driver's seven FS_ names and LN_FRAMES; P2.5 five FS_ cells, two FS_E_ entries, the LN_ aliases of the program store and buffers, and the V2_FILE_ names; P3.1 the text driver's CH_/CR_/B4_E_/TXT_ names, CHIP_ERR_RESET, GFX_CLS_ATTR, GFX_STATUS_BAR, GFX_CELL_DEFAULT and their KTAB names, and the new locals of GFX_PRINT_STRING(_ATTR) and GFX_PUTCHAR_BOLD
-//   (2) every surviving RAM-range symbol (value $4000-$BFFF or >= $E000) has Leap's value (P3.6: except ATTR_ADDR, $5800 -> $E800, pinned)   retired by P4.2 (the first part that moves RAM)
+//   (2) RETIRED by P4.2: it compared every RAM-range symbol with Leap's value; the cells moved on purpose (t2:p42-layout `checkMoves` takes it over: every symbol shared with Leap that lay in a moved cluster moved by that cluster's delta)
 //   (3) pinned addresses: V2_COLD_START $0100, MATH_UMUL16 $0CD5, VM_CALL_INDIRECT $2008, SHIM_START $3EF2; every surviving Leap symbol in $0CD5-$2009 has Leap's value (so $13CD and $1A45 stay)   kept while the pins exist
 //   (4) HOME $0040-$00FF is $FF except $0055 = V2_KTAB_MAGIC (data); $FF runs of at least 170 / 140 (P3.1) / 29 (P3.2; was 312) / 893 (P3.5; was 934) B end at $00FF / $0CD4 / $1012 / SHIM_START-1, and SHIM_END+1 to $3FFF is $FF (P2.3: the shim grew; the code uses SHIM_END)   P2.2 (room 1) and P3.1 lower their numbers in their notes: P3.1 puts the whole text driver in room 2 (the old text bodies left graphics.asm), so room 2's minimum is 240 B and room 3 stays 312 B free for P3.2
 //   (5) VM_OP_TABLE: same address; for every slot but 34 a name of Leap's target is among the build's names at the build's target; slot 34 = VM_ERR_ILLEGAL_OPCODE   kept; a part that adds an opcode lists it here
@@ -24,18 +24,10 @@ export default async function run(ctx) {
   const reg = JSON.parse(Buffer.from(ctx.file('tools/names.json')).toString('utf8')), allowed = new Set(['BANK_NAMES', 'NAME_KW_ADDR', 'NAME_FN_ADDR', 'NOT_YET_CODE', 'TOK_NEW_FIRST', 'BANKS_NEEDED', 'OPC_POOL_FIRST', 'LEX_NOT_YET', 'COMPILE_STATEMENT_LIST.not_new', 'V2_MSG_NOTYET']);
   for (const r of reg.rows) allowed.add(r.cls === 'KW' ? r.sym : `FNI_${r.name}`);   // P3.3: a built NY word keeps its TOK_KW_ name (the EQU moves from ln_names.inc to the compiler source)
   for (const o of reg.opcodes) allowed.add(`OPC_${o.name}`);
-  const extra = [...B.keys()].filter((n) => !L.has(n) && !n.startsWith('SHIM_') && !/^(GATE_|FARCALL|CTX_BANK$|CHIP_ERR_RESET|FS_(OWN|WR|H|G|T0|E_UNWIND|E_RESET|E_FILE|E_PARSE|KIND|VOLN|CSTART|CLEN|TOUCH)$|LN_|V2_FILE_|CH_(SEL|DAT)$|NK_|LOW_FONT$|B5_|BUILTIN_FN_(PIXEL|PQ)$|PX_(X0|Y0|X1|Y1|X|Y|ATT|OV|CL|XMAX|YMAX|BOX)$|VM_(OP_EXT|OP_TABLE2|OP_EXT_COUNT|POP8|SETX|PRINT_WIDE|AT_COL|AT_ROW|ERR_MODE)$|OP_(MODE|PALETTE|INK_X|PAPER_X)$|OP_MODE\.go$|VM_SETX\.set$|COMPILE_(MODE|PALETTE|ARGS|NARG|4ARGS|CIRCLE|FILL|BLOCK|FRAME|INVERT|CPLOT|COPY)(\.\w+)?$|COMPILE_STATEMENT_LIST\.(mode|palette|circle|fill|block|frame|invert|cplot|copy)$|OP_(CIRCLE|FILL|BLOCK|FRAME|INVERT|CPLOT|COPY_BOX)(\.\w+)?$|GFX5_\w+|S5_\w+|F5_\w+|CR_|B4_E_|TXT_|GFX_(CLS_ATTR|STATUS_BAR|CELL_DEFAULT)$|GFX_PRINT_STRING\.l$|GFX_PRINT_STRING_ATTR\.off$|GFX_PUTCHAR_BOLD\.out$|KTAB_GFX_(CLS_ATTR|STATUS_BAR|CELL_DEFAULT)$)/.test(n) && !allowed.has(n));
+  const extra = [...B.keys()].filter((n) => !L.has(n) && !n.startsWith('SHIM_') && !/^(GATE_|FARCALL|CTX_BANK$|RAM_[A-Z0-9_]+$|SYSVARS_(BASE|END|SIZE)$|UDG_(RUN_END|RESERVED_END)$|MACHINE_STACK_FLOOR$|CHIP_ERR_RESET|FS_(OWN|WR|H|G|T0|E_UNWIND|E_RESET|E_FILE|E_PARSE|KIND|VOLN|CSTART|CLEN|TOUCH)$|LN_|V2_FILE_|CH_(SEL|DAT)$|NK_|LOW_FONT$|B5_|BUILTIN_FN_(PIXEL|PQ)$|PX_(X0|Y0|X1|Y1|X|Y|ATT|OV|CL|XMAX|YMAX|BOX)$|VM_(OP_EXT|OP_TABLE2|OP_EXT_COUNT|POP8|SETX|PRINT_WIDE|AT_COL|AT_ROW|ERR_MODE)$|OP_(MODE|PALETTE|INK_X|PAPER_X)$|OP_MODE\.go$|VM_SETX\.set$|COMPILE_(MODE|PALETTE|ARGS|NARG|4ARGS|CIRCLE|FILL|BLOCK|FRAME|INVERT|CPLOT|COPY)(\.\w+)?$|COMPILE_STATEMENT_LIST\.(mode|palette|circle|fill|block|frame|invert|cplot|copy)$|OP_(CIRCLE|FILL|BLOCK|FRAME|INVERT|CPLOT|COPY_BOX)(\.\w+)?$|GFX5_\w+|S5_\w+|F5_\w+|CR_|B4_E_|TXT_|GFX_(CLS_ATTR|STATUS_BAR|CELL_DEFAULT)$|GFX_PRINT_STRING\.l$|GFX_PRINT_STRING_ATTR\.off$|GFX_PUTCHAR_BOLD\.out$|KTAB_GFX_(CLS_ATTR|STATUS_BAR|CELL_DEFAULT)$)/.test(n) && !allowed.has(n));
   if (extra.length) problems.push(`(1) ${extra.length} name(s) added besides SHIM_*, e.g. ${extra[0]}`);
-  // (2)
-  const ram = (v) => (v >= 0x4000 && v <= 0xBFFF) || v >= 0xE000;
-  let nram = 0;
-  // P3.6: the one RAM symbol that moves on purpose: the 768 B attribute copy ATTR_ADDR, Leap's stock $5800, in fixed RAM at $E800 (owner D1, docs/parts/P3.6.md; 1K-aligned by the ASSERT in hardware.inc). Pinned at exactly these two values.
-  const MOVED = new Map([['ATTR_ADDR', [0x5800, 0xE800]]]);
-  for (const [n, v] of L) if (ram(v) && B.has(n)) {
-    nram++;
-    if (MOVED.has(n)) { const [lv, bv] = MOVED.get(n); if (v !== lv || B.get(n) !== bv) problems.push(`(2) ${n} is the one moved symbol: want Leap ${hex(lv)} and build ${hex(bv)}, got ${hex(v)} and ${hex(B.get(n))}`); continue; }
-    if (B.get(n) !== v) problems.push(`(2) ${n}: Leap ${hex(v)}, build ${hex(B.get(n))}`);
-  }
+  // (2) RETIRED by P4.2 (the first part that moves RAM): every fixed RAM cell now has the value the layout file src/include/ln_ram.inc gives it; t2:p42-layout checks the layout itself (regions, overlaps, alignments, keep-clear spans) and the moves against Leap's symbols.
+  const nram = 0;
   // (3)
   for (const [n, v] of [['V2_COLD_START', 0x0100], ['MATH_UMUL16', 0x0CD5], ['VM_CALL_INDIRECT', 0x2008], ['SHIM_START', 0x3EF2]]) if (B.get(n) !== v) problems.push(`(3) ${n} is ${B.has(n) ? hex(B.get(n)) : 'missing'}, expected ${hex(v)}`);
   let npin = 0;

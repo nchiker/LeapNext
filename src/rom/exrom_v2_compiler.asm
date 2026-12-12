@@ -179,13 +179,13 @@
 ; Compiler state. Placed by the including driver
 ; (rom/test_v2_compiler_r2.asm for now).
 ; ---------------------------------------------------------------------------
-SRC_PTR:            equ $BA00   ; pointer into source text being compiled
-EMIT_PTR:           equ $BA02   ; pointer into bytecode output buffer
-TOK_TYPE:           equ $BA04   ; current token type (1 byte)
-TOK_VAL:            equ $BA05   ; current token numeric value (2 bytes)
-TOK_NAME:           equ $BA07   ; current token identifier text pointer (2B)
-TOK_LEN:            equ $BA09   ; current token identifier length (1 byte)
-COMPILE_ERROR_CODE: equ $BA0A   ; 0 = no error; see header for nonzero codes
+SRC_PTR:            equ RAM_CMP   ; pointer into source text being compiled
+EMIT_PTR:           equ RAM_CMP + $02   ; pointer into bytecode output buffer
+TOK_TYPE:           equ RAM_CMP + $04   ; current token type (1 byte)
+TOK_VAL:            equ RAM_CMP + $05   ; current token numeric value (2 bytes)
+TOK_NAME:           equ RAM_CMP + $07   ; current token identifier text pointer (2B)
+TOK_LEN:            equ RAM_CMP + $09   ; current token identifier length (1 byte)
+COMPILE_ERROR_CODE: equ RAM_CMP + $0A   ; 0 = no error; see header for nonzero codes
 
                                   ; 0-15 (unchanged address/size from R2)
 ; R10.7 item 7 overflow tiers: 144 contiguous extra bytes (16 more entries
@@ -213,7 +213,7 @@ COMPILE_ERROR_CODE: equ $BA0A   ; 0 = no error; see header for nonzero codes
                                   ; register-or-inline-data" discipline as
                                   ; CSYM_FIND_NAME_PTR/LEN above
                                   ; offset if found
-FOR_LOOP_TOP_OFFSET: equ $BA1C  ; COMPILE_FOR/COMPILE_NEXT scratch (2 bytes):
+FOR_LOOP_TOP_OFFSET: equ RAM_CMP + $1C  ; COMPILE_FOR/COMPILE_NEXT scratch (2 bytes):
                                   ; the INNERMOST currently-open loop's own
                                   ; body-starting bytecode offset — i.e. the
                                   ; top-of-FOR_STACK's own cached copy, kept
@@ -229,29 +229,29 @@ FOR_LOOP_TOP_OFFSET: equ $BA1C  ; COMPILE_FOR/COMPILE_NEXT scratch (2 bytes):
                                   ; active-loop limitation before this
                                   ; milestone; see docs/
                                   ; V2_SEMANTIC_CAPABILITY_AUDIT.md S9).
-FOR_LOOP_VAR_INDEX: equ $BA1E    ; COMPILE_FOR/COMPILE_NEXT scratch (1 byte):
+FOR_LOOP_VAR_INDEX: equ RAM_CMP + $1E    ; COMPILE_FOR/COMPILE_NEXT scratch (1 byte):
                                   ; same "innermost loop's own cached copy"
                                   ; role as FOR_LOOP_TOP_OFFSET above.
-FOR_FRAME_ADDR_TMP:   equ $B9E9  ; COMPILE_FOR/COMPILE_NEXT scratch (2 bytes): a frame
+FOR_FRAME_ADDR_TMP:   equ RAM_FOR  ; COMPILE_FOR/COMPILE_NEXT scratch (2 bytes): a frame
                                    ; address parked across a call that would clobber it
-    ASSERT V2_ZONE_BASE + V2_ZONE_SIZE <= FOR_FRAME_ADDR_TMP   ; the compile zone sits below
-BRANCH_PATCH_TMP:   equ $BA1F   ; COMPILE_BRANCH_TARGET scratch (2 bytes)
-RESOLVE_PATCH_TMP:  equ $BA26   ; RESOLVE_ALL_FIXUPS scratch (2 bytes)
-STMT_IDENT_NAME_PTR: equ $BA28  ; COMPILE_PROGRAM scratch (2 bytes): the
+    ASSERT V2_ZONE_BASE + V2_ZONE_SIZE <= RAM_SYM + RAM_SYM_SIZE   ; P4.2 (was <= FOR_FRAME_ADDR_TMP): the compile zone ends the symbol/zone cluster; it sits below
+BRANCH_PATCH_TMP:   equ RAM_CMP + $1F   ; COMPILE_BRANCH_TARGET scratch (2 bytes)
+RESOLVE_PATCH_TMP:  equ RAM_CMP + $26   ; RESOLVE_ALL_FIXUPS scratch (2 bytes)
+STMT_IDENT_NAME_PTR: equ RAM_CMP + $28  ; COMPILE_PROGRAM scratch (2 bytes): the
                                   ; current statement's leading identifier
                                   ; name, saved BEFORE the one-token
                                   ; lookahead that decides label-def vs.
                                   ; assignment overwrites TOK_NAME
-STMT_IDENT_NAME_LEN: equ $BA2A   ; (1 byte)
+STMT_IDENT_NAME_LEN: equ RAM_CMP + $2A   ; (1 byte)
                                   ; see that routine's own comment for why
                                   ; this must be memory, not just C
-IF_SKIP_PATCH_TMP:   equ $BA2D   ; COMPILE_IF scratch (2 bytes): the
+IF_SKIP_PATCH_TMP:   equ RAM_CMP + $2D   ; COMPILE_IF scratch (2 bytes): the
                                    ; false-branch's own patch address,
                                    ; distinct from BRANCH_PATCH_TMP (the
                                    ; true-branch's target)
-PROC_SKIP_PATCH_TMP: equ $BA2F   ; COMPILE_PROC scratch (2 bytes): the
+PROC_SKIP_PATCH_TMP: equ RAM_CMP + $2F   ; COMPILE_PROC scratch (2 bytes): the
                                    ; skip-over-the-body JMP's patch address
-PROC_PARAM_INDEX_TMP: equ $BA31  ; COMPILE_PROC scratch (1 byte): the
+PROC_PARAM_INDEX_TMP: equ RAM_CMP + $31  ; COMPILE_PROC scratch (1 byte): the
                                    ; procedure's single parameter's symbol
                                    ; index, saved across the body compile
 
@@ -262,9 +262,9 @@ PROC_PARAM_INDEX_TMP: equ $BA31  ; COMPILE_PROC scratch (1 byte): the
                                   ; entries 0-3 (unchanged address/size)
 
 ; --- R6 addition: decimal literals ($BA39-$BA3A were the divisor scratch until 5.1) ---
-CMP_END:            equ $BA39   ; 5.4: EMIT_PTR just after the last relational operator emitted (2 bytes);
+CMP_END:            equ RAM_CMP + $39   ; 5.4: EMIT_PTR just after the last relational operator emitted (2 bytes);
                                 ; 0 at the start of every compile (a stale value could equal EMIT_PTR)
-LEX_NUM_START:      equ $BA3B   ; LEX_SCAN_NUMBER: the literal's first character (2 bytes)
+LEX_NUM_START:      equ RAM_CMP + $3B   ; LEX_SCAN_NUMBER: the literal's first character (2 bytes)
 ; $BA3D-$BA3F: free (6.1: COMPILE_EXT_CALL keeps the slot, count and signature in registers)
 
 ; R8.5 Group 4 -- DIM/array grammar. Arrays are a SEPARATE compile-time
@@ -287,7 +287,7 @@ LEX_NUM_START:      equ $BA3B   ; LEX_SCAN_NUMBER: the literal's first character
 ; 7's scalar/string/recursion capacity increases were reverted after a
 ; real regression was found and not safely isolated in time; see docs/
 ; v2/R10_7_CAPABILITY_RESTORATION.md), so $B800 is no longer free.
-ARR_SIZE_TMP:        equ $BDD0   ; COMPILE_DIM's own validated size /
+ARR_SIZE_TMP:        equ RAM_DEC + $31   ; COMPILE_DIM's own validated size /
                                     ; ARRSYM_LOOKUP's found-array size
                                     ; output (2 bytes)
                                     ; EXIT FOR patch addresses for the
@@ -325,16 +325,16 @@ ARR_SIZE_TMP:        equ $BDD0   ; COMPILE_DIM's own validated size /
 ; cell starts at $BE00 -- $BDD6-$BDFF (42 bytes) is genuinely free.
                                        ; DIM'd so far (1 byte)
                                        ; ARRSYM_FIND_NAME_PTR/LEN above
-STRARR_SIZE_TMP:         equ $BDDA  ; COMPILE_DIM_STR's own validated
+STRARR_SIZE_TMP:         equ RAM_DEC + $3B  ; COMPILE_DIM_STR's own validated
                                        ; count / STRARRSYM_LOOKUP's found
                                        ; count output (2 bytes)
-STRARR_WIDTH_TMP:        equ $BDDC  ; COMPILE_DIM_STR's own validated
+STRARR_WIDTH_TMP:        equ RAM_DEC + $3D  ; COMPILE_DIM_STR's own validated
                                        ; width / STRARRSYM_LOOKUP's found
                                        ; width output (1 byte)
 ; ($BDDD-$BDDF deliberately left unused here -- string-array reads and
 ; assignments keep their index+count in B/DE, exactly as the numeric
 ; path does; see COMPILE_ARR_READ_COMMON/COMPILE_ARR_ASSIGN_COMMON below.)
-COMPILE_ARR_ASSIGN_IS_STR: equ $BDE0 ; COMPILE_ARR_ASSIGN_COMMON's own
+COMPILE_ARR_ASSIGN_IS_STR: equ RAM_DEC + $41 ; COMPILE_ARR_ASSIGN_COMMON's own
                                        ; selector (1 byte): 0 = numeric
                                        ; (COMPILE_EXPR/EMIT_OP_ARR_STORE),
                                        ; nonzero = string (COMPILE_STR_

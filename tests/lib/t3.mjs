@@ -275,9 +275,10 @@ function t3r(m, env, kase, c, want) {
 // ---- BREAK: manual_tapes.call_routine_break, CAPS SHIFT + SPACE pressed in the keyboard matrix after `brk` instructions ----
 // Packages: prepare() installs the case's packages first. Leap's BREAK path does too, in effect: manual_run.run_case swaps a case with packages
 // to its package machine (the packages LOADed from tape, then snapshotted) before m.restore(). Same install-versus-tape difference as every package case.
-function t3rBreak(env, kase, want) {
+function t3rBreak(env, kase, want, onRunMachine = null) {
   const m = prepare(env, kase), S = env.sym, iok = S('IO_READ_KEY'), msgAt = S('V2_SHOW_MESSAGE'), loop = S('V2_COMMAND_LOOP.loop');
   const stops = new Set([iok, msgAt, loop]), after = kase.brk, KEYS = [[0, 0], [7, 0]];
+  onRunMachine?.(m);   // P4.2: the canary hook (opts.onRunMachine); the oracle passes none
   callRoutine(m, S('V2_RUN_STORED'), { retTo: loop });
   if (runUntil(m, stops, { maxInstr: after }).status === 'HIT') throw new Error(`${kase.id}: the program stopped by itself before BREAK was pressed`);
   pressKeys(m, KEYS, true);
@@ -299,9 +300,10 @@ function t3rBreak(env, kase, want) {
 export function runCase(env, kase, phase = 'run', opts = {}) {
   const m = prepare(env, kase);
   opts.onMachine?.(m);   // P3.4: the generator's clash witness (watchClash) is installed here, before the program runs
+  if (!kase.brk) opts.onRunMachine?.(m);   // P4.2: the canary hook sees the machine that runs the program (a BREAK case runs on its own machine, t3rBreak)
   const c = t3c(m, env, opts.compileBudget ?? COMPILE_BUDGET), want = opts.end || opts.legacy ? { end: !!opts.end, legacy: !!opts.legacy } : null;
   if (phase === 'compile') return { t3c: c.rec };
-  const r = kase.brk ? t3rBreak(env, kase, want) : t3r(m, env, kase, c, want);   // BREAK: the T3c record is from this separate plain run
+  const r = kase.brk ? t3rBreak(env, kase, want, opts.onRunMachine) : t3r(m, env, kase, c, want);   // BREAK: the T3c record is from this separate plain run
   return want ? { t3c: c.rec, t3r: r.rec, end: r.end, legacy: r.legacy } : { t3c: c.rec, t3r: r.rec };
 }
 
@@ -363,6 +365,43 @@ export function ctxEnv(ctx, watch = null) {   // P3.6: with `watch` (an array) e
   return makeEnv({ read: (p) => ctx.file(p), newMachine: () => { const m = ctx.machine('full', { images: 'build' }); if (watch) watch.push(stockAccess(m)); return m; }, glyphFile, symbols: { sym, msgNames } });
 }
 
+// ---- P4.2 (docs/parts/P4.2.md 8.1, plan review M2): the canary. Leap's method [R vendor/leap/tools/qual/qcanary.py:1-12, 24-27]: the spans of fixed RAM that no cell lives in are filled with $A5 after the boot and before
+// the program runs; after the run (before the screen is read: reading the screen writes nothing) any changed byte is a stale absolute address, a write through a pointer that missed, or a buffer overrun, and fails the unit naming the address.
+// LeapNext-ONLY: the spans are LeapNext's layout (a span is live sysvars on Leap), so the hook is given by unitRun alone; runCase takes it as opts.onRunMachine and the ORACLE NEVER PASSES ONE, so baseline.lock.json is unchanged.
+// The spans are listed by layout. 'pre' = the build before P4.2 moved the cells (only what was already dead); 'post' = the layout of docs/parts/P4.2.md 1.2. The hole $F000-$F00F is NEVER watched (the corpus case addr.usr_unsigned
+// pokes $F000-$F003 and calls it), nor are the UDG table ($F180-$F227, cases poke it), the P3 cells in use, the stack or the pool and bytecode area (a program writes there).
+// The watched spans follow the build's own layout: a span is dead RAM in every state of the P4.2 build order, or it is a cluster's VACATED old place and is watched once that cluster's base (RAM_*, SYSVARS_BASE, from the symbols) is in slot 7.
+// Dead in every state: the computed gaps (below), the gaps of the P3 run, $BB00-$BD9E, $BED2-$BFFF, $F3C8-$F4FF.
+// Vacated: $8000-$8259 (SYSVARS_BASE), $B600-$B6FF (RAM_VM), $B700-$B7FF (RAM_VM2), $B800-$B9FF (RAM_SYM and RAM_FOR), $BA00-$BAFF (RAM_CMP), $BD9F-$BDFF (RAM_DEC), $BE00-$BED1 (RAM_SHELL), $F228-$F3A7 (RAM_BUFS), $F3A8-$F3C7 (RAM_FN).
+// P4.2 code review L3: the dead gaps inside $E000-$F0FF are COMPUTED from the layout file's bases and sizes (symbols RAM_*, *_SIZE, SYSVARS_BASE): everything in $E25A-$E7FF and $EB00-$F0FF that no cluster covers, less the
+// hole $F000-$F00F (a corpus case pokes it). A cluster that shrinks or moves therefore leaves no unwatched dead byte. The spans outside that range stay literal (they are fixed by the P3 cells and the vacated Leap spans, not by this layout).
+const CLUSTERS = [['SYSVARS_BASE', 'SYSVARS_SIZE'], ['RAM_FN', 'RAM_FN_SIZE'], ['RAM_FOR', 'RAM_FOR_SIZE'], ['RAM_VM2', 'RAM_VM2_SIZE'], ['RAM_VM', 'RAM_VM_SIZE'], ['RAM_SYM', 'RAM_SYM_SIZE'], ['RAM_BUFS', 'RAM_BUFS_SIZE'], ['RAM_SHELL', 'RAM_SHELL_SIZE'], ['RAM_CMP', 'RAM_CMP_SIZE'], ['RAM_DEC', 'RAM_DEC_SIZE']];
+const subtract = (spans, [lo, hi]) => spans.flatMap(([a, b]) => (hi < a || lo > b ? [[a, b]] : [...(lo > a ? [[a, lo - 1]] : []), ...(hi < b ? [[hi + 1, b]] : [])]));
+export const CANARY_FIXED = [[0xF505, 0xF510], [0xF51B, 0xF51F], [0xF531, 0xF53F], [0xF740, 0xF7FF], [0xBB00, 0xBD9E], [0xBED2, 0xBFFF], [0xF3C8, 0xF4FF]];
+export function deadGaps(sym) {
+  let g = [[0xE25A, 0xE7FF], [0xEB00, 0xF0FF]];
+  g = subtract(g, [0xF000, 0xF00F]);
+  for (const [base, size] of CLUSTERS) { const lo = sym(base), n = sym(size); if (lo === undefined || n === undefined) throw new Error(`canary: no symbol ${base} or ${size}`); g = subtract(g, [lo, lo + n - 1]); }
+  return g;
+}
+export const CANARY_VACATED = [['SYSVARS_BASE', 0x8000, 0x8259], ['RAM_VM', 0xB600, 0xB6FF], ['RAM_VM2', 0xB700, 0xB7FF], ['RAM_SYM', 0xB800, 0xB97D], ['RAM_FOR', 0xB97E, 0xB9FF], ['RAM_CMP', 0xBA00, 0xBAFF], ['RAM_DEC', 0xBD9F, 0xBDFF], ['RAM_SHELL', 0xBE00, 0xBED1], ['RAM_BUFS', 0xF228, 0xF3A7], ['RAM_FN', 0xF3A8, 0xF3C7]];
+export function canarySpans(sym) {
+  const spans = [...deadGaps(sym), ...CANARY_FIXED].map((x) => x.slice());
+  for (const [name, lo, hi] of CANARY_VACATED) if (sym(name) >= 0xE000) spans.push([lo, hi]);
+  if (sym('SYSVARS_BASE') < 0xE000) spans.push([0xE000, 0xE259]);   // not moved yet: the destination is still dead
+  return spans;
+}
+export const canaryFill = (m, spans) => { for (const [lo, hi] of spans) m.memory.ram.fill(0xA5, lo, hi + 1); };
+export const canaryDirty = (m, spans) => { const bad = []; for (const [lo, hi] of spans) for (let a = lo; a <= hi; a++) if (m.memory.ram[a] !== 0xA5) bad.push(a); return bad; };
+const hexA = (a) => '$' + a.toString(16).toUpperCase().padStart(4, '0');
+export const canaryText = (bad) => `canary: ${bad.length} watched byte(s) changed, first ${bad.slice(0, 4).map(hexA).join(' ')}`;
+// One T3r case on LeapNext with the canary: -> { got, bad } (bad = the changed addresses, ascending).
+export function canaryRun(env, kase, spans = canarySpans(env.sym), opts = {}) {
+  let m = null;
+  const got = runCase(env, kase, 'run', { ...opts, onRunMachine: (mm) => { m = mm; canaryFill(mm, spans); } }).t3r;
+  return { got, bad: canaryDirty(m, spans), m };
+}
+
 // The shared body of a T3 unit: the case, its baseline, one run, the comparison.
 export function unitRun(ctx, tier, id) {
   const [set, ...rest] = id.split(':'), cid = rest.join(':');
@@ -370,12 +409,33 @@ export function unitRun(ctx, tier, id) {
   // the case's own POKE/PEEK/USR are the user's and are counted apart (none of the 953 has one in range). Also: every write to the link register $45 is 0.
   const watch = [];
   const kase = ctx.case(set, cid), base = ctx.baseline(tier, id), env = ctxEnv(ctx, watch);
-  const got = runCase(env, { ...kase, packages: [] }, tier === 't3c' ? 'compile' : 'run')[tier];   // P2.1: no package registry; the case runs without its packages
+  // P4.2: a T3r unit carries the canary (the T3c compile-only unit does not run the program)
+  let got, dirty = [];
+  if (tier === 't3r') ({ got, bad: dirty } = canaryRun(env, { ...kase, packages: [] }));
+  else got = runCase(env, { ...kase, packages: [] }, 'compile')[tier];   // P2.1: no package registry; the case runs without its packages
   const unit = `${tier}:${id}`, res = compare(tier, kase, base, got, unit, ctx.expected(unit));
-  const stockBad = watch.map((w) => stockAccessBad(w.stop())).filter(Boolean);
+  const stockBad = watch.map((w) => stockAccessBad(w.stop())).filter(Boolean);   // stop the watches first (a unit that returns with a watch running is "displaced")
+  if (dirty.length) return { pass: false, detail: `${canaryText(dirty)}${res.pass ? '' : ' | ' + describe(res.diffs)}` };
   if (stockBad.length) return { pass: false, detail: `stock screen touched: ${stockBad[0]}${res.pass ? '' : ' | ' + describe(res.diffs)}` };
   const note = res.excused.length ? ` (${res.excused.length} field(s) excused by expected_diffs: ${res.excused.map((e) => `${e.field} [${e.entry.part ?? ''} ${e.entry.reason ?? ''}]`).join(', ')})` : '';
   return { pass: res.pass, detail: res.pass ? `${tier} equal to baseline${note}` : describe(res.diffs) };
 }
 export { putStore, snap as snapScreen };   // P3.2: the manual-example procedure (tests/lib/manual-ex.mjs) uses them
 export { classify, classReason, CLASSES } from './classes.mjs';   // P3.1: the expected-difference classes (the generator and t2:p31-excused-count use the same function)
+
+// P4.2 (docs/parts/P4.2.md 8.1): the corpus `post` check of the four crash.* cases, as a T2 unit on LeapNext's layout. Leap's `_post_store_intact` [R vendor/leap/tools/qual/corpus.py:760-762] reads PROG_END after the run and
+// wants it above PROG_AREA_START (the program store is kept, not emptied by a reset). The check reads both through the SYMBOLS, so it follows any move of the cells; PROG_END after the run must also equal PROG_END before it
+// (nothing in these programs edits the store). The output equality of the case is T3r's own unit. Control: PROG_END forced to PROG_AREA_START reads EMPTIED.
+export function storeKeptUnit(ctx, id) {
+  const env = ctxEnv(ctx), kase = { ...ctx.case('corpus', id), packages: [] }, S = env.sym;
+  let m = null, before = null;
+  const rd = (mm) => { const r = mm.memory.ram, a = S('PROG_END'); return r[a] | (r[a + 1] << 8); };
+  runCase(env, kase, 'run', { onMachine: (mm) => { m = mm; before = rd(mm); } });
+  const start = S('PROG_AREA_START'), after = rd(m), kept = (pe) => pe > start;
+  const bad = [];
+  if (!kept(after)) bad.push(`PROG_END=${after.toString(16)} <= PROG_AREA_START=${start.toString(16)}: the program store is EMPTIED`);
+  if (after !== before) bad.push(`PROG_END changed over the run: ${before.toString(16)} -> ${after.toString(16)}`);
+  poke16(m, S('PROG_END'), start);   // the control
+  if (kept(rd(m))) bad.push('control: an emptied store still reads as kept');
+  return { pass: bad.length === 0, detail: bad.length ? bad.join('; ') : `${id}: PROG_END=${after.toString(16)} > PROG_AREA_START=${start.toString(16)} (the program store is kept), unchanged by the run; control reads EMPTIED` };
+}

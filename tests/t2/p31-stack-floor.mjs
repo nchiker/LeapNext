@@ -15,7 +15,7 @@ export default async function run(ctx) {
   typeKeys(m, SY0(ctx), [...Buffer.from('RUN', 'latin1'), 13], { maxInstr: 200_000_000 });
   const st = m.cpu.state; let min = 0xFFFF, n = 0;
   while (st.pc !== iok && n < 100_000_000) { m.stepInstruction(); n++; if (st.sp < min) min = st.sp; }
-  const floor = S('NK_SS') + 1 + 256;   // $F526 + 256 (P3.2: the native-key cells NK_NOW..NK_SS, $F520-$F526, follow the text cells $F510-$F51A)
+  const floor = Math.max(S('NK_SS') + 1 + 256, S('MACHINE_STACK_FLOOR') ?? 0);   // P4.2: the stack is $F800-$FFFF (PLAN 1.4), above everything   // $F526 + 256 (P3.2: the native-key cells NK_NOW..NK_SS, $F520-$F526, follow the text cells $F510-$F51A)
   if (min < floor) bad.push(`the deepest SP $${min.toString(16)} is below $${floor.toString(16)}`);
   if (!chipText(m).some((r) => r.trim() === '1830')) bad.push('the recursion program did not print its sum (1830)');
   // the driver's own depth: one print with a scroll from the stack top
