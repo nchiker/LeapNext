@@ -5,7 +5,7 @@
 // are seen as the user's (the accesses of OP_POKE and BUILTIN_FN_PEEK, exempt by PC), and with no exemption the same wrapper flags them as ROM accesses (a ROM PC that writes and reads the stock screen); a ROM PC in the EXROM ($C000-$DFFF) is ROM too and is checked (code review H1: only a PC whose chunk is RAM is the user's);
 // (c) the user's POKE at 22528 survives PRINT: PEEK(22528) is the user's last POKE (PLAN B1: hidden RAM is the user's; D2).
 import { pathToFileURL } from 'node:url';
-import { LINK_NORMAL, textKit, chipText, chipState, peek, poke, typeKeys, runUntil, stockAccess, stockAccessBad } from '../../tools/machine.mjs';
+import { LINK_NORMAL, textKit, chipText, chipState, peek, poke, typeKeys, runUntil, stockAccess, stockAccessBad, showSlot } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -37,7 +37,8 @@ export default async function run(ctx) {
   const userW = sa.user.w - u0.w, userR = sa.user.r - u0.r;
   sa.stop();
   const sb = stockAccessBad(sa); if (sb) bad.push(sb);
-  if (userW !== 2 || userR < 1) bad.push(`the user's POKE x2 and PEEK were seen as ${userW} write(s) and ${userR} read(s) (want 2 and at least 1): the wrapper sees nothing, or the exemption is wrong`);
+  // P4.3: slot 2 shows a window bank for the whole session, so the user's POKE x2 and PEEK of $4000/$5800 land in segment 2 (a bank): the wrapper ignores them as mapped accesses (user 0, ROM 0); the stock-slot form of the proof is control (b) below, on a machine whose slot 2 is put back to stock
+  if (userW !== 0 || userR !== 0 || sa.rom.w + sa.rom.r + sa.rom.f !== 0) bad.push(`with slot 2 a window bank the user's POKE/PEEK must count as mapped, not as stock accesses: user w ${userW} r ${userR}`);
   if (!(sa.copyW >= 1000)) bad.push(`only ${sa.copyW} CPU writes to the attribute copy at $${aa.toString(16)}: the session did not run`);
   if (sa.link.some((v) => v !== LINK_NORMAL) || sa.link.length < 1) bad.push(`$45 writes: ${sa.link.join(',') || 'none'}`);
   if (chipState(m).link !== LINK_NORMAL) bad.push(`$45 is ${chipState(m).link} at the end`);
@@ -46,7 +47,8 @@ export default async function run(ctx) {
   const t = chipText(m).slice(0, 23).join('|');
   if (!/2/.test(t)) bad.push(`PRINT PEEK(22528) printed nothing with a 2 on the screen: "${t.slice(0, 80)}"`);
   // non-vacuity (b): the same program with NO exemption: OP_POKE and BUILTIN_FN_PEEK are ROM code, so the wrapper must flag them
-  const m2 = ctx.machine('full', { images: 'build' }), K2 = textKit(m2, S); K2.boot();
+  const m2 = ctx.machine('full', { images: 'build', invariant: { off: 'P4.3 control: slot 2 is put back to stock RAM on purpose, so the window shadow disagrees with the register' } }), K2 = textKit(m2, S); K2.boot();
+  showSlot(m2, 2, 0xFF); m2.memory.ram[S('WIN_SH')] = 0xFF;   // slot 2 stock again (the pre-P4.3 state): a stock access of $4000-$5AFF is then visible
   const sb2 = stockAccess(m2);
   for (const l of ['NEW', 'POKE 16384,1', 'PRINT PEEK(16384)', 'RUN']) { typeKeys(m2, SY, [...Buffer.from(l, 'latin1'), 13], { maxInstr: 600_000_000 }); runUntil(m2, [iok], { maxInstr: 600_000_000 }); }
   sb2.stop();

@@ -2,7 +2,7 @@
 // limit (9,207 of 9,211 bytes). On c: the host file equals the records' text joined with CR (no header); after NEW and LOAD the store bytes and PROG_END equal the original; LIST rows equal; RUN rows equal before and after (the 3 short
 // programs); VERIFY -> VERIFIED; a changed byte in RAM, a longer program and a shorter program -> VERIFY FAILED (controls). Handle 3 closed (FS_OWN 0) after every command.
 import { pathToFileURL } from 'node:url';
-import { fileKit, diskHost, part, runFrames, partHandle } from '../../tools/machine.mjs';
+import { fileKit, diskHost, part, runFrames, partHandle, poke } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const big = [`REM ${"x".repeat(92)}`];   // a 97-byte line template: the real big program is sized from the pool below
@@ -44,9 +44,9 @@ export default async function run(ctx) {
       t = F.cmd(`VERIFY "${nm}"`); if (t !== 'VERIFIED') bad.push(`${vol}: ${name}: VERIFY -> "${t}"`);
       handleShut(`${name} VERIFY`);
       if (name === 'one' || name === 'big') {   // controls
-        const at = F.START + 5; const b0 = store[at - F.START]; F.m.memory.ram[at] = b0 ^ 1;
+        const at = F.START + 5; const b0 = store[at - F.START]; poke(F.m, at, [b0 ^ 1]);   // P4.3: the pool is in a window bank: poke goes through the CPU's view
         t = F.cmd(`VERIFY "${nm}"`); if (t !== 'VERIFY FAILED') bad.push(`${vol}: ${name}: one changed byte: "${t}"`);
-        F.m.memory.ram[at] = b0; handleShut(`${name} VERIFY changed`);
+        poke(F.m, at, [b0]); handleShut(`${name} VERIFY changed`);
       }
     }
     // a longer program and a shorter one than the file

@@ -52,7 +52,10 @@ export function makeCtx(unitId, { list = false } = {}) {
       // P2.3 (P2.2 code review L5, P2.3 code review M1): the gate's two RAM cells join the invariant when the build has them.
       const gate = armed && off === null && readSym('build-home', 'GATE_JP') !== null && readSym('build-home', 'GATE_SHOWN') !== null
         ? { jp: ctx.sym('build-home', 'GATE_JP'), shown: ctx.sym('build-home', 'GATE_SHOWN') } : null;
-      installHooks(rec, m, imgs, { copyLoop: loop, forceCopyBank, invariant: armed && off === null, gate });
+      // P4.3 (plan review L5): the three window shadows join the invariant once WIN_BOOT has run (WIN_FIT != 0): each must equal the slot register (or $FE, unknown, only if the unit ended inside a mapper: never).
+      const win = armed && off === null && readSym('build-home', 'WIN_SH') !== null && readSym('build-home', 'WIN_FIT') !== null
+        ? { sh: ctx.sym('build-home', 'WIN_SH'), fit: ctx.sym('build-home', 'WIN_FIT') } : null;
+      installHooks(rec, m, imgs, { copyLoop: loop, forceCopyBank, invariant: armed && off === null, gate, win });
       return m;
     },
     // set: build | leap | stock | commands | dir:<path>. Returns { home?, ex?, banks?, files }. The bytes are in the unit's hands, so

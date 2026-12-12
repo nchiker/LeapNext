@@ -14,21 +14,26 @@ export default async function run(ctx) {
   if (sha(text) !== lock.sha256) bad.push('out/baseline/p42.json does not match p42.lock.json');
   if (sha(Buffer.from(ctx.file('tests/lib/p42-cases.mjs'))) !== rec.cases_sha256) bad.push('tests/lib/p42-cases.mjs changed since the oracle was recorded: node tools/oracle-p42.mjs --rebuild --reason "..." --relock');
   const env = ctxEnv(ctx), seen = [];
-  let rtErr = 0, ceErr = 0, ctl = null;
+  let rtErr = 0, ceErr = 0, ctl = null, classL = '';
   for (const k of maximaPrograms()) {
     const want = rec.maxima[k.id];
     if (!want) { bad.push(`${k.id}: not recorded`); continue; }
     const got = runCase(env, k, 'run').t3r;
     if (got.ve !== 0) rtErr++;
     if (got.ce !== 0) ceErr++;
-    const res = compare('t3r', k, want, got, `t2:p42-maxima:${k.id}`, []);
+    let res = compare('t3r', k, want, got, `t2:p42-maxima:${k.id}`, []);
+    if (k.id === 'free' && !res.pass) {   // P4.3 class L (plan review M4): FREE() is Leap's +5 B, FREE(1) is 7,168 (-256 B); the digits move the rows and the screen hash and nothing else
+      const n = (r) => Number(String(r).trim()), d0 = n(got.rows[0]) - n(want.rows[0]), d1 = n(got.rows[1]) - n(want.rows[1]);
+      const rest = compare('t3r', k, { ...want, rows: got.rows, pixels: got.pixels }, got, 'class L', []);
+      if (d0 === 5 && d1 === -256 && rest.pass) { res = { pass: true }; classL = `FREE() +${d0}, FREE(1) ${d1}`; }
+    }
     if (!res.pass) bad.push(`${k.id}: ${describe(res.diffs)}`);
     seen.push(`${k.id}=${got.ce ? 'ce' + got.ce : got.ve ? 've' + got.ve : 'ok'}`);
     if (k.id === 'arrs.255') ctl = compare('t3r', k, { ...want, ve: (want.ve + 1) & 255 }, got, 'control', []);
   }
   if (ctl === null || ctl.pass) bad.push('control: a changed error code was not detected');
   if (rtErr < 1 || ceErr < 1) bad.push(`no limit was reached (run-time errors ${rtErr}, compile errors ${ceErr})`);
-  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 3).join(' | ') : `${seen.length} maxima programs equal Leap's recorded outcomes (${seen.join(' ')}) [reference of Part B]` };
+  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 3).join(' | ') : `${seen.length} maxima programs equal Leap's recorded outcomes (${seen.join(' ')}), apart from class L on the free program (${classL || 'none'}) [reference of Part B]` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p42-maxima');

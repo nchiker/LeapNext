@@ -5,8 +5,16 @@
     IFNDEF LN_RAM_INC
     DEFINE LN_RAM_INC
 
-; ---- the pool side: NOT moved by Part A (docs/parts/P4.2.md section 3) ----
-PROG_AREA_START     EQU $825A     ; the first pool byte (was the label after the sysvars block). FREE(), PEEK 33370 and the crash.* checks stay equal.
+; ---- the pool side: NOT moved by Part A (docs/parts/P4.2.md section 3); P4.3 step 2 names the whole geometry here, today's values (docs/parts/P4.3.md 1.2) ----
+; P4.3b (docs/parts/P4.3.md 1.2): the three window banks hold, in this order, segment 2 and the Array Store, the pool, and (slot 4) the bytecode.
+ARR2_BASE           EQU $4000     ; the start of slot 2: the Array Store and second array segment (Leap: $5B00, after the stock screen)
+ARR2_LIMIT          EQU $5C00     ; the end of segment 2 (7,168 B; page aligned; the largest limit that keeps the pool at least Leap's 9,211 B)
+PROG_AREA_START     EQU ARR2_LIMIT   ; the first pool byte (Leap $825A): the segment lies below the pool (SA_CHAIN, SA_RESTORE's pointer check)
+V2_SOURCE_END       EQU $8000     ; the pool top: the end of the pair (Leap: the start of the bytecode area, $A655)
+V2_CODE_LIMIT       EQU $A000     ; the end of the bytecode area: one whole slot-4 bank (8,192 B; Leap: $B600, 4,011 B)
+V2_CODE_SIZE        EQU 8192
+V2_CODE_BASE        EQU V2_CODE_LIMIT - V2_CODE_SIZE   ; = $8000 = V2_SOURCE_END: the pool runs straight into the bytecode area
+PROG_AREA_MAX       EQU V2_SOURCE_END   ; the scalar ceiling and the cold-clear bound (Leap $C000)
 SYSVARS_SIZE        EQU 602       ; the sysvars block $8000-$8259 of Leap, as built (P2.1 changed no address)
 UDG_RUN_END         EQU $F228     ; the end of the 21 user characters at $F180 (UDG_COUNT 21)
 UDG_RESERVED_END    EQU $F500     ; the end of the span PLAN 1.4 reserves for user characters ($F180-$F4FF); no cell of this part lives in it
@@ -34,6 +42,19 @@ RAM_FN              EQU $EB80     ; DEF FN cells, INSTR_POS, EXTENSION_ARG0-3 (3
 RAM_FN_SIZE         EQU 32
 
 ; ---- the whole-block checks (the names below are all this file defines) ----
+; ---- P4.3: the window cells (docs/parts/P4.3.md 1.3, plan review H1): a NAMED block, so the canary's CLUSTERS (tests/lib/t3.mjs) and the layout unit know it ----
+; WIN_SH = what slots 2, 3, 4 show ($FE = unknown, never a bank number: $E6-$FE read $FF); WIN_POOL_LO/HI/CODE = the fixed banks F-6, F-7, F-8 ($FF = stock RAM, while WIN_LIVE is 0); WIN_FIT = banks fitted (P5.1 reads it).
+RAM_WIN             EQU $E2F8
+RAM_WIN_SIZE        EQU 8
+WIN_SH              EQU RAM_WIN       ; 3 B: slots 2, 3, 4
+WIN_POOL_LO         EQU RAM_WIN + 3   ; 1 B: the bank shown over slot 2 (pool low half; from P4.3b also segment 2)
+WIN_POOL_HI         EQU RAM_WIN + 4   ; 1 B: the bank shown over slot 3
+WIN_CODE            EQU RAM_WIN + 5   ; 1 B: the bank shown over slot 4 (the bytecode)
+WIN_FIT             EQU RAM_WIN + 6   ; 1 B: banks fitted ($18), 0 until WIN_BOOT has run
+WIN_CODE_LIVE       EQU 1             ; 0 = the bytecode area is still stock RAM (slot 4 not mapped: P4.3 step 4a); 1 = bank F-8 over slot 4 (step 4b)
+WIN_LIVE            EQU 1             ; 0 = P4.3a (dormant: the windows stay stock, WIN_BOOT maps nothing); 1 = P4.3b (the geometry move: the three windows are fixed banks)
+    ASSERT RAM_WIN + RAM_WIN_SIZE == $E300 && RAM_WIN >= SYSVARS_BASE + SYSVARS_SIZE + 28   ; above the sysvars and the 28 B allocator bitmap span; the last 8 B of the page
+    ASSERT WIN_FIT < RAM_WIN + RAM_WIN_SIZE
     ASSERT SYSVARS_SIZE == 602
     ; P4.2 code review L1: the clusters are disjoint, in this order, inside $E000-$F0FF (the label table starts at $F100), and RAM_VM sits on a page
     ASSERT SYSVARS_BASE == $E000

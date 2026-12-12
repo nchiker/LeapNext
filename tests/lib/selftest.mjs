@@ -489,6 +489,7 @@ export default async function (ctx) {
       ['a command bank left over slot 1', 'command', (b) => b.m.added.memory.showCommand(0)],
       ['GATE_JP overwritten (P2.3 M1)', 'gatejp', (b) => { b.m.memory.ram[b.ctx.sym('build-home', 'GATE_JP')] = 0; }],
       ['an instruction fetch at $0055 (P4.1: the $0055 count is a hard check)', 'fetch55', (b) => { b.m.cpu.state.pc = 0x55; b.m.stepInstruction(); }],
+      ['slot 3 register changed behind its shadow (P4.3: the shadow-agree check)', 'winshadow', (b) => { const r = b.m.memory.ram, S = (n) => b.ctx.sym('build-home', n); r[S('WIN_FIT')] = 64; r.fill(0xFF, S('WIN_SH'), S('WIN_SH') + 3); b.m.added.memory.write(0x13, 0x30); }],   // the shim-only selftest machine has WIN_FIT 0: set it, the shadows to stock, then change one register
       ['GATE_SHOWN overwritten (P2.3 M1)', 'gateshown', (b) => { b.m.memory.ram[b.ctx.sym('build-home', 'GATE_SHOWN')] = 0x12; }],
     ];
     for (const [name, want, plant] of planted) {

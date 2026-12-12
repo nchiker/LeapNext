@@ -50,7 +50,7 @@ exist only because of memory.
 - Source: PLAN 5.1 (goals, budgets, tests) and 5.2 (P0 steps). Design notes: `docs/parts/Pn.m.md`; P0.1, P0.2, P0.2b,
   P0.3, P0.4 and P0.5 are written. Review files: `docs/parts/P0.1-P0.2_check.md`, `P0.3_plan_review.md`,
   `P0.4_plan_review.md`.
-- **Order:** P0.1 -> ... -> P3.7 -> H1 -> P4.1 -> ... -> P10.4 -> P11.1 -> P11.2 -> P12.1 -> ... -> P12.8, one
+- **Order:** P0.1 -> ... -> P3.7 -> H1 -> P4.1 -> P4.2 -> P4.3 -> P4.4 -> P4.4b -> P4.5 -> P4.6 -> P5.1 -> ... -> P10.4 -> P11.1 -> P11.2 -> P12.1 -> ... -> P12.8, one
   part at a time.
 - **"Lvl"** is the review level (PLAN 5.0):
   - F = Opus plan review and Opus code review;
@@ -84,10 +84,11 @@ exist only because of memory.
 | P3.7 | Speed check | L | P3.6 | none | check (done) | check (done) | done |
 | H1 | Lab ROM choice (in HW, **approved**) | F (HW process) | P3.7 | HW: one ROM choice, 3 files | - | - | built, awaiting owner's Pi 400 run |
 | P4.1 | Re-home census | F | H1 | none | - | - | built, Opus code review answered (fix pass done) |
-| P4.2 | Fixed RAM | F | P4.1 | slots 5-7 | - | - | Part A built 2026-12-12 (build `b4af1a7a6904`), awaiting Opus code review; Part B open (Q1/Q2) |
-| P4.3 | Windows | F | P4.2 | 0.2K slot 0 | - | - | not started |
+| P4.2 | Fixed RAM (Part A only) | F | P4.1 | slot 7 | - | - | done (build `b4af1a7a6904`); Part B moved to P4.4b by the owner ruling of 2026-12-12 |
+| P4.3 | Windows | F | P4.2 | about 0.13K slot 0 | - | - | code-reviewed (Opus APPROVE WITH CHANGES), fix pass done (id e4ef5f60fa04), not committed |
 | P4.4 | Code into banks | F | P4.3 | 0.3K RST rewrite | - | - | not started |
-| P4.5 | Address view | F | P4.4 | 0.2K | - | - | not started |
+| P4.4b | Run-time region and paged operand stack (Part B of P4.2) | F | P4.4 | slots 5-6, 1K | - | - | not started (new row, owner ruling 2026-12-12; share 0.1) |
+| P4.5 | Address view and 512K refusal screen | F | P4.4b | 0.2K | - | - | not started |
 | P4.6 | Speed check (then the first T6) | L | P4.5 | none | - | - | not started |
 | P5.1 | Allocator | F | P4.6 | 0.5K slot 0 + bank 0 | - | - | not started |
 | P5.2 | Arrays | F | P5.1 | 1.2K bank 0 | - | - | not started |

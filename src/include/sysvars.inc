@@ -622,7 +622,6 @@ MATH_SIGN:           DEFS 1           ; 1 byte — MATH_MULTIPLY16/
 ; the value moved, not the check itself. STORAGE_LOAD's own separate
 ; gap (no length check on incoming tape data at all) was fixed
 ; first, before lowering this — see STORAGE_MAX_LEN below.
-PROG_AREA_MAX        EQU $C000
 
 ; ---- labels / GOTO (basic/) ----
     IFNDEF V2_COMPACT_SYSVARS

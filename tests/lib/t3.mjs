@@ -375,7 +375,7 @@ export function ctxEnv(ctx, watch = null) {   // P3.6: with `watch` (an array) e
 // Vacated: $8000-$8259 (SYSVARS_BASE), $B600-$B6FF (RAM_VM), $B700-$B7FF (RAM_VM2), $B800-$B9FF (RAM_SYM and RAM_FOR), $BA00-$BAFF (RAM_CMP), $BD9F-$BDFF (RAM_DEC), $BE00-$BED1 (RAM_SHELL), $F228-$F3A7 (RAM_BUFS), $F3A8-$F3C7 (RAM_FN).
 // P4.2 code review L3: the dead gaps inside $E000-$F0FF are COMPUTED from the layout file's bases and sizes (symbols RAM_*, *_SIZE, SYSVARS_BASE): everything in $E25A-$E7FF and $EB00-$F0FF that no cluster covers, less the
 // hole $F000-$F00F (a corpus case pokes it). A cluster that shrinks or moves therefore leaves no unwatched dead byte. The spans outside that range stay literal (they are fixed by the P3 cells and the vacated Leap spans, not by this layout).
-const CLUSTERS = [['SYSVARS_BASE', 'SYSVARS_SIZE'], ['RAM_FN', 'RAM_FN_SIZE'], ['RAM_FOR', 'RAM_FOR_SIZE'], ['RAM_VM2', 'RAM_VM2_SIZE'], ['RAM_VM', 'RAM_VM_SIZE'], ['RAM_SYM', 'RAM_SYM_SIZE'], ['RAM_BUFS', 'RAM_BUFS_SIZE'], ['RAM_SHELL', 'RAM_SHELL_SIZE'], ['RAM_CMP', 'RAM_CMP_SIZE'], ['RAM_DEC', 'RAM_DEC_SIZE']];
+const CLUSTERS = [['SYSVARS_BASE', 'SYSVARS_SIZE'], ['RAM_FN', 'RAM_FN_SIZE'], ['RAM_FOR', 'RAM_FOR_SIZE'], ['RAM_VM2', 'RAM_VM2_SIZE'], ['RAM_VM', 'RAM_VM_SIZE'], ['RAM_SYM', 'RAM_SYM_SIZE'], ['RAM_BUFS', 'RAM_BUFS_SIZE'], ['RAM_SHELL', 'RAM_SHELL_SIZE'], ['RAM_CMP', 'RAM_CMP_SIZE'], ['RAM_DEC', 'RAM_DEC_SIZE'], ['RAM_WIN', 'RAM_WIN_SIZE']];   // P4.3 plan review H1: the window cells are a named cluster, so the canary never overwrites them
 const subtract = (spans, [lo, hi]) => spans.flatMap(([a, b]) => (hi < a || lo > b ? [[a, b]] : [...(lo > a ? [[a, lo - 1]] : []), ...(hi < b ? [[hi + 1, b]] : [])]));
 export const CANARY_FIXED = [[0xF505, 0xF510], [0xF51B, 0xF51F], [0xF531, 0xF53F], [0xF740, 0xF7FF], [0xBB00, 0xBD9E], [0xBED2, 0xBFFF], [0xF3C8, 0xF4FF]];
 export function deadGaps(sym) {
@@ -384,11 +384,16 @@ export function deadGaps(sym) {
   for (const [base, size] of CLUSTERS) { const lo = sym(base), n = sym(size); if (lo === undefined || n === undefined) throw new Error(`canary: no symbol ${base} or ${size}`); g = subtract(g, [lo, lo + n - 1]); }
   return g;
 }
-export const CANARY_VACATED = [['SYSVARS_BASE', 0x8000, 0x8259], ['RAM_VM', 0xB600, 0xB6FF], ['RAM_VM2', 0xB700, 0xB7FF], ['RAM_SYM', 0xB800, 0xB97D], ['RAM_FOR', 0xB97E, 0xB9FF], ['RAM_CMP', 0xBA00, 0xBAFF], ['RAM_DEC', 0xBD9F, 0xBDFF], ['RAM_SHELL', 0xBE00, 0xBED1], ['RAM_BUFS', 0xF228, 0xF3A7], ['RAM_FN', 0xF3A8, 0xF3C7]];
+export const CANARY_VACATED = [['RAM_VM', 0xB600, 0xB6FF], ['RAM_VM2', 0xB700, 0xB7FF], ['RAM_SYM', 0xB800, 0xB97D], ['RAM_FOR', 0xB97E, 0xB9FF], ['RAM_CMP', 0xBA00, 0xBAFF], ['RAM_DEC', 0xBD9F, 0xBDFF], ['RAM_SHELL', 0xBE00, 0xBED1], ['RAM_BUFS', 0xF228, 0xF3A7], ['RAM_FN', 0xF3A8, 0xF3C7]];
 export function canarySpans(sym) {
   const spans = [...deadGaps(sym), ...CANARY_FIXED].map((x) => x.slice());
   for (const [name, lo, hi] of CANARY_VACATED) if (sym(name) >= 0xE000) spans.push([lo, hi]);
   if (sym('SYSVARS_BASE') < 0xE000) spans.push([0xE000, 0xE259]);   // not moved yet: the destination is still dead
+  // P4.3: the geometry is read from the build. $8000-$8259 is live from P4.3 (the pool top / the bytecode bank), so it is no longer a vacated span; what the move vacated: the gap between the pool top and the bytecode base (4a only), and the old
+  // pool top and bytecode above the new code limit up to $B5FF (the storage kit's buffers $A000-$B4FF are used by storage units only, which carry no canary).
+  const srcEnd = sym('V2_SOURCE_END'), codeBase = sym('V2_CODE_BASE'), codeLimit = sym('V2_CODE_LIMIT');
+  if (codeBase > srcEnd) spans.push([srcEnd, codeBase - 1]);
+  if (codeLimit <= 0xB5FF) spans.push([codeLimit, 0xB5FF]);
   return spans;
 }
 export const canaryFill = (m, spans) => { for (const [lo, hi] of spans) m.memory.ram.fill(0xA5, lo, hi + 1); };

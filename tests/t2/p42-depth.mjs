@@ -19,18 +19,23 @@ export default async function run(ctx) {
   const track = { onMachine: (m) => { const orig = m.stepInstruction.bind(m), st = m.cpu.state; m.stepInstruction = () => { orig(); if (st.sp < minSp) minSp = st.sp; }; } };
   const go = (n, t) => { runs++; return runCase(env, depthProgram(n), 'run', t ? track : {}).t3r; };
   const max = depthMax((n) => go(n));
-  if (max !== rec.depth.max) bad.push(`the recursion maximum is n=${max}, Leap's is n=${rec.depth.max}`);
-  const at = go(max, true), above = go(max + 1);
-  for (const [tag, want, got, n] of [['at the maximum', rec.depth.at, at, max], ['one above', rec.depth.above, above, max + 1]]) {
+  // P4.3 plan review M4: the pool is 9,216 B (Leap's 9,211 B + 5): the maximum must be at least Leap's and is recorded; a higher one (class L) is compared at Leap's own maximum and one above that
+  if (max < rec.depth.max) bad.push(`the recursion maximum is n=${max}, below Leap's n=${rec.depth.max}`);
+  const cmpMax = Math.min(max, rec.depth.max);
+  const at = go(cmpMax, true), above = go(cmpMax + 1);
+  for (const [tag, want, got, n] of [['at the maximum', rec.depth.at, at, cmpMax], ['one above', rec.depth.above, above, cmpMax + 1]]) {
+    if (max > rec.depth.max && tag === 'one above') continue;   // class L: the maximum rose, so Leap's max+1 is not an error here (checked as max+1 below)
     const res = compare('t3r', depthProgram(n), want, got, `t2:p42-depth:${n}`, []);
     if (!res.pass) bad.push(`${tag} (n=${n}): ${describe(res.diffs)}`);
   }
-  if (above.ve === 0 && !above.msg) bad.push('one above the maximum returned normally');
+  if (max === rec.depth.max && above.ve === 0 && !above.msg) bad.push('one above the maximum returned normally');
+  // P4.3 code review L3: when the maximum rose, max+1 itself must still fail (ve 6)
+  if (max > rec.depth.max) { const top = go(max + 1); if (top.ve !== rec.depth.above.ve) bad.push(`n=${max + 1} (one above the raised maximum) did not fail like Leap above its maximum (ve ${rec.depth.above.ve}; got ${top.ve})`); }
   // the control: the same comparison with the recorded error code changed must find a difference
   const ctl = compare('t3r', depthProgram(max + 1), { ...rec.depth.above, ve: (rec.depth.above.ve + 1) & 255 }, above, 'control', []);
   if (ctl.pass) bad.push('control: a changed error code was not detected');
   const headroom = minSp - 0xF800;
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `recursion maximum n=${max} (${max + 1} frames) = Leap's ${rec.depth.max}; above it error ve=${above.ve} msg=${above.msg}, equal to Leap; lowest machine SP $${minSp.toString(16)} at the maximum (${headroom} B above $F800) [record, not a budget]; ${runs} runs` };
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `recursion maximum n=${max} (${max + 1} frames; Leap's n=${rec.depth.max}${max > rec.depth.max ? ', +' + (max - rec.depth.max) + ' = class L' : ''}); above it error ve=${above.ve} msg=${above.msg}, equal to Leap; lowest machine SP $${minSp.toString(16)} at the maximum (${headroom} B above $F800) [record, not a budget]; ${runs} runs` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p42-depth');

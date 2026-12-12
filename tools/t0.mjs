@@ -325,7 +325,7 @@ export const R3_ALLOW = [
   ...['PX_INK', 'PX_POINT', 'PX_SHADOWRC', 'PX_SHADOWCH', 'B4_POINT', 'B4_ATTR', 'B4_LINES'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 (select $27, data $2F); the pixel driver (commands 7 and 8, questions $80 and $81)', part: 'none (P3.4; P4.5 keeps the OUT guard)' })),
   // P3.5: the graphics statements of bank 5 (and the shared pixel primitives, now in bank 5 too): one row per enclosing label, no OUT (C) or block-out site.
-  ...['B5_ASK', 'B5_PUT', 'B5_SYNCALL', 'B5_CMD10', 'B5_WCOL', 'B5_BOX4', 'B5_COPY', 'B5_FILL', 'F5_UNMAP2', 'F5_MAP'].map((label) => ({
+  ...['B5_ASK', 'B5_PUT', 'B5_SYNCALL', 'B5_CMD10', 'B5_WCOL', 'B5_BOX4', 'B5_COPY', 'B5_FILL', 'F5_UNMAP2', 'F5_UNMAP3', 'F5_MAP'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 (select $27, data $2F); the graphics statements', part: 'none (P3.5; P4.5 keeps the OUT guard)' })),
   ...['B4_MODE', 'B4_PALRESET', 'B4_WINCOLW', 'B4_STATUS_W', 'B4_WCELL', 'B5_PALETTE', 'B5_CELL'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 and the palette $42/$43 (select $27, data $2F); the modes part', part: 'none (P3.3; P4.5 keeps the OUT guard)' })),

@@ -84,9 +84,8 @@ MEM_COLD_INIT:
     ld   hl, SYSVARS_BASE                       ; P4.2 M1: one range from the system variables ($E000) to the end of the 21 user characters,
     ld   bc, UDG_TABLE + UDG_COUNT * 8 - SYSVARS_BASE   ; cleared with the rest of fixed RAM ($E000-$F227: cells, buffers, label table, UDG table)
     call MEM_FILL_ZERO
-    ld   hl, $8000
-    ld   bc, PROG_AREA_MAX - $8000
-    jr   MEM_FILL_ZERO
+    jp   WIN_BOOT                               ; P4.3: the window cells, the halt below 64 banks, the windows, then the second clear (ends in jp MEM_FILL_ZERO)
+    DS   5, $FF                                 ; keeps MEM_INIT and everything after it where it was (the old tail was 8 B)
 
 ; ============================================================================
 ; MEM_INIT

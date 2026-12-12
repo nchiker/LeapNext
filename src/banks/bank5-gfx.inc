@@ -1160,11 +1160,13 @@ B5_COPY:
 ; The display watch is off ($45 = 0, P3.6), so the scratch writes into the bank mapped over slot 2 are not marked (a user OUT 47,1 can turn it on: P3.6 note, owner items); both slots return to the stock RAM ($FF) before any shadow write.
 ; A painted pixel is flipped in W (W == T is fillable; a painted pixel is !T): the original is asked again (S) to find them (V = (W ^ T) & ~(S ^ T)): the sweep seeds from them, the write-back draws them.
 ; Out: carry set = refused (fewer than 8 fitted banks; the VM raises error 64); BREAK: the painted part is written back, no carry.
-F5_MAP:                                     ; A = the slot register ($12, $13), E = the bank: LN_SCRMAP after a not-busy poll (R8: a register write while the engine runs).
+F5_MAP:                                     ; A = the slot register ($12, $13), E = the bank: the slot-0 MAP_S2/MAP_S3 (P4.3, shadow-checked) after a not-busy poll (R8: a register write while the engine runs).
     push af
     IDLE
     pop af
-    jp LN_SCRMAP
+    cp $12
+    jp z,MAP_S2
+    jp MAP_S3
 
 F5_BI:                                      ; DE = x -> A = x >> 3 (0..63). Keeps DE. Destroys F.
     push de
@@ -1692,15 +1694,12 @@ F5_SNAP:
     or a
     ret
 
-F5_UNMAP2:                                  ; slot 2 back to the stock RAM (the shadow writes follow).
-    ld a,$12
-    ld e,$FF
-    call F5_MAP
-    ret
+F5_UNMAP2:                                  ; slot 2 back to the pool's low bank (P4.3: MAP_P2, shadow-checked; the cells say stock until P4.3b) after the not-busy poll; the shadow writes follow.
+    IDLE
+    jp MAP_P2
 F5_UNMAP3:
-    ld a,$13
-    ld e,$FF
-    call F5_MAP
+    IDLE
+    call MAP_P3
     ld a,$FF
     ld (F5_BAND),a
     ret

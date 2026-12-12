@@ -56,6 +56,12 @@ export const CLASSES = [
     reason: 'class B2 (system-variable addresses moved from $8000 to slot 7, P4.2; PLAN 1.7): the program PEEKs or POKEs a cell of the old system-variable block $8000-$8259 (32768-33369), which now holds no cell; Leap reads its live value, LeapNext a dead byte; permanent',
     detect: (text) => touchesOldSysvars(text),
     fields: (f) => /^rows\[\d+\]$/.test(f) || f === 'pixels' || f === 'attrs' || f === 'attrs2' },
+  // ---- P4.3 (docs/parts/P4.3.md 5.2; plan review M4): segment 2 and the Array Store are 7,168 B (was 7,424) and the pool is 9,216 B (was 9,211): FREE(1) prints 7,168 and FREE() prints 5 more. The detector keys on the case text
+  // (FREE called with a bracket); the printed digits change, so the text rows and the screen hash differ (attrs do not). Cases that print FREE in the oracle: manual:kw.free.1, manual:mem.free.1, manual:mem.free.2 (the corpus fn.free* cases only compare FREE() > 1000).
+  { id: 'L', name: 'changed memory sizes', ends: 'permanent', tiers: ['t3r'],
+    reason: 'class L (changed memory sizes, P4.3): FREE(1) is 7,168 (segment 2 + Array Store is 7,168 B, was 7,424 B) and FREE() is 5 B larger (pool 9,216 B, was 9,211 B); PLAN 3.3; the printed number differs',
+    detect: (text) => /(?<![A-Za-z0-9_$])FREE\s*\(/i.test(text),
+    fields: (f) => /^rows\[\d+\]$/.test(f) || f === 'pixels' },
 ];
 // P3.3 code review L3: the statement detectors are anchored at a statement start (line start, `:`, THEN, ELSE), so a variable called mode (`IF mode THEN`) is not a MODE statement.
 const STMT = '(?:^|:|(?<![A-Za-z0-9_])THEN|(?<![A-Za-z0-9_])ELSE)\\s*';

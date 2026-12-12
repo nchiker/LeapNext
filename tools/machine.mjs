@@ -82,9 +82,33 @@ export function runFrames(m, n) { for (let i = 0; i < n; i++) m.runFrame(); }
 function stockRange(addr, n) {
   if (!(addr >= 0x4000 && n >= 0 && addr + n <= 0x10000)) throw new Error(`address range $${addr.toString(16)}+${n} is outside stock RAM $4000-$FFFF`);
 }
-export function poke(m, addr, bytes) { bytes = Uint8Array.from(bytes); stockRange(addr, bytes.length); m.memory.ram.set(bytes, addr); }
-export function peek(m, addr, n = 1) { stockRange(addr, n); return m.memory.ram.slice(addr, addr + n); }
-export function w16(m, addr) { stockRange(addr, 2); return m.memory.ram[addr] | (m.memory.ram[addr + 1] << 8); }
+// P4.3: poke/peek/w16 follow the CPU's view for a chunk that shows an added-memory bank (slots 2-7 not $FF), and use stock RAM for every other chunk
+// (the oracle machine, which has no added memory, and a stock slot, take the old path unchanged). A bank that is not fitted reads $FF and ignores writes.
+const winOf = (m, c) => { const mem = m.added?.memory; return mem && c >= 2 && mem.slots[c] !== 0xFF ? m.bus.map.read[c] : null; };
+function span(m, addr, n, fn) {   // fn(view, offset, count, done) for each run inside one 8K chunk
+  let done = 0;
+  while (done < n) {
+    const a = addr + done, c = a >> 13, off = a & 0x1FFF, k = Math.min(n - done, 0x2000 - off);
+    fn(winOf(m, c), a, off, k, done); done += k;
+  }
+}
+export function poke(m, addr, bytes) {
+  bytes = Uint8Array.from(bytes); stockRange(addr, bytes.length);
+  span(m, addr, bytes.length, (view, a, off, k, done) => {
+    if (view === null) m.memory.ram.set(bytes.subarray(done, done + k), a);
+    else if (view !== m.bus.open && view !== m.bus.sink) view.set(bytes.subarray(done, done + k), off);
+  });
+}
+export function peek(m, addr, n = 1) {
+  stockRange(addr, n);
+  const out = new Uint8Array(n);
+  span(m, addr, n, (view, a, off, k, done) => { out.set(view === null ? m.memory.ram.subarray(a, a + k) : view.subarray(off, off + k), done); });
+  return out;
+}
+export function w16(m, addr) { const b = peek(m, addr, 2); return b[0] | (b[1] << 8); }
+
+// P4.3: show a bank in a slot as the mapper's own register write does (slot register $10+n; $FF = stock). For tests that need a window without running the ROM.
+export function showSlot(m, slot, bank) { m.added.memory.write(0x10 + slot, bank); }
 
 // What the CPU sees (through the mapper and the bus), n bytes from addr. Costs bus time: use at checkpoints or at the end of a unit.
 export function readMapped(m, addr, n = 1) {
@@ -218,6 +242,15 @@ export function bankDump(m, bank) {
   return hex(mem.ram.subarray(bank * 0x2000, (bank + 1) * 0x2000));
 }
 
+// P4.3: fills every added RAM bank with `value` before the boot (banks survive a Reset on the hardware, so a cold start must not trust them). The shim's copy bank is written by the shim anyway.
+export function poisonAddedRam(m, value) {
+  const mem = m.added?.memory;
+  if (!mem) throw new Error('poisonAddedRam: no added memory on this machine');
+  mem.ram.fill(value);
+}
+// P4.3: the number of banks fitted (what $18 reads on this machine, at most the first 255) and a bank's bytes as a hash-able copy (bankDump gives hex; this gives the bytes).
+export function bankBytes(m, bank) { return Buffer.from(bankDump(m, bank), 'hex'); }
+
 // Run at test end only: reading $19 goes through the real port path ($27 selects, $2F reads) and costs bus time.
 export function invariant(m) {
   const a = m.added;
@@ -303,7 +336,7 @@ export const selected = (m) => hwPorts(m).portRead(0x27, 0);
 export const FS_ENTRY = { open: 0x2010, close: 0x2013, discard: 0x2016, read: 0x2019, write: 0x201C, erase: 0x201F, unwind: 0x2022, reset: 0x2025, tobasic: 0x2028, present: 0x202B };
 export function storageKit(m, S) {
   const st = m.cpu.state, FARCALL = S('FARCALL'), FRAMES = S('FRAMES'), HALT = S('VM_HALTED'), ERRC = S('VM_ERROR_CODE'), OWN = S('FS_OWN'), WR = S('FS_WR');
-  const STUB = 0xFA00, NAME = 0xF900, BUF = 0x8400, BUF2 = 0x9000;   // P4.2: BUF and BUF2 left $E000/$EC00 (slot 7 holds the system variables and cells from P4.2) for the empty program pool, which no storage-driver unit uses and which stays until P4.3 moves it; BUF is 3,072 B ($8400-$8FFF), BUF2 is 2,304 B ($9000-$98FF); the gate cells are $F500-$F504
+  const STUB = 0xFA00, NAME = 0xF900, BUF = 0xA000, BUF2 = 0xAC00;   // P4.3 (plan review M3): BUF 3,072 B ($A000-$ABFF) and BUF2 2,304 B ($AC00-$B4FF) sit in stock RAM above the bytecode bank (slot 5; nothing owns it until P4.4b); P4.2 had them at $8400/$9000 in the empty pool, which the windows now take; the gate cells are $F500-$F504
   const frames = () => w16(m, FRAMES);
   const bytes = (n, k = 1) => Uint8Array.from({ length: n }, (_, i) => (i * 7 + k) & 255);
   const boot = () => {
@@ -496,6 +529,12 @@ export function portTrace(m) {
   hw.portWrite = (port, value, tick) => { if ((port & 0xFF) === 0x2F) ev.push({ w: 1, d: 1, sel: hw.selectedNow(), v: value }); w0(port, value, tick); };
   hw.selectedNow = () => r0(0x27, 0);
   return { ev, stop() { hw.portRead = r0; hw.portWrite = w0; delete hw.selectedNow; } };
+}
+// P4.3: every data write ($2F) made while one of the window slot registers $12-$14 is selected, with the PC after the instruction: [{ sel, v, pc }]. stop() puts the device back.
+export function slotWriters(m) {
+  const hw = hwPorts(m), w0 = hw.portWrite, r0 = hw.portRead, out = [];
+  hw.portWrite = (port, value, tick) => { if ((port & 0xFF) === 0x2F) { const sel = r0(0x27, 0); if (sel >= 0x12 && sel <= 0x14) out.push({ sel, v: value, pc: m.cpu.state.pc }); } w0(port, value, tick); };
+  return { out, stop() { hw.portWrite = w0; } };
 }
 // R8 (PLAN 1.8) from the traffic: after a command write (register $52) the next write to any chip register but the link ($45) and the gate's bank window ($32, a far call's own register) must follow a status read of $52 (a poll). At the start a poll is
 // also required first (the previous command may still run). Returns { bad: [descriptions], polls, commands, writes }.

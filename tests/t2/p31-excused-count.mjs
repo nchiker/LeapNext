@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { classify, CLASSES } from '../lib/t3.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
-const PIN = { W: 0, P: 0, O: 0, I: 17, B: 59, F: 18, H: 4, E: 25, total: 480 };   // P3.5: the seven words are built: the 18 oracle cases of ce 72 (package and keyword cases) now run, so their ~278 NOT YET and carried screen entries leave (758 -> 480); class B 22 -> 59 (the six words are keywords, also as a variable name, as `FOR frame`); class I 0 -> 17 (manual:pkg.shapes.1: nested CIRCLEs plotted in INK 7 = the paper, then FILL; the chip stores them as paper)
+const PIN = { W: 0, P: 0, O: 0, I: 17, B: 59, F: 18, H: 4, E: 25, L: 15, total: 495 };   // P4.3: class L (changed memory sizes): the four manual FREE cases, 15 entries (rows[n] and pixels); total 480 -> 495   // P3.5: the seven words are built: the 18 oracle cases of ce 72 (package and keyword cases) now run, so their ~278 NOT YET and carried screen entries leave (758 -> 480); class B 22 -> 59 (the six words are keywords, also as a variable name, as `FOR frame`); class I 0 -> 17 (manual:pkg.shapes.1: nested CIRCLEs plotted in INK 7 = the paper, then FILL; the chip stores them as paper)
 // earlier:   // P3.4: classes W and P ended (their 16 class-P entries, all in manual:app.chars.3, vanish: the pixel family is the chip's; total 774 -> 758)   // P3.3 (code review M2, L2): W stays 0 (the 4 hi-colour MODE 1 entries are class H; class H is tried before W), B/F/H/E are the P3.3 classes (part P3.3); E: pkg.mode.bad ends in MODE 5, whose end screen T3 now marks as wide (no stale stock memory)
 
 export default async function run(ctx) {
@@ -13,6 +13,9 @@ export default async function run(ctx) {
   const got3 = { B: 0, F: 0, H: 0, E: 0 };
   for (const e of entries) if (e.part === 'P3.3') { if (!(e.class in got3)) bad.push(`${e.unit} ${e.field}: P3.3 class "${e.class}"`); else got3[e.class]++; }
   for (const c of ['B', 'F', 'H', 'E']) if (got3[c] !== PIN[c]) bad.push(`class ${c}: ${got3[c]} entries, pinned ${PIN[c]}`);
+  const gotL = { L: 0 };
+  for (const e of entries) if (e.part === 'P4.3') { if (!(e.class in gotL)) bad.push(`${e.unit} ${e.field}: P4.3 class "${e.class}"`); else gotL[e.class]++; }
+  if (gotL.L !== PIN.L) bad.push(`class L: ${gotL.L} entries, pinned ${PIN.L}`);
   for (const e of entries) if (e.part === 'P3.1') { if (!(e.class in got)) bad.push(`${e.unit} ${e.field}: class "${e.class}"`); else got[e.class]++; }
   for (const c of ['W', 'P', 'O', 'I']) if (got[c] !== PIN[c]) bad.push(`class ${c}: ${got[c]} entries, pinned ${PIN[c]}`);
   if (entries.length !== PIN.total) bad.push(`${entries.length} entries in total, pinned ${PIN.total}`);

@@ -63,7 +63,7 @@ GATE_ERR:                     ; jp here from a bank routine with A = error code 
 .skip:
     pop af
     jp VM_ERR_COMMON
-; P3.1 (PLAN 1.8 R6 step 4): called at the head of VM_ERR_COMMON, which every error path reaches (GATE_ERR jumps there, run-time errors, BREAK).
+; P3.1 (PLAN 1.8 R6 step 4): called at the head of VM_ERR_COMMON, which every error path reaches (GATE_ERR jumps there, run-time errors). BREAK does not: it halts between instructions (VM_HALTED), where no window can be wrong; since P3.1 BREAK and immediate-command errors also skip the chip reset.
 ; Waits for the chip's engine to be idle, then puts the ROM's register set back ($4A = 1). Destroys A and the flags only. 18 bytes.
 CHIP_ERR_RESET:
     ld a,$52
@@ -75,5 +75,5 @@ CHIP_ERR_RESET:
     out ($27),a
     ld a,1
     out ($2F),a
-    ret
+    jp WIN_RESHOW             ; P4.3 (PLAN 1.8 R6 step 3): the windows back, after the engine wait above (R8); keeps all but AF
 GATE_END:

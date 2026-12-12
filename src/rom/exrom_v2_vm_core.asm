@@ -1940,8 +1940,9 @@ ARR2_TOP:
         ld a,(GFX_MODE)
         or a
         ret z
-        ld d,SECOND_DISPLAY_ADDR >> 8     ; (both low bytes are 0: include/v2_layout.inc)
+        ld d,ARR2_LIMIT >> 8              ; P4.3 code review L1: the stock $6000 would lie above ARR2_LIMIT ($5C00), inside the pool; the branch is dormant (GFX_MODE stays 0)
         ret
+        ASSERT (ARR2_LIMIT & $FF) == 0 && SECOND_DISPLAY_ADDR >= ARR2_LIMIT   ; the top never rises above the limit
 
 VM_ARENA_DONE:
         ld a,(ARR2_SWAPPED)

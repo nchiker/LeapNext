@@ -3,7 +3,7 @@
 // pixels with the same bit; T = 0 sets them, T = 1 leaves the bits (only the attribute changes). Checked: the final bits equal the model's, every touched cell takes the print attribute, an untouched cell keeps its record,
 // the scratch (slot 2 and slot 3 registers $12, $13, and the hold $45) is back to normal after every exit, I1 holds in modes 1-2. Cases: one pixel, a full empty screen, the screen with a 1-pixel outline, circles (nested,
 // T = 0 and T = 1), a comb of 62 walls (many seeds) filled normally and again with the seed limit lowered to 3 through F5_CAP (the overflow and D7 sweep paths), a seed outside the screen (low-byte rule in modes 1-2, nearest
-// edge in 3-6), modes 1-6 (the band switch of the 512x384 modes), 128K and 1,792K machines, and BREAK in the middle of a fill (a partial result that is a subset of the region, slots and hold restored).
+// edge in 3-6), modes 1-6 (the band switch of the 512x384 modes), 512K (the 128K case moved to 512K: P4.3 halts below 64 banks) and 1,792K machines, and BREAK in the middle of a fill (a partial result that is a subset of the region, slots and hold restored).
 import { pathToFileURL } from 'node:url';
 import { LINK_NORMAL, textKit, chipWide, chipState, peek, typeKeys, runUntil, slotState, watchFetches } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -41,7 +41,7 @@ export default async function run(ctx) {
   const sets = [  // [mode, memory, fixture, seed x, seed y, cap, note]
     [1, null, 'onepix', 100, 100, 0], [1, null, 'onepix', 101, 100, 0], [2, null, 'empty', 5, 5, 0], [1, null, 'outline', 100, 100, 0], [2, null, 'outline', 300, 250, 0],
     [1, null, 'circles', 120, 90, 0], [2, null, 'circles', 120, 40, 0], [1, null, 'circles', 5, 5, 0], [2, null, 'comb', 2, 100, 0], [2, null, 'ccomb', 2, 100, 1], [2, null, 'ccomb', 6, 100, 1], [2, null, 'comb', 2, 100, 3], [1, null, 'comb', 253, 100, 3], [2, null, 'dots', 1, 1, 3], [1, null, 'dots', 2, 2, 0],
-    [3, null, 'empty', 100, 100, 0], [4, null, 'circles', 120, 90, 0], [3, null, 'comb', 2, 100, 3], [5, 'plus-128k', 'circles', 120, 90, 0], [6, null, 'empty', 300, 300, 0], [5, 'plus-1792k', 'circles', 120, 90, 0],
+    [3, null, 'empty', 100, 100, 0], [4, null, 'circles', 120, 90, 0], [3, null, 'comb', 2, 100, 3], [5, null, 'circles', 120, 90, 0], [6, null, 'empty', 300, 300, 0], [5, 'plus-1792k', 'circles', 120, 90, 0],
   ];
   const wideFix = { circles: ['CIRCLE 300,200,100', 'CIRCLE 300,200,60', 'CIRCLE 300,200,20'], comb: ['FOR x = 8 TO 500 STEP 8', 'LINE x,0 TO x,150', 'NEXT x'], empty: [], onepix: ['PLOT 100,100'], outline: [], dots: [] };
   let n = 0, touchedAll = 0, setAll = 0;
@@ -78,7 +78,7 @@ export default async function run(ctx) {
     if (st.link !== LINK_NORMAL) bad.push(`${tag}: $45 is ${st.link} after the fill`);
     if (mode < 3 && B.K.i1() !== 0) bad.push(`${tag}: I1 broken: ${B.K.i1()} cells`);
   }
-  notes.push(`${n} fills (modes 1-6; 128K and 1,792K machines; one pixel, empty screens, an outline, nested circles, a comb and a dotted screen with the seed limit lowered to 3, seeds outside the screen) equal the model's bits, touched cells take the print attribute (${touchedAll} cells, ${setAll} region pixels), the others keep their record, slots 2-3 and $45 restored, I1`);
+  notes.push(`${n} fills (modes 1-6; 512K (the 128K case moved to 512K: P4.3 halts below 64 banks) and 1,792K machines; one pixel, empty screens, an outline, nested circles, a comb and a dotted screen with the seed limit lowered to 3, seeds outside the screen) equal the model's bits, touched cells take the print attribute (${touchedAll} cells, ${setAll} region pixels), the others keep their record, slots 2-3 and $45 restored, I1`);
   // ---- BREAK in the middle of a fill: a partial result, a subset of the region, everything restored ----
   for (const mode of [2, 5]) {
     const lines = mode < 3 ? ['CIRCLE 120,90,70', 'CIRCLE 120,90,50'] : ['CIRCLE 300,150,120'], seed = mode < 3 ? [120, 90] : [300, 150];

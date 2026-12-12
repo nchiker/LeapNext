@@ -93,7 +93,10 @@ NAMES = (
     "GFX_PRINT_STRING_ATTR",     # P3.3: bank 4 puts the narrow print path in TXT_PVEC
     "VM_PRINT_WIDE",             # P3.3: the wide path's far-call stub (HOME chunk 1), also put in TXT_PVEC
     "LN_SCRTOP",                 # P3.5: FILL's scratch banks: the slot mapper (slot 0) for bank 5
-    "LN_SCRMAP",
+    "MAP_S2",                    # P4.3: the shadow-checked window mappers FILL uses (slot 0); they replace LN_SCRMAP
+    "MAP_S3",
+    "MAP_P2",
+    "MAP_P3",
     "GFX_SCROLL_OUTPUT_UP",      # P3.3: bank 5's wide print scrolls through this slot-0 stub
     "TXT_GLYPH",
     "CHUNK_REFILL",

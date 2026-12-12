@@ -15,16 +15,16 @@ export default async function run(ctx) {
   K.call(0xFA10);
   sa.stop();
   const a = chipPicture(m), b = chipPicture(m);
-  if (sa.user.w !== 1 || sa.rom.w !== 0) bad.push(`the user's write was seen as user ${sa.user.w}, ROM ${sa.rom.w} times (want 1 and 0)`);
+  if (sa.user.w !== 0 || sa.rom.w !== 0) bad.push(`the write to $5800 reached the stock screen RAM: user ${sa.user.w}, ROM ${sa.rom.w} times (want 0 and 0: since P4.3 $4000-$7FFF is the window pair, so the write lands in the pool bank)`);   // P4.3: was 1 and 0
   if (JSON.stringify(Array.from(a)) !== JSON.stringify(Array.from(b))) bad.push('two reads in a row differ');
   if (JSON.stringify(Array.from(a)) !== JSON.stringify(Array.from(before))) bad.push('a stock-screen write by user code changed the chip picture (the watch is off: it must not)');
-  if (peek(m, 0x5800, 1)[0] !== 7) bad.push('the user\'s byte is not in stock RAM');
+  if (peek(m, 0x5800, 1)[0] !== 7) bad.push('the user\'s byte is not in the CPU view of $5800 (the window)');   // P4.3: peek routes through the window
   if (typeof a.purity !== 'number') bad.push('no purity count on the picture');
   // the oracle path: a plain machine gives its stock memory unchanged
   const o = ctx.machine('plain', { images: 'leap' }), SO = (n) => ctx.sym('home', n); runUntil(o, [SO('IO_READ_KEY')], { maxInstr: 80_000_000 });
   const p = chipPicture(o), s = peek(o, 0x4000, 6912);
   if (JSON.stringify(Array.from(p)) !== JSON.stringify(Array.from(s))) bad.push('the plain machine picture is not its stock memory');
-  notes.push('a user write to $5800 is not drawn (the picture is unchanged) and is counted as the user\'s, not the ROM\'s; two reads agree; the picture carries a purity count; the oracle machine reads its stock memory unchanged');
+  notes.push('a user write to $5800 is not drawn (the picture is unchanged) and lands in the window bank (P4.3), not the stock screen RAM; two reads agree; the picture carries a purity count; the oracle machine reads its stock memory unchanged');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

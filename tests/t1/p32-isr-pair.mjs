@@ -23,7 +23,7 @@ export default async function run(ctx) {
     tr.stop();
     return { tr, r, scr0, scr1: screen() };
   };
-  for (const reg of [0x00, 0x52, 0xC1, 0x32, 0xFF]) {
+  for (const reg of [0x00, 0x52, 0xC1, 0x32, 0xFF, 0x12, 0x13, 0x14]) {   // P4.3 code review L4: $12-$14 (the slot registers the mappers select) added
     const { tr, r, scr0, scr1 } = before(reg), tag = `$27=$${reg.toString(16)}`;
     if (selected(m) !== reg) bad.push(`${tag}: $27 is $${selected(m).toString(16)} after the ISR`);
     for (const k of Object.keys(REGS)) if (r[k] !== REGS[k]) bad.push(`${tag}: register ${k} is $${r[k].toString(16)} after the ISR, was $${REGS[k].toString(16)}`);

@@ -8,15 +8,12 @@
 ; bytecode area ends at $B600: $B400-$B5FF held nothing a production build or package touches
 ; (static census + a canary over the whole qualification corpus). Pool 8397 -> 9211 bytes; the
 ; bytecode area keeps its 4011 bytes.
-V2_CODE_LIMIT   EQU $B600
-V2_CODE_SIZE    EQU 4011
-V2_CODE_BASE    EQU V2_CODE_LIMIT - V2_CODE_SIZE   ; = $A655
+; P4.3: V2_CODE_LIMIT, V2_CODE_SIZE, V2_CODE_BASE, V2_SOURCE_END, ARR2_BASE, ARR2_LIMIT and PROG_AREA_MAX are named in ln_ram.inc (the pool geometry)
 CHUNK_SIZE      EQU 264
 IDENT_MAX_LEN   EQU 31                    ; R10.7 P2: significant identifier characters
 STMT_IDENT_NAME_BUF_LEN EQU IDENT_MAX_LEN + 1
 V2_ZONE_SIZE    EQU CHUNK_SIZE + 6 + STMT_IDENT_NAME_BUF_LEN ; chunk + 3 state words + ident buf = 302
 V2_ZONE_BASE    EQU RAM_SYM + $50                 ; after the session cells, below FOR_FRAME_ADDR_TMP (RAM_FOR)
-V2_SOURCE_END   EQU V2_CODE_BASE          ; the pool top (= $A655)
 V2_SOURCE_STAGE EQU V2_ZONE_BASE
 
 ; R10.7 source-staging-architecture change (docs/R10_7_SOURCE_STAGING_
@@ -106,8 +103,6 @@ VM_CSP:           equ RAM_SYM + $19   ; 2: control stack pointer (lowest used by
 ; the segment's top (VM_ARENA_FIT, FREE(1)). The segment lies BELOW the program pool (the
 ; SAVE ... ALL chain and pointer checks rely on it). The array pointer tables hold absolute
 ; descriptor addresses, so element access is unchanged. FREE(1) reports ARR2_TOP - ARR2_END.
-ARR2_BASE:        equ $5B00
-ARR2_LIMIT:       equ $7800
 ARR2_END:         equ RAM_SYM + $1B   ; 2: next free byte of segment 2 (reset by VM_INIT)
 ARR2_SWAPPED:     equ RAM_SYM + $1D   ; 1: nonzero while ARRAYS_END/ARR2_END are exchanged
 ; R10.9 Phase 2C -- persistent Array Store (rom/exrom_v2_arrstore.asm). The store occupies
@@ -138,10 +133,16 @@ CSTK_BASE:        equ SESS_SAVE + 23   ; 2: where the compile stack starts (empt
 ASV_CHECK:        equ CSTK_BASE + 2        ; 1: nonzero = ARR_RUN_CHECK (compare only)
 ; ($B84B was SA_BUILT, SAVE/VERIFY's session-laid-out flag: unused since P2.1, not reused)
     ASSERT ASV_CHECK + 1 <= V2_ZONE_BASE
-    ASSERT ARR2_BASE >= $5B00 && ARR2_LIMIT <= $7800   ; past the screen; $7800-$7FFF is the users'
-    ASSERT ARR2_LIMIT <= PROG_AREA_START              ; below the pool (SA_CHAIN, SA_RESTORE's pointer check)
-    ASSERT (ARR2_BASE & $FF) = 0 && (ARR2_LIMIT & $FF) = 0 && (SECOND_DISPLAY_ADDR & $FF) = 0
-    ASSERT ARR2_BASE < SECOND_DISPLAY_ADDR && SECOND_DISPLAY_ADDR < ARR2_LIMIT
+    ; P4.3 (docs/parts/P4.3.md 1.5 item 1): the window form of the geometry asserts (Leap's "past the screen" and SECOND_DISPLAY_ADDR checks are gone: the screen is gone, P3.6; hi-colour MODE 1 is gone, P3.3)
+    ASSERT ARR2_BASE == $4000                          ; the start of window slot 2
+    ASSERT ARR2_LIMIT <= PROG_AREA_START               ; below the pool (SA_CHAIN, SA_RESTORE's pointer check)
+    ASSERT (ARR2_BASE & $FF) == 0 && (ARR2_LIMIT & $FF) == 0
+    ASSERT ARR2_LIMIT == PROG_AREA_START               ; the pair holds segment 2 then the pool, nothing between
+    ASSERT PROG_AREA_START + 9216 == V2_SOURCE_END     ; pool 9,216 B (Leap's 9,211 B + 5; keeps the 739-frame recursion rule)
+    ASSERT V2_SOURCE_END == $8000                      ; the pool ends where the pair ends
+    ASSERT ARR2_LIMIT - ARR2_BASE + (V2_SOURCE_END - PROG_AREA_START) == 16384   ; segment 2 + pool = the 16K pair
+    ASSERT PROG_AREA_MAX == V2_SOURCE_END
+    ASSERT V2_CODE_BASE == V2_SOURCE_END && V2_CODE_LIMIT == $A000 && V2_CODE_SIZE == 8192   ; P4.3b: the bytecode fills slot 4 (one whole bank), straight after the pool
 CSYM_COUNT:     equ SYM_COUNTS + SYM_K_NUM
 STRSYM_COUNT:   equ SYM_COUNTS + SYM_K_STR
 ARRSYM_COUNT:   equ SYM_COUNTS + SYM_K_ARR
