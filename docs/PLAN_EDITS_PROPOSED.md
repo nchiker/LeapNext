@@ -72,7 +72,7 @@ Entries run in PLAN order (section 1 to 7), then TEST_PLAN. Part B lists items t
 - Proposed: `From P2.1 `$0055` holds the KTAB pairing byte as data; nothing fetches it, and T0 `no0055` is a gate from P2.1. The fetch count is taken with `bus.watchFetches([0x0055], ...)` and logged.` R9: `no instruction at `$0055` (a gate from P2.1)`.
 - Reason: (a) `commands.seen.errors` counts only while a door is open [R command-hw.js:205-206, from `P1.1.md:352`], so PLAN's wording is wrong; (b) P2.1 made `$0055` data earlier than P4 (owner-assumed Q1, one line to undo).
 - Evidence: `docs/parts/P1.1.md:352`; `docs/parts/P2.1.md:230`; STATUS.md lines 119 (Q1).
-- Status: batch. PLAN 7.1 T2 row line 637 says "`$0055` count logged (and 0 from P4)": make it "(and 0 from P2.1)"; TEST_PLAN line 21 says "0 from P4.4" and needs the same fix (entry 49). I did not find a note that says which is right for the invariant check itself; the T0 gate is from P2.1, the logged count in the invariant is 0 in every unit already [D `P1.1.md` As built]. **[applied 2026-12-11 (1.3 bullets and R9; T2 row 637 left: DECIDE, open)]**
+- Status: batch. PLAN 7.1 T2 row line 637 says "`$0055` count logged (and 0 from P4)": make it "(and 0 from P2.1)"; TEST_PLAN line 21 says "0 from P4.4" and needs the same fix (entry 49). I did not find a note that says which is right for the invariant check itself; the T0 gate is from P2.1, the logged count in the invariant is 0 in every unit already [D `P1.1.md` As built]. **[applied 2026-12-11 (1.3 bullets and R9)]** [APPLIED 2026-12-11] (T2 row, TEST_PLAN 21, PLAN 73-74 and the P4.4 row: owner ruling 2026-12-11, `$0055` is 0 from P2.1; no entry 49)
 
 **8. PLAN 1.3, line 205 (cost)**
 - Current: `- **Cost:** one RAM bank and about 40 bytes. It is FPGA-neutral: it uses only existing registers.`
@@ -120,7 +120,7 @@ Entries run in PLAN order (section 1 to 7), then TEST_PLAN. Part B lists items t
 - Proposed: R3: append `The T0 check `r3` finds writes to `$32` by pattern at opcode positions, with an allowance table in `tools/t0.mjs` (bank 6 has 11 rows); a run-time port (`OUT` by a computed value) is outside it (guarded in P4.5). A bank may reach another bank only through a slot-0 far-call stub, which is a nested gate call and re-shows the calling bank on return (G2b; first use `B5_PRINT` to `B4_SCROLL`).` Add under the table: `Rules G1-G9 (P2.2 note) and G2b are the gate's contract; an error raised by slot-0 or HOME code while a bank is shown is forbidden in P2-P3 (G2b).`
 - Reason: the method and its limit were recorded in P2.2; G2b wording was proposed in P3.3 (review L8).
 - Evidence: `docs/parts/P2.2.md:274` and 172 (G2); `docs/parts/P2.4.md:223` (11 allowance rows); `docs/parts/P3.3.md:179` ("Proposed wording only").
-- Status: batch for the P2.2 part; **DECIDE** for G2b: P3.3 labels it "proposed wording only". **[applied 2026-12-11 (R3 `r3` text, G1-G9 line only; G2b sentences: DECIDE, open)]**
+- Status: batch for the P2.2 part; **DECIDE** for G2b: P3.3 labels it "proposed wording only". **[applied 2026-12-11 (R3 `r3` text, G1-G9 line)]** [APPLIED 2026-12-11] (G2b sentences, owner "accept all")
 
 **14. PLAN 1.8, R5 (line 318), R6 (line 320), and the new `hold` rule**
 - Current R5: `` `$27` belongs to its writer until that routine's next call: select, then access at once ``. Current R6 (excerpt): `...wait for the engine and select the ROM's register set; DMA STOP; AY 2 silent; `$08` back to the user's speed; handles opened by the failing statement DISCARDed [R STORAGE.md:49]`
@@ -155,7 +155,7 @@ Entries run in PLAN order (section 1 to 7), then TEST_PLAN. Part B lists items t
 - Reason: owner decision O5. On a 128K machine the four banks would leave about 88K (PLAN says about 90K).
 - Evidence: `docs/parts/P3.5.md:11` (O5), 126-127 (items 3, 4), 7; STATUS.md line 4.
 - Status: approved (session) for the principle and for the P5.1 reservation. **DECIDE** for (a) line 331, `$18` >= 16 banks (128K): raise to 64 banks (512K) or keep 16 as the refusal threshold? The notes do not say; (b) the "128K for boot, refusal and out-of-memory" tests (RUNBOOK.md:214 and TEST_PLAN line 64 too): keep a 128K machine only to test the refusal screen, or drop it; (c) line 732, the H1 "needs" rule in HW (`at least 128K`): that is HW's rule and H1 is not started; whether it becomes 512K is for H1's note. **[applied 2026-12-11 in part (O5 sentence in 3.3, line 436, P5.1 row); lines 331, 431, 732 and TEST_PLAN 64: DECIDE, open]**
-- **Tick 2026-12-11: (a) line 331 and (b) 431 / TEST_PLAN 64 / RUNBOOK 214 applied (512K refusal, 64 banks; 128K machine only for refusal tests), per MEMORY_MANAGER entries 10, 13, 21; (c) the H1 "needs" rule: skipped, no PLAN edit (H1's note). Entry 17 closed.**
+- **Tick 2026-12-11: (a) line 331 and (b) 431 / TEST_PLAN 64 / RUNBOOK 214 applied (512K refusal, 64 banks; 128K machine only for refusal tests), per MEMORY_MANAGER entries 10, 13, 21; (c) the H1 "needs" rule: skipped, no PLAN edit (H1's note). Entry 17 closed.** [APPLIED 2026-12-11] (17(c): H1 row now "SCLD 2 and at least 512K added memory", owner ruling 2026-12-11)
 
 ### Section 4 File formats
 
@@ -245,7 +245,7 @@ Rows keep their cells; only the named cell changes.
 - Current: `frees about 0.5K [G]`
 - Proposed: none now. P3.1 already deleted 472 B of old text bodies, so what is left for P3.6 to free is smaller than PLAN says; P3.6's own note (being written) must set the figure.
 - Evidence: `docs/parts/P3.1.md:261` (Changes to PLAN 5).
-- Status: **DECIDE** (defer to the P3.6 note). **[DECIDE: open]**
+- Status: **DECIDE** (defer to the P3.6 note). **[DECIDE: open]** [APPLIED 2026-12-11] (P3.6 row: "frees about 0.45K (57 B in slot 0)" per P3.6.md:200; "from P3.6" note on B1; the acceptance-cell text of P3.6.md:section 12 item 2 NOT applied)
 
 **31. P5.1 row, line 530: the four FILL scratch banks**
 - Covered in entry 17 (the same row). Acceptance gains `P5.1 must not hand out banks `$18`-2 .. -5 (O1)`; I list it once, under entry 17.
@@ -255,7 +255,7 @@ Rows keep their cells; only the named cell changes.
 - Current: `a text log; four handles; an error on a fifth` and (focus) `handle ownership with `SAVE` (the ROM keeps handle 3)`
 - Proposed: **conflict, no text proposed.** P2.5 reserves handle 3 for the storage statements and says P8.3's user handles are 0-2, which makes three user handles, not four.
 - Evidence: `docs/parts/P2.5.md:212` (item 3); `docs/parts/P2.4.md:203` (four handles in the driver); PLAN 549.
-- Status: **DECIDE**: three user handles and an error on a fourth, or the ROM frees handle 3 between statements so four are available. **[DECIDE: open]**
+- Status: **DECIDE**: three user handles and an error on a fourth, or the ROM frees handle 3 between statements so four are available. **[DECIDE: open]** [APPLIED 2026-12-11] (three user handles 0-2, error 27 on a fourth, the ROM keeps handle 3; PLAN P8.3 row)
 
 ### Section 6 Speed budget
 
@@ -284,13 +284,13 @@ Rows keep their cells; only the named cell changes.
 - Current (637): `` `$0055` count logged (and 0 from P4) ``. Current (639): `attributes, pixel hash; files written from P2.5`.
 - Proposed: 637: see entry 7 (`0 from P2.1`). 639: `attributes, pixels (stock-layout reading plus a purity count from P3.1); files written from P2.5`.
 - Evidence: `docs/parts/P3.1.md:259`.
-- Status: batch for 639; 637 per the open point in entry 7. **[applied 2026-12-11 for row 639; row 637: DECIDE, open]**
+- Status: batch for 639; 637 per the open point in entry 7. **[applied 2026-12-11 for row 639]** [APPLIED 2026-12-11] (row 637: `0 from P2.1`)
 
 **37. PLAN 7.1, T4 row (line 640) and the `--all` bullet (line 644)**
 - Current (640): `an interrupt at every instruction of the gate, mappers and shim; errors and `BREAK` in each bank`. Current (644): `- `node tests/run.mjs --all --jobs N` runs every tier and skips what is unchanged.`
 - Proposed (640): append `The interrupt is injected with `m.cpu.irq()` at an instruction boundary; the shim row is the no-interrupt-before-`$0100` check; mapper rows arrive with the parts that build them.` (644): `runs every tier the runner knows (T5 has its own command, `node tests/speed.mjs`) and skips what is unchanged.`
 - Evidence: `docs/parts/P2.2.md:278`; `docs/parts/P1.2.md:310` (item 3: "suggested to the owner, not made").
-- Status: batch for 640; **DECIDE** for 644 (P1.2 wrote that the text "can be read as every tier the runner knows" and left it for the owner). **[applied 2026-12-11 for row 640; line 644: DECIDE, open]**
+- Status: batch for 640; **DECIDE** for 644 (P1.2 wrote that the text "can be read as every tier the runner knows" and left it for the owner). **[applied 2026-12-11 for row 640]** [APPLIED 2026-12-11] (line 644 `--all` wording)
 
 **38. PLAN 7.2, lines 689-690 (`expected_diffs.json`)**
 - Current: `- **`expected_diffs.json`:** each entry gives the unit (a `*` suffix is a prefix wildcard), the field, the values and` ... `entry wins; `"*"` for a value matches any value; an entry that matches no unit is reported as a warning.`
@@ -312,7 +312,7 @@ Rows keep their cells; only the named cell changes.
 - Current: `| `node tests/run.mjs --all --jobs N` | every tier, skipping what is unchanged |`
 - Proposed: `every tier the runner knows (T5 has its own command), skipping what is unchanged`.
 - Evidence: `docs/parts/P1.2.md:310` (item 3). Same wording question as entry 37.
-- Status: **DECIDE** (with entry 37). **[DECIDE: open]**
+- Status: **DECIDE** (with entry 37). **[DECIDE: open]** [APPLIED 2026-12-11] (TEST_PLAN line 30 `--all` wording)
 
 **41. TEST_PLAN section 2, T0 row (line 16) and T4 row (line 24)**
 - Current (16, excerpt): `no cross-bank `CALL`/`JP` (from P2.2); removed names (`removed`, from P2.1, section 9).`
@@ -336,7 +336,7 @@ Rows keep their cells; only the named cell changes.
 - Current (75): `(image, offset): HOME, EXROM, bank H and banks 0-7.`
 - Proposed: **no change needed** for P2.3's "footprint list gains bank 2": the line already says banks 0-7. Optional: one line listing the harness helpers `diskHost` (with a `flush` recorder), `part()` and `selDisturb` in `tools/machine.mjs` (P2.4 said "TEST_PLAN section 2"; section 2 lists no helpers).
 - Evidence: `docs/parts/P2.3.md:241`, 301; `docs/parts/P2.4.md:224`.
-- Status: **DECIDE** (optional; I propose skipping the helper line). **[DECIDE: open]**
+- Status: **DECIDE** (optional; I propose skipping the helper line). **[DECIDE: open]** [APPLIED 2026-12-11] (owner: no change)
 
 **45. TEST_PLAN section 8, row P3 (line 129)**
 - Current: `P3.1: the pixel hash becomes an expected diff;`
@@ -347,7 +347,7 @@ Rows keep their cells; only the named cell changes.
 **46. TEST_PLAN line 21 (T2 row) and line 64 (128K)**
 - Current (21): `the `$0055` fetch count logged, and 0 from P4.4`. Current (64): `Limit tests name their machine: 128K for boot, refusal and out-of-memory; 512K by default; 1,792K for maximums`.
 - Proposed: 21: see entry 7 (open). 64: as entry 17.
-- Status: line 21 **DECIDE** (with entry 7); line 64 approved (session) for the principle, **DECIDE** for the 128K refusal tests (entry 17 (b)). **[DECIDE: open]**
+- Status: line 21 **DECIDE** (with entry 7); line 64 approved (session) for the principle, **DECIDE** for the 128K refusal tests (entry 17 (b)). **[DECIDE: open]** [APPLIED 2026-12-11] (line 21: `$0055` 0 from P2.1)
 - **Tick 2026-12-11: line 64 applied (MEMORY_MANAGER entry 21); line 21 (`$0055` 0 from P4.4) left: open, DECIDE.**
 
 ---

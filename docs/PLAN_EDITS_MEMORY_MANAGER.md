@@ -184,7 +184,7 @@ Entries run in PLAN order, then TEST_PLAN, then items for the owner. 23 entries.
 - Reason: owner decisions 1-3; review H1 (the string-table risk: until P5.4 the string records are Leap's 32 B, and Leap's 251 strings need 8,160 B of `STRTAB`, a case no corpus case stresses [E]; so the maxima unit is needed in P4.2).
 - Evidence: review H1, H2, L5, section 2 item 2; study section 5 (P4.3).
 - Status: owner decision 2026-12-11 (OD19) for P4.1 and P4.2. P4.3 "adopted as owned" is the study's and the review's recommendation but no owner answer covers it: **needs owner decision**.
-- **Tick: applied 2026-12-11 for P4.1 and P4.2 (temporaries capped at 4); P4.3 "adopted as owned": skipped, needs owner decision.**
+- **Tick: applied 2026-12-11 for P4.1 and P4.2 (temporaries capped at 4); P4.3 "adopted as owned": skipped, needs owner decision.** [APPLIED 2026-12-11] (P4.3 adopted as owned, owner "accept all"; Part C defaults: F5_TCH mover decided by P4.1's census, noted in the P4.1 row)
 
 **16. PLAN 5.1, row P5.1 (line 537): the manager is the definition**
 - Current: `| **P5.1** Allocator | F | bank allocator, data-space map, `MAP_DATA`; reserves the four scratch banks `$18`-2 .. -5 (32K) for FILL, or makes the reservation a statement-time allocation | 0.5K slot 0 + bank 0 | allocate and free until full, then recover; 512K machine; P5.1 must not hand out banks `$18`-2 .. -5 (O1) | fragmentation / shadows |`
@@ -193,7 +193,7 @@ Entries run in PLAN order, then TEST_PLAN, then items for the owner. 23 entries.
 - Reason: owner decision 1. The review (M5) found a P5.0 spike would measure a mock because `MAP_DATA` does not exist before P5.1, and neither A nor the carve changes a hot path; so the measurement moves into P5.1's own T1 tests. The study's new part P5.0 is **not added**.
 - Evidence: study sections 4A, 8, 9 item 9; review M1, M2, M5, section 2. The old row's O1 clause is replaced.
 - Status: owner decision 2026-12-11 (OD19). **Needs owner decision:** whether P5.1 is split into P5.1a (pool, lifetimes) and P5.1b (FILL claim and statement scope), as the study's risk table suggests (P5.1 is a level-F part under every part after it). I have left it one row. The floor's exact numbers are for P5.1's note [G].
-- **Tick: applied 2026-12-11 (one row; the 5.1a/5.1b split stays open; the study's P5.0 not added).**
+- **Tick: applied 2026-12-11 (one row; the 5.1a/5.1b split stays open; the study's P5.0 not added).** [APPLIED 2026-12-11] (split decided at P5.1's plan review, noted in the P5.1 row)
 
 **17. PLAN 5.1, rows P5.2, P5.4 (lines 538, 540), and the deferred string heap**
 - Current (P5.2 tests): `32,767 per dim; 4 dims; an element crossing a bank edge; cache thrash case; T2 units for the corpus `post` checks `mem.oob_*` (4) and `dim.big.*` (5)`. Current (P5.4 Goal): `255-character records; temps counted per program, up to 8; string arrays up to width 255; `INSTR``.
@@ -230,7 +230,7 @@ Entries run in PLAN order, then TEST_PLAN, then items for the owner. 23 entries.
 - Reason: the study's section 10 and review section 5 list these as open; 7.2 asks that unverified items be stated.
 - Evidence: study section 10; review sections 3 ("Can wait until later") and 5.
 - Status: needs owner decision (whether to list them in PLAN 10/11 or only in STATUS). Numbering follows PLAN's current last items; re-number on apply.
-- **Tick: open: needs owner decision (list in PLAN 10/11 or only STATUS).**
+- **Tick: open: needs owner decision (list in PLAN 10/11 or only STATUS).** [APPLIED 2026-12-11] (PLAN 10 items 10-12, PLAN 11 items 5-7; numbers differ from the entry)
 
 ---
 
