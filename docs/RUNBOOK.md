@@ -238,3 +238,31 @@ Write to docs/parts/Pn.m.review.md (PLAN or CODE heading).
 
 ## Appendix C: STATUS.md line (format example, not a real result)
 `2026-12-10 | P0.1 | step 5 tests | summary: 12 PASS 0 FAIL 9 SKIP | open: P0.1 review finding 1 (fixed)`
+
+## 10. Overnight run, 2026-12-11 to 12-12 (owner's order: "make sure for the night we have a runbook")
+**Goal:** finish P4.1, put LeapNext on the Pi dev card, run P4.2 to P4.5 one part at a time, stop before the P4.6 hand-off. Everything below is inside RUNBOOK sections 1-7 and the CLAUDE.md hard rules; this section only orders the work and adds stop rules.
+
+**Order**
+1. **Finish P4.1.** Wait for the one full run (`node tests/run.mjs --all --jobs 4`, never 8) and read only `out/tests/summary.txt`. Then once: `node tests/speed.mjs --part P4.1` (check "delta against P3.7" is 0 and the 13 budgets are unchanged, and that the T5 units ran, not SKIP). Write the note's "As built", the STATUS line and the PROJECT_PLAN row. Opus code review (level F), Sonnet fix pass (rerun only what changed), then a local LeapNext commit (standing order). Record in STATUS: `F5_TCH` stays through P4, P5.1 moves it (census slot-7 balance +182 B).
+2. **Pi dev card (in the reader as `/dev/sdb`, disk id `9e028aaf`, checked with `ts2068-write-card --check`).** Only after the suite has ended (memory): `sudo -n /usr/local/sbin/ts2068-build-image` (builds from committed HW files, HEAD `4eb3077` or later), then `sudo -n /usr/local/sbin/ts2068-write-card` (it refuses anything but the registered spare card and reads back). Never write any other disk. Report the image id. The card boots as the stock 2068: owner presses F9 and picks "LeapNext (new Leap V2)" (needs SCLD 2 + 512K, set by the lab). Not tried on a Pi 400 until the owner has run it.
+3. **P4.2, P4.3, P4.4, P4.5, one at a time** (each: note, Opus plan review, one Sonnet run that answers findings and builds, one `--all --jobs 4`, `speed.mjs --part Pn.m`, Opus code review, fix pass, local commit). Writing a note ahead for the next part is allowed (RUNBOOK 4 speed-up 3). A parallel Haiku sweep may read, not write.
+4. **STOP before P4.6.** P4.6 closes the phase: the owner's first T6 (typed test, real keys, screens looked at) and the first Pi 400 run come after it. Do not start P5.
+
+**Speed rules for P4 (owner, 2026-12-11; STATUS rulings Q1/Q2)**
+- Shares of the +3.01% loop-class limit, read as "delta against P3.7": P4.4 <= 1.3 points, P4.3 <= 0.5, P4.2 and P4.5 <= 0.1 each (over = the part stops), P4.6 0.
+- Over a share: ONE attempt with levers that cost no slot-0 bytes and change no behaviour (direct calls into the shown run bank G9; mapper shadows that skip the OUT; float core in the run bank; moving a hot pair together). Still over: STOP and ask the owner. Levers that spend slot-0 room (hot opcodes, gate fast paths) always need the owner first.
+- Keep-together rule (ruling B): during RUN the hot set lives in slot 0 plus one slot-1 unit, reached by plain CALL; a pair crossing two slot-1 units needs a recorded owner ruling. P4.4 must fix the EXROM-to-chunk-1 pair (`VM_NUM_TO_TEXT` -> `V2_EXROM_ENTRY`, +1.32% at 189 T in `str-concat`, P4.1 census).
+- P4.3 measures its own mapper with `t1:p41-mapper-cost` before it is built.
+
+**Stop and wait for the owner (RUNBOOK 7), do not guess**
+- an owner decision; a test failing twice; a baseline mismatch; any need to change `~/2068-Leap` or HW beyond H1; a speed share exceeded after the one attempt; a review verdict REWORK; a finding Opus calls "cannot reasonably fix" (Fable needs the RUNBOOK 3 exception and a STATUS log entry; do not use Fable otherwise); anything touching a disk other than the dev card.
+- Opus findings that need no owner decision are fixed, not stopped for.
+
+**Hard limits for the night**
+- No push, in either repo. Commits only: LeapNext parts (standing order) and nothing in HW (H1 is committed; no further HW change without the owner).
+- Models: Sonnet builds, Haiku runs/reads, Opus only for the authorised plan and code reviews; name the model in every call; no fork; stop each agent once its report is in (finished agents keep re-delivering).
+- One full `--all --jobs 4` per part, only the impacted tests, no reruns of unchanged code.
+- Every figure stays "not tried on a Pi 400" until the owner has run it.
+- `.claude/` is never committed.
+
+**At every stop, and at the end of the night:** update `docs/STATUS.md` (START HERE: what is done, build id, commit, what the owner must decide or do) and `docs/PROJECT_PLAN.md`; list open owner items first.
