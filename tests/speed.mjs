@@ -6,6 +6,7 @@
 //   node tests/speed.mjs --host [--runs 5] [--force --reason "text"]   PLAN 6.2: host ms per frame and remaps; cached by key
 //   node tests/speed.mjs --gfx [--force --reason "text"]      P3.7: information programs (oracle:false) at SPEED 1 and 8: far calls, remaps; cached; no pass or fail
 //   node tests/speed.mjs --force ID... --reason "text"          rerun named units regardless (ID = ln:int-for, t5:leap:boot, ...)
+//   node tests/speed.mjs --make-ref P3.7 [--force --reason "text"]   P4.1: write tests/t5/ref-p37.json from out/speed/ln.json (refuses unless it is the P3.7 build and equals docs/SPEED.md's P3.7 block)
 //   node tests/speed.mjs --selftest                             planted faults for the compare, guard, alignment and match logic
 // Exit: 0 PASS (or information), 1 OVER, 2 STOP. An agent reads only out/speed/summary.txt and docs/SPEED.md.
 // Only `node:` modules are imported statically; the lib modules are imported after summary.txt is deleted and the stop handlers are set, so a
@@ -53,7 +54,7 @@ const argv = process.argv.slice(2);
 const has = (f) => argv.includes(f);
 const opt = (f) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : undefined; };
 const jobs = Math.max(1, Number(opt('--jobs') ?? 4));
-const flagsWithValue = new Set(['--jobs', '--part', '--column', '--reason', '--runs', '--add-benchmark', '--cause']);
+const flagsWithValue = new Set(['--jobs', '--part', '--column', '--reason', '--runs', '--add-benchmark', '--cause', '--make-ref']);
 const positional = argv.filter((a, i) => !a.startsWith('--') && !flagsWithValue.has(argv[i - 1]));
 
 if (has('--selftest')) {
@@ -148,9 +149,11 @@ async function cmdPart() {
   C.checkFreshLeap(leap, fresh.leap);
   const ln = records('ln', programs);
   C.writeJson(C.lnFile(), { ticksPerFrame: C.TICKS_PER_FRAME, records: ln });
-  const res = C.compare({ leap: leap.records, ln, programs, budgets, column, info });
+  const res = C.compare({ leap: leap.records, ln, programs, budgets, column, info, ref: C.readRef() });
   const lines = [...(has('--force') ? [`FORCED reason: ${flatText(opt('--reason'))}`] : []), ...res.lines];
   if (!info) lines.push(...hostLines(budgets), ...(programs.some((p) => p.oracle === false) ? C.gfxLines(gfxRecord(programs)) : []));
+  const SHARE = { 'P4.2': 0.1, 'P4.3': 0.5, 'P4.4': 1.3, 'P4.5': 0.1 };   // owner ruling 2026-12-11 Q1, points of Leap's ticks (PLAN 6.1)
+  if (info && SHARE[part] !== undefined) lines.push(`WARNING: ${part} is an information part: the exit code does NOT report a share overrun. Read "delta vs P3.7" (points of Leap) against the share ${SHARE[part]} of this part and the cumulative ${Object.entries(SHARE).filter(([k]) => k <= part).reduce((a, [, v]) => a + v, 0).toFixed(1)} up to it; over = the part stops (PLAN 6.1).`);
   lines.push(res.check(part));
   let doc = C.readDoc();
   doc = C.setBlock(doc, 'leap', C.leapBlock(leap, programs));
@@ -158,6 +161,41 @@ async function cmdPart() {
   C.writeDoc(doc);
   const hostBad = lines.some((l) => l.startsWith('HOST OVER') || l.startsWith('HOST STALE'));
   finish(lines, C.exitFor(res.ok, info, hostBad));
+}
+
+// ---- --make-ref P3.7 (P4.1): the reference ticks of the P3.7 ROM, made once, before any ROM byte changes ----
+const P37_BUILD = '96e2d4985e6c', P37_EXROM = '7de72fe97a95', P37_BANKS = '0:3785755e 1:7bd66327 2:ffe6beb4 3:66251fe4 4:55b1002c 5:4ea948a6 6:2f6a009f';
+async function cmdMakeRef() {
+  if (opt('--make-ref') !== 'P3.7') C.stop('--make-ref takes P3.7');
+  checkPins();
+  const file = C.refFile();
+  if (existsSync(abs(file)) && !has('--force')) C.stop(`${file} exists: it is made once (--force --reason "text" to remake it)`);
+  if (has('--force') && !opt('--reason')) C.stop('--force needs --reason "text"');
+  const build = createHash('sha256').update(readFileSync(abs('out/build/leapnext-0.rom'))).digest('hex').slice(0, 12);
+  // [review L-4] not HOME alone: the EXROM image and every bank CRC must be the P3.7 build's too (P3.7 ids from docs/STATUS.md; the bank CRCs of banks 0-3 and 6 and the EXROM id are the values of out/build/build.json at P4.1, a build proven equal to P3.7's by +0 ticks on all 13 rows)
+  const exrom = createHash('sha256').update(readFileSync(abs('out/build/leapnext-1.rom'))).digest('hex').slice(0, 12);
+  const bankCrcs = JSON.parse(readFileSync(abs('out/build/build.json'), 'utf8')).banks.map((b) => `${b.index}:${b.crc32 ?? b.crc}`).join(' ');
+  if (exrom !== P37_EXROM || bankCrcs !== P37_BANKS) C.stop(`the EXROM image is ${exrom} / bank CRCs ${bankCrcs}, not P3.7's ${P37_EXROM} / ${P37_BANKS}: the P3.7 reference can only be made from the P3.7 ROM`);
+  if (build !== P37_BUILD) C.stop(`the build is ${build}, not P3.7's ${P37_BUILD}: the P3.7 reference can only be made from the P3.7 ROM`);
+  const programs = C.readPrograms();
+  if (!existsSync(abs(C.lnFile()))) C.stop(`${C.lnFile()} is missing: run node tests/speed.mjs --part P3.7 first`);
+  const ln = C.readJson(C.lnFile()).records;
+  // every benchmark record must equal the P3.7 block of docs/SPEED.md to two decimals (frames)
+  const doc = C.readDoc(), m = /<!-- T5:part:P3.7:begin -->\n([\s\S]*?)\n<!-- T5:part:P3.7:end -->/.exec(doc);
+  if (!m) C.stop('docs/SPEED.md has no P3.7 block');
+  const speedRows = new Map();
+  for (const line of m[1].split('\n')) { const c = line.split('|').map((x) => x.trim()); const mm = /^`([^`]+)\.(run|compile)`$/.exec(c[3] ?? ''); if (mm) speedRows.set(mm[1] + '.' + mm[2], Number(c[6])); }
+  const frames2 = (t) => (t / C.TICKS_PER_FRAME).toFixed(2);
+  const bad = [];
+  for (const p of programs.filter((q) => q.oracle !== false)) {
+    const phase = p.class === 'compile' ? 'compile' : 'run', want = speedRows.get(`${p.id}.${phase}`), got = frames2(ln[p.id]?.[phase]);
+    if (want === undefined || Number(got) !== want) bad.push(`${p.id}.${phase}: ln.json ${got} frames, SPEED.md P3.7 block ${want}`);
+  }
+  if (bad.length) C.stop(`out/speed/ln.json is not the P3.7 run: ${bad.slice(0, 3).join('; ')}`);
+  const records = {};
+  for (const p of programs) { const r = ln[p.id]; if (!r) C.stop(`out/speed/ln.json has no record for ${p.id}`); records[p.id] = { compile: r.compile, run: r.run, instr: r.instr, framesSysvar: r.framesSysvar, screenSha: r.screenSha }; }
+  C.writeJson(file, { part: 'P3.7', build: P37_BUILD, date: today(), ticksPerFrame: C.TICKS_PER_FRAME, note: 'The ticks of the P3.7 ROM (build 96e2d4985e6c), made by node tests/speed.mjs --make-ref P3.7 from out/speed/ln.json, which equalled the P3.7 block of docs/SPEED.md to two decimals. Data, never rewritten without --force --reason.', records });
+  finish([`MAKE-REF P3.7 ${Object.keys(records).length} records from build ${P37_BUILD}`], 0);
 }
 
 // ---- --baseline / --rebuild-baseline / --add-benchmark ----
@@ -402,7 +440,8 @@ async function cmdGfx() {
 }
 
 try {
-  if (has('--baseline')) await cmdBaseline();
+  if (has('--make-ref')) await cmdMakeRef();
+  else if (has('--baseline')) await cmdBaseline();
   else if (has('--rebuild-baseline')) await cmdRebuild();
   else if (has('--add-benchmark')) await cmdAdd();
   else if (has('--host')) await cmdHost();

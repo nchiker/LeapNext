@@ -1,4 +1,4 @@
-// P3.1 t1:p31-reader, repurposed by P3.6 (the watch is off, so the reader no longer draws pending marks): a stock-screen write by user code is never drawn (the picture does not change), two picture reads agree, the picture carries a purity count, and the oracle's plain machine reads its stock memory unchanged.
+// t1:p36-picture-reader (P4.1 renamed it from t1:p31-reader, which P3.1 made and P3.6 repurposed; the history is in docs/parts/P3.1.md and P3.6.md) (the watch is off, so the reader no longer draws pending marks): a stock-screen write by user code is never drawn (the picture does not change), two picture reads agree, the picture carries a purity count, and the oracle's plain machine reads its stock memory unchanged.
 import { pathToFileURL } from 'node:url';
 import { textKit, chipText, chipPicture, chipState, chipRecord, chipPort, peek, poke, ticks, typeKeys, runUntil, stockAccess } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -28,4 +28,4 @@ export default async function run(ctx) {
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't1:p31-reader');
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't1:p36-picture-reader');

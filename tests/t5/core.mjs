@@ -45,6 +45,8 @@ export function readPrograms() {
   return out.sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1));
 }
 export const readBudgets = () => readJson('tests/t5/budgets.json');
+export const refFile = () => rel(process.env.LN_SPEED_REF ?? 'tests/t5/ref-p37.json');   // P4.1: the P3.7 reference ticks
+export const readRef = () => (existsSync(abs(refFile())) ? readJson(refFile()) : null);
 
 // ---- records ----
 // A record: benchmark { side, id, compile, run, instr, framesSysvar, screenSha }; boot { side, id: 'boot', ticks, instr, screenSha }.
@@ -125,16 +127,26 @@ export function check(leapTicks, lnTicks, budgetPct, { allowancePct = 0.01, edge
   const edge = pass && N * 10000n * 1000n >= limit * BigInt(Math.round((100 - edgePct) * 10));   // within edgePct of the limit
   return { pass, edge, delta: (lnTicks - leapTicks) / leapTicks * 100, limit: budgetPct + allowancePct };
 }
-// leap, ln: { id: record }; programs: [{id, class}]; budgets: budgets.json; column: name; info: report only.
+// P4.1: the "delta against P3.7" column. refTicks: the P3.7 ticks of the same row (tests/t5/ref-p37.json); information only, never a pass or a fail.
+// dRef = LN - P3.7 in ticks; dRefPct = percent of the P3.7 ticks; dRefPts = the same difference in points of Leap's ticks (the unit of PLAN 6.1's margin and of the owner's P4 shares).
+export function refDelta(refTicks, lnTicks, leapTicks) {
+  if (!Number.isFinite(refTicks)) return { refMissing: true };
+  const d = lnTicks - refTicks;
+  return { refTicks, dRef: d, dRefPct: d / refTicks * 100, dRefPts: d / leapTicks * 100 };
+}
+const sgn = (v, f) => (v >= 0 ? '+' : '') + v.toFixed(f);
+// leap, ln: { id: record }; programs: [{id, class}]; budgets: budgets.json; column: name; info: report only; ref: the P3.7 reference ({ records }) or null.
 // Rows: the run of each non-compile benchmark, compile-long.compile, compile-sum, then boot (INFO, no budget).
-export function compare({ leap, ln, programs, budgets, column, info = false }) {
+export function compare({ leap, ln, programs, budgets, column, info = false, ref = null }) {
   const col = budgets.columns[column];
   if (!col) stop(`unknown column ${column}`);
   const opt = { allowancePct: budgets.allowancePct, edgePct: budgets.edgePct };
   const rows = [];
   const add = (id, phase, cls, l, n, budget) => {
     const c = check(l, n, budget, opt);
-    rows.push({ id: `${id}.${phase}`, cls, leap: l, ln: n, delta: c.delta, limit: c.limit, pass: c.pass, edge: c.edge });
+    const row = { id: `${id}.${phase}`, cls, leap: l, ln: n, delta: c.delta, limit: c.limit, pass: c.pass, edge: c.edge };
+    if (ref) Object.assign(row, refDelta(ref.records[id]?.[phase], n, l));
+    rows.push(row);
   };
   for (const p of programs) {
     if (p.oracle === false) continue;
@@ -144,11 +156,12 @@ export function compare({ leap, ln, programs, budgets, column, info = false }) {
     else add(p.id, 'run', p.class, l.run, n.run, col[p.class]);
   }
   const sum = (r, k) => programs.filter((p) => p.oracle !== false).reduce((s, p) => s + r[p.id][k], 0);
-  rows.push((() => { const c = check(sum(leap, 'compile'), sum(ln, 'compile'), col.compile, opt); return { id: 'compile-sum', cls: 'compile', leap: sum(leap, 'compile'), ln: sum(ln, 'compile'), delta: c.delta, limit: c.limit, pass: c.pass, edge: c.edge }; })());
+  rows.push((() => { const c = check(sum(leap, 'compile'), sum(ln, 'compile'), col.compile, opt); const row = { id: 'compile-sum', cls: 'compile', leap: sum(leap, 'compile'), ln: sum(ln, 'compile'), delta: c.delta, limit: c.limit, pass: c.pass, edge: c.edge }; if (ref) Object.assign(row, refDelta(programs.filter((p) => p.oracle !== false).reduce((s, p) => s + (ref.records[p.id]?.compile ?? NaN), 0), sum(ln, 'compile'), sum(leap, 'compile'))); return row; })());
   const passed = rows.filter((r) => r.pass).length, total = rows.length;
   const lines = rows.map((r) => {
     const verdict = r.pass ? 'PASS' : 'OVER';
-    return `${info ? 'INFO' : verdict} ${r.id} ${r.cls} leap=${frames(r.leap)} ln=${frames(r.ln)} delta=${pct(r.delta)} limit=${pct(r.limit)}${r.edge ? ' EDGE' : ''}${info ? ` would=${verdict}` : ''}`;
+    const vs = r.dRef === undefined ? '' : ` vsP3.7=${sgn(r.dRefPct, 2)}% (${sgn(r.dRef, 0)} ticks, ${sgn(r.dRefPts, 3)} pts of Leap)`;
+    return `${info ? 'INFO' : verdict} ${r.id} ${r.cls} leap=${frames(r.leap)} ln=${frames(r.ln)} delta=${pct(r.delta)} limit=${pct(r.limit)}${r.edge ? ' EDGE' : ''}${info ? ` would=${verdict}` : ''}${vs}`;
   });
   if (leap.boot && ln.boot) {
     const d = (ln.boot.ticks - leap.boot.ticks) / leap.boot.ticks * 100;
@@ -232,9 +245,12 @@ export function leapBlock(leap, programs) {
     + (b ? `\n\n\`boot\` (reset to the first key wait, information): ${b.ticks} ticks = ${frames(b.ticks)} frames, ${b.instr} instructions.` : '');
 }
 export function partBlock(part, column, result, info) {
-  const rows = result.rows.map((r) => [part, column, `\`${r.id}\``, r.cls, frames(r.leap), frames(r.ln), pct(r.delta), pct(r.limit), (info ? 'info: ' : '') + (r.pass ? 'PASS' : 'OVER') + (r.edge ? ' EDGE' : '')]);
-  return table(['part', 'column', 'benchmark', 'class', 'Leap frames', 'LN frames', 'delta', 'limit', 'result'], rows)
-    + (info ? '\n\nInformation only (P1.2 has no column of its own; the numbers are checked against the `P2-P4` limits for reading).' : '');
+  const withRef = result.rows.some((r) => r.dRef !== undefined);
+  const rows = result.rows.map((r) => [part, column, `\`${r.id}\``, r.cls, frames(r.leap), frames(r.ln), pct(r.delta), pct(r.limit), (info ? 'info: ' : '') + (r.pass ? 'PASS' : 'OVER') + (r.edge ? ' EDGE' : ''),
+    ...(withRef ? [r.dRef === undefined ? 'n/a' : `${sgn(r.dRef, 0)}`, r.dRef === undefined ? 'n/a' : `${sgn(r.dRefPct, 3)}%`, r.dRef === undefined ? 'n/a' : `${sgn(r.dRefPts, 3)}`] : [])]);
+  return table(['part', 'column', 'benchmark', 'class', 'Leap frames', 'LN frames', 'delta', 'limit', 'result', ...(withRef ? ['delta vs P3.7 (ticks)', 'delta vs P3.7 (%)', 'delta vs P3.7 (points of Leap)'] : [])], rows)
+    + (info ? `\n\nInformation only (${part} has no verdict of its own; the numbers are checked against the \`${column}\` limits for reading).` : '')
+    + (withRef ? '\n\n`delta vs P3.7` is information only, never a pass or a fail: LN ticks minus the P3.7 ticks of `tests/t5/ref-p37.json` (build `96e2d4985e6c`), in ticks, as a percent of the P3.7 ticks, and in points of Leap\'s ticks (the unit of the +3.01% limit and of the P4 shares in PLAN 6.1). The constant chip `CLS` saving (about 2.96 frames) is in both numbers and cancels.' : '');
 }
 const partKey = (s) => s.replace(/^P/, '').split('.').map((n) => Number(n.replace(/\D/g, '') || 0)).reduce((a, n) => a * 1000 + n, 0);
 export function setPart(text, part, body) {

@@ -198,6 +198,13 @@ export function trace(m, n) {
   return out;
 }
 export const instructions = (m) => rings.get(m).n;
+// P4.1: counts the bus remaps (every slot-register or `$32` write that changes what the CPU sees runs a full bus.remap(), PLAN 6.2) from now on. Units may not touch `m.bus`, so
+// they take the counter from here: `const rc = remapCounter(m); ... rc.n`. It changes no behaviour and no tick (tests/speed.mjs wraps the same method for --host).
+export function remapCounter(m) {
+  const c = { n: 0 }, orig = m.bus.remap;
+  m.bus.remap = function remapCounted(...a) { c.n++; return orig.apply(this, a); };
+  return c;
+}
 // The bus tick counter: units may not touch `m.bus` (the P0.3 lint), so they read it here.
 export const ticks = (m) => m.bus.ticks;
 

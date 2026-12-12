@@ -1,0 +1,95 @@
+{
+ "note": "Data for tools/census.mjs (P4.1). sizes: a cell whose size the source does not give by DEFS or a comment prefix, with the reason (and `assumed` where the source gives nothing: marked [U]). bounds: names that mark a region edge, not a cell. classes: other class overrides. maxGap: a cell with no other size gets the distance to the next cell address (an upper bound) up to this many bytes.",
+ "maxGap": 64,
+ "bounds": {
+  "SCREEN_ADDR": "stock screen start, slots 2-3; not a cell",
+  "F5_STK": "FILL's stack bank address, slot 2; bank memory, not fixed RAM [R ln_text.inc:129]",
+  "V2_HOME_IMAGE_END": "end of the HOME image",
+  "ARR2_BASE": "start of the second array zone (P5 reworks it)",
+  "ARR2_LIMIT": "end of the second array zone",
+  "SECOND_DISPLAY_ADDR": "stock second display file; not a cell",
+  "V2_CODE_BASE": "start of the bytecode area = V2_CODE_LIMIT - V2_CODE_SIZE [R v2_layout.inc:13]",
+  "V2_CODE_LIMIT": "end of the bytecode area $B600 [R v2_layout.inc:11]",
+  "VM_STACK_TOP": "initial SP of the operand stack, the end of VM_STACK_FLOOR's run [R exrom_v2_vm_core.asm:227]",
+  "PROG_AREA_MAX": "top of program RAM $C000",
+  "V2_COMPILE_STACK_FLOOR": "compile stack floor (stack headroom edge), not a cell [R exrom_v2_compiler.asm:4361]",
+  "V2_MACHINE_STACK_TOP": "initial machine SP $FF00 [R v2_layout.inc:157]",
+  "PROG_AREA_START": "start of program RAM $825A (a bare label; the store's size is the program's)"
+ },
+ "classes": {
+  "V2_EXROM_ENTRY_ADDR": {
+   "cls": "constant",
+   "why": "address in the EXROM image ($C000), not RAM"
+  },
+  "V2_EXROM_IMAGE_END": {
+   "cls": "constant",
+   "why": "end of the EXROM image ($E000), not RAM"
+  }
+ },
+ "sizes": {
+  "STMT_IDENT_NAME_BUF": {
+   "size": 32,
+   "why": "STMT_IDENT_NAME_BUF_LEN [R v2_layout.inc:75, ASSERT :76]"
+  },
+  "ATTR_ADDR": {
+   "size": 768,
+   "why": "the attribute copy, 1K-aligned [R hardware.inc:70-71]"
+  },
+  "F5_TCH": {
+   "size": 384,
+   "why": "FILL's touched-cell table $F5C0-$F73F [R ln_text.inc:130]"
+  },
+  "GATE_CELLS": {
+   "size": 5,
+   "why": "GATE_SHOWN 1 + GATE_NEW 1 + GATE_JP 3 [R ln_gate.inc:3-5]"
+  },
+  "LABEL_TABLE_TOP": {
+   "size": 128,
+   "why": "LABEL_TABLE_MAXLEN [R sysvars.inc:88; ASSERT LABEL_TABLE_TOP + LABEL_TABLE_MAXLEN == UDG_TABLE]"
+  },
+  "UDG_TABLE": {
+   "size": 168,
+   "why": "21 characters x 8 B, $F180-$F227 [R sysvars.inc ASSERT UDG_TABLE + 168 == $F228]"
+  },
+  "EDIT_LINE_BUF": {
+   "size": 128,
+   "why": "EDIT_LINE_BUF_LEN [R sysvars.inc:73]"
+  },
+  "STR_FUNC_POOL": {
+   "size": 128,
+   "why": "STR_FUNC_POOL_SLOTS x 32 [R sysvars.inc ASSERT STR_FUNC_POOL + 128 == $F3A8]"
+  },
+  "VM_STACK_FLOOR": {
+   "size": 124,
+   "why": "the operand stack lives $B604-$B67F [R exrom_v2_vm_core.asm:227]"
+  },
+  "V2_ZONE_BASE": {
+   "size": 302,
+   "why": "V2_ZONE_SIZE = CHUNK_SIZE + 6 + STMT_IDENT_NAME_BUF_LEN [R v2_layout.inc:17]"
+  },
+  "VM_STRARR_VALUE_IDX_TMP": {
+   "size": 1,
+   "why": "'(1 byte)' in the comment [R exrom_v2_vm_core.asm:388-391]"
+  },
+  "VM_CALL_PUSH_TMP": {
+   "size": 2,
+   "why": "'(2 bytes)' in the comment [R exrom_v2_vm_core.asm:253]"
+  },
+  "LEX_NUM_START": {
+   "size": 2,
+   "why": "'(2 bytes)' in the comment [R exrom_v2_compiler.asm:267]"
+  },
+  "COMPILE_ARR_ASSIGN_IS_STR": {
+   "size": 1,
+   "why": "'(1 byte)' in the comment [R exrom_v2_compiler.asm:338]"
+  },
+  "VM_RUN_SP": {
+   "size": 2,
+   "why": "a stack pointer, loaded by LD SP,(VM_RUN_SP) [R ln_gate.asm GATE_ERR; exrom_v2_vm_core.asm:644]"
+  },
+  "EXTENSION_ARG3": {
+   "size": 1,
+   "why": "one byte like EXTENSION_ARG0-2 at $F3C4-$F3C6 (consecutive) [C]"
+  }
+ }
+}

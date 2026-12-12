@@ -49,7 +49,7 @@ export function resetCaches() { harnessCache = null; lintCache.clear(); resetInp
 // tests/lib/standalone.mjs, and node:crypto, node:url, node:path. A unit that needs more is named here (with the imports it may add). The lint
 // is enforced in processUnit: a hit is a FAIL. It reads text, so child.mjs checks the same list on every import the unit file makes at run
 // time [final fix pass N1c, N4].
-export const LINT_EXEMPT = { 'tests/t0/build-selftest.mjs': ['node:child_process'] };   // runs tools/build.mjs; declares its files with ctx.noMachine
+export const LINT_EXEMPT = { 'tests/t0/build-selftest.mjs': ['node:child_process'], 'tests/t1/p41-census.mjs': ['node:child_process'] };   // run tools/build.mjs and tools/census.mjs; declare their files with ctx.noMachine (P4.1 plan review H1)
 const STATIC_IMPORT = /\b(?:import|export)\b\s*(?:[\w*${},\s]*?\bfrom\s*)?(['"])([^'"\n]+)\1/g;
 const DYNAMIC_IMPORT = /\bimport\s*\(\s*([^)]*)\)/g;
 const BANNED = [

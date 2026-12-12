@@ -164,7 +164,7 @@ export function hookProblems(rec) {
 // -> [{ check, text }]; check is one of slot0, protect, startups, vectors, entries, errors, command.
 export function invariantFaults(rec) {
   const out = [];
-  rec.machines.forEach(({ m, inv, gate }, i) => {
+  rec.machines.forEach(({ m, inv, gate, counts }, i) => {
     if (!inv) return;
     const mem = m.added.memory, d = m.added.doors, c = m.added.commands;
     const want = ramBank(Math.min(mem.bankCount, MOST_FIRST_BANKS) - 1), got = mem.slots[0];
@@ -175,6 +175,8 @@ export function invariantFaults(rec) {
     if (d && d.seen.vectors !== 0) add('vectors', `doors.seen.vectors = ${d.seen.vectors}`);
     if (c && c.seen.entries.some((n) => n !== 0)) add('entries', `commands.seen.entries = [${c.seen.entries.join(',')}]`);
     if (c && c.seen.errors !== 0) add('errors', `commands.seen.errors = ${c.seen.errors}`);
+    // P4.1 (owner ruling 2026-12-11): the $0055 fetch count is a hard check, 0 in every unit since P1.1 (the count exists only on a machine with doors, line 124)
+    if (d && counts.f55 !== 0) add('fetch55', `a fetch at $0055 (count ${counts.f55}): the door at $0055 saw an instruction fetch`);
     if (mem.command !== null) add('command', `a command bank (${mem.command}) is shown over slot 1`);
     // P2.3 (P2.2 code review L5): the gate's RAM cells (addresses from the build's home.sym). No unit ends inside a far call, so at the end they are $C3 and $FF.
     if (gate) {

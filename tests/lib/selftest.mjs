@@ -488,6 +488,7 @@ export default async function (ctx) {
       ['a door error counted (commands.seen.errors)', 'errors', (b) => { b.m.added.commands.seen.errors = 1; }],
       ['a command bank left over slot 1', 'command', (b) => b.m.added.memory.showCommand(0)],
       ['GATE_JP overwritten (P2.3 M1)', 'gatejp', (b) => { b.m.memory.ram[b.ctx.sym('build-home', 'GATE_JP')] = 0; }],
+      ['an instruction fetch at $0055 (P4.1: the $0055 count is a hard check)', 'fetch55', (b) => { b.m.cpu.state.pc = 0x55; b.m.stepInstruction(); }],
       ['GATE_SHOWN overwritten (P2.3 M1)', 'gateshown', (b) => { b.m.memory.ram[b.ctx.sym('build-home', 'GATE_SHOWN')] = 0x12; }],
     ];
     for (const [name, want, plant] of planted) {
@@ -496,6 +497,10 @@ export default async function (ctx) {
       const got = checksOf(b);
       check(11, `invariant planted fault: ${name} fails "${want}" only`, JSON.stringify(got) === JSON.stringify([want]) && ctxProblems(b.rec).some((x) => /invariant/.test(x)), got.join(','));
     }
+    // P4.1 control: a fetch at $0056 (FARCALL) is not a fetch at $0055 and raises no fault
+    const ctl56 = bootedBuild();
+    ctl56.m.cpu.state.pc = 0x56; ctl56.m.stepInstruction();
+    check(11, 'control: a fetch at $0056 does not raise "fetch55" (the count stays 0)', !checksOf(ctl56).includes('fetch55') && ctl56.rec.machines[0].counts.f55 === 0, checksOf(ctl56).join(','));
     const off = bootedBuild({ invariant: { off: 'selftest reason' } });
     off.m.added.memory.show(0, 0xFF);
     check(11, '`invariant: { off: reason }` turns it off and the log says so', off.rec.machines[0].inv === false && checksOf(off).length === 0 && off.logLines.includes('invariant: off (selftest reason)'), off.logLines.join(' / '));

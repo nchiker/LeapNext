@@ -1,5 +1,5 @@
-// P3.1 t1:p31-hold, repurposed by P3.6 (the hold is retired with the display watch): the link register $45 is 0 before, inside and after every driver call (never 1 and never 9), and the driver makes no CPU access to the stock screen $4000-$5AFF.
-// The old file name is kept so the unit's history stays one line; the hold itself no longer exists.
+// t1:p36-link-quiet (P4.1 renamed it from t1:p31-hold, which P3.1 made and P3.6 repurposed; the hold is retired with the display watch): the link register $45 is 0 before, inside and after every driver call (never 1 and never 9), and the driver makes no CPU access to the stock screen $4000-$5AFF.
+// The file and unit were renamed in P4.1 (owner ruling 2026-12-11 f); the hold itself no longer exists.
 import { pathToFileURL } from 'node:url';
 import { textKit, chipText, chipPicture, chipState, chipRecord, chipPort, peek, poke, ticks, LINK_NORMAL, stockAccess, stockAccessBad } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -23,4 +23,4 @@ export default async function run(ctx) {
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't1:p31-hold');
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't1:p36-link-quiet');

@@ -103,6 +103,21 @@ export async function selftest() {
     need(info.lines.some((l) => l.startsWith('INFO int-for.run') && l.endsWith('would=OVER')) && C.exitFor(info.ok, true) === 0, 'information mode: INFO ... would=OVER, exit 0');
     return line;
   });
+  t('speed-vs-p37 (P4.1): the "delta against P3.7" column reads exact ticks, is information only (the verdict does not change), and an equal reference reads 0', () => {
+    const ln = synth('ln', programs), ref = { records: Object.fromEntries(Object.entries(ln).map(([id, r]) => [id, { compile: r.compile, run: r.run }])) };
+    const zero = C.compare({ leap: leapRecs, ln, programs, budgets, column: 'P2-P4', ref });
+    need(zero.rows.every((r) => r.dRef === 0 && r.dRefPct === 0) && zero.lines.every((l) => /^(PASS|OVER|INFO) /.test(l) && (!/^PASS /.test(l) || /vsP3\.7=\+0\.00% \(\+0 ticks, \+0\.000 pts of Leap\)$/.test(l))), 'control: an equal reference reads +0 ticks on every row');
+    const slower = JSON.parse(JSON.stringify(ln));
+    slower['int-for'].run += 1000;
+    const res = C.compare({ leap: leapRecs, ln: slower, programs, budgets, column: 'P2-P4', ref });
+    const row = res.rows.find((r) => r.id === 'int-for.run');
+    need(row.dRef === 1000 && row.dRefPct > 0 && row.dRefPts > 0, `planted +1000 ticks reads ${row.dRef}`);
+    need(res.rows.filter((r) => r.id !== 'int-for.run' && !r.id.startsWith('compile')).every((r) => r.dRef === 0), 'the other rows still read 0');
+    need(res.ok === zero.ok && res.passed === zero.passed, 'information only: the verdict and the pass count do not change with the reference');
+    const none = C.compare({ leap: leapRecs, ln, programs, budgets, column: 'P2-P4' });
+    need(none.rows.every((r) => r.dRef === undefined) && none.lines.every((l) => !/vsP3\.7/.test(l)), 'with no reference file there is no column and the lines are as before');
+    return `+1000 ticks on int-for.run: ${row.dRef} ticks, ${row.dRefPct.toFixed(5)}%, ${row.dRefPts.toFixed(5)} pts`;
+  });
   t('speed-exact-match: the real bench.mjs findExact (and core tokenMatch) - 2005 is not found in a row 20050 (or 12005, or 2005.0000); control: a substring match would find it', () => {
     const good = [['2005', '2005'], ['n = 2005', '2005'], ['  2005  ', '2005'], ['LINE 200', 'LINE 200'], ['2005.0000', '2005.0000']];
     const bad = [['20050', '2005'], ['12005', '2005'], ['2005.0000', '2005'], ['LINE 2000', 'LINE 200'], ['item80', 'item8']];

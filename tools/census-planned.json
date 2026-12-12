@@ -1,0 +1,189 @@
+{
+ "note": "Data for tools/census.mjs (P4.1): PLAN 1.4's slot-7 regions (supply) and where each group of cells is planned to go (demand). The group-to-region table is a design choice [C] that P4.2's plan review confirms. kind: 'as built' = cells found in the build in that address range (named cells by size, plus anonymous DEFS); 'planned [D PLAN 1.4]' = not built yet, size from PLAN; 'row' = the size of one built cell. The manager's 32 B (PLAN 1.4: about 16-32) is counted here as demand, once, and is not also kept as margin.",
+ "regions": [
+  {
+   "id": "$E000-$E3FF",
+   "supply": 1024,
+   "use": "system variables, ISR state, shadows, bitmap, logical map, claim cells, descriptor cache"
+  },
+  {
+   "id": "$E400-$E7FF",
+   "supply": 1024,
+   "use": "string temporaries 1-4"
+  },
+  {
+   "id": "$E800-$EAFF",
+   "supply": 768,
+   "use": "attribute copy"
+  },
+  {
+   "id": "$EB00-$EBFF",
+   "supply": 256,
+   "use": "spare"
+  },
+  {
+   "id": "$EC00-$F17F",
+   "supply": 1408,
+   "use": "edit and list buffers, CHUNK_BUF, identifier buffer, file and driver state, float temps"
+  },
+  {
+   "id": "$F180-$F4FF",
+   "supply": 896,
+   "use": "user characters 144-255"
+  },
+  {
+   "id": "$F500-$F7FF",
+   "supply": 768,
+   "use": "P3 cells (text, keys, pixels, FILL), then spare"
+  },
+  {
+   "id": "$F800-$FFFF",
+   "supply": 2048,
+   "use": "machine stack"
+  }
+ ],
+ "groups": [
+  {
+   "name": "sysvars $8000-$8259 (named cells and anonymous DEFS; the file-system cells that sit on an anonymous run are in their own group)",
+   "region": "$E000-$E3FF",
+   "kind": "as built",
+   "lo": 32768,
+   "hi": 33369,
+   "excludeFiles": [
+    "src/include/ln_fs_cells.inc"
+   ],
+   "subtractFiles": [
+    "src/include/ln_fs_cells.inc"
+   ]
+  },
+  {
+   "name": "logical map, 256 entries",
+   "region": "$E000-$E3FF",
+   "kind": "planned [D PLAN 1.4]",
+   "fixed": 256
+  },
+  {
+   "name": "allocator bitmap",
+   "region": "$E000-$E3FF",
+   "kind": "planned [D PLAN 1.4]",
+   "fixed": 28
+  },
+  {
+   "name": "array descriptor cache, 8 x 16",
+   "region": "$E000-$E3FF",
+   "kind": "planned [D PLAN 1.4]",
+   "fixed": 128
+  },
+  {
+   "name": "manager: claim cells and floor (PLAN: about 16-32)",
+   "region": "$E000-$E3FF",
+   "kind": "planned [D PLAN 1.4]",
+   "fixed": 32
+  },
+  {
+   "name": "gate cells GATE_CELLS (P4.2 moves them from $F500)",
+   "region": "$E000-$E3FF",
+   "kind": "as built",
+   "row": "GATE_CELLS"
+  },
+  {
+   "name": "bank and window shadows, ISR state (P4.3; PLAN gives no size)",
+   "region": "$E000-$E3FF",
+   "kind": "unsized [U]",
+   "fixed": 0
+  },
+  {
+   "name": "string temporaries 1-4 (4 x 256)",
+   "region": "$E400-$E7FF",
+   "kind": "planned [D PLAN 1.4]",
+   "fixed": 1024
+  },
+  {
+   "name": "ATTR_ADDR",
+   "region": "$E800-$EAFF",
+   "kind": "as built",
+   "row": "ATTR_ADDR"
+  },
+  {
+   "name": "file-system cells (ln_fs_cells.inc)",
+   "region": "$EC00-$F17F",
+   "kind": "as built",
+   "files": [
+    "src/include/ln_fs_cells.inc"
+   ],
+   "lo": 32768,
+   "hi": 65535
+  },
+  {
+   "name": "VM, float, string and array cells $B600-$B84F",
+   "region": "$EC00-$F17F",
+   "kind": "as built",
+   "lo": 46592,
+   "hi": 47183,
+   "excludeNames": [
+    "VM_STACK_FLOOR"
+   ]
+  },
+  {
+   "name": "CHUNK_BUF (PLAN 1.5: 520 from P6; 264 as built)",
+   "region": "$EC00-$F17F",
+   "kind": "planned [D PLAN 1.5]",
+   "fixed": 520
+  },
+  {
+   "name": "identifier buffer (STMT_IDENT_NAME_BUF_LEN)",
+   "region": "$EC00-$F17F",
+   "kind": "as built [R v2_layout.inc:16]",
+   "fixed": 32
+  },
+  {
+   "name": "compiler, shell and editor cells $B900-$BFFF",
+   "region": "$EC00-$F17F",
+   "kind": "as built",
+   "lo": 47360,
+   "hi": 49151,
+   "excludeFiles": [
+    "src/include/ln_fs_cells.inc"
+   ],
+   "excludeNames": [
+    "STMT_IDENT_NAME_BUF"
+   ]
+  },
+  {
+   "name": "label table $F100-$F17F (stays)",
+   "region": "$EC00-$F17F",
+   "kind": "as built",
+   "lo": 61696,
+   "hi": 61823
+  },
+  {
+   "name": "cells now in the user-character run $F228-$F4FF (EDIT_LINE_BUF, DETOK_BUF, STR_FUNC_POOL, DEF FN, extension)",
+   "region": "$EC00-$F17F",
+   "kind": "as built",
+   "lo": 61992,
+   "hi": 62719
+  },
+  {
+   "name": "user characters 144-255 (UDG_TABLE today 168 B)",
+   "region": "$F180-$F4FF",
+   "kind": "planned [D PLAN 1.4]",
+   "fixed": 896
+  },
+  {
+   "name": "P3 cells and F5_TCH (not the gate cells)",
+   "region": "$F500-$F7FF",
+   "kind": "as built",
+   "lo": 62720,
+   "hi": 63487,
+   "excludeNames": [
+    "GATE_CELLS"
+   ]
+  },
+  {
+   "name": "machine stack",
+   "region": "$F800-$FFFF",
+   "kind": "fixed",
+   "fixed": 2048
+  }
+ ]
+}
