@@ -324,3 +324,20 @@ These replace any earlier text that says otherwise (sections 10 and 11.1-11.4).
   Say in STATUS.md which parts are paired; do not pair a part with a speed-critical or unsettled design.
 - **Test run time:** measure the slowest units first and report. Do not remove, weaken or skip a test without the
   owner's approval.
+
+### 11.6 Overnight 2026-12-12 to 13 (owner: "yes, approve all four and the Hardware-IDE commit")
+**Order:** finish the test speed-up (drop it if not clearly faster) -> P4.4-2 -> P4.4b with P4.5 -> P4.6 -> P4.7 (64-column editor) -> P5.1
+onwards. While a part is stuck, write and review notes for later parts.
+
+**For tonight these replace the matching stop rules (sections 7 and 10):**
+1. A design question: take Opus's recommendation, record it in STATUS.md and the note, carry on.
+2. P4.4-2: if the editor cannot move to another bank, leave it in HOME and carry on.
+3. A part over its speed budget (after the one free-lever attempt) or a test failing twice: keep that work uncommitted to
+   `main` on its own branch (a local commit on the branch is fine), and work only on what does not depend on it.
+4. A test run killed for low memory: restart it once, with fewer jobs.
+
+**Unchanged:** no push; never touch `~/2068-Leap`; no Fable; no test removed, weakened or skipped; no speed budget
+changed; anything else needing the owner stops.
+
+**Hardware-IDE (approved):** after P4.5, copy the three `leapnext-*` files to HW `roms/`, update `roms/README.md`
+(build id, hashes, known limits), run HW `tests/leapnext.mjs`, and commit locally (not pushed). Nothing else in HW.

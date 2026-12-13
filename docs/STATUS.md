@@ -1,6 +1,14 @@
 # LeapNext status (2026-12-10)
 
 ## State
+- **OWNER 2026-12-12:** all Opus P4.7 editor suggestions are in (S1-S6, including `[ ] \` on a bare 2068 and go-to-definition); this corrects the "S4, S5 not chosen" line in `docs/parts/P4.7_editor_review.md`.
+- **OWNER 2026-12-12:** consider other improvements as the work goes on: list them in `docs/IMPROVEMENTS.md` and offer them; build none without the owner's pick.
+- **OWNER 2026-12-12 "accept all" (P4.7 editor):** split P4.7a/b/c; E on `EDIT`; F = Shift+Backspace; `F1`/`F2` only on an empty line; run-time error cursor later (P4.8, unscheduled); add line-delete undo. Details PLAN 5.1 P4.7 and `docs/parts/P4.7_editor_review.md`.
+- **OWNER 2026-12-12:** P4.7 also gets G, H, J, K (PLAN 5.1 P4.7); Opus review of the editor choices asked for.
+- **OWNER 2026-12-12:** P4.7 also gets editor items A-F (PLAN 5.1 P4.7). The final keyboard may lack function keys, so keep the `F1`-`F5` map in one table.
+- **OWNER 2026-12-12:** new part **P4.7**, 64-column editor, after P4.6 and before P5.1 (PLAN 5.1). Also asked: consider other editor improvements using the added keys; proposals are to go to the owner, none approved to build yet.
+- **OWNER RULING 2026-12-12 (overnight):** the four overnight rules and the local HW commit of the new ROM files after P4.5 are approved: RUNBOOK 11.6.
+- **OWNER RULINGS 2026-12-12 on P4.4b ("go with recommendations", Opus view):** Q1 `FREE()` = free pool bytes only (`$8000 - ARRAYS_END`), new expected-diffs class; Q2 `LOAD` and `SAVE ... CODE` refuse all of `$A000-$DFFF`; Q3 compile stack stays in the pool, calculator stack stays in slot 7 (PLAN 1.4 to be edited with the build; PLAN 5.1 P6.2 row must name the compile stack). Whether P4.5 also covers `CODE` over `$8000-$9FFF` is decided at P4.5's note. See `docs/parts/P4.4b.md`.
 - **OWNER RULING 2026-12-12 (speed-ups 2, 4, 5; RUNBOOK 11.5):** typed tests and the Pi run no longer block the next phase; related small parts share one full run and code review (first: P4.4b + P4.5); measure slow tests and report before changing any.
 - **START HERE (2026-12-12, P4.4-1 reviewed and fixed, not committed; supersedes the blocks below for P4.4):** steps 0-3 done, Opus code review APPROVE WITH CHANGES, M1 and L1-L7 answered (`docs/parts/P4.4-1_code_review.md`; `docs/parts/P4.4.md` 13.2), build `91941fd1466c`. Tests: `--all` 104/2/2007, the 2 lint failures fixed and rerun 2/0; a second `--all` was stopped by the system (low memory), so there is no summary file. Next: `node tests/speed.mjs --part P4.4` (not run after the fix), then commit (RUNBOOK 10). Full-run time (1,440.7 s against 906.9 s) is unexplained. Do not run `--make-ref` before P4.4-2. Not tried on a Pi 400.
 - **START HERE (2026-12-12, session end; read this block first, it supersedes the older START HERE blocks below).**

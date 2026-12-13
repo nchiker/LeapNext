@@ -90,6 +90,7 @@ exist only because of memory.
 | P4.4b | Run-time region and paged operand stack (Part B of P4.2) | F | P4.4 | slots 5-6, 1K | - | - | not started (new row, owner ruling 2026-12-12; share 0.1) |
 | P4.5 | Address view and 512K refusal screen | F | P4.4b | 0.2K | - | - | not started |
 | P4.6 | Speed check (then the first T6) | L | P4.5 | none | - | - | not started |
+| P4.7 | 64-column editor (owner, 2026-12-12) | F | P4.6 | note | - | - | not started |
 | P5.1 | Allocator | F | P4.6 | 0.5K slot 0 + bank 0 | - | - | not started |
 | P5.2 | Arrays | F | P5.1 | 1.2K bank 0 | - | - | not started |
 | P5.3 | Elements and Array Store | F | P5.2 | 0.8K | - | - | not started |
