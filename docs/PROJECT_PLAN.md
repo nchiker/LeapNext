@@ -91,6 +91,7 @@ exist only because of memory.
 | P4.5 | Address view and 512K refusal screen | F | P4.4b | 0.2K | - | - | built 2026-12-13, build `5bba6f62fd90`, committed and merged; code review APPROVE WITH CHANGES; speed 13/13 within 0.1; 48K halts with no text and `$4000-$5AFF` zeroed at cold start (owner 2026-12-13) |
 | P4.6 | Speed check (then the first T6) | L | P4.5 | none | - | - | closed 2026-12-13: 13/13, +0 ticks against P4.5 (build `5bba6f62fd90`); ref-p45/p46 recorded |
 | P4.7 | 64-column editor (owner, 2026-12-12) | F | P4.6 | note | - | - | P4.7a built 2026-12-13, build `85a25c15122a`, committed `4a7769d` (branch `p4-7a`), code review APPROVE WITH CHANGES, fix pass committed, merged; P4.7b, P4.7c not started |
+| P4.9 | Faster drawing in modes 1-2 (`LINE`, `FRAME`, `BLOCK`, `INVERT`) | C | P4.7 | bank 4 405 B, bank 5 103 B (prototype) | - | - | added to the plan 2026-12-13 (owner); prototyped in scratch, diffs in `docs/parts/`; not started |
 | P5.1 | Allocator | F | P4.5 | bank 0 about 0.4K, slot 0 about 20 B | ok | - | built; code review APPROVE WITH CHANGES; low findings fixed (not committed) |
 | P5.2 | Arrays | F | P5.1 | 1.2K bank 0 | - | - | not started |
 | P5.3 | Elements and Array Store | F | P5.2 | 0.8K | - | - | not started |
