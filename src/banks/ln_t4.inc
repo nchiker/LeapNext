@@ -52,7 +52,7 @@ T4_BREAK:                       ; waits for BREAK (the ISR sets VM_HALTED), leav
 T4_HOME:                        ; bank -> $FF -> back: a bank routine far-calls a bare RET in HOME chunk 1
     CALL FARCALL
     DB $FF
-    DW CHUNK_REFILL.done
+    DW HOME_RET
     ret
 T4_NEARERR:                     ; E3 from a near-called routine: this bank's T4_NEST at depth 1, error mode
     ld bc,$0101

@@ -94,11 +94,11 @@ export default async function run(ctx) {
   const target = K.entry(0, 'T4_MIX'), bad = [];
   // Code review H1: the near (fast) path is checked too, by two more routes to the same reference:
   //   far-near: far call to bank 0's T4_NEAR, which near-calls T4_MIX (bank 0 already shown): the reference is the same plain T4_MIX call.
-  //   home-near: CALL FARCALL / DB $FF / DW CHUNK_REFILL.done from HOME (bank $FF already shown, a bare RET): every register must come back as it went in.
+  //   home-near: CALL FARCALL / DB $FF / DW HOME_RET from HOME (bank $FF already shown, a bare RET): every register must come back as it went in.
   const routes = [
     { id: 'far', bank: 0, to: target, plain: mix, near: 0 },
     { id: 'far-near', bank: 0, to: K.entry(0, 'T4_NEAR'), plain: mix, near: 1 },
-    { id: 'home-near', bank: 0xFF, to: K.S('CHUNK_REFILL.done'), plain: [0xC9], near: 1 },
+    { id: 'home-near', bank: 0xFF, to: K.S('HOME_RET'), plain: [0xC9], near: 1 },
   ];
   let n = 0;
   const all = [...K.sets, ...Array.from({ length: 256 }, (_, i) => ({ ...K.sets[0], f: i }))];

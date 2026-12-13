@@ -78,7 +78,7 @@ Nothing in these two trees was changed, built or run:
    | Slot | Address | Use |
    |---|---|---|
    | 0 | `$0000-$1FFF` | ROM, as a write-protected RAM copy |
-   | 1 | `$2000-$3FFF` | ROM bank window (bank H = HOME's upper half) |
+   | 1 | `$2000-$3FFF` | ROM bank window (bank H = HOME's upper half; from P4.4 bank H is the run unit and bank 3, the compiler, is shown only inside a compile call; `PEEK` of this range at RUN reads bank H) |
    | 2-3 | `$4000-$7FFF` | data-window pair; from P4.3 fixed banks F-6/F-7 shown permanently: segment 2 and Array Store `$4000-$5BFF`, pool `$5C00-$7FFF` |
    | 4 | `$8000-$9FFF` | code window; from P4.3 the bytecode, bank F-8 (8,192 B) |
    | 5-6 | `$A000-$DBFF` | **run-time region, 15K, carved as Leap carves it (from P4.4b, not P4.2)** (OD19): at `RUN` the run tables (numbers 5 B each; string and array locators 3 B each) are cut at their exact size from the top, and the control stack (`FOR`/`PROC` frames; the compile stack while compiling) grows down to one limit cell [D review H1; Leap's `VM_CS_ALLOC` not re-read] | stock | never |
@@ -96,6 +96,8 @@ Nothing in these two trees was changed, built or run:
 In P2-P3 (before P4.2) Leap's user-character table is `$F180-$F227` (21 characters) [R sysvars.inc:2439-2448, from P2.2]; `$F180-$F4FF` is P4's map. The gate cells stay at `$F500-$F504` (P4.2 plan review M1; Part A as built keeps them; the packed cells start at `$EB80`). Cells in the spare run: P3.1 `$F510-$F51A`, P3.2 `$F520-$F526`, P3.4 `$F540-$F556` (23 B) [D P2.2.md:277, P3.1.md:260, P3.2.md:191, P3.4.md:72]. P3.3 and P3.5 also added cells; their addresses are not listed here (P4.1's census finds them).
 
 FILL's touched-cell table (`F5_TCH`, 384 B) is in fixed RAM only because the write-back wrote the attribute copy under slot 2 (P3.5) [R docs/parts/P3.5.md:21]; with the copy at `$E800` it may move into FILL's stack bank and leave fixed RAM (OD19). Which part moves it is not assigned.
+
+`$C000-$DFFF` is free RAM from P4.4-2 (the EXROM is retired; no ROM byte reads or writes the range until P4.4b carves it). Until P4.4-2 it holds the EXROM (owner ruling 2026-12-12).
 
 **Why this map:**
 - Slot 1 is the only place a command bank can show [R mapper.js:83-89].
@@ -147,9 +149,9 @@ The Array Store sits in its own logical range of the data space so it can grow w
 ### 1.6 Far calls and mappers
 - **P2-P3:** `CALL FARCALL` followed by `DB bank, DW address` (6 bytes a call site), because every RST is taken
   (Rev1-H2).
-- **P4:** the RSTs are re-assigned as the core is re-homed. P4.4 has a budget line for this. Proposed:
-  - `RST $30` = FARCALL (4 bytes a site); Leap's compile-error shortcut moves to `CALL`.
-  - `RST $08`, `$10`, `$18`, `$20` and `$28` stay with the VM and the calculator.
+- **P4:** the RSTs are re-assigned as the core is re-homed (P4.4; owner ruling 2026-12-12):
+  - `RST $30` = FARCALL (`jp FARCALL` at `$0030`; 4 bytes a site, +4 T), from P4.4-2; `CALL FARCALL` stays valid. Leap's compile-error shortcut (`RST $30` today) becomes `jp COMPILE_RAISE_ERROR` inside bank 3, from P4.4-1.
+  - `RST $08` and `$20` = compiler (bank-3 entry slots from P4.4-1), `$10` and `$18` = VM, `$28` = calculator.
 - **The gate** pushes the bank shadow, writes `$27`=`$32` and `$2F`=bank, calls, then restores. It keeps A, F, BC, DE
   and HL, as HW's gate does [R COMMANDS.md "The gate"].
   - **Fast path:** if the target bank is already shown, the gate is a plain `CALL`, with no `OUT` and no remap.
@@ -203,6 +205,13 @@ The Array Store sits in its own logical range of the data space so it can grow w
 | R7 | DMA only from main code, looping on MORE, with `BREAK` checked between pieces [R DMA.md:37-46] |
 | R8 | Engine commands only from main code, after a not-busy wait [R SCLD2_REGISTERS.md:167-169,245-250] |
 | R9 | T0 build checks: no instruction at `$0055` (a gate from P2.1); no instruction at a watched address among those run before the shim maps slot 0; no `CALL`/`JP` from a bank into another bank's `$2000-$3FFF`; bank sizes and headers; per-bank CRC |
+
+**P4.4 (owner ruling 2026-12-12):**
+- **G2b exception, bank 3 only:** its code may use `RST $08/$20`, and slot-0 vectors and stubs may jump into `$2000-$3FFF`, because they land on bank 3's own entry slots (`$2010+3k`). T0 names the exception by label and count; G2b holds unchanged for every other bank.
+- **R6:** `CTX_BANK` stays `$FF` (bank H), because the shell stays in bank H; no cell is added.
+- **R9:** the watched-address scans cover banks 3-6.
+- **Phase fence (a harness invariant):** every instruction fetch in `$2000-$3FFF` must be an instruction start in the listing of the unit that is shown (bank 3's when `GATE_SHOWN` is 3, chunk 1's when it is `$FF`).
+- **Rule B (keep-together)** covers the run phase. Compiling (`RUN`'s compile, immediate commands, `LOAD`) is slot 0 plus bank 3, with one gate call to bank H for each float or oversized literal (Q2).
 
 Rules G1-G9 (P2.2 note) and G2b are the gate's contract [D P2.2.md:172]; an error raised by slot-0 or HOME code while a bank is shown is forbidden in P2-P3 (G2b). **hold** (`$45` = 9) only around the driver's own stock writes: no gate call or error exit inside it [D P3.1.md:262-263]. **Retired in P3.6:** `$45` is 0 for the life of the ROM and there is no `HOLD` [D P3.6.md section 12 item 3].
 
@@ -409,7 +418,7 @@ Budgets are [G]. "Tests" are acceptance tests; "T3c, T3r" means both tiers pass 
 | **P4.1** Re-home census | F | census of every absolute RAM cell and every cross-bank call (a listing tool); the census lists the manager's cells, `ATTR_ADDR` (768 B, 1K-aligned) and every P3 cell in `$F500-$F7FF`, and shows what spare remains (1.4) | none | the census covers 100% of the RAM-valued names in every assembled source, the layout includes among them; the `$0055` fetch count is a hard check (0); the census decides which part moves `F5_TCH` (384 B) out of slot 7 (owner default 2026-12-11) | completeness / tool |
 | **P4.2** Fixed RAM (Part A only, as built 2026-12-12; owner ruling 2026-12-12) | F | every fixed RAM cell (system variables, VM, float, string, array and session cells, compile zone, compiler, shell and editor cells, buffers, packed cells) into slot 7 `$E000-$F4FF`, no behaviour change; gate cells stay at `$F500-$F504`; user characters stay at `$F180`; string temporaries capped at 4 and the attribute copy at `$E800` placed (OD19); the manager's cells reserved; `FP_RANGE` refuses `LOAD/SAVE ... CODE` over `$E000-$F17F` and `$F500-$FEFF` (a behaviour change against P2.5). **The 15K carve and the 1K operand stack are NOT in P4.2: they are P4.4b** | slot 7 | T3c, T3r; recursion depth 739 passes (measured on the unchanged carve) and the maximum is recorded; canary over unused fixed RAM (Leap's method [R v2_layout.inc:8-9]); T2 units for the 4 corpus `crash.*` `post` checks; a unit that runs Leap's Appendix D maxima in the unchanged carve (baseline for P4.4b); T5 share 0 | addresses / every `ASSERT` |
 | **P4.3** Windows | F | **segment 2 and the Array Store (7,168 B, `$4000-$5BFF`) and the pool (9,216 B, `$5C00-$7FFF`) share the 16K window pair in fixed banks F-6/F-7 (option A of the M4 ruling, owner 2026-12-12); bytecode fills slot 4 (8,192 B, F-8)**; the windows are shown permanently; shadow-checked slot-0 mappers (`MAP_Sn`, `MAP_Pn`, `MAP_POOL`, `WIN_RESHOW`); FILL's restore and the error path put them back; cold start halts below 64 banks (the 512K floor, OD19); still Leap's formats; `FREE(1)` 7,168, `FREE()` +5 B (class L); these fixed banks are adopted as owned when P5.1 starts (OD19), so P4's order does not change; **keep-together rule (owner, 2026-12-11):** during RUN the hot set lives in slot 0 plus one slot-1 unit (chunk 1 or one run bank), reached by plain CALL; a pair over the P4.1 census threshold that would cross two slot-1 units needs a recorded owner ruling | slot-0 mappers about 0.13K (the row said 0.2K) | T3c, T3r (class L: 4 manual `FREE` cases); segment 2 + pool 16K and code 8K limits (`t2:p43-limits`, compile error 55 above 8,192 B); T5 share <= 0.5 point of Leap (6.1) | shadow discipline / R4 |
-| **P4.4** Code into banks | F | EXROM code to command banks; EXROM retired; RSTs re-assigned (`RST $30` = FARCALL) (`$0055` was made data in P2.1); the keep-together rule of P4.3 applies | RST rewrite 0.3K | T3c, T3r; T0 `$0055` check; T4 again; T5 share <= 1.3 points of Leap (6.1) | call graph / RST sites |
+| **P4.4** Code into banks (two halves, owner ruling 2026-12-12: **P4.4-1** = note steps 0-3, **P4.4-2** = steps 4-5; a full run and a code review each) | F | the compiler (4.8K, with the fuse peepholes) moves to the empty **bank 3** behind an entry table (not "run bank 0": bank 0 stays free for P5); the rest of EXROM joins HOME chunk 1 (bank H): the calculator, number-to-text, float built-ins and array service in P4.4-1; the shell and files front in P4.4-2, with **the editor in bank 4** (chunk 1 has no room for both; the files front calls back into the shell, so it cannot be in a bank). EXROM retired in P4.4-2, the 8K file kept as a version stamp so H1 needs no edit. `RST $30` = FARCALL (P4.4-2). Keep-together rule of P4.3 applies to the run phase | slot 0 about -50 B; bank 3 about 5.2K; chunk 1 net about +0.3K; bank 4 +0.6K [estimates] | T3c, T3r; T0 `$0055` check, `compilefence`, bank-3 rules (P4.4-1) and `noexrom` (P4.4-2); `t1:p44-*`, `t2:p44-*`; bank-3 watched-address scan; T4 again (P4.4-2, with `t4:p44-compile-far`); typed far-call count with the editor in bank 4 (P4.4-2); T5 share <= 1.3 points of Leap (6.1) | call graph / RST sites |
 | **P4.4b** Run-time region and operand stack (new row, owner ruling 2026-12-12; the Part B of the P4.2 note) | F | the 15K run-time carve (run tables and control stack, carved as Leap carves it) at `$A000-$DBFF`, and the **paged 1K operand stack** at `$DC00-$DFFF` (4 pages x 85 three-byte entries, `$xxFF` marks an empty page; fast path about +2 T a push, -1 T a pop [C, unmeasured]); the carve leaves the pool, so `FREE()`, the error 64 / 6 boundary and the pool size are re-set here (own expected-diffs class); `storageKit` buffers and the `$A000-$B5FF` canary span leave `$A000-$B5FF`; needs P4.3 (frees `$A000-$B5FF`) and P4.4 (frees `$C000-$DFFF`) | slots 5-6, operand stack 1K | T3c, T3r; recursion depth 739 and the Appendix D maxima measured against P4.2's figures; T1 unit counting the push/pop fast and slow paths; T5 share <= 0.1 point of Leap (6.1) | `FREE()` definition and error boundaries / `VM_SP` users (push, pop, `VM_TEMP_PICK`) |
 | **P4.5** Address view (after P4.4b) | F | `PEEK`/`POKE`/`USR` view and `OUT` guard (1.7); `MAP_STOCK n` built here on P4.3's shadows (`$FE` = unknown); **the 512K refusal screen** (1.9 step 2): a bank-4 routine called at cold start by `FARCALL`, writing stock display RAM in mode 0 before `WIN_BOOT` maps slot 2 (owner ruling 2026-12-12; P4.3 only halts); the interim screen-range hazard of 1.7 ends | 0.2K plus the screen (about 6 B slot 0) | the 30720 `USR` example works; B1 recorded in `expected_diffs.json`; a T2 unit boots a 128K machine and a stock 48K machine and checks the refusal text and the halt; T5 share <= 0.1 point of Leap (6.1) | rules / slot restore |
 | **P4.6** Speed check | L | T5 for P4 | none | within 6.1, column P2-P4 | - / numbers vs 6.1 |
@@ -486,7 +495,7 @@ Frame counts at 1x on the benchmark set, measured by T5 (`tests/speed.mjs`, crea
 | Benchmark class | P2-P4 | P5-P6 | Final |
 |---|---|---|---|
 | integer loops, `GOTO`, `PROC` calls | <= +3% | <= +8% (3-byte jumps) | <= +8% |
-| float arithmetic, `FOR` with a float step | <= +3% (float core in run bank 0) | <= +5% | <= +5% |
+| float arithmetic, `FOR` with a float step | <= +3% (float core in bank H, the run unit) | <= +5% | <= +5% |
 | strings | <= +3% | <= +10% (bigger records, banked) | <= +10% |
 | arrays | <= +3% | <= +10% (descriptor cache, `MAP_DATA`) | <= +10% |
 | `PRINT` and scroll heavy | <= 0% (the chip is faster) | <= 0% | <= 0% |
@@ -497,7 +506,7 @@ Measured at P3.1: every `PRINT` string case is at or under Leap; `print-scroll` 
 The native-key ISR costs +392 T (0.67%) a frame with the part present (+89 T when absent), about +450 T while a key is tracked [M P3.2.md:132]; every later budget pays it. P3.7's T5 confirms `print-scroll` stays near -78%.
 
 - A phase over budget stops for a fix or an owner ruling.
-- **P4 shares (owner, 2026-12-11).** Shares of the loop-class limit, measured by T5 at every P4 part against the P3.7 reference (`tests/t5/ref-p37.json`; column "delta vs P3.7", in points of Leap): P4.4 <= 1.3, P4.3 <= 0.5, P4.4b <= 0.1, P4.5 <= 0.1 (over = the part stops), P4.2 0 (Part A is operand-only), P4.6 0; total 2.0 (owner ruling 2026-12-12).
+- **P4 shares (owner, 2026-12-11; accounting changed 2026-12-12).** Shares of the loop-class limit, per part, in points of Leap, measured by T5 at every P4 part: P4.4 <= 1.3, P4.3 <= 0.5, P4.4b <= 0.1, P4.5 <= 0.1 (over = the part stops), P4.2 0 (Part A is operand-only), P4.6 0; total 2.0. Up to and including P4.4 a share is read as "delta vs P3.7" (`tests/t5/ref-p37.json`). At the end of P4.4-2, `node tests/speed.mjs --make-ref P4.4` records a new reference, and every later P4 part is judged row by row against it, so P4.4's gain (expected about -3 points on the rows that use the calculator, nothing on `proc-fib`, `str-slice`, `arr-num`) is not spent by a later share. "Delta vs P3.7" stays as information, with the 2.0 total per row as the cap. P4.4's gain is kept for P5-P6 (owner to rule then). The tooling (`--make-ref P4.4`, about 20 lines) is built in P4.4-2.
 - **P4 overrun policy (owner, 2026-12-11).** On an overrun in P4.2-P4.6 the builder makes ONE attempt with levers that cost no slot-0 bytes and change no behaviour, then stops for the owner.
 - The budget is set at 1x so that the comparison is fair. At the machine's own speed ceiling (up to 8x
   [R HARDWARE_CONTROL.md:78-86]), LeapNext is faster anyway.

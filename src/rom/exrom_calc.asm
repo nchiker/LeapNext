@@ -128,7 +128,12 @@ CALC_ABORT_STREAM:
     cp   $38
     jr   nz, .find_end
     push hl
+    IFDEF V2_PRODUCTION
+    ei                              ; P4.4: the calculator is HOME code, so END-CALC returns directly (ei as the old page-out did)
+    ret
+    ELSE
     jp   KTAB_CALC_EXIT_TRAMPOLINE
+    ENDIF
 
 ; ----------------------------------------------------------------------
 ; CALC_SP_TO_TOP_PTR — shared arithmetic: computes CALC_STACK +
@@ -198,7 +203,12 @@ CALC_SP_TO_NEXT_FREE_PTR:
 CALC_OP_END_CALC:
     ld   hl, (CALC_LITERAL_PTR)
     push hl
+    IFDEF V2_PRODUCTION
+    ei                              ; P4.4: the calculator is HOME code, so END-CALC returns directly (ei as the old page-out did)
+    ret
+    ELSE
     jp   KTAB_CALC_EXIT_TRAMPOLINE ; NOT a direct `jp CALC_EXIT_
+    ENDIF
                                    ; TRAMPOLINE` — this file is a
                                    ; separate compilation unit from
                                    ; basic.asm (assembled via rom/

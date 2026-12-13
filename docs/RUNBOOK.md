@@ -249,7 +249,8 @@ Write to docs/parts/Pn.m.review.md (PLAN or CODE heading).
 4. **STOP before P4.6.** P4.6 closes the phase: the owner's first T6 (typed test, real keys, screens looked at) and the first Pi 400 run come after it. Do not start P5.
 
 **Speed rules for P4 (owner, 2026-12-11; STATUS rulings Q1/Q2)**
-- Shares of the +3.01% loop-class limit, read as "delta against P3.7": P4.4 <= 1.3 points, P4.3 <= 0.5, P4.4b <= 0.1, P4.5 <= 0.1 (over = the part stops), P4.2 0, P4.6 0 (total 2.0).
+- Shares of the +3.01% loop-class limit, per part: P4.4 <= 1.3 points, P4.3 <= 0.5, P4.4b <= 0.1, P4.5 <= 0.1 (over = the part stops), P4.2 0, P4.6 0 (total 2.0). Up to and including P4.4 read "delta against P3.7". **Owner ruling 2026-12-12:** at the end of P4.4-2 run `node tests/speed.mjs --make-ref P4.4`; P4.4b, P4.5 and P4.6 are judged row by row against that reference; "delta vs P3.7" stays as information, with 2.0 per row as the cap.
+- P4.4 runs as P4.4-1 (steps 0-3) and P4.4-2 (steps 4-5), each with its own full run, code review and commit; T5 after steps 2, 3, 5 and at the end of each half. Step 0 counts the harness files to edit (over 30: stop).
 - Over a share: ONE attempt with levers that cost no slot-0 bytes and change no behaviour (direct calls into the shown run bank G9; mapper shadows that skip the OUT; float core in the run bank; moving a hot pair together). Still over: STOP and ask the owner. Levers that spend slot-0 room (hot opcodes, gate fast paths) always need the owner first.
 - Keep-together rule (ruling B): during RUN the hot set lives in slot 0 plus one slot-1 unit, reached by plain CALL; a pair crossing two slot-1 units needs a recorded owner ruling. P4.4 must fix the EXROM-to-chunk-1 pair (`VM_NUM_TO_TEXT` -> `V2_EXROM_ENTRY`, +1.32% at 189 T in `str-concat`, P4.1 census).
 - P4.3 measures its own mapper with `t1:p41-mapper-cost` before it is built.
@@ -266,3 +267,60 @@ Write to docs/parts/Pn.m.review.md (PLAN or CODE heading).
 - `.claude/` is never committed.
 
 **At every stop, and at the end of the night:** update `docs/STATUS.md` (START HERE: what is done, build id, commit, what the owner must decide or do) and `docs/PROJECT_PLAN.md`; list open owner items first.
+
+## 11. P4.4 to P4.6 around the Pi (2026-12-12; the Pi 400 is not reachable until Monday afternoon, 2026-12-14)
+Sections 1-8 apply. The stop rules, speed rules, model rules and "no push" of section 10 still apply. This section
+replaces section 10's order and its dev card step.
+
+### 11.1 Weekend: no Pi needed
+| Step | Work | Done when |
+|---|---|---|
+| 1 | P4.4-1 (steps 0-3): fix failing units, Opus code review, fix pass | full run 0 fail, `speed.mjs --part P4.4` in limits, local commit |
+| 2 | P4.4-2 (steps 4-5), own full run and code review. First settle the editor's `EDITOR_REDRAW_HOOK` / `EDITOR_NAV_HOOK` calls back into the shell (gate them, or the editor stays in HOME; stop for the owner if PLAN's row cannot be met) | as step 1, then `node tests/speed.mjs --make-ref P4.4`, commit |
+| 3 | P4.4b (run-time region, paged 1K stack; share 0.1) | the per-part loop (section 4), commit |
+| 4 | P4.5 (address view, 512K refusal screen, `OUT 47` guard; share 0.1) | the per-part loop, commit |
+| 5 | Update STATUS.md with the build id and the test list of 11.2, tell the owner, **and carry on** (11.5) | owner told |
+
+### 11.2 Owner's typed test (T6), browser simulator on this computer
+Needs P4.5 committed, or whatever is committed when the owner wants to test.
+1. **ROM refresh (part of H1, in HW, under HW's `CLAUDE.md`):** copy the three `leapnext-*` files from `out/build/` to HW
+   `roms/`, update the build id, hashes and known limits in HW `roms/README.md`, run HW `tests/leapnext.mjs`. If the
+   bank file's size or bank count differs from 56K / seven banks, check the lab loads it; any other HW change stops.
+   **No HW commit without the owner's say-so.**
+2. Owner: `cd ~/Projects/2068-Hardware-IDE && node tools/serve.mjs --open`, ROM dropdown, "LeapNext (new Leap V2)".
+3. Type and look:
+   - boot screen; type, edit, `LIST` and `RUN` a program of 20 or more lines;
+   - a compile error: the line number shown is the right one;
+   - loops, `PROC`, strings, arrays, float maths (`SIN`, `SQR`, `STR$`, `VAL`);
+   - `MODE` changes, `INK`/`PAPER`, `PRINT` scrolling; `PLOT`, `LINE`, `CIRCLE`, `FILL` (and `BREAK` during `FILL`);
+   - `SAVE`, `LOAD`, `VERIFY` on `c:`;
+   - F1-F5 and `[ ] \` (known: they type nothing);
+   - `OUT 47,0` after `LIST` (from P4.5 it must not crash).
+4. Each problem goes in STATUS.md with what was typed. Fix it when found, unless the owner defers it; it does not wait for a phase end.
+
+### 11.3 Monday afternoon: Pi 400
+1. **Before Monday:** the HW commit of 11.2 step 1 (owner's say-so), because the image is built from committed HW files.
+   Without it the card gets the old P3.7 ROM.
+2. Card in this computer's reader: check it with `sudo -n /usr/local/sbin/ts2068-write-card --check` (expect the
+   registered spare, disk id `9e028aaf`), then `sudo -n /usr/local/sbin/ts2068-build-image` and
+   `sudo -n /usr/local/sbin/ts2068-write-card`. Never write another disk. Record the image id. The image holds the
+   owner's Wi-Fi password: never upload it.
+3. Owner: boot the Pi, F9, pick LeapNext, repeat the 11.2 list, and judge whether speed feels right.
+4. Read-only look over ssh if the owner wants it (`ts2068@192.168.8.131`, key `~/.ssh/ts2068_pi_ed25519`; the address
+   may have changed, and the Wi-Fi had to be joined by hand last time): temperature, throttling, kiosk service, ROM hashes.
+5. Record in STATUS.md what was tried on the Pi 400, with the build id. If P4.5 is not finished, test what is committed
+   and call it an early check.
+
+### 11.4 After both
+P4.6 (level L): `node tests/speed.mjs --part P4.6 --column P2-P4`, rows judged against the P4.4 reference with the
+2.0 cap; fresh Sonnet check; commit. P4.6 and P5 onwards do not wait for T6 or the Pi (11.5).
+
+### 11.5 Speed-ups (owner ruling 2026-12-12: "do 2,4,5")
+These replace any earlier text that says otherwise (sections 10 and 11.1-11.4).
+- **Typed tests do not block.** At a phase end, report the build id and what to type, then start the next phase. T6 and
+  the Pi run are still done at every phase end; problems are fixed when found. All other stop rules (section 7) stand.
+- **Related small parts share one full run and one code review.** First case: P4.4b with P4.5. Each still has its own
+  build step, local commit after the shared run and review, and its own speed share (run `speed.mjs` after each build).
+  Say in STATUS.md which parts are paired; do not pair a part with a speed-critical or unsettled design.
+- **Test run time:** measure the slowest units first and report. Do not remove, weaken or skip a test without the
+  owner's approval.

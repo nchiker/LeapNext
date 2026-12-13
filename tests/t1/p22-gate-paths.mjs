@@ -95,7 +95,7 @@ export default async function run(ctx) {
     return r;
   };
   count('far: stub to bank 0 T4_RET', 0, K.entry(0, 'T4_RET'), 1, 2);
-  count('near from HOME: bank $FF shown, callee CHUNK_REFILL.done', 0xFF, K.S('CHUNK_REFILL.done'), 0, 0);
+  count('near from HOME: bank $FF shown, callee HOME_RET', 0xFF, K.S('HOME_RET'), 0, 0);
   count('T4_NEAR (a near call inside a far call)', 0, K.entry(0, 'T4_NEAR'), 1, 2);
   count('T4_HOME (bank 0 -> $FF -> bank 0)', 0, K.entry(0, 'T4_HOME'), 2, 4);
   // T4_HOME: the callee is a bare ret, so every register comes back as it went in

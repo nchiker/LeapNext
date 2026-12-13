@@ -29,7 +29,7 @@ function measureAll(ctx) {
   poke(m, STUB + 0x20, [0xC9]);
   out.plain = once([0xCD, lo(STUB + 0x20), hi(STUB + 0x20)]);
   const far = S('FARCALL');
-  out.gateNear = once([0xCD, lo(far), hi(far), 0xFF, lo(S('CHUNK_REFILL.done')), hi(S('CHUNK_REFILL.done'))]);
+  out.gateNear = once([0xCD, lo(far), hi(far), 0xFF, lo(S('HOME_RET')), hi(S('HOME_RET'))]);
   out.gateFar = once([0xCD, lo(far), hi(far), 0, lo(entry), hi(entry)]);
   // (2) the REAL mappers by symbol (P4.3): MAP_S2/S3/S4 (E = the bank), hit (shadow matches) and miss (bank changes); MAP_POOL (slots 2 and 3 from WIN_POOL_LO/HI), both shadows matching and both missing, and slot 3 only missing.
   // LN_SCRMAP (no shadow, 53 T / 1 remap, measured here at P4.1) was removed by P4.3, so it is a recorded constant, not a reading.

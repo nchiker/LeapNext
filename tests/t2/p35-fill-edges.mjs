@@ -7,9 +7,11 @@
 // (5) Boxes whose low corner is the largest coordinate (255 / 191, wide 511 / 383): BLOCK, FRAME, INVERT keep exactly the pixels they should (B5_AXIS).
 // (6) The scratch-bank guard (L1): LN_SCRTOP's `$18` read forced to 0, 1 and 7 (the subtraction wraps for 0 and 1): FILL refuses (carry set), slots and $45 untouched.
 import { pathToFileURL } from 'node:url';
-import { LINK_NORMAL, textKit, chipWide, chipState, peek, poke, typeKeys, runUntil, slotState, watchFetches, ticks } from '../../tools/machine.mjs';
+import { LINK_NORMAL, textKit, chipWide, chipState, peek, poke, typeKeys, runUntil, slotState, watchFetches, ticks, doorCounts } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
+// P4.4: bank H and bank 3 now hold code at the addresses watched below, so a fetch counts only while bank 5 is the bank shown.
+const watch5 = (m, addrs, fn) => watchFetches(m, addrs, () => { if (doorCounts(m).command === 5) fn(); });
 const CAP = 62902;   // F5_CAP $F5B6
 const MAX_GAP = 1_000_000;   // T between two BREAK polls: about 17 frames (0.3 s) at SPEED 1; measured 0.31-0.60 M T now; before the per-cell poll 6.3 M T in mode 2 (13.6 M T in mode 5)
 
@@ -42,8 +44,8 @@ export default async function run(ctx) {
     const fills = vals.flatMap((v) => [`POKE ${CAP},${v & 255}`, `POKE ${CAP + 1},${v >> 8}`, 'FILL 100,100']);
     const B = kit(img()); B.ready([...pre, 'INK 5', ...fills]);
     const SP = B.S('F5_SP'), LIM = B.S('F5_LIM'), lims = []; let pushes = 0, full = 0, atLimit = 0, maxEnd = 0;
-    watchFetches(B.m, [B5.get('B5_FILL.lim')], () => { const st = B.m.cpu.state; lims.push((st.d << 8) | st.e); });
-    watchFetches(B.m, [B5.get('F5_PUSH.room')], () => { const sp = w16(B.m, SP), lim = w16(B.m, LIM); pushes++; if (sp >= lim) atLimit++; if (lim > 0x6000 || sp < 0x4000) atLimit++; maxEnd = Math.max(maxEnd, sp + 4); if (sp + 4 === lim) full++; });
+    watch5(B.m, [B5.get('B5_FILL.lim')], () => { const st = B.m.cpu.state; lims.push((st.d << 8) | st.e); });
+    watch5(B.m, [B5.get('F5_PUSH.room')], () => { const sp = w16(B.m, SP), lim = w16(B.m, LIM); pushes++; if (sp >= lim) atLimit++; if (lim > 0x6000 || sp < 0x4000) atLimit++; maxEnd = Math.max(maxEnd, sp + 4); if (sp + 4 === lim) full++; });
     B.go();
     const want = vals.map((v) => (v >= 1 && v <= 2048 ? 0x4000 + 4 * v : 0x6000));
     if (lims.join() !== want.join()) bad.push(`F5_CAP limits ${lims.map((x) => x.toString(16)).join(',')}, want ${want.map((x) => x.toString(16)).join(',')}`);
@@ -74,7 +76,7 @@ export default async function run(ctx) {
     const A = kit(img()); A.program(pre); const g0 = grab(A.m);
     const B = kit(img()); B.ready([...pre, 'FILL 5,5']);
     let rows = 0, fired = false, entered = 0;
-    watchFetches(B.m, [B5.get('F5_SNAP.row')], () => { entered++; if (++rows === 5 && !fired) { fired = true; B.m.memory.ram[B.S('VM_HALTED')] = 1; } });
+    watch5(B.m, [B5.get('F5_SNAP.row')], () => { entered++; if (++rows === 5 && !fired) { fired = true; B.m.memory.ram[B.S('VM_HALTED')] = 1; } });
     B.go();
     const g1 = grab(B.m); let diff = 0; for (let i = 0; i < g1.bits.length; i++) if (g1.bits[i] !== g0.bits[i]) diff++;
     const recs = g1.recs.filter((r, i) => r !== g0.recs[i]).length, st = chipState(B.m);
@@ -92,10 +94,10 @@ export default async function run(ctx) {
     const B = kit(img()); B.ready([...pre, 'INK 5', `POKE ${CAP},3`, `POKE ${CAP + 1},0`, `FILL ${seed[0]},${seed[1]}`]);
     let last = null, gap = 0, wb0 = null, wbT = null, on = false, polls = 0;
     const T = () => ticks(B.m) / 8, poll = () => { if (!on) return; const t = T(); polls++; if (last !== null) gap = Math.max(gap, t - last); last = t; };
-    watchFetches(B.m, [B5.get('F5_SNAP.row')], () => { if (!on) { on = true; } poll(); });
-    watchFetches(B.m, [B5.get('F5_POP'), B5.get('F5_SWEEP.nr')], poll);
-    watchFetches(B.m, [B5.get('F5_WRITEBACK')], () => { wb0 = T(); on = false; });
-    watchFetches(B.m, [B5.get('F5_UNMAP3')], () => { if (wb0 !== null && wbT === null) wbT = T() - wb0; });
+    watch5(B.m, [B5.get('F5_SNAP.row')], () => { if (!on) { on = true; } poll(); });
+    watch5(B.m, [B5.get('F5_POP'), B5.get('F5_SWEEP.nr')], poll);
+    watch5(B.m, [B5.get('F5_WRITEBACK')], () => { wb0 = T(); on = false; });
+    watch5(B.m, [B5.get('F5_UNMAP3')], () => { if (wb0 !== null && wbT === null) wbT = T() - wb0; });
     B.go();
     if (!polls || wbT === null) { bad.push(`${name}: no BREAK-poll events seen`); continue; }
     if (gap > MAX_GAP) bad.push(`${name}: the longest gap between BREAK polls is ${Math.round(gap)} T (limit ${MAX_GAP})`);

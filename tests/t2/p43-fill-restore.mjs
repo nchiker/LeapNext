@@ -3,7 +3,7 @@
 // sees them (pool, segment 2, bytecode) are the same at FILL's entry and on its return (SHA-256). The control: the same check on a machine whose slot 3 was set to the wrong bank (the pre-P4.3 `ld e,$FF` restore) fails.
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { textKit, peek, w16, typeKeys, runUntil, slotState, watchFetches, showSlot } from '../../tools/machine.mjs';
+import { textKit, peek, w16, typeKeys, runUntil, slotState, watchFetches, showSlot, doorCounts } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -22,17 +22,19 @@ export default async function run(ctx) {
     return why.map((w) => `${tag}: ${w}`);
   };
   const B5 = ctx.syms('file:out/build/banks/5/bank.sym');
+  // P4.4: HOME chunk 1 has code at bank 5's addresses, so a watch counts only while bank 5 is shown.
+  const watch5 = (m, addrs, fn) => watchFetches(m, addrs, () => { if (doorCounts(m).command === 5) fn(); });
   for (const mode of ['normal', 'break']) {
     const k = kit(), { m } = k;
     ['NEW', 'MODE 2', 'INK 0', 'PAPER 7', 'CLS', 'CIRCLE 120,90,70', 'INK 5', 'FILL 120,90', 'INPUT a$'].forEach((l) => k.type(l));
     let h0 = null, h1 = null, entered = 0, pops = 0, fired = false;
-    watchFetches(m, [B5.get('B5_FILL')], () => {
+    watch5(m, [B5.get('B5_FILL')], () => {
       if (entered++) return;
       h0 = sha(peek(m, 0x4000, 0x6000));
       const ret = w16(m, m.cpu.state.sp);
       watchFetches(m, [ret], () => { if (h1 === null) h1 = sha(peek(m, 0x4000, 0x6000)); });
     });
-    if (mode === 'break') watchFetches(m, [B5.get('F5_POP')], () => { if (++pops === 40 && !fired) { fired = true; m.memory.ram[k.S('VM_HALTED')] = 1; } });
+    if (mode === 'break') watch5(m, [B5.get('F5_POP')], () => { if (++pops === 40 && !fired) { fired = true; m.memory.ram[k.S('VM_HALTED')] = 1; } });
     typeKeys(m, k.SY, [...Buffer.from('RUN', 'latin1'), 13], { maxInstr: 900_000_000 }); runUntil(m, [k.iok], { maxInstr: 900_000_000 });
     if (!entered) bad.push(`${mode}: FILL never ran`);
     if (mode === 'break' && !fired) bad.push('break: the fill made fewer than 40 pops');

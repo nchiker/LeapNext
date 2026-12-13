@@ -7,6 +7,10 @@ from pathlib import Path
 
 
 NAMES = (
+    "ARR_RUN_CHECK",             # P4.4 step 3: moved from the EXROM into HOME
+    "ARR_RUN_BIND",             # P4.4 step 3: moved from the EXROM into HOME
+    "BASIC_NUM_TO_STRING_EXROM",             # P4.4 step 3: moved from the EXROM into HOME
+    "ARR_RUN_INIT",             # P4.4 step 3: moved from the EXROM into HOME
     "FARCALL",
     "GATE_ERR",
     "GATE_SHOWN",
@@ -38,8 +42,6 @@ NAMES = (
     # shared header comment in rom/exrom_v2_vm_core.asm); VM_ARR_ADDR/
     # VM_STRARR_ADDR resolve an already-allocated element's own address
     # the same way OP_ARR_LOAD/STORE do.
-    "ARRSYM_LOOKUP",
-    "STRARRSYM_LOOKUP",
     "ARENA_ALLOC_NUMERIC",
     "ARENA_ALLOC_STRING",
     "VM_ARR_ADDR",
@@ -56,15 +58,12 @@ NAMES = (
     # R10.7 keyword rendering: V2_KW_DETECT_SPANS stops at REM.
     "TOK_KW_REM",
     # R10.7 P2: tagged compile symbol table (rom/exrom_v2_symtab.asm).
-    "SYM_RESET",
-    "NAME_CMP_FOLD",
+    "HOME_RET",                 # P4.4: the bare RET the gate test banks far-call
     "VM_DIM_COUNT_TMP",
     "VM_STRARR_ADDR_TMP",
     "VM_RUN_LOOP",
-    "SYM_FIND",
     "VM_ERR_COMMON",
     "VM_ERR_ARRAY_SPACE",       # QUAL (Q-04): ARR_DIM size cap
-    "COMPILER_INIT_SESSION",    # RC: session variables
     "VM_INIT_SESSION",
     "V2_SESSION_UNDO",
     "MEM_FILL_ZERO",   # RC: the production EXROM calls the KTAB targets directly
@@ -80,11 +79,8 @@ NAMES = (
     "GFX_PUTCHAR",
     "GFX_CLEAR_ROW",
     "GFX_SET_BORDER",
-    "COMPILER_INIT",
-    "COMPILE_PROGRAM",
     "VM_INIT",
     "VM_RUN",
-    "CALC_EXIT_TRAMPOLINE",
     "GFX_PUTCHAR_BOLD",
     "GFX_CLS_ATTR",              # P3.1: the text driver (replaces GFX_SET_ATTR and GFX_CLEAR_ROW_TEXT)
     "GFX_STATUS_BAR",
@@ -99,8 +95,6 @@ NAMES = (
     "MAP_P3",
     "GFX_SCROLL_OUTPUT_UP",      # P3.3: bank 5's wide print scrolls through this slot-0 stub
     "TXT_GLYPH",
-    "CHUNK_REFILL",
-    "CHUNK_REFILL.done",
     # 5.9: the float built-ins in the EXROM (rom/exrom_v2_float_fn.asm)
     "TAG_FLOAT",
     "BFN_ABS_IDX_TMP",
@@ -149,10 +143,12 @@ OPTIONAL = ("AY_BEEP_PERIOD", "AY_BEEP_PLAY", "AY_WAIT_FRAMES", "SOUND_EXROM")
 
 def main() -> None:
     symbols = {}
-    for line in Path(sys.argv[1]).read_text().splitlines():
-        match = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_.]*): EQU 0x([0-9A-Fa-f]+)", line)
-        if match:
-            symbols[match.group(1)] = int(match.group(2), 16)
+    # P4.4: argv[1] = home.sym, argv[3] (optional) = the compile bank's bank.sym, for the compiler's RAM cell names; HOME wins.
+    for source in [sys.argv[1]] + sys.argv[3:]:
+        for line in Path(source).read_text().splitlines():
+            match = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_.]*): EQU 0x([0-9A-Fa-f]+)", line)
+            if match:
+                symbols.setdefault(match.group(1), int(match.group(2), 16))
     missing = (set(NAMES) | {src for _, src in ALIASES}) - symbols.keys()
     if missing:
         raise SystemExit(f"missing HOME exports: {sorted(missing)}")

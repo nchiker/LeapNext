@@ -16,6 +16,19 @@ const SRC = join(LN, 'src'), OUT = join(LN, 'out', 'build'), WORK = join(LN, 'ou
 // The defines of LP Makefile:12 (EXTRA_DEFS, the v2.1.2 release set).
 const DEFS = ['-DV2_MAINT_SOUND0', '-DV2_MAINT_AY_BEEP', '-DV2_MAINT_CHIME_C', '-DV2_MAINT_AYB_PERIOD_HOME', '-DV2_MAINT_SHARED_WAIT', '-DV2_MAINT_AYB_PLAY_HOME'];
 const sha = (b) => createHash('sha256').update(b).digest('hex');
+const BANK_COMPILE = 3;
+// P4.4: the HOME names the compile bank calls or reads, as EQUs (from home.sym). Code names here must be in slot 0 (< $2000): T0 'compile bank' checks.
+export const BANK3_NAMES = ['COMPILE_CLEAR', 'COMPILE_CLS', 'COMPILE_PAUSE', 'FARCALL', 'FLOATTAB_TEMP_COUNT', 'STRTAB_TEMP_COUNT',
+  'LEX_ACCUM_DIGIT', 'MATH_NEGATE16', 'VM_CODE_BASE', 'NUM_PARSE_GUARD', 'MEM_LINE_NEXT'];
+function bank3Include(sym) {
+  const lines = ['; Generated from HOME\'s symbols by tools/build.mjs for the compile bank. Do not edit.'];
+  for (const n of BANK3_NAMES) {
+    const m = sym.match(new RegExp(`^${n}: EQU 0x([0-9A-Fa-f]+)`, 'm'));
+    if (!m) fail(`v2_bank3.inc: HOME does not define ${n}`);
+    lines.push(`${n} EQU $${m[1].slice(-4)}`);
+  }
+  return lines.join('\n') + '\n';
+}
 const fail = (msg) => { console.error('build: STOP: ' + msg); process.exit(1); };
 
 // The listing parser depends on the exact layout of sjasmplus's listing, so the version must be the pinned one [P0.5 code review F7].
@@ -67,24 +80,28 @@ function build() {
   const prefix = (dir) => `--outprefix=${dir}/`;
   // 1 HOME
   sjasmplus([...DEFS, '-I', '../out', prefix('../out/build'), '--sym=../out/build/home.sym', '--lst=../out/build/home.lst', 'rom/v2_home.asm']);
-  // 2 the cross-bank include, from HOME's symbols
-  const py = spawnSync('python3', ['-I', '-B', 'tools/leap/write_v2_crossbank.py', 'out/build/home.sym', 'out/build/v2_crossbank.inc'], { cwd: LN, encoding: 'utf8' });
-  if (py.status !== 0) fail('write_v2_crossbank.py failed: ' + (py.stderr || py.stdout).trim());
-  // 3 EXROM
-  sjasmplus([...DEFS, '-I', '../out', prefix('../out/build'), '--sym=../out/build/exrom.sym', '--lst=../out/build/exrom.lst', 'rom/v2_exrom.asm']);
-  const home = readFileSync(join(OUT, 'v2_home.bin')), ex = readFileSync(join(OUT, 'v2_exrom.bin'));
+  const home = readFileSync(join(OUT, 'v2_home.bin'));
   const buildId = sha(home).slice(0, 12);
-  // 4 banks: one 8K bank per src/banks/bankN-*.asm, numbered by N (= index)
-  const parts = [];
-  bs.files.forEach((f, i) => {
-    const dir = join(OUT, 'banks', String(i));
+  // 2 the HOME names the compile bank needs (P4.4), then that bank: the EXROM needs the compiler's cell names from its symbol file
+  writeFileSync(join(OUT, 'v2_bank3.inc'), bank3Include(readFileSync(join(OUT, 'home.sym'), 'utf8')));
+  const parts = new Array(bs.files.length);
+  const bankBuild = (i) => {
+    const f = bs.files[i], dir = join(OUT, 'banks', String(i));
     mkdirSync(dir, { recursive: true });
-    sjasmplus([`-DBANK_NUMBER=${i}`, `-DBUILD_ID_HI=0x${buildId.slice(0, 2)}`, `-DBUILD_ID_LO=0x${buildId.slice(2, 4)}`, '-I', '../out', prefix(`../out/build/banks/${i}`),
+    sjasmplus([...DEFS, `-DBANK_NUMBER=${i}`, `-DBUILD_ID_HI=0x${buildId.slice(0, 2)}`, `-DBUILD_ID_LO=0x${buildId.slice(2, 4)}`, '-I', '../out', prefix(`../out/build/banks/${i}`),
       `--sym=../out/build/banks/${i}/bank.sym`, `--lst=../out/build/banks/${i}/bank.lst`, `banks/${f}`]);
     const bin = readFileSync(join(dir, 'bank.bin'));
     if (bin.length !== BANK_SIZE) fail(`bank ${i} (${f}): bank.bin is ${bin.length} B, not ${BANK_SIZE}`);
-    parts.push(bin);
-  });
+    parts[i] = bin;
+  };
+  bankBuild(BANK_COMPILE);
+  // 3 the cross-bank include, from HOME's symbols (and the compile bank's cell names), then EXROM
+  const py = spawnSync('python3', ['-I', '-B', 'tools/leap/write_v2_crossbank.py', 'out/build/home.sym', 'out/build/v2_crossbank.inc', `out/build/banks/${BANK_COMPILE}/bank.sym`], { cwd: LN, encoding: 'utf8' });
+  if (py.status !== 0) fail('write_v2_crossbank.py failed: ' + (py.stderr || py.stdout).trim());
+  sjasmplus([...DEFS, '-I', '../out', prefix('../out/build'), '--sym=../out/build/exrom.sym', '--lst=../out/build/exrom.lst', 'rom/v2_exrom.asm']);
+  const ex = readFileSync(join(OUT, 'v2_exrom.bin'));
+  // 4 the other 8K banks: one per src/banks/bankN-*.asm, numbered by N (= index)
+  bs.files.forEach((_, i) => { if (i !== BANK_COMPILE) bankBuild(i); });
   const banks = Buffer.concat(parts);
   // 5 the outputs
   writeFileSync(join(OUT, 'leapnext-0.rom'), home);
@@ -119,6 +136,8 @@ export function loadBuild() {
     removed: JSON.parse(readFileSync(join(LN, 'tools', 'removed-symbols.json'), 'utf8')),
     leapNames: [...new Set(['exrom.sym', 'test_basic.sym'].flatMap((f) => [...readFileSync(join(LN, 'vendor/leap/build', f), 'utf8').matchAll(/^(\S+?):* EQU /gm)].map((m) => m[1])))],
     bankLsts: json.banks.map((b) => readFileSync(join(OUT, 'banks', String(b.index), 'bank.lst'), 'utf8')),
+    bankSyms: json.banks.map((b) => readFileSync(join(OUT, 'banks', String(b.index), 'bank.sym'), 'utf8')),
+    bank3Inc: rd('v2_bank3.inc').toString(),
     shim: start !== null && end !== null ? { start, end, ...(copyStart !== null && copyEnd !== null ? { copyStart, copyEnd } : {}) } : null,
     coldStart: val('V2_COLD_START'),
     watched: JSON.parse(readFileSync(join(LN, 'tools', 'watched-addresses.json'), 'utf8')),
@@ -151,7 +170,7 @@ function selftest() {
   const base = loadBuild();
   for (const k of Object.keys(ACTIVE)) ACTIVE[k] = false;   // the gates of the real build are off here: a plant forces the one check it is about
   const clone = () => ({ ...base, home: Buffer.from(base.home), banks: Buffer.from(base.banks), json: JSON.parse(JSON.stringify(base.json)), bankLsts: [...base.bankLsts], shim: base.shim ? { ...base.shim } : null });
-  const N = { wiring: 'shim wiring', sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP', r3: 'R3 register pair', removed: 'removed names', registry: 'registry' };
+  const N = { wiring: 'shim wiring', sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP', r3: 'R3 register pair', bank3: 'compile bank', fence: 'compile fence', removed: 'removed names', registry: 'registry' };
   let bad = 0;
   const tally = (ok, line) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${line}`); if (!ok) bad++; };
   const failing = (b, force) => runT0(b, { force }).filter((r) => r.status === 'FAIL').map((r) => r.name);
@@ -172,6 +191,16 @@ function selftest() {
   const homeAt = (name, org, ...lines) => assemble(name, at(org, ...lines));
 
   clean('the real build, gates off', (b) => b);
+  // P4.4: the compile bank: one plant each
+  clean('the real build with the compile bank and fence checks forced on', (b) => b, ['compilebank', 'compilefence']);
+  plant('a bank-3 entry slot that jumps one byte past its label', N.bank3, (b) => { b.banks[3 * BANK_SIZE + 0x13] += 1; b.json.banks = b.json.banks.map((x, i) => ({ ...x, crc32: bankCrcs(b.banks)[i] })); return b; }, ['compilebank']);
+  // the operand scan: one plant for each place a 16-bit word can sit ($3F80 has no bank-3 byte; $D000 is in the EXROM range)
+  const b3 = (name, line) => (b) => { b.bankLsts[3] += assemble(name, at(0x3F00, line)); return b; };
+  [['a DW word into HOME chunk 1', '    dw $3F80'], ['ld de,(nn) (ED 5B) from HOME chunk 1', '    ld de,($3F80)'], ['ld (nn),bc (ED 43) into HOME chunk 1', '    ld ($3F80),bc'],
+    ['ld ix,nn (DD 21) into HOME chunk 1', '    ld ix,$3F80'], ['ld (nn),iy (FD 22) into HOME chunk 1', '    ld ($3F80),iy'], ['a ld hl,nn in the EXROM range', '    ld hl,$D000'],
+    ['a DW word in the EXROM range', '    dw $D000'], ['a CALL into the EXROM range', '    call $D000']].forEach(([label, line], i) => plant(`bank 3: ${label}`, N.fence, b3(`p44_op${i}`, line), ['compilefence']));
+  for (const v of [8, 0x20]) plant(`bank 3: one RST $${v.toString(16).padStart(2, '0')} above the allowed count`, N.bank3, b3(`p44_rst${v}`, `    rst $${v.toString(16).padStart(2, '0')}`), ['compilebank']);
+  plant('a bank-3 CALL into HOME chunk 1', N.fence, (b) => { b.bankLsts[3] += assemble('p44_fence', at(0x3F00, '    call $3F80')); return b; }, ['compilefence']);   // an address with no bank-3 instruction (a HOME name can only get in through v2_bank3.inc, which is checked)
   clean('the real shim with the P1.1 gates (watched, shim containment, shim wiring) forced on', (b) => b, ['watched', 'shim', 'wiring']);
   plant('a 16,383-byte HOME', N.sizes, (b) => { b.home = b.home.subarray(0, 16383); return b; });
   plant('a bank header with the wrong bank number', N.headers, (b) => { b.banks[3] = 1; b.json.banks = b.json.banks.map((x, i) => ({ ...x, crc32: bankCrcs(b.banks)[i] })); return b; });
@@ -267,8 +296,8 @@ function selftest() {
   const site = (bk, tg) => ['    CALL FARCALL', `    DB ${bk}`, `    DW ${tg}`];
   clean('a valid site in a bank listing: CALL FARCALL / DB 0 / DW $2010 (the entry-table address of bank 0)', bank(bankSrc('xb_ok', ...site(0, '$2010'))), XB);
   // P3.3: the address is read from the build's own symbol file (it moved by 6 B when chunk 1 changed; a literal broke the control)
-  const refill = '$' + (/^CHUNK_REFILL\.done: EQU 0x([0-9A-Fa-f]+)/m.exec(readFileSync(join(OUT, 'home.sym'), 'utf8'))?.[1] ?? '0').replace(/^0+(?=.)/, '');
-  clean(`a valid $FF site: the target is a code label of HOME (CHUNK_REFILL.done ${refill})`, bank(bankSrc('xb_okff', ...site('$FF', refill))), XB);
+  const refill = '$' + (/^HOME_RET: EQU 0x([0-9A-Fa-f]+)/m.exec(readFileSync(join(OUT, 'home.sym'), 'utf8'))?.[1] ?? '0').replace(/^0+(?=.)/, '');
+  clean(`a valid $FF site: the target is a code label of HOME (HOME_RET ${refill})`, bank(bankSrc('xb_okff', ...site('$FF', refill))), XB);
   clean('RST $28 and RST $38 in a bank listing are not rejected (G2b: a review item)', bank(bankSrc('xb_rstok', '    RST $28', '    RST $38')), XB);
   plant('CALL FARCALL with bank 9 (only 1 bank listing)', N.cross, bank(bankSrc('xb_b9', ...site(9, '$2010'))), XB);
   plant('CALL FARCALL to $2011 (not an entry-table address)', N.cross, bank(bankSrc('xb_2011', ...site(0, '$2011'))), XB);

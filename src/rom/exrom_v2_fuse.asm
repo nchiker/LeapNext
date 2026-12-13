@@ -9,6 +9,7 @@
 ; expression is exactly LOAD v / PUSH_I8 k / ADD (SUB), or LOAD v / LOAD w / ADD, rewrites it as
 ; ADD_VAR_I8 v,k (v,-k) or ADD_VAR_VAR v,w, which also store: NC. Otherwise CF (the caller emits
 ; STORE_VAR). C survives; destroys AF, B, DE, HL.
+COMPILE_FUSE_ADD:
 COMPILE_FUSE_ADD_X:
     ex de,hl                    ; DE = the expression
     ld hl,(EMIT_PTR)
@@ -77,6 +78,7 @@ COMPILE_FUSE_ADD_X:
 ; and A = its mask, emitted in JMPZ's place (the same length). 5.12: when the whole condition is
 ; LOAD v / PUSH_I8 k (PUSH_I16 k) / the operator, it becomes CMP_VAR_JMPZ (77) v,k (k 16-bit) and A
 ; the mask, the operand going on as CMP_JMPZ's. Destroys AF, BC, DE, HL.
+COMPILE_FUSE_CMP:
 COMPILE_FUSE_CMP_X:
     push hl
     ld hl,(EMIT_PTR)
@@ -145,6 +147,7 @@ CMP_FUSE_TABLE:
 ; COMPILE_FUSE_GOTO -- IF ... THEN GOTO, at the label. When the condition became a CMP_JMPZ, its
 ; mask is inverted (it now jumps when the comparison is true) and HL = its operand, which takes
 ; the label: NC. CF: a plain JMPZ (the caller emits JMP label and patches the skip). Destroys AF, HL.
+COMPILE_FUSE_GOTO:
 COMPILE_FUSE_GOTO_X:
     ld hl,(IF_SKIP_PATCH_TMP)
     dec hl

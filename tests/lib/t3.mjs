@@ -358,7 +358,7 @@ export function ctxEnv(ctx, watch = null) {   // P3.6: with `watch` (an array) e
   const glyphFile = glyphPath(JSON.parse(Buffer.from(ctx.file('out/baseline/meta.json')).toString('utf8')).images.key);
   // P2.1: LeapNext's symbols, one name at a time (a unit records only the names it uses; exrom.sym first, then home.sym, as Leap's SYM_FILES order).
   // The V2_MSG_* names come from Leap's unchanging .sym files; a name LeapNext no longer has (the tape messages) is simply absent.
-  const sym = (n) => { try { return ctx.sym('build-exrom', n); } catch { return ctx.sym('build-home', n); } };
+  const sym = (n) => { try { return ctx.sym('build-exrom', n); } catch { try { return ctx.sym('build-home', n); } catch { return ctx.sym('build-bank3', n); } } };
   const msgNames = new Map();
   for (const n of parseSyms(SYM_FILES.map((f) => Buffer.from(ctx.file(f)).toString('utf8'))).order) if (n.startsWith('V2_MSG_')) { try { msgNames.set(sym(n), n.slice(7)); } catch { /* removed */ } }
   try { msgNames.set(sym('V2_MSG_NOTYET'), 'NOTYET'); } catch { /* before P2.3 */ }   // P2.3: LeapNext's own message (compile error 72), not in Leap's .sym files

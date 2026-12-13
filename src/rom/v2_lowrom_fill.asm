@@ -25,7 +25,7 @@ OP_NL:
     ORG $001B                     ; after RST $18's jp
 COMPILE_PAUSE:                    ; PAUSE <n>
     ld a,32                       ; OP_PAUSE
-    jp COMPILE_1ARG_STMT
+    jp B3_E_1ARG                  ; bank 3 entry (P4.4): runs while bank 3 is shown
     ASSERT $ <= $0020
     ORG $0023                     ; after RST $20's jp
 COMPILE_CLS:

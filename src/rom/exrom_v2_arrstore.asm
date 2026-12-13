@@ -62,7 +62,6 @@ ARR_SLOT:
 ; slot.  A declared size or width that differs from the stored one fails the run
 ; before it starts (error 65) with the store untouched.
 ARR_RUN_INIT:
-    call V2_VERIFY_KTAB         ; the opcode table reaches ARR_DIM without a trampoline
     ld a,(VM_HALTED)
     or a
     ret nz                      ; VM_INIT refused the run
@@ -249,7 +248,9 @@ ARR_FIND:
     push ix
     pop de
     push bc
-    call NAME_CMP_FOLD
+    call FARCALL             ; P4.4: the compiler is bank 3
+    DB BANK_COMPILE
+    DW B3_E_NAME_CMP_FOLD
     pop bc
     jr nz,.n
     pop hl

@@ -1020,9 +1020,9 @@ VM_OP_TABLE:
         dw OP_TAB                                           ; 61  standalone
                                                              ; cursor stmts)
         dw OP_CLEAR                                         ; 62 (R10.7)
-        dw V2_EXROM_ARR_DIM_ADDR                            ; 63 (R10.9: EXROM-owned DIM
+        dw ARR_OP_DIM                                  ; 63 (R10.9: EXROM-owned DIM
                                                              ; dynamic arrays)
-        dw V2_EXROM_ARR_DIM_STR_ADDR                        ; 64 (R10.9: EXROM-owned DIM$
+        dw ARR_OP_DIM_STR                              ; 64 (R10.9: EXROM-owned DIM$
         dw OP_STRARR_LOAD                                   ; 65  Phase 2 --
         dw OP_STRARR_STORE                                  ; 66  string arrays)
         dw OP_OUT                                           ; 67  STUDY
@@ -5434,38 +5434,7 @@ VM_ERR_COMMON:
         ret
     ENDIF
 
-; VM_TEST_ARGTYPE_BIT -- bounded ROM consolidation pass: rom/exrom_v2_
-; compiler.asm's own COMPILE_TEST_ARGTYPE_BIT and rom/exrom_v2_
-; decompiler.asm's own DECOMP_TEST_ARGTYPE_BIT were byte-IDENTICAL
-; routines (confirmed by direct comparison, not assumed from the
-; similar names) -- both compile-time and decompile-time argtype-bit
-; tests need the exact same "rotate the mask right by the argument
-; index, then test bit 0" logic. Kept here (vm_core.asm is included by
-; every build that includes either of the other two, so this is always
-; reachable) as the ONE real copy; both call sites now just `call
-; VM_TEST_ARGTYPE_BIT` across the file boundary, the same cross-file
-; call pattern this codebase already uses throughout (e.g. compiler.asm
-; calling the package registry's EXT2_LOOKUP, which P2.1 removed with ext_registry.asm).
-;
-; Input: A = argtypes bitmask, B = argument index (0-7). Output: Z flag
-; set if that bit is clear (numeric), NZ if set (string). Destroys: AF,
-; B, D.
-VM_TEST_ARGTYPE_BIT:
-        ld d,b                  ; D = index (rotation count)
-        ld b,a                  ; B = mask (rotated in place)
-.rot_loop:
-        ld a,d
-        or a
-        jr z,.done
-        ld a,b
-        srl a
-        ld b,a
-        dec d
-        jr .rot_loop
-.done:
-        ld a,b
-        bit 0,a
-        ret
+; VM_TEST_ARGTYPE_BIT: moved to banks/bank3-compile.asm (P4.4: the compiler is its only caller).
 
 VM_CORE_END:
 VM_RUN_LOOP EQU VM_RUN.loop   ; R10.9: exported for the EXROM array service

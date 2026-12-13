@@ -9,6 +9,7 @@
     DEFINE V2_KTAB_HOME
     INCLUDE "include/v2_ktab.inc"
     INCLUDE "include/ln_gate.inc"
+    INCLUDE "include/ln_compile.inc"      ; P4.4: the compile bank and its entry table
     INCLUDE "include/ln_fs.inc"           ; P2.4: bank 6 entry addresses that HOME names (FS_E_UNWIND)
     INCLUDE "include/ln_fs_cells.inc"     ; P2.4: the storage driver's RAM cells (HOME only)
     INCLUDE "include/ln_keys.inc"         ; P3.2: the native keys' RAM cells (HOME only)
@@ -49,39 +50,15 @@ V2_COLD_START:
     call BANK_PAGE_EXROM_IN
     jp V2_EXROM_ENTRY_ADDR           ; EXROM resident production shell
 
-V2_CALC_ENTRY:
-    call BANK_PAGE_EXROM_IN
-    jp V2_EXROM_CALCULATE_ADDR       ; calculator entry, EXROM
-CALC_EXIT_TRAMPOLINE:
-    jp BANK_PAGE_EXROM_OUT
+V2_CALC_ENTRY       EQU CALC_EXROM_ENTRY   ; P4.4: the calculator is HOME chunk 1 code (RST $28 jumps straight in; END-CALC is `ei`/`ret`, rom/exrom_calc.asm)
 
 ; The source ceiling comes from the integrated R8.9 ledger. The line store
 ; checks VARS_START before growing; this is its first production setting.
 ; VM helper references formerly resolved inside standalone single-bank
 ; harnesses. These fixed EXROM entries preserve the same call contracts.
-CALC_INT_TO_FP EQU V2_EXROM_INT_TO_FP_ADDR
-CALC_FP_TO_INT EQU V2_EXROM_FP_TO_INT_ADDR
-CALC_PUSH_PI EQU V2_EXROM_PUSH_PI_ADDR
-CALC_PUSH_FP_RAW EQU V2_EXROM_PUSH_FP_RAW_ADDR
-CALC_SP_TO_NEXT_FREE_PTR EQU V2_EXROM_SP_TO_PTR_ADDR
-    IFNDEF V2_MAINT_AY_HOME
-SOUND_EXROM EQU V2_EXROM_SOUND_ADDR
-    ENDIF
-BASIC_NUM_TO_STRING_EXROM EQU V2_EXROM_NUM_TO_STRING_ADDR
-BASIC_FLOAT_TO_STRING_EXROM EQU V2_EXROM_FLOAT_TO_STRING_ADDR
+; P4.4: only the V2_MAINT_AY_HOME configuration is built (tools/build.mjs DEFS): the SOUND and AY_BEEP EXROM slots are gone.
 DECOMP_END_ADDR EQU V2_DECOMP_END_ADDR
 MEM_CLEAR_V2 EQU V2_EXROM_CLEAR_ADDR
-COMPILE_FUSE_ADD EQU V2_EXROM_FUSE_ADD_ADDR     ; 5.4 (rom/exrom_v2_fuse.asm)
-COMPILE_FUSE_CMP EQU V2_EXROM_FUSE_CMP_ADDR
-COMPILE_FUSE_GOTO EQU V2_EXROM_FUSE_GOTO_ADDR
-BUILTIN_FN_SIN EQU V2_EXROM_FN_SIN_ADDR         ; 5.9 (rom/exrom_v2_float_fn.asm)
-BUILTIN_FN_COS EQU V2_EXROM_FN_COS_ADDR
-BUILTIN_FN_TAN EQU V2_EXROM_FN_TAN_ADDR
-    IFDEF V2_MAINT_AY_BEEP
-    IFNDEF V2_MAINT_AY_HOME
-AY_BEEP EQU V2_EXROM_AY_BEEP_ADDR        ; MAINT (AY BEEP)
-    ENDIF
-    ENDIF
 
     INCLUDE "kernel/memory/memory.asm"
     INCLUDE "kernel/io/io.asm"
@@ -109,11 +86,17 @@ AY_BEEP EQU V2_EXROM_AY_BEEP_ADDR        ; MAINT (AY BEEP)
     IFDEF V2_MAINT_AY_HOME
     INCLUDE "rom/exrom_sound.asm"           ; v2.1.2 (G2): SOUND_EXROM is HOME code (the name kept)
     ENDIF
-    INCLUDE "rom/exrom_v2_compiler.asm"
+    INCLUDE "rom/ln_numguard.asm"           ; P4.4: the compiler is bank 3 (banks/bank3-compile.asm); this is the one HOME piece it needs for literals
     INCLUDE "rom/v2_session_undo.asm"
     INCLUDE "rom/v2_version.asm"            ; VER: the ROM's version on the status row at power-on
     INCLUDE "rom/v2_lowrom_fill.asm"        ; RC shrink: small routines in the RST-slot padding
     INCLUDE "rom/ln_modes.asm"              ; P3.3: MODE, PALETTE, the second opcode table and the colour and width hooks (HOME chunk 1)
+; P4.4 step 3: what was the EXROM's hot half. The KTAB_ names are these files' own (they stay buildable for the standalone harnesses).
+KTAB_MEM_FILL_ZERO  EQU MEM_FILL_ZERO
+    INCLUDE "rom/exrom_calc.asm"
+    INCLUDE "rom/exrom_format.asm"
+    INCLUDE "rom/exrom_v2_float_fn.asm"    ; 5.9: the float built-ins
+    INCLUDE "rom/exrom_v2_arrstore.asm"
     INCLUDE "rom/ln_shim.asm"               ; P1.1: LeapNext's boot shim in the free run at $3EF2 (PLAN 1.3)
     DS V2_HOME_IMAGE_END - $, $FF
     SAVEBIN "v2_home.bin", $0000, V2_HOME_IMAGE_END

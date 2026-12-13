@@ -1,11 +1,12 @@
 // P0.5: T0, the build checks (PLAN 1.8 R9). Pure functions over a loaded build; tools/build.mjs calls them.
 // Each check returns { name, status: 'PASS' | 'FAIL' | 'INFO', detail }. INFO = the check is not active yet (ACTIVE_FROM) and its finding is reported only.
 import { crc32 } from 'node:zlib';
+import { checkCompileBank, checkCompileFence, BANK_COMPILE, RST_ALLOW } from './p44-closure.mjs';
 
 export const HOME_SIZE = 16384, EX_SIZE = 8192, BANK_SIZE = 8192, MAX_BANKS = 8;
 // A check becomes a gate in the part named here. `force` (selftest) turns one on early.
-export const ACTIVE_FROM = { no0055: 'P2.1', watched: 'P1.1', shim: 'P1.1', wiring: 'P1.1', crossbank: 'P2.2', r3: 'P2.2', removed: 'P2.1' };
-export const ACTIVE = { no0055: true, watched: true, shim: true, wiring: true, crossbank: true, r3: true, removed: true };   // P1.1: the shim checks are gates; P2.1: no0055 (nothing is at $0055) and removed; P2.2: crossbank and r3
+export const ACTIVE_FROM = { no0055: 'P2.1', watched: 'P1.1', shim: 'P1.1', wiring: 'P1.1', crossbank: 'P2.2', r3: 'P2.2', removed: 'P2.1', compilebank: 'P4.4', compilefence: 'P4.4' };
+export const ACTIVE = { no0055: true, watched: true, shim: true, wiring: true, crossbank: true, r3: true, removed: true, compilebank: true, compilefence: true };   // P1.1: the shim checks are gates; P2.1: no0055 (nothing is at $0055) and removed; P2.2: crossbank and r3
 const HEX = (n, w = 4) => '$' + n.toString(16).toUpperCase().padStart(w, '0');
 
 // ---- the sjasmplus listing (layout of sjasmplus 1.23.1, the pinned version; tools/build.mjs refuses any other) ----
@@ -61,7 +62,7 @@ export function fetchAddresses(l) {
 
 // ---- P2.1 (plan review finding 3): the removed names ----
 // tools/removed-symbols.json lists, by intent, the names that left (features: the census's lists; also_lost: the names the census does not name, in groups with a reason; locals).
-// (a) no listed name is defined in home.sym or exrom.sym; (b) every Leap symbol the build no longer has is listed, or is a local `name.x` of a listed name;
+// (a) no listed name is defined in home.sym, exrom.sym or the compile bank's bank.sym; (b) every Leap symbol the build no longer has is listed, or is a local `name.x` of a listed name;
 // (c) no byte-bearing listing line (not a `~` line: a macro body or a skipped IF) names a listed name as a whole word outside a string literal or comment.
 // A later part that brings a name back takes it off the file in its own note (the file's `note`).
 const symNames = (text) => { const out = new Set(); for (const line of String(text).split('\n')) { const t = line.trim().split(/\s+/); if (t.length >= 3 && t[1] === 'EQU') out.add(t[0].replace(/:+$/, '')); } return out; };
@@ -73,13 +74,13 @@ export function checkRemoved(b, force) {
   for (const [f, names] of Object.entries(R.features)) for (const n of names) listed.set(n, f);
   for (const g of R.also_lost) for (const n of g.names) listed.set(n, 'also_lost');
   for (const n of R.locals) listed.set(n, 'local');
-  const built = new Set([...symNames(b.homeSym), ...symNames(b.exromSym)]), bad = [];
+  const built = new Set([...symNames(b.homeSym), ...symNames(b.exromSym), ...symNames(b.bankSyms?.[BANK_COMPILE] ?? '')]), bad = [];   // P4.4: the compiler's labels are in bank 3
   for (const n of built) { const f = listed.get(n) ?? (n.includes('.') ? listed.get(n.split('.')[0]) : undefined); if (f !== undefined) bad.push(`(a) ${n} (${f}) is defined in a build .sym`); }
   let lost = 0;
   for (const n of b.leapNames) if (!built.has(n)) { lost++; if (!listed.has(n) && !(n.includes('.') && listed.has(n.split('.')[0]))) bad.push(`(b) ${n} is in Leap's symbols, not in the build, and on no list`); }
   const words = [...listed.keys()].filter((n) => !n.includes('.'));
   const rx = new RegExp(`(?<![A-Za-z0-9_.])(${words.map((w) => w.replace(/[$]/g, '\\$&')).join('|')})(?![A-Za-z0-9_])`);
-  for (const [which, lst] of [['home.lst', b.homeLst], ['exrom.lst', b.exromLst ?? '']]) {
+  for (const [which, lst] of [['home.lst', b.homeLst], ['exrom.lst', b.exromLst ?? ''], ['bank 3', b.bankLsts?.[BANK_COMPILE] ?? '']]) {
     for (const l of parseListing(lst)) {
       if (!l.bytes.length) continue;
       const code = l.src.replace(/"[^"]*"|'[^']*'/g, '""').replace(/;.*$/, '');
@@ -255,7 +256,8 @@ export function checkCrossBank(b, force) {
     let parent = '';
     for (const l of lines) {
       if (l.label !== null && !l.constant && !l.label.startsWith('.')) parent = l.label;
-      if (l.isInstr && l.mnemonic === 'RST' && BANNED_RST.has(l.bytes[0] & 0x38)) { bad.push(`bank ${i} line ${l.line}: RST ${HEX(l.bytes[0] & 0x38, 2)} is not allowed in a bank (c)`); continue; }
+      // P4.4: bank 3's RST $08/$20 are allowed and counted by 'compile bank'
+      if (l.isInstr && l.mnemonic === 'RST' && BANNED_RST.has(l.bytes[0] & 0x38) && !(i === BANK_COMPILE && (l.bytes[0] & 0x38) in RST_ALLOW)) { bad.push(`bank ${i} line ${l.line}: RST ${HEX(l.bytes[0] & 0x38, 2)} is not allowed in a bank (c)`); continue; }
       if (!l.isInstr || (l.mnemonic !== 'CALL' && l.mnemonic !== 'JP')) continue;
       const op = l.operand.split(',').pop().trim();
       if (op.startsWith('(') || l.bytes.length !== 3) continue;               // JP (HL), JP (IX): no nn
@@ -367,5 +369,5 @@ export function checkR3(b, force) {
 }
 export function runT0(b, { force = [] } = {}) {
   return [checkSizes(b), checkHeaders(b), checkCrc(b), checkListings(b), check0055(b, force.includes('no0055')), checkWatched(b, force.includes('watched')),
-    checkShimContainment(b, force.includes('shim')), checkShimWiring(b, force.includes('wiring')), checkCrossBank(b, force.includes('crossbank')), checkR3(b, force.includes('r3')), checkRemoved(b, force.includes('removed')), checkRegistry(b)];
+    checkShimContainment(b, force.includes('shim')), checkShimWiring(b, force.includes('wiring')), checkCrossBank(b, force.includes('crossbank')), checkR3(b, force.includes('r3')), ...[['compilebank', checkCompileBank], ['compilefence', checkCompileFence]].map(([k, f]) => { const r = f(b); return r.status === 'FAIL' && !(ACTIVE[k] || force.includes(k)) ? { ...r, status: 'INFO' } : r; }), checkRemoved(b, force.includes('removed')), checkRegistry(b)];
 }

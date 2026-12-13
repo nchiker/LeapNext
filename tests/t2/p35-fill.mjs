@@ -5,10 +5,12 @@
 // T = 0 and T = 1), a comb of 62 walls (many seeds) filled normally and again with the seed limit lowered to 3 through F5_CAP (the overflow and D7 sweep paths), a seed outside the screen (low-byte rule in modes 1-2, nearest
 // edge in 3-6), modes 1-6 (the band switch of the 512x384 modes), 512K (the 128K case moved to 512K: P4.3 halts below 64 banks) and 1,792K machines, and BREAK in the middle of a fill (a partial result that is a subset of the region, slots and hold restored).
 import { pathToFileURL } from 'node:url';
-import { LINK_NORMAL, textKit, chipWide, chipState, peek, typeKeys, runUntil, slotState, watchFetches } from '../../tools/machine.mjs';
+import { LINK_NORMAL, textKit, chipWide, chipState, peek, typeKeys, runUntil, slotState, watchFetches, doorCounts } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const CAP = 62902;   // F5_CAP $F5B6
+// P4.4: HOME chunk 1 has code at bank 5's addresses, so a watch counts only while bank 5 is shown.
+const watch5 = (m, addrs, fn) => watchFetches(m, addrs, () => { if (doorCounts(m).command === 5) fn(); });
 
 export default async function run(ctx) {
   const bad = [], notes = [];
@@ -88,7 +90,7 @@ export default async function run(ctx) {
     const loop = B.mapLabel ? 0 : 0; void loop;
     // hook: after 200 pops of the seed stack, BREAK (VM_HALTED = 1, as the ISR does)
     const POP = ctx.syms('file:out/build/banks/5/bank.sym').get('F5_POP'); let hits = 0, fired = false;
-    watchFetches(B.m, [POP], () => { if (++hits === 40 && !fired) { fired = true; B.m.memory.ram[B.S('VM_HALTED')] = 1; } });
+    watch5(B.m, [POP], () => { if (++hits === 40 && !fired) { fired = true; B.m.memory.ram[B.S('VM_HALTED')] = 1; } });
     typeKeys(B.m, B.SY, [...Buffer.from('RUN', 'latin1'), 13], { maxInstr: 900_000_000 }); runUntil(B.m, [B.iok], { maxInstr: 900_000_000 });
     const g1 = grab(B.m); let outside = 0, inside = 0; for (let i = 0; i < g1.bits.length; i++) { if (g1.bits[i] !== g0.bits[i]) { if (full.seen[i]) inside++; else outside++; } }
     const sl = slots(B.m), st = chipState(B.m);
@@ -104,7 +106,7 @@ export default async function run(ctx) {
     const A = kit(img(null)); A.program(pre); const g0 = grab(A.m), full = flood(g0, 2, 100);
     const B = kit(img(null)); B.type('NEW'); [...pre, 'INK 5', `POKE ${CAP},3`, `POKE ${CAP + 1},0`, 'FILL 2,100'].forEach((l) => B.type(l)); B.type('INPUT a$');
     const NR = ctx.syms('file:out/build/banks/5/bank.sym').get('F5_SWEEP.nr'); let hits = 0, fired = false, after = 0;
-    watchFetches(B.m, [NR], () => { if (fired) after++; else if (++hits === 300) { fired = true; B.m.memory.ram[B.S('VM_HALTED')] = 1; } });
+    watch5(B.m, [NR], () => { if (fired) after++; else if (++hits === 300) { fired = true; B.m.memory.ram[B.S('VM_HALTED')] = 1; } });
     typeKeys(B.m, B.SY, [...Buffer.from('RUN', 'latin1'), 13], { maxInstr: 900_000_000 }); runUntil(B.m, [B.iok], { maxInstr: 900_000_000 });
     const g1 = grab(B.m); let outside = 0, inside = 0; for (let i = 0; i < g1.bits.length; i++) { if (g1.bits[i] !== g0.bits[i]) { if (full.seen[i]) inside++; else outside++; } }
     const sl = slots(B.m), st = chipState(B.m);

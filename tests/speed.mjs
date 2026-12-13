@@ -330,7 +330,7 @@ async function cmdHost() {
       return { compile: r.compile, run: r.run, ms, remaps, remapsAll: all, farCalls: far };
     };
     // P2.2 control (now farControl, shared with --gfx): a stub far call and a stub near call must read 1 far / 2 remaps and 0 / 0.
-    const cFar = farControl(M, S3, S4, kinds.ln.mk, 0, S4.get('E_RET')), cNear = farControl(M, S3, S4, kinds.ln.mk, 0xFF, S3.get('CHUNK_REFILL.done'));
+    const cFar = farControl(M, S3, S4, kinds.ln.mk, 0, S4.get('E_RET')), cNear = farControl(M, S3, S4, kinds.ln.mk, 0xFF, S3.get('HOME_RET'));
     C.checkControl(cFar, cNear, 'host control');
     console.log(`host control: stub far call = ${cFar.far} far call, ${cFar.remaps} remaps; stub near call = ${cNear.far}, ${cNear.remaps}`);
     const warm = programs.find((p) => p.id === 'proc-call') ?? programs[0];
@@ -410,7 +410,7 @@ async function cmdGfx() {
     const build = { home: rd('out/build/leapnext-0.rom'), ex: rd('out/build/leapnext-1.rom'), banks: rd('out/build/leapnext-banks.bin') };
     const mk = (speed) => () => M.fullMachine({ ...build, speed });
     const control = {};
-    for (const speed of [1, 8]) { C.checkControl(farControl(M, S3, S4, mk(speed), 0, S4.get('E_RET')), farControl(M, S3, S4, mk(speed), 0xFF, S3.get('CHUNK_REFILL.done')), `gfx control (SPEED ${speed})`); control['s' + speed] = true; }
+    for (const speed of [1, 8]) { C.checkControl(farControl(M, S3, S4, mk(speed), 0, S4.get('E_RET')), farControl(M, S3, S4, mk(speed), 0xFF, S3.get('HOME_RET')), `gfx control (SPEED ${speed})`); control['s' + speed] = true; }
     console.log('gfx control: stub far call = 1 far call, 2 remaps; stub near call = 0, 0 (SPEED 1 and SPEED 8)');
     const once = (speed, prog) => {
       const m = mk(speed)();

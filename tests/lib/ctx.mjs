@@ -36,10 +36,14 @@ export function makeCtx(unitId, { list = false } = {}) {
     //       shim's copy loop (SHIM_COPY_START/END from build-home) and the end-of-unit invariant are on by themselves. The only way out is
     //       `invariant: { off: '<reason>' }`, which is logged (a machine without added RAM needs none).
     machine(kind, opts = {}) {
-      const { images: set, copyLoop = null, forceCopyBank = false, invariant: invOpt, home: h, ex: e, banks: b, files, ...rest } = opts;
+      const { images: set, copyLoop = null, forceCopyBank = false, invariant: invOpt, fence: fenceOpt, home: h, ex: e, banks: b, files, ...rest } = opts;
       const off = invOpt === undefined || invOpt === true ? null : (typeof invOpt?.off === 'string' && invOpt.off.trim() ? invOpt.off.trim() : undefined);
       if (off === undefined) throw new Error('ctx.machine: invariant is only ever given as { off: "<reason>" }');
       if (off !== null) logLines.push(`invariant: off (${off})`);
+      // P4.4: the phase fence is on by itself; the only way out is `fence: { off: '<reason>' }`, logged (a control that breaks the bank switch on purpose).
+      const unfenced = fenceOpt === undefined ? null : (typeof fenceOpt?.off === 'string' && fenceOpt.off.trim() ? fenceOpt.off.trim() : undefined);
+      if (unfenced === undefined) throw new Error('ctx.machine: fence is only ever given as { off: "<reason>" }');
+      if (unfenced !== null) logLines.push(`fence: off (${unfenced})`);
       const got = set !== undefined ? load(set) : {};
       const home = h ?? got.home, ex = e ?? got.ex, banks = b ?? got.banks;
       const m = kind === 'full' ? fullMachine({ home, ex, banks, ...rest })
@@ -55,7 +59,7 @@ export function makeCtx(unitId, { list = false } = {}) {
       // P4.3 (plan review L5): the three window shadows join the invariant once WIN_BOOT has run (WIN_FIT != 0): each must equal the slot register (or $FE, unknown, only if the unit ended inside a mapper: never).
       const win = armed && off === null && readSym('build-home', 'WIN_SH') !== null && readSym('build-home', 'WIN_FIT') !== null
         ? { sh: ctx.sym('build-home', 'WIN_SH'), fit: ctx.sym('build-home', 'WIN_FIT') } : null;
-      installHooks(rec, m, imgs, { copyLoop: loop, forceCopyBank, invariant: armed && off === null, gate, win });
+      installHooks(rec, m, imgs, { copyLoop: loop, forceCopyBank, invariant: armed && off === null, gate, win, fence: unfenced === null });
       return m;
     },
     // set: build | leap | stock | commands | dir:<path>. Returns { home?, ex?, banks?, files }. The bytes are in the unit's hands, so

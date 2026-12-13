@@ -1,6 +1,7 @@
 // P0.3: byte-footprint capture (child side) and packing. Installs hooks on one machine, before its first instruction.
 // Recorded: every byte the CPU fetched or read from a ROM image (HOME, EXROM, command banks), as (image key, offset).
 import { sha256 } from './inputs.mjs';
+import { fenceFault } from './fence.mjs';
 
 const RAM = 0, IMAGE = 1, COPY = 2, OPEN = 3;
 const CHUNK = 8192, MOST_FIRST_BANKS = 224;   // register $18 reports at most 224 [R mapper.js read()]: the copy bank is `min(bankCount, 224) - 1` [P1.1 review finding 8]
@@ -36,7 +37,7 @@ export function addImage(rec, role, bytes) {
   return key;
 }
 
-// imgs: { home, ex, banks } as { key, bytes } or undefined. opts: { copyLoop: {start, end} | null, forceCopyBank, invariant (P1.1: the end-of-unit invariant is on) }.
+// imgs: { home, ex, banks } as { key, bytes } or undefined. opts: { copyLoop: {start, end} | null, forceCopyBank, invariant (P1.1: the end-of-unit invariant is on), fence (false: no phase fence, for a deliberately broken control machine) }.
 export function installHooks(rec, m, imgs, opts = {}) {
   const bus = m.bus, cb = bus.cpuBus, map = bus.map, st = m.cpu.state;
   const mem = m.added?.memory ?? null, dma = m.added?.dma ?? null;
@@ -95,7 +96,7 @@ export function installHooks(rec, m, imgs, opts = {}) {
   };
 
   const cv = new Array(8).fill(null), ci = new Array(8).fill(null);
-  let mismatches = 0;
+  let mismatches = 0, fenced = 0;
   function note(addr, value, isFetch) {
     const c = addr >>> 13, view = map.read[c];
     let inf;
@@ -105,6 +106,7 @@ export function installHooks(rec, m, imgs, opts = {}) {
       if (!isFetch && copyLoop !== null && inf.role === 'home' && inf.base === 0 && inCopy(addr)) return;
       if (view[off] !== value && mismatches++ < 4) rec.errors.push(`footprint attribution: addr $${addr.toString(16)} read $${value.toString(16)}, view holds $${view[off].toString(16)}`);
       inf.fp[inf.base + off] = 1;
+      if (isFetch && opts.fence !== false) { const fault = fenceFault(rec.images.get(inf.key), inf.base + off, addr); if (fault && fenced++ < 4) rec.errors.push(fault); }
     } else if (inf.kind === COPY) {
       // The RAM copy of HOME chunk 0, seen in any chunk, is HOME at `off`: always once a copy loop is declared, else only while slot 0 shows it.
       if (homeFp !== null && (copyRules || mem.slots[0] === copyNum)) homeFp[off] = 1;

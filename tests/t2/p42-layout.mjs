@@ -7,7 +7,7 @@ import { standalone } from '../lib/standalone.mjs';
 
 const hex = (v) => '$' + v.toString(16).toUpperCase();
 // P4.2 code review L4 (takes over t2:p21-layout check (2)): every symbol Leap and the build share whose Leap value lies in a moved cluster's old span moved by exactly that cluster's delta
-// (a cell-offset change inside a cluster is caught here). [old base, size, new-base symbol]
+// (a cell-offset change inside a cluster is caught here). P4.4: the compiler's cells are named by bank 3's symbol file, so it is read too. [old base, size, new-base symbol]
 export const OLD = [[0x8000, 602, 'SYSVARS_BASE'], [0xB600, 238, 'RAM_VM'], [0xB792, 22, 'RAM_VM2'], [0xB800, 382, 'RAM_SYM'], [0xB9E9, 23, 'RAM_FOR'], [0xBA00, 61, 'RAM_CMP'], [0xBD9F, 66, 'RAM_DEC'], [0xBE70, 98, 'RAM_SHELL'], [0xF228, 384, 'RAM_BUFS'], [0xF3A8, 32, 'RAM_FN']];
 // the bytecode area's top limit is an address EQU that equals RAM_VM's old base by coincidence ($B600): it is a limit of the unmoved bytecode area, not a cell
 const EXEMPT = new Set(['V2_CODE_LIMIT']);
@@ -41,7 +41,7 @@ export function check(S) {
 }
 
 export default async function run(ctx) {
-  const SY = ctx.syms('build-exrom', 'build-home'), S = (n) => SY.get(n), notes = [];
+  const SY = ctx.syms('build-exrom', 'build-home', 'build-bank3'), S = (n) => SY.get(n), notes = [];
   ctx.noMachine?.([]);
   const bad = check(S), LS = ctx.syms('exrom', 'home'), mv = checkMoves(LS, SY, S); bad.push(...mv.bad.slice(0, 3));
   if (mv.n < 300) bad.push(`only ${mv.n} shared symbols checked against Leap's`);

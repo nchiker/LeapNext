@@ -5,8 +5,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 
 // Every file the build-selftest reads: the build outputs, tools, and EVERY bank listing build.json names (the real-build control loads them all) [N9]. P2.1 (code review finding 1): also tools/removed-symbols.json and the EXROM listing and symbols (loadBuild reads them for the `removed` gate and its plants); Leap's two .sym files are under vendor/, which PINS.json covers.
-export const declaredFiles = (buildJson) => ['tools/build.mjs', 'tools/t0.mjs', 'tools/watched-addresses.json', 'tools/removed-symbols.json', 'out/build/build.json', 'out/build/home.lst', 'out/build/home.sym', 'out/build/exrom.lst', 'out/build/exrom.sym',
-  'out/build/leapnext-0.rom', 'out/build/leapnext-1.rom', 'out/build/leapnext-banks.bin', ...buildJson.banks.map((b) => `out/build/banks/${b.index}/bank.lst`)];
+export const declaredFiles = (buildJson) => ['tools/build.mjs', 'tools/t0.mjs', 'tools/watched-addresses.json', 'tools/removed-symbols.json', 'tools/p44-closure.mjs', 'out/build/v2_bank3.inc', 'out/build/build.json', 'out/build/home.lst', 'out/build/home.sym', 'out/build/exrom.lst', 'out/build/exrom.sym',
+  'out/build/leapnext-0.rom', 'out/build/leapnext-1.rom', 'out/build/leapnext-banks.bin', ...buildJson.banks.flatMap((b) => [`out/build/banks/${b.index}/bank.lst`, `out/build/banks/${b.index}/bank.sym`])];
 
 export default async function run(ctx) {
   ctx.noMachine(declaredFiles(JSON.parse(new TextDecoder().decode(ctx.file('out/build/build.json')))));

@@ -5,7 +5,7 @@
     ASSERT $ <= $0008
     DS $0008 - $, $FF
     IFNDEF V2_RST_VM_ONLY
-    jp LEX_NEXT_TOKEN           ; RST $08
+    jp B3_E_LEX                 ; RST $08 -> bank 3 entry table (P4.4: compile-only, only the compiler runs it)
     ENDIF
     DS $0010 - $, $FF
     jp VM_POP                   ; RST $10
@@ -13,6 +13,6 @@
     jp VM_POP_COERCE_INT        ; RST $18
     DS $0020 - $, $FF
     IFNDEF V2_RST_VM_ONLY
-    jp EMIT_BYTE                ; RST $20
+    jp B3_E_EMIT                ; RST $20 -> bank 3 entry table (P4.4)
     ENDIF
     DS $0028 - $, $FF

@@ -139,7 +139,7 @@ export function nativeDeliver(m, code, env, frames = 3) {
 
 // The env of a LeapNext unit: the build's symbols (exrom.sym first), Leap's glyph table (the oracle's own, named by out/baseline/meta.json), the machine from ctx.
 export function lnEnv(ctx, opts = {}) {
-  const sym = (n) => { try { return ctx.sym('build-exrom', n); } catch { return ctx.sym('build-home', n); } };
+  const sym = (n) => { try { return ctx.sym('build-exrom', n); } catch { try { return ctx.sym('build-home', n); } catch { return ctx.sym('build-bank3', n); } } };
   const glyphFile = glyphPath(JSON.parse(Buffer.from(ctx.file('out/baseline/meta.json')).toString('utf8')).images.key);
   return makeEnv({ read: (p) => ctx.file(p), newMachine: opts.newMachine ?? (() => ctx.machine('full', { images: 'build' })), glyphFile, symbols: { sym, msgNames: new Map() } });
 }

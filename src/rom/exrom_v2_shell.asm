@@ -634,7 +634,10 @@ V2_BUILD_SOURCE:
     ld hl,CHUNK_BUF
     ld (SRC_PTR),hl
     ld (CHUNK_FILL_PTR),hl
-    jp KTAB_CHUNK_REFILL
+    call FARCALL             ; P4.4: the compiler is bank 3
+    DB BANK_COMPILE
+    DW KTAB_CHUNK_REFILL
+    ret
 
 V2_RUN_STORED:
     ld a,1
@@ -657,10 +660,14 @@ V2_RUN_IMMEDIATE:
     ldir                         ; the counts and table bases before this statement
     ld hl,EDIT_LINE_BUF+1
     ld (SRC_PTR),hl
-    call COMPILER_INIT_SESSION
+    call FARCALL             ; P4.4: the compiler is bank 3
+    DB BANK_COMPILE
+    DW B3_E_INIT_SESSION
     ld hl,(SESS_CODE_END)
     ld (EMIT_PTR),hl
-    call KTAB_COMPILE_PROGRAM
+    call FARCALL             ; P4.4: the compiler is bank 3
+    DB BANK_COMPILE
+    DW KTAB_COMPILE_PROGRAM
     ld a,(COMPILE_ERROR_CODE)
     or a
     jr nz,.undo
@@ -744,10 +751,14 @@ V2_COMPILE_STORED:
     ld hl,V2_SOURCE_STAGE
 V2_COMPILE_AT_BASE:
     ld (SRC_PTR),hl
-    call KTAB_COMPILER_INIT
+    call FARCALL             ; P4.4: the compiler is bank 3
+    DB BANK_COMPILE
+    DW KTAB_COMPILER_INIT
     ld hl,VM_CODE_BASE
     ld (EMIT_PTR),hl
-    call KTAB_COMPILE_PROGRAM
+    call FARCALL             ; P4.4: the compiler is bank 3
+    DB BANK_COMPILE
+    DW KTAB_COMPILE_PROGRAM
     ld a,(COMPILE_ERROR_CODE)
     or a
     ret
@@ -878,7 +889,9 @@ V2_DISPATCH:
 ; a later array save/load (P5.3) can never read stale ones. The two tables are
 ; contiguous (ASSERTed). (P2.1: SAVE/LOAD ... ARRAY are gone.)
 V2_CLEAR_ARRAYS:
-    call SYM_RESET               ; the compile symbol table lives at PROG_END and
+    call FARCALL                 ; P4.4: bank 3. The compile symbol table lives at PROG_END and
+    DB BANK_COMPILE
+    DW B3_E_SYM_RESET
                                    ; is invalidated by the same events
     ld hl,(SYM_END_V)
     inc hl                       ; first byte after the (empty) table

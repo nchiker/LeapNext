@@ -796,13 +796,12 @@ LEX_SCAN_NUMBER:
 ; parsed whole by the shared number parser into a 5-byte value (was error 64): 0.5, 1000.25,
 ; 3.14159265, 100000 are literals.
 LEX_NUMBER_TOO_BIG:
-        ld hl,.ovf
-        push hl
-        ld (VM_RUN_SP),sp        ; RC: a literal beyond the float range (VM_CALC_CHECK) unwinds to .ovf
         ld hl,(LEX_NUM_START)
         ld b,255
-        call NUM_PARSE_CALC      ; CALC_STACK[0] = the value, HL -> after it
-        pop de
+        call FARCALL             ; P4.4: the number parser and its unwind stay in bank H (rom/ln_numguard.asm)
+        DB $FF
+        DW NUM_PARSE_GUARD
+        jr c,.ovf
         ld (SRC_PTR),hl
         ld hl,CALC_STACK
         ld de,TOK_FLOAT5_BUF
@@ -815,7 +814,7 @@ LEX_NUMBER_TOO_BIG:
         xor a
         ld (TOK_TYPE),a          ; TOK_EOF: nothing more is read
         ld a,64                  ; number too big (as the other literal-range errors)
-        rst $30
+        jp COMPILE_RAISE_ERROR
 
 ; R8 identifier cleanup: a leading letter, then any mix of letters and
 ; DIGITS (classic BASIC's own convention -- "A1", "TOTAL2", "P3" are
@@ -1226,7 +1225,7 @@ LEX_NOT_YET:
         xor a
         ld (TOK_TYPE),a          ; TOK_EOF: nothing more is read (as LEX_NUMBER_TOO_BIG); carry clear
         ld a,NOT_YET_CODE
-        rst $30
+        jp COMPILE_RAISE_ERROR
 
 ; ===========================================================================
 ; COMPILE-TIME SYMBOL TABLE — real name storage, real comparison (the piece
@@ -1326,6 +1325,7 @@ EMIT_PLACEHOLDER_16:
         rst $20
         pop hl
         ret
+        DS 7,$FF             ; P4.4: keeps later instructions off watched fetch addresses in bank 3 (T1 t1:p33-banks-watched)
 
 ; ===========================================================================
 ; EXPRESSION COMPILER (real symbol resolution via CSYM_FIND_OR_CREATE, not
@@ -1434,6 +1434,7 @@ COMPILE_RELATIONAL:
         cp TOK_NE
         jr z,.do_ne
         ret
+        DS 1,$FF             ; P4.4: keeps a later instruction off a watched fetch address (T1 t1:p33-banks-watched)
 .do_lt:
         ld a,10                  ; CMP_LT
         jr .emit
@@ -1531,7 +1532,7 @@ COMPILE_FACTOR:
         cp TOK_STR_IDENT
         jp z,COMPILE_STR_RELATION
         ld a,3
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .unary_minus:
         rst $08                 ; consume '-'
         ld a,(TOK_TYPE)          ; QUAL (Q-05): -<integer literal> is folded at compile time. With
@@ -1565,7 +1566,7 @@ COMPILE_FACTOR:
         cp TOK_RPAREN
         jp z,LEX_NEXT_TOKEN     ; consume ')'
         ld a,66                 ; expected ')' to close a parenthesised expression
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .number:
         call COMPILE_NUMBER_LITERAL
         rst $08
@@ -1659,7 +1660,7 @@ COMPILE_FACTOR:
         cp TOK_LPAREN
         jr z,.fn_have_lparen
         ld a,29                    ; expected '(' after a built-in
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .fn_have_lparen:
         rst $08                     ; consume '('
         ld a,d
@@ -1709,7 +1710,7 @@ COMPILE_FACTOR:
         cp TOK_COMMA
         jr z,.fn_have_comma
         ld a,30                     ; expected ',' between a built-in
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .fn_have_comma:
         rst $08
         jr .fn_arg_loop
@@ -1718,7 +1719,7 @@ COMPILE_FACTOR:
         cp TOK_RPAREN
         jr z,.fn_have_rparen
         ld a,31                      ; expected ')' to close a built-in
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .fn_have_rparen:
         rst $08                        ; consume ')'
         ld a,39        ; QUAL shrink: inlined EMIT_OP_CALL_FN
@@ -1739,13 +1740,13 @@ COMPILE_FACTOR:
         cp TOK_IDENT
         jr z,.udf_have_name
         ld a,50                  ; expected a function name (shared with
-        rst $30                   ; DEF FN's own identical error)
+        jp COMPILE_RAISE_ERROR                   ; DEF FN's own identical error)
 .udf_have_name:
         call STASH_IDENT_AND_PEEK
         cp TOK_LPAREN
         jr z,.udf_have_lparen
         ld a,51                  ; expected '(' after a name
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .udf_have_lparen:
         rst $08                 ; consume '('
         ; Because compiling the argument expression can itself
@@ -1772,7 +1773,7 @@ COMPILE_FACTOR:
         cp TOK_RPAREN
         jr z,.udf_have_rparen
         ld a,53                  ; expected ')'
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .udf_have_rparen:
         rst $08                 ; consume ')'
         ld a,53        ; QUAL shrink: inlined EMIT_OP_CALL_UDF
@@ -1823,7 +1824,7 @@ COMPILE_ARR_READ_COMMON:
         cp TOK_LPAREN
         jr z,.have_lparen
         ld a,40
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_lparen:
         rst $08                      ; consume '('
         push bc
@@ -1836,7 +1837,7 @@ COMPILE_ARR_READ_COMMON:
         cp TOK_RPAREN
         jr z,.have_rparen
         ld a,41
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_rparen:
         rst $08                       ; consume ')'
         dec c
@@ -2092,7 +2093,7 @@ COMPILE_DIM:
         cp TOK_STR_IDENT          ; Dynamic Data Phase 2 -- DIM A$(n[,w])
         jr z,COMPILE_DIM_STR
         ld a,32
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_ident:
         ; R10.7 source-staging-architecture change: this used to stash
         ; TOK_NAME directly into ARRSYM_FIND_NAME_PTR (ARRSYM_FIND_OR_
@@ -2114,7 +2115,7 @@ COMPILE_DIM:
         cp TOK_LPAREN
         jr z,.have_lparen
         ld a,33
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_lparen:
         rst $08                   ; consume '(', fetch the size literal
         ld a,(TOK_TYPE)
@@ -2131,7 +2132,7 @@ COMPILE_DIM:
         or l
         jr nz,.size_nonzero
         ld a,35
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .size_nonzero:
         ld (ARR_SIZE_TMP),hl
         rst $08                   ; consume the size literal, fetch next
@@ -2187,7 +2188,7 @@ COMPILE_DIM_STR:
         cp TOK_LPAREN
         jr z,.have_lparen
         ld a,33
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_lparen:
         rst $08                   ; consume '(', fetch the size literal
         ld a,(TOK_TYPE)
@@ -2200,7 +2201,7 @@ COMPILE_DIM_STR:
         or l
         jr nz,.size_nonzero
         ld a,35
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .size_nonzero:
         ld (STRARR_SIZE_TMP),hl
         ld a,STRARR_DEFAULT_WIDTH
@@ -2272,10 +2273,10 @@ EMIT_IDX_COUNT:
 ; DIM/COMPILE_DIM_STR/COMPILE_ARR_ASSIGN_COMMON (identical literal
 ; error code, identical raise call); factored out during the Dynamic
 ; Data Phase 2 HOME-budget shrink pass.
-ERR_DIM_EXPECTED_NUMBER: ld a,34 : rst $30           
-ERR_DIM_EXPECTED_SEP:    ld a,37 : rst $30           
-ERR_EXPECTED_ASSIGN:     ld a,2  : rst $30           
-ERR_UNEXPECTED_TOKEN:    ld a,64 : rst $30              ; R10.9 2D
+ERR_DIM_EXPECTED_NUMBER: ld a,34 : jp COMPILE_RAISE_ERROR           
+ERR_DIM_EXPECTED_SEP:    ld a,37 : jp COMPILE_RAISE_ERROR           
+ERR_EXPECTED_ASSIGN:     ld a,2  : jp COMPILE_RAISE_ERROR           
+ERR_UNEXPECTED_TOKEN:    ld a,64 : jp COMPILE_RAISE_ERROR              ; R10.9 2D
 
 ; COMPILE_ARRAY_ASSIGN — entry: STMT_IDENT_NAME_PTR/LEN describe the
 ; array name (already consumed); TOK_TYPE is already TOK_LPAREN (already
@@ -2289,7 +2290,7 @@ COMPILE_ARRAY_ASSIGN:
         call ARRSYM_LOOKUP
         jr nc,.found
         ld a,42
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .found:
         ld b,a                    ; B = index; DE = count (ARRSYM_LOOKUP)
         xor a
@@ -2400,14 +2401,14 @@ COMPILE_DIMN:
         cp TOK_LPAREN
         jr z,.have_lparen
         ld a,46                    ; expected '(' after DIMN
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_lparen:
         rst $08                     ; consume '('
         ld a,(TOK_TYPE)
         cp TOK_IDENT
         jr z,.have_ident
         ld a,47                     ; DIMN's argument must be a DIM'd
-        rst $30                      ; array name
+        jp COMPILE_RAISE_ERROR                      ; array name
 .have_ident:
         ld hl,(TOK_NAME)
         ld a,(TOK_LEN)
@@ -2415,14 +2416,14 @@ COMPILE_DIMN:
         call ARRSYM_LOOKUP
         jr nc,.have_size
         ld a,47                     ; not a DIM'd array (same code --
-        rst $30                      ; same real failure either way)
+        jp COMPILE_RAISE_ERROR                      ; same real failure either way)
 .have_size:                         ; DE = the size (ARRSYM_LOOKUP), kept
         rst $08                     ; consume the array name
         ld a,(TOK_TYPE)
         cp TOK_RPAREN
         jr z,.have_rparen
         ld a,48                      ; expected ')' to close DIMN
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_rparen:
         rst $08                       ; consume ')'
         ; R10.7: always PUSH_I16, not PUSH_I8 -- a DIM'd size of 128+
@@ -2463,7 +2464,7 @@ COMPILE_INPUT:
         cp TOK_COMMA
         jr z,.prompt_sep
         ld a,22                   ; expected ';' or ',' after the prompt
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .prompt_sep:
         rst $08
 .no_prompt:
@@ -2473,7 +2474,7 @@ COMPILE_INPUT:
         cp TOK_STR_IDENT
         jr z,.string
         ld a,43
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .numeric:
         ld hl,(TOK_NAME)
         ld a,(TOK_LEN)
@@ -2522,7 +2523,7 @@ COMPILE_STR_RELATION:
         call COMPILE_STR_REL_TAIL
         ret nc
         ld a,3                  ; a string where a number was expected
-        rst $30
+        jp COMPILE_RAISE_ERROR
 ; COMPILE_STR_REL_TAIL -- after a string expression: NC = a relation operator followed and the
 ; comparison was compiled (a number on the operand stack at run time); C = none followed.
 COMPILE_STR_REL_TAIL:
@@ -2577,13 +2578,13 @@ COMPILE_STR_FACTOR:
         cp TOK_STR_IDENT
         jr z,.ident
         ld a,3                   ; unexpected character (factor could not
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .literal:
         ld a,(TOK_LEN)
         cp 32
         jr c,.lit_len_ok
         ld a,70                  ; RC (L3): longer than 31 characters: a compile error (was cut silently)
-        rst $30
+        jp COMPILE_RAISE_ERROR
                                    ; (old: clamp to the runtime record's real cap —
                                    ; the VM's own OP_PUSH_STR_LIT assumes
                                    ; this invariant already holds, per its
@@ -2740,7 +2741,7 @@ COMPILE_STRARR_ASSIGN:
         call STRARRSYM_LOOKUP
         jr nc,.found
         ld a,42
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .found:
         ld b,a                    ; B = index; DE = count (STRARRSYM_LOOKUP)
         ld a,1
@@ -2887,7 +2888,7 @@ COMPILE_ARGS:
         cp TOK_COMMA
         jr z,.comma
         ld a,28
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .comma:
         rst $08
         jr COMPILE_ARGS
@@ -2938,7 +2939,7 @@ COMPILE_COPY:
         cp TOK_KW_TO
         jr z,.to
         ld a,24                 ; expected TO (LINE's code)
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .to:
         rst $08
         ld b,2
@@ -2952,7 +2953,7 @@ COMPILE_COPY:
         ret
 .not_yet:
         ld a,NOT_YET_CODE
-        rst $30
+        jp COMPILE_RAISE_ERROR
 
 ; COMPILE_CLEAR — CLEAR, no arguments (R10.7).
     IFNDEF V2_PRODUCTION          ; RC: production places it in the low-ROM padding (rom/v2_lowrom_fill.asm)
@@ -2972,7 +2973,7 @@ COMPILE_EXPECT_COMMA_EXPR:
         cp TOK_COMMA
         jr z,.have_comma
         ld a,22
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_comma:
         rst $08
         jp COMPILE_EXPR
@@ -3024,7 +3025,7 @@ COMPILE_LINE:
         cp TOK_COMMA
         jr z,.have_comma1
         ld a,23                  ; expected ',' after LINE's x0
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_comma1:
         rst $08                 ; consume ','
         call COMPILE_EXPR       ; y0
@@ -3032,7 +3033,7 @@ COMPILE_LINE:
         cp TOK_KW_TO
         jr z,.have_to
         ld a,24                  ; expected TO in LINE
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_to:
         rst $08                 ; consume TO
         call COMPILE_EXPR       ; x1
@@ -3040,7 +3041,7 @@ COMPILE_LINE:
         cp TOK_COMMA
         jr z,.have_comma2
         ld a,25                  ; expected ',' after LINE's x1
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_comma2:
         rst $08                 ; consume ','
         call COMPILE_EXPR       ; y1
@@ -3161,7 +3162,7 @@ COMPILE_LPRINT:
         ; before when no package was loaded. The word stays a keyword until P2.3 (PLAN 6).
         rst $08                 ; consume LPRINT
         ld a,32
-        rst $30
+        jp COMPILE_RAISE_ERROR
 
 ; COMPILE_GOTO — GOTO <label>
 COMPILE_GOTO:
@@ -3173,7 +3174,7 @@ COMPILE_GOTO:
         cp TOK_IDENT
         jr z,.have_target
         ld a,12                 ; expected a label name after GOTO
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_target:
         jp COMPILE_BRANCH_TARGET
 
@@ -3216,7 +3217,7 @@ COMPILE_IF:
         cp TOK_KW_THEN
         jr z,.have_then
         ld a,8                   ; expected THEN
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_then:
         rst $08                 ; consume THEN
         ld a,(TOK_TYPE)
@@ -3232,7 +3233,7 @@ COMPILE_IF:
         cp TOK_IDENT
         jr z,.have_target
         ld a,12
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_target:
     IFDEF V2_PRODUCTION
         call COMPILE_FUSE_GOTO  ; 5.4 (EXROM): NC = the CMP_JMPZ now jumps to the label, HL = its operand
@@ -3400,7 +3401,7 @@ COMPILE_FOR:
         cp TOK_IDENT
         jr z,.have_var
         ld a,10                  ; expected a loop variable
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_var:
         ld hl,(TOK_NAME)
         ld a,(TOK_LEN)
@@ -3421,7 +3422,7 @@ COMPILE_FOR:
         cp TOK_KW_TO
         jr z,.have_to
         ld a,11                  ; expected TO
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_to:
         rst $08                 ; consume TO
         call COMPILE_EXPR       ; limit value -> VM operand stack
@@ -3471,12 +3472,12 @@ COMPILE_EXIT_FOR:
         cp TOK_KW_FOR
         jr z,.have_for
         ld a,44
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_for:
         call CSTK_TOP            ; innermost open FOR frame
         jr nz,.record
         ld a,63                  ; EXIT FOR with no FOR open
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .record:
         push hl                  ; the frame
         ld a,6        ; QUAL shrink: inlined EMIT_OP_JMP
@@ -3529,7 +3530,7 @@ COMPILE_NEXT:
 .mismatch:
         ld a,56                     ; NEXT variable doesn't match the
                                       ; innermost open FOR
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .verified:
         rst $08                 ; consume the identifier
 .bare:
@@ -3731,9 +3732,9 @@ COMPILE_STATEMENT_LIST:
         cp TOK_STR_IDENT
         jp z,.str_ident_stmt
         cp TOK_KW_MODE           ; P3.3
-        jr z,.mode
+        jp z,.mode
         cp TOK_KW_PALETTE
-        jr z,.palette
+        jp z,.palette
         cp TOK_KW_CIRCLE         ; P3.5
         jp z,.circle
         cp TOK_KW_FILL
@@ -3751,7 +3752,7 @@ COMPILE_STATEMENT_LIST:
         cp TOK_NEW_FIRST         ; P2.3: the words of P3-P12 (68 up), one table
         jr c,.not_new
         ld a,NOT_YET_CODE        ; no handler is filled in yet (P2.3): each part adds its own cp TOK_x / jr z above this line
-        rst $30                  ; a tail jump to COMPILE_RAISE_ERROR: returns to the caller of this routine, as ERR_UNEXPECTED_TOKEN does
+        jp COMPILE_RAISE_ERROR                  ; a tail jump to COMPILE_RAISE_ERROR: returns to the caller of this routine, as ERR_UNEXPECTED_TOKEN does
 .not_new:
         jp ERR_UNEXPECTED_TOKEN   ; R10.9 2D (defect D3): anything else is not a
                                    ; statement. It used to end compilation
@@ -4008,7 +4009,7 @@ COMPILE_PROGRAM:
         ld d,(hl)
         ld (LEX_LINE),de
         ld a,65                   ; FOR without NEXT
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .no_open_for:
         call EMIT_OP_HALT
         call LABEL_CHECK_ALL
@@ -4051,7 +4052,7 @@ COMPILE_PROC:
         cp TOK_IDENT
         jr z,.have_name
         ld a,17                  ; expected a procedure name
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_name:
         call STASH_IDENT_NAME
         rst $08                 ; consume the procedure name
@@ -4063,14 +4064,14 @@ COMPILE_PROC:
         cp TOK_LPAREN
         jr z,.have_lparen
         ld a,18                  ; expected '(' after procedure name
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_lparen:
         rst $08                 ; consume '('
         ld a,(TOK_TYPE)
         cp TOK_IDENT
         jr z,.have_param
         ld a,19                  ; expected a parameter name
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_param:
         ld hl,(TOK_NAME)
         ld a,(TOK_LEN)
@@ -4082,14 +4083,14 @@ COMPILE_PROC:
         cp TOK_RPAREN
         jr z,.have_rparen
         ld a,20                  ; expected ')' after the parameter
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_rparen:
         rst $08                 ; consume ')'
         ld a,(TOK_TYPE)
         cp TOK_COLON
         jr z,.have_colon
         ld a,21                  ; expected ':' before the procedure body
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_colon:
         ; define the CALL-entry label HERE — at the bytecode position that
         ; consumes the caller's pushed argument — not at PROC's own
@@ -4124,7 +4125,7 @@ COMPILE_PROC:
         cp TOK_KW_ENDP
         jr z,.have_endp
         ld a,16                  ; unterminated PROC (hit EOF, not ENDP)
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_endp:
         ld a,57        ; QUAL shrink: inlined EMIT_OP_PARAM_UNBIND
         rst $20
@@ -4182,13 +4183,13 @@ COMPILE_CALL_STMT:
         cp TOK_IDENT
         jr z,.have_name
         ld a,13                  ; expected a procedure name after CALL
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_name:
         call STASH_IDENT_AND_PEEK
         cp TOK_LPAREN
         jr z,.have_lparen
         ld a,14                  ; expected '(' after the procedure name
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_lparen:
         rst $08                 ; consume '('
         call COMPILE_EXPR_KEEPNAME ; argument -> pushed onto the VM operand stack. STUDY: a nested
@@ -4198,7 +4199,7 @@ COMPILE_CALL_STMT:
         cp TOK_RPAREN
         jr z,.have_rparen
         ld a,15                  ; expected ')' after the argument
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_rparen:
         rst $08                 ; consume ')'
         ld a,15        ; QUAL shrink: inlined EMIT_OP_CALL
@@ -4228,14 +4229,14 @@ COMPILE_DEF_FN:
         cp TOK_KW_FN
         jr z,.have_fn
         ld a,49                  ; expected FN after DEF
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_fn:
         rst $08                 ; consume FN
         ld a,(TOK_TYPE)
         cp TOK_IDENT
         jr z,.have_name
         ld a,50                  ; expected a function name
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_name:
         call STASH_IDENT_NAME
         rst $08                 ; consume the function name
@@ -4247,14 +4248,14 @@ COMPILE_DEF_FN:
         cp TOK_LPAREN
         jr z,.have_lparen
         ld a,51                  ; expected '(' after a name
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_lparen:
         rst $08                 ; consume '('
         ld a,(TOK_TYPE)
         cp TOK_IDENT
         jr z,.have_param
         ld a,52                  ; expected a parameter name
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_param:
         ld hl,(TOK_NAME)
         ld a,(TOK_LEN)
@@ -4266,14 +4267,14 @@ COMPILE_DEF_FN:
         cp TOK_RPAREN
         jr z,.have_rparen
         ld a,53                  ; expected ')'
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_rparen:
         rst $08                 ; consume ')'
         ld a,(TOK_TYPE)
         cp TOK_ASSIGN
         jr z,.have_assign
         ld a,54                  ; expected '=' before body
-        rst $30
+        jp COMPILE_RAISE_ERROR
 .have_assign:
         ; define the CALL-entry label HERE -- at the PARAM_BIND position,
         ; the real call target -- same convention COMPILE_PROC's own
@@ -4349,7 +4350,11 @@ COMPILE_RAISE_ERROR:
 ; unguarded unary/NOT chains (<= 127 chars), helper calls and interrupts.
 ; MEASURED: 12 nested parentheses used 174 bytes (12-14 B per level).
 COMPILE_STACK_CHECK:
+        IFDEF V2_PRODUCTION     ; LeapNext P4.4: the compiler is entered through the far-call gate, so SP is B3_GATE_STACK below Leap's at every level: added back, the nesting limits stay Leap's
+        ld hl,B3_GATE_STACK
+        ELSE
         ld hl,0
+        ENDIF
         add hl,sp
         ld a,h
         cp V2_COMPILE_STACK_FLOOR >> 8

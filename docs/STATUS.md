@@ -1,6 +1,8 @@
 # LeapNext status (2026-12-10)
 
 ## State
+- **OWNER RULING 2026-12-12 (speed-ups 2, 4, 5; RUNBOOK 11.5):** typed tests and the Pi run no longer block the next phase; related small parts share one full run and code review (first: P4.4b + P4.5); measure slow tests and report before changing any.
+- **START HERE (2026-12-12, P4.4-1 reviewed and fixed, not committed; supersedes the blocks below for P4.4):** steps 0-3 done, Opus code review APPROVE WITH CHANGES, M1 and L1-L7 answered (`docs/parts/P4.4-1_code_review.md`; `docs/parts/P4.4.md` 13.2), build `91941fd1466c`. Tests: `--all` 104/2/2007, the 2 lint failures fixed and rerun 2/0; a second `--all` was stopped by the system (low memory), so there is no summary file. Next: `node tests/speed.mjs --part P4.4` (not run after the fix), then commit (RUNBOOK 10). Full-run time (1,440.7 s against 906.9 s) is unexplained. Do not run `--make-ref` before P4.4-2. Not tried on a Pi 400.
 - **START HERE (2026-12-12, session end; read this block first, it supersedes the older START HERE blocks below).**
   **Where we are:** HEAD is the commit after `b076c4b`, nothing pushed. P4.1, P4.2 Part A and P4.3 are built, reviewed and committed (build `e4ef5f60fa04`, speed +0 vs P3.7 on 13/13). P4.4's note (`docs/parts/P4.4.md`) and Opus plan review (`P4.4_plan_review.md`, APPROVE WITH CHANGES: 0 critical, 2 high, 5 medium, 11 low) are written and committed. **No P4.4 code is built yet.**
   **OWNER RULINGS 2026-12-12 on P4.4 ("accept opus", all six as Opus recommends):**
