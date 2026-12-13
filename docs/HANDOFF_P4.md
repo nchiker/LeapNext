@@ -16,7 +16,7 @@ For a new session. Read order: `CLAUDE.md`, this file, `docs/STATUS.md` (newest 
 ## 2. Order (owner, 2026-12-13)
 A. P4.7b message follow-up and Hardware-IDE copy
 B. P4.7c
-C. P4.9
+C. P4.8, then P4.9
 D. Pi 400 run (moved from Monday to after P4.9)
 E. Close P4, then P5.2
 
@@ -50,7 +50,7 @@ Scope: the P4.7 row of `docs/PLAN.md` 5.1 and `docs/parts/P4.7_editor_review.md`
 
 | Item | What |
 |---|---|
-| G | cursor goes to the failing line after a compile error (run-time errors are P4.8, not scheduled) |
+| G | cursor goes to the failing line after a compile error (run-time errors are P4.8) |
 | H | cursor line and column in the status row |
 | J | colour keywords, strings and `REM` |
 | K | a new line keeps the indent of the line above |
@@ -66,7 +66,13 @@ Scope: the P4.7 row of `docs/PLAN.md` 5.1 and `docs/parts/P4.7_editor_review.md`
   Hardware-IDE's `tests/leapnext.mjs` reads (`LINE 1/0`).
 - If the note finds the scope too large for one part, propose a split and ask.
 
-## 7. Step C: P4.9, faster drawing in modes 1-2 (level C)
+## 7. Step C: P4.8 (level F), then P4.9
+### P4.8, run-time error cursor
+- Scope: the P4.8 row of `docs/PLAN.md` 5.1. After a run-time error the cursor goes to the failing line.
+- Compiled code has no line map today. The note must compare ways to find the line and give the cost in code size,
+  RAM and run speed. If it costs run speed, the owner decides before the build.
+
+### P4.9, faster drawing in modes 1-2 (level C)
 - Scope: the P4.9 row of `docs/PLAN.md` 5.1. No behaviour change.
 - Start from `docs/parts/P4.9_prototype_line.diff` and `P4.9_prototype_box.diff` (applied cleanly at `bea6e5c`;
   re-check, P4.7b and P4.7c change bank 4).
