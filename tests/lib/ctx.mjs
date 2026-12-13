@@ -2,7 +2,7 @@
 import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { fullMachine, plainMachine } from '../../tools/machine.mjs';
-import { createRecorder, addImage, installHooks, hookProblems, invariantProblems } from './footprint.mjs';
+import { createRecorder, addImage, installHooks, hookProblems, invariantProblems, releaseMachine } from './footprint.mjs';
 import { abs, rel, sha256, testsRoot, imageSet, symPath, readSym, inputNow, caseRecord, baselineRecord, expectedEntries, caseIdList, canon } from './inputs.mjs';
 
 // P1.1: HOME read from this file is LeapNext's; on a machine with added RAM it turns the end-of-unit invariant and the shim's copy-loop rule on by itself.
@@ -62,6 +62,17 @@ export function makeCtx(unitId, { list = false } = {}) {
       installHooks(rec, m, imgs, { copyLoop: loop, forceCopyBank, invariant: armed && off === null, gate, win, fence: unfenced === null });
       return m;
     },
+    // Ends the unit's use of a machine: its end-of-unit checks run now and it is freed. For a unit that builds hundreds of machines.
+    release(m) { releaseMachine(rec, m); },
+    // A patched copy of an image the unit read with ctx.file (a mutant ROM for a control). The image is marked as derived from that file, which is
+    // already a WHOLE-file input, and the patch is the unit's own code (the unit file, its symbols): without the mark the runner cannot compare the
+    // image and reruns the unit on every run.
+    derived(bytes) {
+      if (!bytes.src || !rec.inputs.some((s) => s.kind === 'file' && s.path === bytes.src)) throw new Error('ctx.derived: the source must be bytes read with ctx.file');
+      const copy = Uint8Array.from(bytes);
+      Object.defineProperty(copy, 'from', { value: bytes.src });
+      return copy;
+    },
     // set: build | leap | stock | commands | dir:<path>. Returns { home?, ex?, banks?, files }. The bytes are in the unit's hands, so
     // every file is recorded WHOLE (nm) [P0.3 code review F2]: only ctx.machine(kind, { images: set }) gives a footprint-only record.
     images(set) {
@@ -119,7 +130,7 @@ export function makeCtx(unitId, { list = false } = {}) {
 // What is wrong with the way a unit used ctx, at the end of its run (the footprint's own hook problems included).
 export function ctxProblems(rec) {
   const out = [...rec.errors, ...hookProblems(rec), ...invariantProblems(rec)];
-  if (rec.imagesLoaded && rec.machines.length === 0 && !rec.declared) {
+  if (rec.imagesLoaded && rec.made === 0 && !rec.declared) {
     out.push('the unit loaded images with ctx.images but built no machine through ctx.machine and declared nothing with ctx.noMachine');
   }
   return out;

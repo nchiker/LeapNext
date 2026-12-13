@@ -151,3 +151,16 @@ controls each exemption.
   names in `also_lost`.
 - Limit: a `DEFINE` of a listed name (`DEFINE STORAGE_SAVE $3000`, then `call STORAGE_SAVE`) is **not seen** by the gate: a `DEFINE` puts
   no name in a `.sym` file and the listing shows the substituted text. The code review checks for it (P2.1 code review finding 6).
+
+## 10. Suite speed (2026-12-12, RUNBOOK 11.5; no test removed, weakened or skipped)
+- **Phase fence.** It compared image path strings on every opcode fetch: a boot-and-print loop took 136 ms with it and 70 ms
+  without. It now resolves the unit once per mapped chunk and only looks at fetches in `$2000-$3FFF` (79 ms against 71 ms).
+  Listing parse: 21 ms per unit process.
+- **`ctx.release(m)`** (t4 sel-isr units): runs that machine's end-of-unit checks and frees it. Peak memory per unit fell
+  from 1.6-7.6 GB to under 250 MB.
+- **`ctx.derived(bytes)`** marks a patched copy of a `ctx.file` image; `t4:p32`-`p35-sel-isr` no longer rerun on every `--all`.
+- The runner saves each unit's `ms` in its state, starts the longest first, keeps the last summary as
+  `out/tests/summary.prev.txt`, and writes `PASS detail:` into the unit log.
+- **Measured:** `--all --jobs 4` 887 s, 2113/0/0 (the earlier record was 1,440.7 s, STATUS). Alone: `p31-sel-isr` 95 -> 62 s,
+  `p32-sel-isr` 261 -> 156 s. The six sel-isr units give the same verdict, detail (boundary and control counts) and footprint.
+- Not done: splitting units, narrowing the harness hash.

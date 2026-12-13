@@ -25,13 +25,27 @@ function setFor(key, path) {
   if (!cache.has(key)) cache.set(key, existsSync(abs(path)) ? starts(readFileSync(abs(path), 'latin1')) : null);
   return cache.get(key);
 }
-export function resetFence() { cache.clear(); }
+export function resetFence() { cache.clear(); homeSet = bankSet = undefined; }
+// Which unit of the fence an image holds. The recorder asks this once per mapped chunk, not once per fetch: comparing the source path strings on every
+// fetch made a fetch-heavy run take about twice as long.
+export const fenceUnit = (img) => (img.src === HOME_SRC ? 'home' : img.src === BANKS_SRC ? 'bank3' : null);
+let homeSet, bankSet;   // undefined until the first fetch that needs the listing
+// unit: fenceUnit(img), not null; off: the offset inside the image; addr: the CPU address, inside $2000-$3FFF. -> a fault text or null.
+export function fenceUnitFault(unit, off, addr) {
+  let set;
+  if (unit === 'home') {
+    if (off !== addr) return null;   // so off >= $2000: HOME chunk 1
+    set = homeSet === undefined ? (homeSet = setFor('home', 'out/build/home.lst')) : homeSet;
+  } else {
+    if ((off >>> 13) !== FENCED_BANK) return null;
+    set = bankSet === undefined ? (bankSet = setFor('bank3', `out/build/banks/${FENCED_BANK}/bank.lst`)) : bankSet;
+  }
+  if (!set || set.has(addr)) return null;
+  return `phase fence: opcode fetch at $${addr.toString(16).toUpperCase()} from ${unit === 'home' ? 'bank H (HOME chunk 1)' : 'bank 3'} starts no instruction of its listing`;
+}
 // img: the recorder's image { src }; off: the offset inside the image; addr: the CPU address. -> a fault text or null.
 export function fenceFault(img, off, addr) {
   if (addr < 0x2000 || addr > 0x3FFF) return null;
-  let set = null, unit = null;
-  if (img.src === HOME_SRC && off >= 0x2000) { set = setFor('home', 'out/build/home.lst'); unit = 'bank H (HOME chunk 1)'; if (off !== addr) return null; }
-  else if (img.src === BANKS_SRC && (off >>> 13) === FENCED_BANK) { set = setFor('bank3', `out/build/banks/${FENCED_BANK}/bank.lst`); unit = 'bank 3'; }
-  if (!set || set.has(addr)) return null;
-  return `phase fence: opcode fetch at $${addr.toString(16).toUpperCase()} from ${unit} starts no instruction of its listing`;
+  const unit = fenceUnit(img);
+  return unit === null ? null : fenceUnitFault(unit, off, addr);
 }

@@ -1,7 +1,7 @@
 // P0.3: byte-footprint capture (child side) and packing. Installs hooks on one machine, before its first instruction.
 // Recorded: every byte the CPU fetched or read from a ROM image (HOME, EXROM, command banks), as (image key, offset).
 import { sha256 } from './inputs.mjs';
-import { fenceFault } from './fence.mjs';
+import { fenceUnit, fenceUnitFault } from './fence.mjs';
 
 const RAM = 0, IMAGE = 1, COPY = 2, OPEN = 3;
 const CHUNK = 8192, MOST_FIRST_BANKS = 224;   // register $18 reports at most 224 [R mapper.js read()]: the copy bank is `min(bankCount, 224) - 1` [P1.1 review finding 8]
@@ -15,7 +15,8 @@ export function createRecorder() {
     flags: new Set(),
     inputs: [],
     errors: [],
-    machines: [],        // { m, f, r, counts }
+    machines: [],        // { id, m, f, r, counts }: the machines not yet released
+    made: 0,             // machines ever built
     imagesLoaded: false, declared: false,   // ctx.images called; ctx.noMachine called
     ring: new Uint32Array(64), ringPos: 0,   // last 64 M1 fetch addresses, over every machine and every kind of run
   };
@@ -24,15 +25,15 @@ export function createRecorder() {
 // An image passed to a machine: one key per distinct (role, source file, bytes): `home`, then `home#1` ... Equal bytes from two files
 // are two keys, so each file is checked by `decide` and `--why` [P0.3 code review F1]. Bytes with no source file (not from ctx) key by hash.
 export function addImage(rec, role, bytes) {
-  const sha = sha256(bytes), src = bytes.src ?? null;
+  const sha = sha256(bytes), src = bytes.src ?? null, from = bytes.from ?? null;
   let n = 0;
   for (const [key, img] of rec.images) {
     if (img.role !== role) continue;
-    if (img.sha === sha && img.src === src) return key;
+    if (img.sha === sha && img.src === src && img.from === from) return key;
     n++;
   }
   const key = n === 0 ? role : `${role}#${n}`;
-  rec.images.set(key, { role, sha, length: bytes.length, src, bytes });
+  rec.images.set(key, { role, sha, length: bytes.length, src, from, bytes });
   rec.fp.set(key, new Uint8Array(bytes.length));
   return key;
 }
@@ -80,7 +81,7 @@ export function installHooks(rec, m, imgs, opts = {}) {
       }
       return { kind: RAM };
     }
-    return { kind: IMAGE, role: b.role, key: b.key, fp: rec.fp.get(b.key), base: view.byteOffset };
+    return { kind: IMAGE, role: b.role, key: b.key, fp: rec.fp.get(b.key), base: view.byteOffset, fence: opts.fence === false ? null : fenceUnit(rec.images.get(b.key)) };
   }
 
   // The copy-loop exclusion [F5c, F5d]: a data read of HOME chunk 0 is left out only when the loop is the one running: pc in range, the
@@ -106,7 +107,7 @@ export function installHooks(rec, m, imgs, opts = {}) {
       if (!isFetch && copyLoop !== null && inf.role === 'home' && inf.base === 0 && inCopy(addr)) return;
       if (view[off] !== value && mismatches++ < 4) rec.errors.push(`footprint attribution: addr $${addr.toString(16)} read $${value.toString(16)}, view holds $${view[off].toString(16)}`);
       inf.fp[inf.base + off] = 1;
-      if (isFetch && opts.fence !== false) { const fault = fenceFault(rec.images.get(inf.key), inf.base + off, addr); if (fault && fenced++ < 4) rec.errors.push(fault); }
+      if (isFetch && c === 1 && inf.fence !== null) { const fault = fenceUnitFault(inf.fence, inf.base + off, addr); if (fault && fenced++ < 4) rec.errors.push(fault); }   // c === 1: $2000-$3FFF
     } else if (inf.kind === COPY) {
       // The RAM copy of HOME chunk 0, seen in any chunk, is HOME at `off`: always once a copy loop is declared, else only while slot 0 shows it.
       if (homeFp !== null && (copyRules || mem.slots[0] === copyNum)) homeFp[off] = 1;
@@ -124,7 +125,7 @@ export function installHooks(rec, m, imgs, opts = {}) {
   // The $0055 fetch count (P1.1 review finding 7): a second watcher on a fetch address the doors already watch, on a machine that has doors. The
   // fetch wrapper above is not touched.
   if (m.added?.doors) bus.watchFetches([0x0055], () => { counts.f55++; });
-  rec.machines.push({ m, f, r, counts, inv: opts.invariant === true, gate: opts.gate ?? null, win: opts.win ?? null });
+  rec.machines.push({ id: rec.made++, m, f, r, counts, inv: opts.invariant === true, gate: opts.gate ?? null, win: opts.win ?? null });
   // bankDump(m, copyBank) reads the added RAM directly [R tools/machine.mjs bankDump]: with the copy rules on, that is a look at all of HOME chunk 0 [F5b].
   m.onBankDump = (bank) => { if (copyRules && bank === copyBank && homeFp) homeFp.fill(1, 0, CHUNK); };
 
@@ -152,10 +153,20 @@ export function installHooks(rec, m, imgs, opts = {}) {
   }
 }
 
-// At the end of a unit: the hooks are still ours and were used.
-export function hookProblems(rec) {
+// A unit that builds a machine per boundary (the t4 sel-isr units) releases each one when it is done with it: the end-of-unit checks of that machine
+// run now (its problems go to rec.errors) and the recorder drops it, so its memory can be collected. The footprint (rec.fp) is per image and stays.
+// The machine must not be run or read after this.
+export function releaseMachine(rec, m) {
+  const i = rec.machines.findIndex((e) => e.m === m);
+  if (i < 0) throw new Error('release: not a machine of this unit, or released already');
+  const one = rec.machines.splice(i, 1);
+  rec.errors.push(...hookProblems(rec, one), ...invariantProblems(rec, one));
+}
+
+// At the end of a unit (or at a release): the hooks are still ours and were used.
+export function hookProblems(rec, list = rec.machines) {
   const out = [];
-  rec.machines.forEach(({ m, f, r, counts }, i) => {
+  list.forEach(({ id: i, m, f, r, counts }) => {
     if (m.bus.cpuBus.fetch !== f || m.bus.cpuBus.read !== r) out.push(`machine ${i}: footprint hooks were displaced`);
     if (counts.fetch === 0 || counts.read === 0) out.push(`machine ${i}: footprint hooks saw no ${counts.fetch === 0 ? 'fetch' : 'read'} (the machine never ran?)`);
   });
@@ -164,9 +175,9 @@ export function hookProblems(rec) {
 
 // P1.1: the slot-0 invariant at the end of a unit (PLAN 1.3, 7.1), for each machine that has it on. Reads the parts directly (no port traffic, no footprint).
 // -> [{ check, text }]; check is one of slot0, protect, startups, vectors, entries, errors, command.
-export function invariantFaults(rec) {
+export function invariantFaults(rec, list = rec.machines) {
   const out = [];
-  rec.machines.forEach(({ m, inv, gate, win, counts }, i) => {
+  list.forEach(({ id: i, m, inv, gate, win, counts }) => {
     if (!inv) return;
     const mem = m.added.memory, d = m.added.doors, c = m.added.commands;
     const want = ramBank(Math.min(mem.bankCount, MOST_FIRST_BANKS) - 1), got = mem.slots[0];
@@ -193,14 +204,15 @@ export function invariantFaults(rec) {
   return out;
 }
 // The problems for ctxProblems, and one log line per machine with the counts (the $0055 fetch count included).
-export function invariantProblems(rec) {
-  rec.machines.forEach(({ m, counts, inv }, i) => {
-    if (!inv || rec.invLogged) return; // one log line per machine, even if this runs twice
+export function invariantProblems(rec, list = rec.machines) {
+  list.forEach((entry) => {
+    const { id: i, m, counts, inv } = entry;
+    if (!inv || entry.logged) return; // one log line per machine, even if this runs twice
+    entry.logged = true;
     const mem = m.added.memory, d = m.added.doors, c = m.added.commands;
     rec.logLines?.push(`invariant: machine ${i}: slot0=${mem.slots[0]} protect=${mem.read(0x19)} startups=${d?.seen.startups} vectors=${d?.seen.vectors} entries=${c ? c.seen.entries.reduce((a, b) => a + b, 0) : 0} errors=${c?.seen.errors} fetch55=${counts.f55}`);
   });
-  rec.invLogged = true;
-  return invariantFaults(rec).map((f) => f.text);
+  return invariantFaults(rec, list).map((f) => f.text);
 }
 
 // Run-length packing: [[start, end), ...].

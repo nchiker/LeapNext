@@ -70,7 +70,7 @@ const last = [];
 for (let i = 8; i >= 1; i--) last.push(rec.ring[(rec.ringPos - i) & 63]);
 const msg = {
   pass: result.pass, detail: String(result.detail ?? ''), ms, log: logLines.join('\n'),
-  images: Object.fromEntries([...rec.images].map(([k, v]) => [k, { role: v.role, sha: v.sha, length: v.length, src: v.src }])),
+  images: Object.fromEntries([...rec.images].map(([k, v]) => [k, { role: v.role, sha: v.sha, length: v.length, src: v.src, ...(v.from ? { from: v.from } : {}) }])),
   footprint: Object.fromEntries([...rec.fp].map(([k, a]) => [k, pack(a)])),
   flags: [...rec.flags], inputs: rec.inputs,
   lastM1: rec.ringPos > 0 ? last.slice(Math.max(0, 8 - rec.ringPos)) : [],

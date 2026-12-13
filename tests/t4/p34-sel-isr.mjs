@@ -10,7 +10,7 @@ export default async function run(ctx) {
   const home = ctx.file('out/build/leapnext-0.rom'), bank = ctx.file('out/build/banks/4/bank.bin'), bank5 = ctx.file('out/build/banks/5/bank.bin');
   const GS = S('GATE_START'), GE = S('GATE_END'), NKS = S('NK_SAMPLE');
   // the mutant HOME: the restore (ld a,b = $78; out ($27),a = $D3 $27 just before the ret at the end of NK_SAMPLE) replaced by NOPs
-  const mutant = Uint8Array.from(home); let at = -1;
+  const mutant = ctx.derived(home); let at = -1;
   for (let i = NKS; i < NKS + 120; i++) if (mutant[i] === 0x78 && mutant[i + 1] === 0xD3 && mutant[i + 2] === 0x27 && mutant[i + 3] === 0xC9) at = i;
   if (at < 0) throw new Error('the restore sequence was not found in NK_SAMPLE');
   mutant[at] = mutant[at + 1] = mutant[at + 2] = 0;
@@ -44,7 +44,8 @@ export default async function run(ctx) {
       };
       const K2 = { ...K, call: (e, r, o = {}) => K.call(e, r, { ...o, iff: 1, each }), put: (t, row, col, a, ov) => K.put(t, row, col, a, ov, { iff: 1, each }) };
       op(K2, m);
-      return { s: sig(m), injected };
+      const s = sig(m); ctx.release(m);   // the machine is done: checked and freed, so the hundreds of passes do not pile up
+      return { s, injected };
     };
     const base = pass(-1, false), N = sites.length;
     const step = stride === 1 ? Math.max(1, Math.floor(N / 400)) : stride;

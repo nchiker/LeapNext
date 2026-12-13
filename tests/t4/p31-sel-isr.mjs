@@ -32,7 +32,8 @@ export default async function run(ctx) {
       }; return each; };
       const K2 = { ...K, call: (e, r, o = {}) => K.call(e, r, { ...o, iff: 1, each: wrap() }), put: (t, row, col, a, ov) => K.put(t, row, col, a, ov, { iff: 1, each: wrap() }) };
       op(K2);
-      return { s: sig(m), injected };
+      const s = sig(m); ctx.release(m);   // the machine is done: checked and freed, so the hundreds of passes do not pile up
+      return { s, injected };
     };
     const base = pass(-1, 'restore'), N = sites.length;
     let diff = 0, hit = 0, first = null;

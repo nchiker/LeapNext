@@ -143,7 +143,10 @@ export function decide(state, cur) {
   if (state.harness !== cur.harness) return { run: true, reason: 'harness changed' };
   if (state.unit !== cur.unit) return { run: true, reason: 'unit file changed' };
   const now = {};
+  // A derived image (ctx.derived) is covered by the whole-file input of its source: any change of that file reruns the unit below.
+  const derived = (spec) => !spec.src && spec.from && state.inputs.some((s) => s.kind === 'file' && s.path === spec.from);
   for (const [key, spec] of Object.entries(state.images)) {
+    if (derived(spec)) continue;
     if (!spec.src) return { run: true, reason: `image ${key} has no file source` };
     const n = cur.image(spec);
     if (n === null) return { run: true, reason: `image ${key}: file ${spec.src} missing` };
@@ -155,6 +158,7 @@ export function decide(state, cur) {
   }
   let bytes = 0;
   for (const [key, spec] of Object.entries(state.images)) {
+    if (derived(spec)) continue;
     for (const [s, e] of state.footprint[key] ?? []) bytes += e - s;
     if (now[key].sha === spec.sha) continue;
     const old = imageBytes(spec.sha);
@@ -166,7 +170,7 @@ export function decide(state, cur) {
     }
   }
   const nm = state.inputs.filter((s) => s.nm).length;
-  const k = Object.keys(state.images).length;
+  const k = Object.values(state.images).filter((s) => !derived(s)).length;
   return { run: false, reason: k === 0 ? `unchanged (no machine; ${nm} files)` : `unchanged (footprint ${bytes} B in ${k} images)` };
 }
 
@@ -209,7 +213,7 @@ export async function processUnit(unit, { force = false } = {}) {
     if (!d.run) return { status: 'SKIP', text: d.reason, ms: 0, log: null };
   }
   const r = await runChild(unit);
-  const log = (r.log ? r.log + '\n' : '') + (lint.warnings.length ? `lint warning: ${lint.warnings.join('; ')}\n` : '');
+  const log = (r.log ? r.log + '\n' : '') + (r.pass && r.detail ? 'PASS detail: ' + r.detail + '\n' : '') + (lint.warnings.length ? `lint warning: ${lint.warnings.join('; ')}\n` : '');
   if (!r.pass) {
     dropState(unit.id);
     const m1 = r.lastM1?.length ? '   last M1: ' + r.lastM1.map((a) => '$' + a.toString(16).toUpperCase().padStart(4, '0')).join(' ') : '';
@@ -218,7 +222,7 @@ export async function processUnit(unit, { force = false } = {}) {
   saveState(unit.id, {
     unit: cur.unit, harness: cur.harness, pins: cur.pins, node: cur.node,
     images: r.images, footprint: r.footprint, flags: r.flags, inputs: r.inputs,
-    result: 'PASS', date: new Date().toISOString().slice(0, 10),
+    result: 'PASS', date: new Date().toISOString().slice(0, 10), ms: r.ms,
   });
   const fp = Object.values(r.footprint).reduce((n, runs) => n + footprintBytes(runs), 0);
   return { status: 'PASS', text: `${(r.ms / 1000).toFixed(1)}s`, ms: r.ms, log, detail: r.detail, fp };

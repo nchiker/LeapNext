@@ -7,7 +7,7 @@
 // An agent reads only out/tests/summary.txt (the full output of each unit is in out/tests/log/<unit>.log).
 // Only `node:` modules are imported statically: the lib modules are imported (await import) AFTER the summary is deleted and the stop handlers
 // are registered, so a harness module that fails to load writes a STOP summary instead of leaving the last green one [final fix pass N2].
-import { writeFileSync, mkdirSync, existsSync, readFileSync, rmSync } from 'node:fs';
+import { writeFileSync, mkdirSync, existsSync, readFileSync, rmSync, renameSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -60,11 +60,15 @@ if (has('--selftest')) {
   process.exit(await selftest() ? 0 : 1);
 }
 runMode = !has('--why');
-if (runMode) rmSync(summaryFile(), { force: true });
-let abs, sha256, LN, discover, processUnit, why, stateName, pinsInfo, NodeChanged, TIERS, oneLine, unusedExpected, testsRoot;
+// The last finished run's summary is kept as summary.prev.txt (a STOP summary is not).
+if (runMode && existsSync(summaryFile())) {
+  if (readFileSync(summaryFile(), 'utf8').startsWith('STOP ')) rmSync(summaryFile(), { force: true });
+  else renameSync(summaryFile(), summaryFile().replace(/\.txt$/, '.prev.txt'));
+}
+let abs, sha256, LN, discover, loadState, processUnit, why, stateName, pinsInfo, NodeChanged, TIERS, oneLine, unusedExpected, testsRoot;
 try {
   ({ abs, sha256, testsRoot, LN } = await import('./lib/inputs.mjs'));
-  ({ discover, processUnit, why, stateName, pinsInfo, NodeChanged, TIERS, oneLine, unusedExpected } = await import('./lib/units.mjs'));
+  ({ discover, loadState, processUnit, why, stateName, pinsInfo, NodeChanged, TIERS, oneLine, unusedExpected } = await import('./lib/units.mjs'));
 } catch (e) { die('a harness module failed to load: ' + String((e && e.message) || e).split('\n')[0]); }
 if (has('--why')) {
   if (!positional.length) die('--why needs a file');
@@ -95,9 +99,13 @@ if (!units.length) die(`no units selected${tiers.length ? ` (tier ${tiers.join('
 const t0 = Date.now();
 const results = new Array(units.length);
 let next = 0;
+// Longest first, by the ms each unit saved when it last passed, so that a long unit does not start alone at the end of the run. A t4 unit with no saved
+// time counts as long. Only the start order changes: summary.txt lists the units in discovery order.
+const rank = units.map((u) => loadState(u.id)?.ms ?? (u.tier === 't4' ? Number.MAX_SAFE_INTEGER : 0));
+const order = units.map((u, i) => i).sort((a, b) => rank[b] - rank[a]);
 async function worker() {
   while (next < units.length) {
-    const i = next++;
+    const i = order[next++];
     try { results[i] = await processUnit(units[i], { force }); }
     catch (e) { if (e instanceof NodeChanged) die(e.message); results[i] = { status: 'FAIL', text: 'runner error: ' + oneLine(String((e && e.message) || e).split('\n')[0]), ms: 0, log: String((e && e.stack) || e) }; }
   }

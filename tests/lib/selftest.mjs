@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { abs, LN } from './inputs.mjs';
 import { makeCtx, ctxProblems } from './ctx.mjs';
 import { invariantFaults } from './footprint.mjs';
+import { starts } from './fence.mjs';
 import { processUnit, decide, currentOf, loadState, lintUnit, discover, harnessHash, resetCaches, why, unusedExpected, LINT_EXEMPT, NodeChanged } from './units.mjs';
 
 const W = 'out/tests/selftest';
@@ -512,6 +513,72 @@ export default async function (ctx) {
     const leapImg = (() => { const c = makeCtx('selftest:invleap'); c.ctx.machine('full', { images: 'leap', banks: c.ctx.file('out/build/leapnext-banks.bin') }); return c.rec.machines[0].inv; })();
     const plainImg = (() => { const c = makeCtx('selftest:invplain'); c.ctx.machine('plain', { images: 'build' }); return c.rec.machines[0].inv; })();
     check(11, 'Leap\'s HOME on the full machine and LeapNext\'s HOME on the plain machine have no invariant', leapImg === false && plainImg === false, `${leapImg} ${plainImg}`);
+
+    // (a2) ctx.release: a released machine is checked at its release, exactly as at the end of the unit, and the recorder drops it.
+    {
+      const clean = bootedBuild();
+      clean.ctx.release(clean.m);
+      check(12, 'a released clean machine leaves no problem, and the recorder no longer holds it', clean.rec.machines.length === 0 && clean.rec.made === 1 && ctxProblems(clean.rec).length === 0 && clean.logLines.filter((l) => /^invariant: machine 0:/.test(l)).length === 1, ctxProblems(clean.rec).join('; '));
+      for (const [name, want, plant] of planted) {
+        const b = bootedBuild();
+        plant(b);
+        const direct = invariantFaults(b.rec).map((f) => f.text);
+        b.ctx.release(b.m);
+        check(12, `planted fault on a released machine still fails: ${want}`, b.rec.machines.length === 0 && direct.length === 1 && JSON.stringify(ctxProblems(b.rec)) === JSON.stringify(direct), `${name}: ${ctxProblems(b.rec).join('; ')}`);
+      }
+      const unhooked = bootedBuild();
+      unhooked.m.bus.cpuBus.fetch = () => 0;
+      unhooked.ctx.release(unhooked.m);
+      check(12, 'displaced footprint hooks are reported for a released machine', ctxProblems(unhooked.rec).some((x) => /hooks were displaced/.test(x)), ctxProblems(unhooked.rec).join('; '));
+      let twice = null; try { clean.ctx.release(clean.m); } catch (e) { twice = e.message; }
+      check(12, 'releasing a machine twice is refused', twice !== null && /released already/.test(twice), String(twice));
+    }
+
+    // (a4) the phase fence through the recorder's own fetch hook (t2:p44-fence asks fenceFault directly): a fetch inside an instruction is an error in
+    // bank H and in bank 3, a fetch at a start is not, and `fence: { off }` turns it off.
+    {
+      const list = (f) => starts(readFileSync(abs(f), 'latin1'));
+      for (const [name, lst, show] of [['bank H', 'out/build/home.lst', () => {}], ['bank 3', 'out/build/banks/3/bank.lst', (b) => b.m.added.memory.showCommand(3)]]) {
+        const set = list(lst), good = [...set].find((a) => a >= 0x2000 && a <= 0x3FFF), inside = [...set].map((a) => a + 1).find((a) => a > 0x2000 && a <= 0x3FFF && !set.has(a));
+        const faults = (at, opts) => {
+          const b = bootedBuild(opts);
+          show(b);
+          const before = b.rec.errors.length;
+          b.m.cpu.state.pc = at; b.m.stepInstruction();
+          return b.rec.errors.slice(before).filter((x) => /^phase fence/.test(x));
+        };
+        const bad = faults(inside), ok = faults(good), off = faults(inside, { fence: { off: 'selftest reason' } });
+        check(14, `${name}: the recorder's fence faults a fetch inside an instruction, not one at a start, and not with the fence off`, bad.length === 1 && bad[0].includes(name) && ok.length === 0 && off.length === 0, `${bad.join('; ')} | ${ok.join('; ')} | ${off.join('; ')}`);
+      }
+    }
+
+    // (a3) ctx.derived: a patched copy of a ctx.file image does not force a rerun by itself; a change of its source file still does.
+    {
+      seeds(`${W}/s13`, false);
+      const u = unitOf('derived', `
+import { runFrames } from '${MACHINE}';
+export default async function (ctx) {
+  const home = ctx.file('${W}/s13/home.rom'), ex = ctx.file('${W}/s13/ex.rom'), patched = ctx.derived(home);
+  patched[0x3FFF] ^= 0xFF;
+  for (const h of [home, patched]) { const m = ctx.machine('plain', { home: h, ex }); runFrames(m, 40); ctx.release(m); }
+  return { pass: true, detail: 'a file image and a derived one' };
+}
+`);
+      const r13 = await proc(u), st13 = r13.status === 'PASS' ? loadState(u.id) : null;
+      check(13, 'the state marks the derived image with its source file and saves the unit ms', st13 !== null && st13.images['home#1']?.from === `${W}/s13/home.rom` && st13.images['home#1'].src === null && st13.ms > 0, st13 ? JSON.stringify(st13.images['home#1']) : r13.text);
+      if (st13) {
+        let v = verdict(u);
+        check(13, 'nothing changed: SKIP', v.run === false, v.reason);
+        for (const at of [0, 0x3FFF]) {   // a byte the machines run, and the byte the patch changes
+          flip(`${W}/s13/home.rom`, at); v = verdict(u);
+          check(13, `the source file changed at $${at.toString(16)}: RUN`, v.run === true && /input changed: file .*s13.home\.rom/.test(v.reason), v.reason);
+          flip(`${W}/s13/home.rom`, at);
+        }
+        const bare = { ...st13, inputs: st13.inputs.filter((s) => s.path !== `${W}/s13/home.rom`) };
+        resetCaches(); v = decide(bare, currentOf(u));
+        check(13, 'a derived image whose source is not a recorded file input: RUN (as before)', v.run === true && /home#1 has no file source/.test(v.reason), v.reason);
+      }
+    }
 
     // (b) the real symbols: a HOME byte read only by the shim's copy loop gives SKIP; a byte Leap's code reads through slot 0 gives RUN (P0.3 step 9, real shim)
     const lsym = (n) => { const t = readFileSync(abs('out/build/home.sym'), 'utf8').match(new RegExp(`^${n}: EQU 0x([0-9A-Fa-f]+)`, 'm')); return t ? parseInt(t[1], 16) : null; };
