@@ -186,8 +186,7 @@ function selftest() {
   const home = (src) => (b) => { b.homeLst = src; return b; };
   // P2.3: HOME now has real FARCALL sites (to bank 2's entry table), so a planted bank listing keeps the real bank 2 at index 2 and an empty bank 1 (the sites of the real test banks are dropped, as before).
   // P2.4: it also keeps the real banks 3-6 (HOME and the EXROM far-call bank 6's entry table; bank 6 carries the port-pair allowances)
-  let emptyBank = null;
-  const bank = (src) => (b) => { emptyBank ??= assemble('xb_empty', `${HDR}    ORG $2000\n    nop\n`); b.bankLsts = [src, emptyBank, ...base.bankLsts.slice(2)]; return b; };
+  const bank = (src) => (b) => { b.bankLsts = [...base.bankLsts, src]; return b; };   // P5.1: an EXTRA listing: HOME far-calls bank 0, so a planted listing may not stand in for a real bank (its sites would fail for that, not for the plant)
   const homeAt = (name, org, ...lines) => assemble(name, at(org, ...lines));
 
   clean('the real build, gates off', (b) => b);
@@ -313,7 +312,7 @@ function selftest() {
   const refill = '$' + (/^HOME_RET: EQU 0x([0-9A-Fa-f]+)/m.exec(readFileSync(join(OUT, 'home.sym'), 'utf8'))?.[1] ?? '0').replace(/^0+(?=.)/, '');
   clean(`a valid $FF site: the target is a code label of HOME (HOME_RET ${refill})`, bank(bankSrc('xb_okff', ...site('$FF', refill))), XB);
   clean('RST $28 and RST $38 in a bank listing are not rejected (G2b: a review item)', bank(bankSrc('xb_rstok', '    RST $28', '    RST $38')), XB);
-  plant('CALL FARCALL with bank 9 (only 1 bank listing)', N.cross, bank(bankSrc('xb_b9', ...site(9, '$2010'))), XB);
+  plant('CALL FARCALL with bank 9 (no such bank listing)', N.cross, bank(bankSrc('xb_b9', ...site(9, '$2010'))), XB);
   plant('CALL FARCALL to $2011 (not an entry-table address)', N.cross, bank(bankSrc('xb_2011', ...site(0, '$2011'))), XB);
   plant('CALL Z,FARCALL (a not-taken call runs the record as code)', N.cross, bank(bankSrc('xb_z', '    CALL Z,FARCALL', '    DB 0', '    DW $2010')), XB);
   plant('JP FARCALL (the caller\'s return address would be read as the record)', N.cross, bank(bankSrc('xb_jp', '    JP FARCALL', '    DB 0', '    DW $2010')), XB);

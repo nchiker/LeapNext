@@ -47,6 +47,37 @@ RAM_BUFS_SIZE       EQU 384
 RAM_FN              EQU $EB80     ; DEF FN cells, INSTR_POS, EXTENSION_ARG0-3 (32 B; Leap: $F3A8). P4.2 step 5
 RAM_FN_SIZE         EQU 32
 
+; ---- P5.1: the memory manager (docs/parts/P5.1.md 1.2, 1.4): NAMED blocks, so the canary's CLUSTERS (tests/lib/t3.mjs) knows them ----
+; Cold start zeroes them (a count of 0 = nothing held, a clear bit = not free, so zeroed cells release and claim nothing); MGR_INIT (bank 0) fills the unused map and statement entries with $FF.
+RAM_MGR             EQU $E25A             ; the manager's cells (32 B) and its bitmap (28 B), straight after the system variables
+RAM_MGR_SIZE        EQU 60
+MGR_FREE_CNT        EQU RAM_MGR + 0       ; 1: bits set in the bitmap (free banks, the floor included)
+MGR_FLOOR           EQU RAM_MGR + 1       ; 1: banks only a statement claim may take
+MGR_DATA_N          EQU RAM_MGR + 2       ; 1: data banks, map entries MGR_DATA_BASE upward
+MGR_CSP_N           EQU RAM_MGR + 3       ; 1: compile-space banks, map entries MGR_CSP_BASE downward
+MGR_STMT_N          EQU RAM_MGR + 4       ; 1: banks the statement holds (0 = none: the authority, not the entries)
+MGR_STMT            EQU RAM_MGR + 5       ; 4: the statement's banks, in claim order; $FF = unused
+MGR_DATA_BASE       EQU RAM_MGR + 9       ; 1: the first map index of the data end
+MGR_CSP_BASE        EQU RAM_MGR + 10      ; 1: the first map index of the compile end
+MGR_BITMAP          EQU RAM_MGR + 32      ; 28: one bit a bank (0-223), 1 = free
+MGR_BITMAP_SIZE     EQU 28
+RAM_MAP             EQU $E300             ; 256: the logical map: entry L = the bank of logical bank L, $FF = none
+RAM_MAP_SIZE        EQU 256
+MGR_MAX_BANKS       EQU 224               ; $18 reads at most 224
+MGR_FLOOR_BANKS     EQU 4                 ; FILL's largest claim
+; the holders MGR_RELEASE takes in A
+MGR_H_STMT          EQU 0
+MGR_H_DATA          EQU 1
+MGR_H_CSP           EQU 2
+; bank 0's entry table (src/banks/ln_mgr.inc)
+MGR_E_INIT          EQU $207F
+MGR_E_CLAIM_STMT    EQU $2082
+MGR_E_CLAIM_DATA    EQU $2085
+MGR_E_CLAIM_CSP     EQU $2088
+MGR_E_RELEASE       EQU $208B
+MGR_E_FREE          EQU $208E
+MGR_E_FILL          EQU $2091
+
 ; ---- the whole-block checks (the names below are all this file defines) ----
 ; ---- P4.3: the window cells (docs/parts/P4.3.md 1.3, plan review H1): a NAMED block, so the canary's CLUSTERS (tests/lib/t3.mjs) and the layout unit know it ----
 ; WIN_SH = what slots 2, 3, 4 show ($FE = unknown, never a bank number: $E6-$FE read $FF); WIN_POOL_LO/HI/CODE = the fixed banks F-6, F-7, F-8 ($FF = stock RAM, while WIN_LIVE is 0); WIN_FIT = banks fitted (P5.1 reads it).
@@ -63,6 +94,9 @@ WIN_LIVE            EQU 1             ; 0 = P4.3a (dormant: the windows stay sto
     ASSERT WIN_FIT < RAM_WIN + RAM_WIN_SIZE
     ASSERT RUN_BASE == V2_CODE_LIMIT && RUN_TOP + $400 == SYSVARS_BASE && (RUN_TOP & $FF) == 0   ; P4.4b
     ASSERT SYSVARS_SIZE == 602
+    ASSERT RAM_MGR == SYSVARS_BASE + SYSVARS_SIZE && MGR_BITMAP == $E27A && MGR_BITMAP + MGR_BITMAP_SIZE == RAM_MGR + RAM_MGR_SIZE && RAM_MGR + RAM_MGR_SIZE <= RAM_WIN   ; P5.1
+    ASSERT RAM_MAP == RAM_WIN + RAM_WIN_SIZE && (RAM_MAP & $FF) == 0 && RAM_MAP + RAM_MAP_SIZE <= RAM_FN
+    ASSERT MGR_BITMAP_SIZE * 8 == MGR_MAX_BANKS && (MGR_STMT & $FF) + 4 <= $100 && (MGR_BITMAP & $FF) + MGR_BITMAP_SIZE <= $100
     ; P4.2 code review L1: the clusters are disjoint, in this order, inside $E000-$F0FF (the label table starts at $F100), and RAM_VM sits on a page
     ASSERT SYSVARS_BASE == $E000
     ASSERT SYSVARS_BASE + SYSVARS_SIZE <= RAM_FN

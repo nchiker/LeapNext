@@ -659,3 +659,52 @@ export function chipReg(m, reg) {
 }
 // The palette entry n as the chip holds it: [r, g, b].
 export const chipColour = (m, n) => [...m.added.video.colour(n)];
+
+// ---- P5.1: what the memory manager's units share (docs/parts/P5.1.md section 7). The entries are called as P5 code calls them: CALL FARCALL / DB 0 / DW MGR_E_x from a stub in stock RAM.
+// `rebuild` is the independent oracle: the free set computed from the owners' lists (the shim's copy bank, the window cells, the statement cells, the two ends of the map), compared with the live bitmap, the count cell and the unused entries.
+export const MGR_STUB = 0xF940;
+export const MGR_ENTRY = { init: 'MGR_E_INIT', stmt: 'MGR_E_CLAIM_STMT', data: 'MGR_E_CLAIM_DATA', csp: 'MGR_E_CLAIM_CSP', release: 'MGR_E_RELEASE', free: 'MGR_E_FREE' };
+
+export function mgrKit(m, SY) {
+  const S = (n) => { const v = SY.get(n); if (v === undefined) throw new Error(`no symbol ${n}`); return v; };
+  const K = textKit(m, S);
+  K.boot();
+  return { ...mgrKitOn(m, S, K), m, SY, S, K };
+}
+function mgrKitOn(m, S, K) {
+  const byte = (name, i = 0) => peek(m, S(name) + i)[0];
+  const call = (entry, regs = {}) => {
+    const far = S('FARCALL'), at = S(MGR_ENTRY[entry]);
+    poke(m, MGR_STUB, [0xCD, far & 255, far >> 8, 0, at & 255, at >> 8, 0xC9]);
+    const r = K.call(MGR_STUB, regs);
+    return { a: r.a, carry: (r.f & 1) === 1 };
+  };
+  const stmt = (b) => call('stmt', { b }), data = (b) => call('data', { b }), csp = (b) => call('csp', { b }), release = (a) => call('release', { a }), free = () => call('free').a;
+  // everything the manager owns, as one string: "changes nothing" compares it
+  const snap = () => Array.from(peek(m, S('RAM_MGR'), S('RAM_MGR_SIZE'))).concat(Array.from(peek(m, S('RAM_MAP'), S('RAM_MAP_SIZE')))).join();
+  const freeSet = () => { const out = new Set(); for (let b = 0; b < S('MGR_MAX_BANKS'); b++) if (peek(m, S('MGR_BITMAP') + (b >> 3))[0] & (1 << (b & 7))) out.add(b); return out; };
+  const owners = () => {
+    const F = byte('WIN_FIT'), list = [F - 1, byte('WIN_POOL_LO'), byte('WIN_POOL_HI'), byte('WIN_CODE')];
+    for (let i = 2; i <= 5; i++) list.push(F - i);   // step a: FILL's four banks are held as fixed
+    const n = byte('MGR_STMT_N'), d = byte('MGR_DATA_N'), c = byte('MGR_CSP_N'), db = byte('MGR_DATA_BASE'), cb = byte('MGR_CSP_BASE');
+    for (let i = 0; i < n; i++) list.push(byte('MGR_STMT', i));
+    const used = new Set();
+    for (let i = 0; i < d; i++) used.add(db + i);
+    for (let i = 0; i < c; i++) used.add(cb - i);
+    for (const l of used) list.push(byte('RAM_MAP', l));
+    return { F, list, n, used, cells: { n, d, c } };
+  };
+  const rebuild = () => {
+    const why = [], { F, list, n, used } = owners(), live = freeSet();
+    if (new Set(list).size !== list.length) why.push(`a bank is listed twice: ${list.join(',')}`);
+    if (list.some((b) => b >= F)) why.push(`an owner lists a bank that is not fitted: ${list.join(',')}`);
+    const want = []; for (let b = 0; b < F; b++) if (!list.includes(b)) want.push(b);
+    if (want.join() !== [...live].join()) why.push(`bitmap free = [${[...live].join(',')}], the owners' lists give [${want.join(',')}]`);
+    if (byte('MGR_FREE_CNT') !== live.size) why.push(`free count cell ${byte('MGR_FREE_CNT')}, the bitmap has ${live.size}`);
+    for (let i = n; i < 4; i++) if (byte('MGR_STMT', i) !== 0xFF) why.push(`unused statement entry ${i} holds ${byte('MGR_STMT', i)}`);
+    for (let l = 0; l < 256; l++) if (!used.has(l) && byte('RAM_MAP', l) !== 0xFF) { why.push(`unused map entry ${l} holds ${byte('RAM_MAP', l)}`); break; }
+    return why;
+  };
+  const slots = () => slotState(m).slots;
+  return { byte, call, stmt, data, csp, release, free, snap, freeSet, owners, rebuild, slots };
+}

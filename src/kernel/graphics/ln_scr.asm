@@ -78,6 +78,17 @@ WIN_RESHOW:
     call MAP_P4
     pop  de
     ret
+; MAP_DATA (P5.1, PLAN 1.6): E = a logical bank L -> slot 2 shows map[L], slot 3 map[L+1] (L = 255 takes map[0] as the second). A borrow of the window pair: MAP_POOL before anything reads the pool or the Array Store,
+; and always before the next opcode boundary (BREAK halts there). One not-busy poll first (R8; CHIP_IDLE), hit or miss. Destroys AF, E, HL.
+MAP_DATA:
+    call CHIP_IDLE
+    ld   h, HIGH RAM_MAP
+    ld   l, e
+    ld   e, (hl)
+    call MAP_S2
+    inc  l
+    ld   e, (hl)
+    jp   MAP_S3
 ; WIN_BOOT: cold start, jumped to from the tail of MEM_COLD_INIT (the cells were cleared by its first fill). In: none. Ends by clearing the second range and returning to MEM_COLD_INIT's caller (jp MEM_FILL_ZERO).
 ; WIN_LIVE = 0 (P4.3a): the cells say stock ($FF), nothing is mapped and nothing halts; the second range is the old one ($8000..PROG_AREA_MAX-1).
 ; WIN_LIVE = 1 (P4.3b): halt below 64 banks (the 512K floor, OD19; the refusal screen is P4.5's), F-6/F-7/F-8 into the cells, the three windows shown, the three windows (24,576 B from $4000) cleared.
@@ -118,6 +129,11 @@ WIN_BOOT:
     ELSE
     ld   bc, PROG_AREA_MAX - $4000 + (V2_CODE_LIMIT - V2_SOURCE_END)   ; 4a: the pair and the stock bytecode area
     ENDIF
+    call MEM_FILL_ZERO
+    rst  $30                         ; P5.1: the memory manager, once the window banks are known (bank 0)
+    DB   0
+    DW   MGR_E_INIT
+    ret
     ELSE
     ld   a, $FF
     ld   (WIN_POOL_LO), a
@@ -128,8 +144,8 @@ WIN_BOOT:
     ld   (WIN_SH + 2), a
     ld   hl, $8000
     ld   bc, PROG_AREA_MAX - $8000
-    ENDIF
     jp   MEM_FILL_ZERO
+    ENDIF
     IF WIN_LIVE
 WIN_HALT:
     di
