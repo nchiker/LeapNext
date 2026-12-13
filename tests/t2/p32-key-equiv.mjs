@@ -1,7 +1,8 @@
 // P3.2 t2:p32-key-equiv: every mapped native key, pressed for real (the key held for 4 frame interrupts through the keyboard part's registers $20-$23, the foreground in a spin loop), gives the code the
 // stock matrix gives for the same character, or the editor's own code. Shift two ways (finding 13): CAPS SHIFT in the matrix (what the FPGA keyboard does) and the simulator's quietShift (what the HW page
 // does while the keys are quiet); both must give the shifted character. Right Ctrl (key 17, SYMBOL SHIFT right) with a letter gives the SYMBOL SHIFT code of the matrix (plan review finding 1). The
-// unmapped keys (F1-F5, EDIT, CAPS LOCK, the video keys, EXTEND, keys 20-22 = [ ] \ ) latch nothing.
+// unmapped keys (CAPS LOCK, the video keys, EXTEND, SYMBOL SHIFT right alone) latch nothing.
+// P4.7b (docs/parts/P4.7b.md 2): F1-F5 and EDIT latch $11-$16 with or without Shift, Shift+arrows and Shift+DELETE their own codes $17-$1B, keys 20-22 give [ ] \ (the matrix: SYMBOL SHIFT+Y, U, D).
 import { pathToFileURL } from 'node:url';
 import { fileKit, runFrames, poke, peek, pressKeys, nativeKey, spinLoop } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -9,8 +10,9 @@ import { standalone } from '../lib/standalone.mjs';
 const SS = [7, 1], CS = [0, 0];
 // the stock matrix presses of each character (STOCK_LAYOUT of tools/machine.mjs: row, bit)
 const M = { '-': [SS, [6, 3]], '=': [SS, [6, 1]], ';': [SS, [5, 1]], "'": [SS, [4, 3]], ',': [SS, [7, 3]], '.': [SS, [7, 2]], '/': [SS, [0, 4]],
+  '[': [SS, [5, 4]], ']': [SS, [5, 3]], '\\': [SS, [1, 2]],
   _: [SS, [4, 0]], '+': [SS, [6, 2]], ':': [SS, [0, 1]], '"': [SS, [5, 0]], '<': [SS, [2, 3]], '>': [SS, [2, 4]], '?': [SS, [0, 3]] };
-const NATIVE = [['LEFT', 0, 1], ['RIGHT', 1, 4], ['UP', 2, 3], ['DOWN', 3, 2], ['DELETE', 10, 8], ['-', 18, '-', '_'], ['=', 19, '=', '+'], [';', 23, ';', ':'], ["'", 24, "'", '"'], [',', 25, ',', '<'], ['.', 26, '.', '>'], ['/', 27, '/', '?']];
+const NATIVE = [['LEFT', 0, 1, 0x17], ['RIGHT', 1, 4, 0x18], ['UP', 2, 3, 0x19], ['DOWN', 3, 2, 0x1A], ['DELETE', 10, 8, 0x1B], ['F1', 4, 0x11], ['F2', 5, 0x12], ['F3', 6, 0x13], ['F4', 7, 0x14], ['F5', 8, 0x15], ['EDIT', 9, 0x16], ['[', 20, '[', '['], [']', 21, ']', ']'], ['\\', 22, '\\', '\\'], ['-', 18, '-', '_'], ['=', 19, '=', '+'], [';', 23, ';', ':'], ["'", 24, "'", '"'], [',', 25, ',', '<'], ['.', 26, '.', '>'], ['/', 27, '/', '?']];
 
 export default async function run(ctx) {
   const SY = ctx.syms('build-exrom', 'build-home'), bad = [], notes = [];
@@ -40,7 +42,7 @@ export default async function run(ctx) {
     checks++;
     if (!hit || c !== wantPlain || (want === null && c !== code(plain))) bad.push(`${name} (key ${n}): native ${c}, matrix/editor ${wantPlain}`);
     // shifted, both ways
-    const wantShift = want ?? hold({ matrix: M[shifted] })[0];
+    const wantShift = typeof shifted === 'number' ? shifted : want ?? hold({ matrix: M[shifted] })[0];
     for (const [way, opts] of [['CAPS SHIFT in the matrix', { matrix: [CS], native: [n] }], ['quietShift', { native: [n], quietShift: true }]]) {
       [c, hit] = hold(opts); checks++;
       if (!hit || c !== wantShift) bad.push(`${name} (key ${n}) with ${way}: ${c}, wanted ${wantShift}${want === null ? ` (${shifted})` : ''}`);
@@ -49,9 +51,9 @@ export default async function run(ctx) {
   }
   notes.push(`${NATIVE.length} mapped native keys, plain and shifted both ways: ${checks} presses`);
   // unmapped keys latch nothing
-  const unmapped = [4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 20, 21, 22, 28, 29, 30];
+  const unmapped = [11, 12, 13, 14, 15, 16, 17, 28, 29, 30];
   for (const n of unmapped) { const [c, hit] = hold({ native: [n] }); if (hit) bad.push(`unmapped key ${n} latched code ${c}`); }
-  notes.push(`${unmapped.length} unmapped keys (F1-F5, EDIT, CAPS LOCK, video, EXTEND, SYMBOL SHIFT right alone, [ ] \\) latch nothing`);
+  notes.push(`${unmapped.length} unmapped keys (CAPS LOCK, video, EXTEND, SYMBOL SHIFT right alone, spares) latch nothing`);
   // right Ctrl = SYMBOL SHIFT right
   for (const letter of [[1, 0, 'A'], [1, 1, 'S'], [5, 1, 'O']]) {
     const viaMatrix = hold({ matrix: [SS, [letter[0], letter[1]]] }), viaRCtrl = hold({ matrix: [[letter[0], letter[1]]], native: [17] });

@@ -90,9 +90,9 @@ export function checkNoExrom(b) {
   return result('no EXROM', bad, `${lists.length} listings: no instruction names $C000-$DFFF but the ${[...used.values()].reduce((a, n) => a + n, 0)} run-region site(s), no paging name, no $F4 write that selects chunk 6`);
 }
 
-// P4.4-2: the editor runs in bank 4 (HOME chunk 1 is hidden while it does). Nothing in bank 4 names $2000-$3FFF outside the bank (instruction operands and DW words; the far-call records are judged by their bank byte), its gate calls into HOME are the key wait and the shell's two hooks, and the slot-0 code it calls reaches no chunk 1.
+// P4.4-2: the editor runs in bank 4 (HOME chunk 1 is hidden while it does). Nothing in bank 4 names $2000-$3FFF outside the bank (instruction operands and DW words; the far-call records are judged by their bank byte), its gate calls into HOME are the key wait, the shell's two hooks and (P4.7b) the three shell routines paging uses, and the slot-0 code it calls reaches no chunk 1.
 export const BANK_EDITOR = 4;
-export const EDITOR_HOME_TARGETS = ['IO_READ_KEY', 'V2_REDRAW', 'V2_NAV'];
+export const EDITOR_HOME_TARGETS = ['IO_READ_KEY', 'V2_REDRAW', 'V2_NAV', 'V2_NAV_COMMIT', 'V2_COUNT_LINES', 'V2_SET_EDIT_FROM_INDEX'];
 export function checkEditorFence(b) {
   const bad = [];
   const bankLines = parseListing(b.bankLsts?.[BANK_EDITOR] ?? ''), homeLines = parseListing(b.homeLst ?? ''), homeSym = symMap(b.homeSym ?? '');
@@ -123,7 +123,7 @@ export function checkEditorFence(b) {
     if ((o === 0xCD || o === 0xC3 || (o & 0xC7) === 0xC2 || (o & 0xC7) === 0xC4) && nn < 0x2000) roots.add(nn);
   }
   const n = slot0Closure(homeLines, homeSym, roots, 'bank 4', () => false, bad);
-  return result('editor fence', bad, `bank 4 leaves itself only by slot 0 (${n} instructions walked) and the gate (${gates} gate calls into bank H: the key wait and the shell's hooks)`);
+  return result('editor fence', bad, `bank 4 leaves itself only by slot 0 (${n} instructions walked) and the gate (${gates} gate calls into bank H: the key wait, the shell's hooks and paging)`);
 }
 
 // The closure of `roots` through slot 0: it must reach neither HOME chunk 1 (except where `entry` says) nor the old EXROM range. -> the number of addresses walked.

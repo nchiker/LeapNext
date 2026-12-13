@@ -58,6 +58,9 @@ V2_COMMAND_LOOP:
     call V2_RESET_DISPLAY        ; STUDY (U6): the same reset now also runs on every return to the editor
     call KTAB_GFX_CLS            ; P4.7a: after the reset, so the chip is not started and cleared in mode 2 first
     call V2_RESET_EDIT
+    rst $30                      ; P4.7b: the key ring empty, no command history
+    DB 4
+    DW B4_E_KQINIT
     call V2_DRAW_STATUS          ; VER: the ROM's version on row 23 (V2_VER_FLAG, armed by V2_COLD_START), up
                                  ; before the chime's first note and kept to the first key's redraw
     call STARTUP_CHIME          ; R10.7: one-time boot chime -- this is
@@ -88,7 +91,10 @@ V2_COMMAND_LOOP:
     or a
     jr z,.loop
     call V2_DISPATCH             ; ED3: a command runs on any line, not only the last; the line's record
-    jr nc,.loop                  ; is not touched (.loop reloads its text)
+    jr c,.store                  ; is not touched (.loop reloads its text)
+    ld a,(KQ_W)                  ; P4.7b: keys typed ahead behind a command are dropped (LIST, NEW, a RUN that ends without a message)
+    ld (KQ_R),a
+    jr .loop
 .store:
     call V2_STORE_EDIT           ; STUDY: the store sequence is now shared with V2_NAV_COMMIT
     jr c,.no_space
@@ -120,7 +126,8 @@ V2_STORE_EDIT:
 .have_pos:
     ld de,TOKEN_BUF
     call KTAB_MEM_LINE_STORE
-    jp V2_CLEAR_ARRAYS           ; R10.7 P0: discard DIM'd arrays AFTER the store; keeps carry
+    call V2_CLEAR_ARRAYS         ; R10.7 P0: discard DIM'd arrays AFTER the store; keeps carry
+    jp V2_POLL                   ; P4.7b: key poll after the store; keeps carry
 
 ; STUDY (U6): the editor's display state: attribute state variables, border, video mode 0.
 V2_RESET_DISPLAY:
@@ -375,13 +382,14 @@ V2_RESET_EDIT:
     ld (VIEW_TOP_INDEX),hl
     ret
 
+; P4.7b: the two walks of the line store end in a key poll: on 1,000 lines each takes 4 to 5 frames, so there is a poll before and after every one.
 V2_COUNT_LINES:
     call KTAB_MEM_LINE_FIRST
     ld de,0
 .loop:
     ld a,h
     or l
-    ret z
+    jr z,V2_POLL
     inc de
     push de
     call KTAB_MEM_LINE_NEXT
@@ -396,7 +404,7 @@ V2_FIND_INDEX:
     ld de,(V2_WORK_INDEX)
     ld a,d
     or e
-    ret z
+    jr z,V2_POLL
     ld a,h
     or l
     jr z,.sentinel
@@ -409,6 +417,13 @@ V2_FIND_INDEX:
     jr .loop
 .sentinel:
     ld hl,$FFFF
+    ; falls into V2_POLL (kept adjacent on purpose)
+
+; P4.7b: the interrupt's latched key into the editor's ring (bank 4, B4_KEYPOLL). Keeps every register and the flags.
+V2_POLL:
+    rst $30
+    DB 4
+    DW B4_E_KEYPOLL
     ret
 
 ; V2_JUMP_TO_ERROR_LINE -- R10 single-error return-to-line (an
@@ -853,7 +868,7 @@ V2_DISPATCH:
     ld de,V2_KW_RUN
     call V2_MATCH_EXACT
     jr c,.not_run
-    call V2_RUN_STORED
+    call V2_REC_RUN
     or a
     ret
 .not_run:
@@ -861,7 +876,7 @@ V2_DISPATCH:
     ld de,V2_KW_LIST
     call V2_MATCH_EXACT
     jr c,.not_list
-    call V2_LIST
+    call V2_REC_LIST
     or a
     ret
 .not_list:
@@ -871,7 +886,7 @@ V2_DISPATCH:
     jr c,.not_new
     ld hl,ARR2_BASE
     ld (PAS_END),hl              ; NEW (only) clears the Array Store
-    call MEM_INIT_V2
+    call V2_REC_NEW
     rst $30                      ; P2.4: NEW closes every storage handle (PLAN 1.9; bank 6 FS_RESET, entry $2025)
     DB 6
     DW FS_E_RESET
@@ -1176,6 +1191,7 @@ V2_REDRAW:
                               ; discarded every redraw; now cached for
                               ; V2_DRAW_STATUS below, no extra traversal
     call V2_VIEW                 ; VIEW_TOP_INDEX; HL = its record
+    call V2_POLL                 ; P4.7b: keeps HL
     xor a
     ld (V2_DRAW_ROW),a
 .record:
@@ -1210,6 +1226,7 @@ V2_REDRAW:
     ld a,(V2_DRAW_ROW)
     ld b,a
     call V2_DRAW_TEXT
+    call V2_POLL                 ; P4.7b: after each line (not in V2_DRAW_TEXT: LIST shares it)
     ld hl,(V2_CMD_PTR)
     call KTAB_MEM_LINE_NEXT
     ld a,(V2_DRAW_ROW)
@@ -1448,6 +1465,7 @@ V2_VIEW:
     inc c
     jr .count
 .walk:                           ; ... and those of the C lines above it
+    call V2_POLL                 ; P4.7b: keeps BC, HL
     call V2_MEASURE
     add a,b
     ld b,a
@@ -1572,6 +1590,8 @@ V2_STATUS_PREFIX: DB "LINE ",0
 ; above uses, since V2_REDRAW's next call naturally redraws the status
 ; line back over a dismissed message; no separate arbitration needed.
 V2_SHOW_MESSAGE:
+    ld a,(KQ_W)                  ; P4.7b: nothing typed before a message is replayed after it
+    ld (KQ_R),a
     xor a
     ld (V2_REDRAW_SCOPE),a       ; STUDY: row 23 is about to be overwritten -> the next redraw must be a full one
     ld a,h                       ; P4.4-2 (G2b): a message in ROM is HOME chunk 1 data, hidden while bank 4 draws it: copy it to the status buffer first
@@ -1586,6 +1606,25 @@ V2_SHOW_MESSAGE:
 .draw:
     call KTAB_GFX_STATUS_BAR         ; P3.1: HL = the message; the driver clears row 23, draws it and sets the bar colours
     jp KTAB_IO_READ_KEY
+
+; P4.7b: a command is recorded for EDIT before it runs (a compile error reloads EDIT_LINE_BUF with the failing line). V2_HIST_REC keeps every register.
+V2_REC_RUN:
+    call V2_HIST_REC
+    jp V2_RUN_STORED
+V2_REC_LIST:
+    call V2_HIST_REC
+    jp V2_LIST
+V2_REC_NEW:
+    call V2_HIST_REC
+    jp MEM_INIT_V2
+V2_REC_IMM:
+    call V2_HIST_REC
+    jp V2_RUN_IMMEDIATE
+V2_HIST_REC:
+    rst $30
+    DB 4
+    DW B4_E_HIST
+    ret
 
 V2_KW_RUN: DB "RUN",0
 V2_KW_LIST: DB "LIST",0

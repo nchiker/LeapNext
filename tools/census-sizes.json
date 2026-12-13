@@ -75,6 +75,10 @@
   }
  },
  "sizes": {
+  "HIST_BUF": {
+   "size": 190,
+   "why": "the command history's entries, HIST_SIZE [R ln_ram.inc, P4.7b]; the last cell below the machine stack"
+  },
   "STMT_IDENT_NAME_BUF": {
    "size": 32,
    "why": "a part of the compile zone V2_ZONE_BASE (P4.2: the zone is in fixed RAM now, so the overlap check sees it) [R v2_layout.inc:17-47]",

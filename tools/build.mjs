@@ -211,7 +211,7 @@ function selftest() {
   plant('a bank-4 CALL into HOME chunk 1', N.edfence, b4('p442_ed0', '    call $3F00'), ['editorfence']);
   plant('a bank-4 DW word into HOME chunk 1', N.edfence, b4('p442_ed2', '    dw $3F00'), ['editorfence']);
   plant('a bank-4 RST $28 (the calculator is chunk 1)', N.edfence, b4('p442_ed3', '    rst $28'), ['editorfence']);
-  plant('a bank-4 gate call into HOME other than the three', N.edfence, b4('p442_ed1', 'FARCALL EQU $0056\n    call FARCALL\n    db $FF\n    dw $0100'), ['editorfence']);
+  plant('a bank-4 gate call into HOME other than the listed ones', N.edfence, b4('p442_ed1', 'FARCALL EQU $0056\n    call FARCALL\n    db $FF\n    dw $0100'), ['editorfence']);
   clean('the real shim with the P1.1 gates (watched, shim containment, shim wiring) forced on', (b) => b, ['watched', 'shim', 'wiring']);
   plant('a 16,383-byte HOME', N.sizes, (b) => { b.home = b.home.subarray(0, 16383); return b; });
   plant('a bank header with the wrong bank number', N.headers, (b) => { b.banks[3] = 1; b.json.banks = b.json.banks.map((x, i) => ({ ...x, crc32: bankCrcs(b.banks)[i] })); return b; });

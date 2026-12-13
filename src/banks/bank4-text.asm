@@ -1190,11 +1190,12 @@ KTAB_MEM_SHIFT_DOWN EQU MEM_SHIFT_DOWN
 KTAB_MEM_LINE_DELETE_RANGE EQU MEM_LINE_DELETE_RANGE
 KTAB_GFX_INVERT_ATTR EQU GFX_INVERT_ATTR
 KTAB_GFX_CELL_DEFAULT EQU GFX_CELL_DEFAULT
-    DS 9, $FF                     ; pad: no editor instruction on a watched address
+    DS 13, $FF                     ; pad: no editor instruction on a watched address
     INCLUDE "rom/exrom_editor.asm"
     INCLUDE "include/ln_names.inc"          ; BANK_NAMES, NAME_KW_ADDR
     INCLUDE "include/ln_kwcells.inc"
     INCLUDE "banks/ln_kwspans.inc"
+    INCLUDE "banks/ln_edkeys.inc"          ; P4.7b
 ; The editor's entry slots. A slot is any $2010+3k; these sit at the end of the bank so that the text and pixel code keep their places (B4_INIT stays at $2040, t1:p34-entries).
 ; P4.7a: one wrapped row of the editor in 64 columns. HL = the row's text (RAM or slot 0, never chunk 1), B = the row, C = its length (0-64), D = its offset in the line, E = nonzero: keywords
 ; (KW_SPAN_TABLE, by the offset) bold and upper case. Ink 0 on paper 7. Spaces are not drawn (every caller clears the row or the screen first). Destroys AF, BC, DE, HL.
@@ -1453,8 +1454,14 @@ B4_REF_TEXT:
     DB "K of", 0
     DB "added RAM.", 0
     DB "Stopped.", 0
-    ASSERT $ <= B4_E_ED_INIT
-    DS B4_E_ED_INIT - $, $FF
+    ASSERT $ <= B4_E_KQINIT
+    DS B4_E_KQINIT - $, $FF
+    JP B4_KQ_INIT                     ; B4_E_KQINIT (P4.7b)
+    ASSERT $ == B4_E_HIST
+    JP B4_HIST_REC                    ; P4.7b
+    ASSERT $ == B4_E_KEYPOLL
+    JP B4_KEYPOLL                     ; P4.7b
+    ASSERT $ == B4_E_ED_INIT
     JP EDITOR_INIT                    ; B4_E_ED_INIT
     ASSERT $ == B4_E_ED_ENTER
     JP EDITOR_ENTER

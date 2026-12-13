@@ -20,6 +20,7 @@ V2_FILE_CMD:
     jr z,.bare
     cp '"'
     jr nz,V2_FILE_PLAIN                  ; `save = 1`, `LOAD(3)`: stored as text, as before
+    call V2_HIST_REC                     ; P4.7b (keeps C)
     xor a
     ld (VM_HALTED),a                     ; an immediate statement clears the BREAK flag and the error code once (P2.4 "Immediate versus run mode")
     ld (VM_ERROR_CODE),a
@@ -57,6 +58,7 @@ V2_FILE_CMD:
     call V2_RUNTIME_MSG                  ; 66 BREAK; 21-31 "RUNTIME ERROR n" (the texts belong to P3.1/P8.1)
     jr .show
 .bare:
+    call V2_HIST_REC
     ld hl,V2_MSG_SYNTAX                  ; the bare word
 .show:
     call V2_SHOW_MESSAGE
@@ -79,7 +81,7 @@ V2_FILE_PLAIN:
     ld a,(EDIT_LINE_BUF)
     cp ':'
     jp nz,V2_DISPATCH.unknown            ; (Leap's label, kept: carry set = not a command)
-    call V2_RUN_IMMEDIATE
+    call V2_REC_IMM
     or a
     ret
 

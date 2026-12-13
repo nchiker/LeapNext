@@ -133,6 +133,11 @@ NAMES = (
     # P4.4-2: bank 4's editor: the key wait and the shell's two hooks, reached through the gate
     "V2_REDRAW",
     "V2_NAV",
+    # P4.7b: bank 4's editor pages through the shell's own routines, and its key poll reads the repeat period
+    "V2_NAV_COMMIT",
+    "V2_COUNT_LINES",
+    "V2_SET_EDIT_FROM_INDEX",
+    "KBD_REPPER",
 )
 # P2.4: names exported under another name. FRAMES is a sysvars.inc label that the EXROM defines itself, so exporting it as FRAMES would be a duplicate label there.
 # P2.5: the program store and the three scratch buffers, for bank 6 (the same names are sysvars.inc labels in the EXROM, so they go out under LN_).

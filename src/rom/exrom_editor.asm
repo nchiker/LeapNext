@@ -112,6 +112,9 @@ EDITOR_ENTER:
     call EDITOR_REDRAW_SCREEN
 EDITOR_LOOP:
     IFDEF LN_EDITOR_BANK
+    call B4_KEYPOLL               ; P4.7b: the latch into the ring first, so the ring's keys are always the older ones
+    call B4_KQ_TAKE               ; carry = A is the oldest key kept during a redraw
+    jr   c, .got
     call FARCALL                  ; P4.4-2: the key wait runs with bank H shown (the editor is bank 4), so nothing sees a bank while waiting
     DB $FF
     DW IO_READ_KEY
@@ -122,6 +125,10 @@ EDITOR_LOOP:
                                   ; notes.md — the TS2068 uses the
                                   ; standard Spectrum scheme, not
                                   ; dedicated cursor keys)
+    IFDEF LN_EDITOR_BANK
+.got:
+    call B4_HIST_STEP             ; P4.7b: any key but EDIT ends the recall cycle (keeps A)
+    ENDIF
     cp   KEY_ENTER
     jp   z, EDITOR_EXIT
     cp   KEY_CURSOR_LEFT
@@ -145,12 +152,16 @@ EDITOR_LOOP:
     jp   z, .prev_error
     ENDIF
     cp   $20
+    IFDEF LN_EDITOR_BANK
+    jp   c, B4_ED_CTRL             ; P4.7b: the new keys' one action table (banks/ln_edkeys.inc); every other code below $20 is ignored
+    ELSE
     jr   c, EDITOR_LOOP            ; STUDY (D5b): was `or a / jp z` (A=0 only); every
                                    ; code < $20 that has no handler above (BREAK $10 ...)
                                    ; is ignored. A=0: IO_READ_KEY saw a key it
                                    ; doesn't have a mapping for yet
                                    ; (e.g. SYMBOL SHIFT alone) — ignore
                                    ; it rather than insert a NUL
+    ENDIF
     call EDITOR_INSERT_CHAR
     IFDEF V2_FAST_REDRAW
     ld   a, 1
@@ -538,12 +549,10 @@ EDITOR_MOVE_CURSOR:
     jr   z, .left
     cp   EDIR_RIGHT
     jr   z, .right
-    IFNDEF V2_PRODUCTION            ; (production: no key produces EDIR_HOME/END)
-    cp   EDIR_HOME
+    cp   EDIR_HOME                  ; P4.7b: Shift+left / Shift+right
     jr   z, .home
     cp   EDIR_END
     jr   z, .end
-    ENDIF
     ret                              ; UP/DOWN/TOP/BOTTOM: no-op, see header
 
 .left:
@@ -573,7 +582,6 @@ EDITOR_MOVE_CURSOR:
     ld   (EDIT_BUF_OFFSET), hl
     ret
 
-    IFNDEF V2_PRODUCTION
 .home:
     ld   hl, 0
     ld   (EDIT_BUF_OFFSET), hl
@@ -586,6 +594,7 @@ EDITOR_MOVE_CURSOR:
     ld   (EDIT_BUF_OFFSET), hl
     ret
 
+    IFNDEF V2_PRODUCTION
 ; ============================================================================
 ; EDITOR_BLOCK_DELETE
 ; Deletes every program line in the inclusive range [HL, DE], addressed by
@@ -616,7 +625,7 @@ EDITOR_BLOCK_DELETE:
     ; this guarantee is still an open TODO once basic/ exists, not just
     ; an implementation detail to fill in here.
     jp KTAB_MEM_LINE_DELETE_RANGE
-    ENDIF                           ; (.home, .end and EDITOR_BLOCK_DELETE: no production caller)
+    ENDIF                           ; (EDITOR_BLOCK_DELETE: no production caller)
 
 ; ============================================================================
 ; EDITOR_REDRAW_SCREEN (internal)

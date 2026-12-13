@@ -1,0 +1,362 @@
+; LeapNext P4.7b (docs/parts/P4.7b.md): the editor's new keys, the key ring and the command history, in bank 4 (included by bank4-text.asm after the editor).
+
+; ---- the key ring (section 3.1): foreground only, so no di. ----
+; B4_KEYPOLL: the interrupt's latched key, if any, into the ring. Keeps AF, BC, DE, HL. A full ring leaves the latch alone. The latch is read, then cleared (the other order would
+; duplicate one key and lose the other). Only an auto-repeat is collapsed: a code below $20 (ENTER included) that equals the newest queued one and has KBD_REPEAT <= KBD_REPPER.
+B4_KEYPOLL:
+    push af
+    ld   a, (KBD_KEYHIT)
+    or   a
+    jr   z, .none
+    push bc
+    push hl
+    ld   a, (KBD_LASTK)
+    ld   c, a
+    ld   a, (KQ_R)
+    ld   b, a
+    ld   a, (KQ_W)
+    sub  b                           ; A = the keys queued
+    cp   KQ_LEN
+    jr   nc, .full
+    or   a
+    jr   z, .put
+    ld   a, c
+    cp   $20
+    jr   nc, .put
+    ld   a, (KBD_REPEAT)
+    cp   KBD_REPPER + 1
+    jr   nc, .put                    ; a fresh press (35 falling), not a repeat (5 falling)
+    ld   a, (KQ_W)
+    dec  a
+    call B4_KQ_SLOT
+    ld   a, (hl)
+    cp   c
+    jr   z, .taken                   ; a repeat of the newest queued key: dropped
+.put:
+    ld   a, (KQ_W)
+    call B4_KQ_SLOT
+    ld   (hl), c
+    ld   hl, KQ_W
+    inc  (hl)
+.taken:
+    xor  a
+    ld   (KBD_KEYHIT), a
+.full:
+    pop  hl
+    pop  bc
+.none:
+    pop  af
+    ret
+
+; A = a ring count -> HL = its cell. Destroys AF.
+B4_KQ_SLOT:
+    and  KQ_LEN - 1
+    add  a, low KQ_BUF
+    ld   l, a
+    ld   h, high KQ_BUF
+    ret
+
+; Carry set: A = the oldest queued key, taken off. Carry clear: the ring is empty. Destroys AF, HL.
+B4_KQ_TAKE:
+    ld   hl, KQ_R
+    ld   a, (KQ_W)
+    cp   (hl)
+    ret  z                           ; (cp of equal values: carry clear)
+    ld   a, (hl)
+    inc  (hl)
+    call B4_KQ_SLOT
+    ld   a, (hl)
+    scf
+    ret
+
+; Cold start: the ring empty (both counts zeroed, not just made equal: RAM holds noise on hardware) and no history. Destroys AF.
+B4_KQ_INIT:
+    xor  a
+    ld   (KQ_R), a
+    ld   (KQ_W), a
+    ld   (HIST_LEN), a
+    dec  a
+    ld   (HIST_POS), a
+    ret
+
+; ---- the command history (section 2.2) ----
+; A = the key just taken: every key but EDIT ends the recall cycle. Keeps A and every other register; destroys the flags.
+B4_HIST_STEP:
+    cp   KEY_EDIT
+    ret  z
+    push af
+    ld   a, $FF
+    ld   (HIST_POS), a
+    pop  af
+    ret
+
+; Record EDIT_LINE_BUF, a command about to run: newest first, the oldest entries dropped to fit HIST_SIZE, an immediate repeat stored once. Keeps AF, BC, DE, HL.
+B4_HIST_REC:
+    push af
+    push bc
+    push de
+    push hl
+    ld   a, $FF
+    ld   (HIST_POS), a
+    ld   hl, EDIT_LINE_BUF
+    ld   bc, 0
+.len:
+    ld   a, (hl)
+    inc  hl
+    inc  c
+    or   a
+    jr   nz, .len                    ; C = the length with its terminator (2-128)
+    ld   a, c
+    dec  a
+    jr   z, .out                     ; empty
+    ld   a, (HIST_LEN)
+    or   a
+    jr   z, .add
+    ld   hl, EDIT_LINE_BUF
+    ld   de, HIST_BUF
+    ld   b, c
+.cmp:
+    ld   a, (de)
+    cp   (hl)
+    jr   nz, .add
+    inc  hl
+    inc  de
+    djnz .cmp
+    jr   .out                        ; the same as the newest
+.add:
+    ld   a, HIST_SIZE
+    sub  c
+    ld   b, a                        ; B = the room left for the old entries
+    ld   a, (HIST_LEN)
+    cp   b
+    jr   c, .keep
+    ld   a, b
+.keep:                               ; A = the old bytes kept
+    ld   b, a
+    add  a, c
+    ld   (HIST_LEN), a
+    ld   a, b
+    or   a
+    jr   z, .copy
+    push bc
+    ld   c, b
+    ld   b, 0                        ; BC = the bytes to move
+    ld   hl, HIST_BUF - 1
+    add  hl, bc                      ; HL = the last of them
+    pop  de                          ; E = the new entry's length
+    push de
+    ld   a, l
+    add  a, e
+    ld   e, a
+    ld   d, h                        ; DE = its new place (the buffer lies in one page)
+    lddr
+    pop  bc
+.copy:
+    ld   b, 0
+    ld   hl, EDIT_LINE_BUF
+    ld   de, HIST_BUF
+    ldir
+    ld   a, (HIST_LEN)               ; an entry cut short by the move is dropped whole: the used length ends on a terminator
+.trim:
+    ld   c, a
+    add  a, low HIST_BUF - 1
+    ld   l, a
+    ld   h, high HIST_BUF
+    ld   a, (hl)
+    or   a
+    ld   a, c
+    jr   z, .trimmed
+    dec  a
+    jr   .trim
+.trimmed:
+    ld   (HIST_LEN), a
+.out:
+    pop  hl
+    pop  de
+    pop  bc
+    pop  af
+    ret
+
+; ---- the action table (PLAN's "one key table"): codes $11-$1B ----
+B4_ED_CTRL:                          ; A = a code below $20 that EDITOR_LOOP has no handler for
+    sub  KEY_F1
+    jp   c, EDITOR_LOOP
+    cp   KEY_DELETE_FWD - KEY_F1 + 1
+    jp   nc, EDITOR_LOOP
+    add  a, a
+    ld   hl, B4_ED_ACTIONS
+    call EDITOR_WRAP_TABLE_ADDR
+    ld   e, (hl)
+    inc  hl
+    ld   d, (hl)
+    ex   de, hl
+    jp   (hl)
+B4_ED_ACTIONS:
+    DW B4_ED_RUN, B4_ED_LIST, B4_ED_SAVE, B4_ED_LOAD, B4_ED_CLEAR, B4_ED_RECALL
+    DW B4_ED_HOME, B4_ED_END, B4_ED_PGUP, B4_ED_PGDN, B4_ED_DELFWD
+    ASSERT ($ - B4_ED_ACTIONS) / 2 == KEY_DELETE_FWD - KEY_F1 + 1
+
+; F1, F2: on an empty line only: the word, then out of the editor as ENTER does (V2_DISPATCH runs it; no line is stored).
+B4_ED_RUN:
+    ld   hl, B4_ED_S_RUN
+    jr   B4_ED_CMD
+B4_ED_LIST:
+    ld   hl, B4_ED_S_LIST
+B4_ED_CMD:
+    ld   a, (EDIT_LINE_BUF)
+    or   a
+    jp   nz, EDITOR_LOOP
+    ld   de, EDIT_LINE_BUF
+.copy:
+    ld   a, (hl)
+    ld   (de), a
+    inc  hl
+    inc  de
+    or   a
+    jr   nz, .copy
+    jp   EDITOR_EXIT
+
+; F3, F4: the word and a space at the cursor (EDITOR_INSERT_CHAR stops at a full line).
+B4_ED_SAVE:
+    ld   hl, B4_ED_S_SAVE
+    jr   B4_ED_INSERT
+B4_ED_LOAD:
+    ld   hl, B4_ED_S_LOAD
+B4_ED_INSERT:
+    ld   a, (hl)
+    or   a
+    jr   z, B4_ED_ACTIVE
+    push hl
+    call EDITOR_INSERT_CHAR
+    pop  hl
+    jr   c, B4_ED_ACTIVE
+    inc  hl
+    jr   B4_ED_INSERT
+
+; F5: the line emptied (a stored line stays stored until ENTER or a move, as when it is backspaced empty).
+B4_ED_CLEAR:
+    xor  a
+    ld   (EDIT_LINE_BUF), a
+    ld   h, a
+    ld   l, a
+    ld   (EDIT_BUF_OFFSET), hl
+    jr   B4_ED_ACTIVE
+
+; Shift+Backspace: delete under the cursor (never the line).
+B4_ED_DELFWD:
+    call EDITOR_DELETE_CHAR
+B4_ED_ACTIVE:                        ; only the active line changed
+    ld   a, 1
+    ld   (V2_REDRAW_SCOPE), a
+    call EDITOR_REDRAW_SCREEN
+    jp   EDITOR_LOOP
+
+B4_ED_HOME:
+    ld   a, EDIR_HOME
+    jp   EDITOR_LOOP.do_move         ; the cursor only, as LEFT and RIGHT
+B4_ED_END:
+    ld   a, EDIR_END
+    jp   EDITOR_LOOP.do_move
+
+; EDIT: on an empty line the newest command; again, with no other key between, the next older; after the oldest it stays.
+B4_ED_RECALL:
+    ld   a, (HIST_POS)
+    cp   $FF
+    jr   nz, .older
+    ld   a, (EDIT_LINE_BUF)
+    or   a
+    jp   nz, EDITOR_LOOP
+    ld   a, (HIST_LEN)
+    or   a
+    jp   z, EDITOR_LOOP
+    xor  a
+    jr   .show
+.older:
+    ld   c, a                        ; C = the offset of the entry shown
+    add  a, low HIST_BUF
+    ld   l, a
+    ld   h, high HIST_BUF
+.skip:
+    ld   a, (hl)
+    inc  hl
+    inc  c
+    or   a
+    jr   nz, .skip
+    ld   a, (HIST_LEN)
+    cp   c
+    jp   z, EDITOR_LOOP              ; the oldest: it stays
+    ld   a, c
+.show:
+    ld   (HIST_POS), a
+    add  a, low HIST_BUF
+    ld   l, a
+    ld   h, high HIST_BUF
+    ld   de, EDIT_LINE_BUF
+    ld   bc, $7F00                   ; B = the most EDIT_LINE_BUF holds (127: a program can POKE the history cells), C = the length
+.copy:
+    ld   a, (hl)
+    or   a
+    jr   z, .done
+    ld   (de), a
+    inc  hl
+    inc  de
+    inc  c
+    djnz .copy
+.done:
+    xor  a
+    ld   (de), a
+    ld   b, a                        ; BC = the length: the cursor goes to the end
+    ld   (EDIT_BUF_OFFSET), bc
+    jr   B4_ED_ACTIVE
+
+; Shift+up / Shift+down: 20 lines (V2_VIEW_BOUND's distance) through the program, clamped to the first line and the append line. An uncommitted edit is kept (V2_NAV_COMMIT);
+; PROGRAM FULL keeps the cursor where it is. The gate keeps AF, BC, DE, HL both ways; the routines themselves do not keep BC.
+B4_ED_PGUP:
+    ld   c, 0
+    jr   B4_ED_PAGE
+B4_ED_PGDN:
+    ld   c, 1
+B4_ED_PAGE:
+    push bc
+    call FARCALL
+    DB $FF
+    DW V2_NAV_COMMIT
+    pop  bc
+    jr   c, .full
+    push bc
+    call FARCALL
+    DB $FF
+    DW V2_COUNT_LINES                ; DE = the line count = the append line's index
+    pop  bc
+    ld   hl, (CUR_EDIT_INDEX)
+    dec  c
+    ld   bc, 20                      ; (keeps the flags)
+    jr   z, .down
+    or   a
+    sbc  hl, bc
+    jr   nc, .set
+    ld   hl, 0
+    jr   .set
+.down:
+    add  hl, bc
+    push hl
+    or   a
+    sbc  hl, de
+    pop  hl
+    jr   c, .set
+    ex   de, hl
+.set:
+    ld   (CUR_EDIT_INDEX), hl
+    call FARCALL
+    DB $FF
+    DW V2_SET_EDIT_FROM_INDEX
+.full:
+    xor  a
+    ld   (V2_REDRAW_SCOPE), a        ; a full redraw
+    call EDITOR_REDRAW_SCREEN
+    jp   EDITOR_LOOP
+
+B4_ED_S_RUN:  DB "RUN", 0
+B4_ED_S_LIST: DB "LIST", 0
+B4_ED_S_SAVE: DB "SAVE ", 0
+B4_ED_S_LOAD: DB "LOAD ", 0

@@ -614,8 +614,8 @@ KEY_ASCII_TABLE_SYMBOL:
     ; confirmed, left unmapped
     DB   0, ":", 0, "?", "/"
     ; row 1: A, S, D, F, G -> keyword tokens on real hardware, not
-    ; implementable as simple characters
-    DB   0, 0, 0, 0, 0
+    ; implementable as simple characters; P4.7b: D = backslash ($5C)
+    DB   0, 0, $5C, 0, 0
     ; row 2: Q, W, E, R, T -> R='<' and T='>' confirmed (needed for
     ; basic/'s new IF relational operators); Q/W/E give compound
     ; TOKENS on real hardware (<=, <>, >= respectively — confirmed via
@@ -628,8 +628,8 @@ KEY_ASCII_TABLE_SYMBOL:
     ; row 4: 0, 9, 8, 7, 6
     DB   "_", ")", "(", "'", "&"
     ; row 5: P, O, I, U, Y -> P confirmed (needed for PRINT "..."),
-    ; O confirmed; I/U/Y not confirmed
-    DB   '"', ";", 0, 0, 0
+    ; O confirmed; I not confirmed; P4.7b: U = "]", Y = "["
+    DB   '"', ";", 0, "]", "["
     ; row 6: ENTER, L, K, J, H -> ENTER n/a; L/K/J confirmed; H not
     DB   0, "=", "+", "-", 0
     ; row 7: SPACE, SYM SHIFT, M, N, B -> SYMBOL SHIFT+SPACE itself has

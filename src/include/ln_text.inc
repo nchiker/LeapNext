@@ -45,6 +45,10 @@ B4_E_LINE       EQU $2031    ; GFX_LINE's contract: GFX_LINE_X0/Y0/X1/Y1/ATTR/OV
 B4_E_LINES      EQU $2034    ; the LINE statement: PX_X0/Y0/X1/Y1 (raw signed 16-bit), A attribute, B over; each end goes to the nearest edge
 B4_E_POINT      EQU $2037    ; HL x, DE y (clamped) -> A = 1 if the pixel is not its cell's paper, else 0; B = its colour number (POINT and PIXEL())
 B4_E_ATTR       EQU $203A    ; B row, C col -> A = the stock-layout attribute of the cell (0 outside TXT_ROWS x TXT_COLS)
+; P4.7b: the key poll (keeps AF BC DE HL), the command recorder (keeps all) and the cold-start init of the ring and the history.
+B4_E_KQINIT     EQU $3FD8
+B4_E_HIST       EQU $3FDB
+B4_E_KEYPOLL    EQU $3FDE
 ; P4.4-2: the editor's entries (rom/exrom_editor.asm in bank 4), far-called by the shell.
 B4_E_ED_INIT    EQU $3FE1
 B4_E_ED_ENTER   EQU $3FE4

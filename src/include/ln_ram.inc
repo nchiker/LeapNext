@@ -81,6 +81,21 @@ MGR_E_FILL          EQU $2091
 ; ---- the whole-block checks (the names below are all this file defines) ----
 ; ---- P4.3: the window cells (docs/parts/P4.3.md 1.3, plan review H1): a NAMED block, so the canary's CLUSTERS (tests/lib/t3.mjs) and the layout unit know it ----
 ; WIN_SH = what slots 2, 3, 4 show ($FE = unknown, never a bank number: $E6-$FE read $FF); WIN_POOL_LO/HI/CODE = the fixed banks F-6, F-7, F-8 ($FF = stock RAM, while WIN_LIVE is 0); WIN_FIT = banks fitted (P5.1 reads it).
+; P4.7b (docs/parts/P4.7b.md 3.1, 2.2): the editor's key ring and command history, in two spare runs of $F500-$F7FF. Both are named clusters of the canary.
+RAM_KQ              EQU $F531     ; read count, write count (free running, mod 256), 8 bytes of ring
+RAM_KQ_SIZE         EQU 10
+KQ_R                EQU RAM_KQ
+KQ_W                EQU RAM_KQ + 1
+KQ_BUF              EQU RAM_KQ + 2
+KQ_LEN              EQU 8
+RAM_HIST            EQU $F740     ; used length, recall position ($FF = not recalling), the entries (newest first, each "text",0)
+RAM_HIST_SIZE       EQU 192
+HIST_LEN            EQU RAM_HIST
+HIST_POS            EQU RAM_HIST + 1
+HIST_BUF            EQU RAM_HIST + 2
+HIST_SIZE           EQU RAM_HIST_SIZE - 2
+    ASSERT (KQ_BUF & $FF) + KQ_LEN <= $100 && (HIST_BUF & $FF) + HIST_SIZE <= $100 && RAM_HIST + RAM_HIST_SIZE <= MACHINE_STACK_FLOOR
+
 RAM_WIN             EQU $E2F8
 RAM_WIN_SIZE        EQU 8
 WIN_SH              EQU RAM_WIN       ; 3 B: slots 2, 3, 4

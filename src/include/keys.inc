@@ -80,4 +80,18 @@ KEY_BREAK         EQU $10   ; CAPS SHIFT + SPACE (row 7, bit 0) —
                             ; unimplemented until checked against
                             ; hardware.
 
+; P4.7b (docs/parts/P4.7b.md section 2): the editor's codes for the new keys (the interrupt's decoder, ln_keys.asm; the editor's action table, banks/ln_edkeys.inc).
+; INKEY$ and PAUSE 0 see them too (owner, 2026-12-13); INPUT drops every code below $20.
+KEY_F1            EQU $11
+KEY_F2            EQU $12
+KEY_F3            EQU $13
+KEY_F4            EQU $14
+KEY_F5            EQU $15
+KEY_EDIT          EQU $16
+KEY_HOME          EQU $17   ; CAPS SHIFT + native LEFT
+KEY_END           EQU $18   ; CAPS SHIFT + native RIGHT
+KEY_PAGE_UP       EQU $19   ; CAPS SHIFT + native UP
+KEY_PAGE_DOWN     EQU $1A   ; CAPS SHIFT + native DOWN
+KEY_DELETE_FWD    EQU $1B   ; CAPS SHIFT + native DELETE (delete under the cursor)
+
     ENDIF

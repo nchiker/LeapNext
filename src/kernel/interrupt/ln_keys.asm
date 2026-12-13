@@ -17,8 +17,8 @@ NK_TICK:
 
 ; ----------------------------------------------------------------------------
 ; NK_SAMPLE: the four registers into NK_NOW (masked to the keys Leap uses), NK_ANY = their OR, NK_SS from key 17.
-; Mask by register: $20 = keys 0-3 (LEFT RIGHT UP DOWN) $0F; $21 = key 10 (DELETE) $04; $22 = keys 18, 19, 23 (- = ;) $8C (keys 20-22 are [ ] \: Leap has no key for them,
-; so they are not sampled: they would latch code 0 and block other keys; this mask is also NK_KDEC's range guard); $23 = keys 24-27 (" , . /) $0F.
+; Mask by register: $20 = keys 0-7 (LEFT RIGHT UP DOWN F1-F4) $FF; $21 = keys 8-10 (F5 EDIT DELETE) $07; $22 = keys 18-23 (- = [ ] \ ;) $FC (P4.7b: every key with a code;
+; CAPS LOCK, the video keys, EXTEND and the spares have none and would latch code 0 and block other keys); this mask is also NK_KDEC's range guard; $23 = keys 24-27 (" , . /) $0F.
 ; Key 17 (SYMBOL SHIFT right = right Ctrl on the HW page) is not "the key": it is SYMBOL SHIFT, merged into row 7 by NK_KSCAN.
 ; In: -  Out: -  Destroys: AF, B, D, E (the interrupt saved them). Nothing at all when the part is absent (NK_PRESENT = 0).
 ; ----------------------------------------------------------------------------
@@ -31,13 +31,13 @@ NK_SAMPLE:
     ld   a, NK_REG_FIRST
     out  (CH_SEL), a
     in   a, (CH_DAT)
-    and  $0F
+    and  $FF
     ld   (NK_NOW), a
     ld   e, a
     ld   a, NK_REG_FIRST + 1
     out  (CH_SEL), a
     in   a, (CH_DAT)
-    and  $04
+    and  $07
     ld   (NK_NOW + 1), a
     or   e
     ld   e, a
@@ -45,7 +45,7 @@ NK_SAMPLE:
     out  (CH_SEL), a
     in   a, (CH_DAT)
     ld   d, a
-    and  $8C
+    and  $FC
     ld   (NK_NOW + 2), a
     or   e
     ld   e, a
@@ -131,7 +131,7 @@ NK_KSTILL:                             ; IO_KEY_STILL_DOWN; B >= 8 = a native ke
     jr   nz, .r
     ret
 
-NK_KDEC:                               ; IO_DECODE_KEY; B >= 8 = a native key -> the editor's code (0 = none)
+NK_KDEC:                               ; IO_DECODE_KEY; B >= 8 = a native key -> the editor's code (0 = none). P4.7b: one table by key number, a second while CAPS SHIFT is held (read here, at acceptance)
     ld   a, b
     cp   8
     jp   c, IO_DECODE_KEY
@@ -140,35 +140,24 @@ NK_KDEC:                               ; IO_DECODE_KEY; B >= 8 = a native key ->
     add  a, a
     add  a, a
     add  a, c                          ; A = key number 0-27
-    cp   4
-    jr   nc, .not_arrow
     ld   e, a
     ld   d, 0
-    ld   hl, NK_ARROWS
-    add  hl, de
-    ld   a, (hl)
-    ret
-.not_arrow:
-    cp   10
-    jr   nz, .punct
-    ld   a, KEY_DELETE
-    ret
-.punct:
-    sub  18
-    ld   e, a
-    ld   d, 0
-    ld   hl, NK_PUNCT
+    ld   hl, NK_PLAIN
     ld   a, (IO_SCAN_TABLE)            ; row 0 bit 0 = CAPS SHIFT (0 = held)
     rrca
     jr   c, .plain
-    ld   hl, NK_PUNCT + 10
+    ld   hl, NK_SHIFTED
 .plain:
     add  hl, de
     ld   a, (hl)
     ret
-NK_ARROWS: DB KEY_CURSOR_LEFT, KEY_CURSOR_RIGHT, KEY_CURSOR_UP, KEY_CURSOR_DOWN
-NK_PUNCT:  DB "-", "=", 0, 0, 0, ";", "'", ",", ".", "/"        ; keys 18-27 plain (20-22 = [ ] \ are masked out of NK_SAMPLE, so these zeros are never read)
-           DB "_", "+", 0, 0, 0, ":", 34, "<", ">", "?"          ; with CAPS SHIFT
+; keys 0-10, 11-17 (not sampled: never read), 18-27
+NK_PLAIN:   DB KEY_CURSOR_LEFT, KEY_CURSOR_RIGHT, KEY_CURSOR_UP, KEY_CURSOR_DOWN, KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_EDIT, KEY_DELETE
+            DB 0, 0, 0, 0, 0, 0, 0
+            DB "-", "=", "[", "]", $5C, ";", "'", ",", ".", "/"
+NK_SHIFTED: DB KEY_HOME, KEY_END, KEY_PAGE_UP, KEY_PAGE_DOWN, KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_EDIT, KEY_DELETE_FWD
+            DB 0, 0, 0, 0, 0, 0, 0
+            DB "_", "+", "[", "]", $5C, ":", 34, "<", ">", "?"
 
 ; ----------------------------------------------------------------------------
 ; NK_INIT: cold start (called from V2_COLD_START in place of KBD_ISR_INIT, which it ends by jumping to, interrupts off). Clears the cells; when the keyboard part is fitted ($04 bit 3) sets NK_PRESENT and $24 bit 0
