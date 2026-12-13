@@ -249,7 +249,8 @@ Write to docs/parts/Pn.m.review.md (PLAN or CODE heading).
 4. **STOP before P4.6.** P4.6 closes the phase: the owner's first T6 (typed test, real keys, screens looked at) and the first Pi 400 run come after it. Do not start P5.
 
 **Speed rules for P4 (owner, 2026-12-11; STATUS rulings Q1/Q2)**
-- Shares of the +3.01% loop-class limit, per part: P4.4 <= 1.3 points, P4.3 <= 0.5, P4.4b <= 0.1, P4.5 <= 0.1 (over = the part stops), P4.2 0, P4.6 0 (total 2.0). Up to and including P4.4 read "delta against P3.7". **Owner ruling 2026-12-12:** at the end of P4.4-2 run `node tests/speed.mjs --make-ref P4.4`; P4.4b, P4.5 and P4.6 are judged row by row against that reference; "delta vs P3.7" stays as information, with 2.0 per row as the cap.
+- Shares of the +3.01% loop-class limit, per part: P4.4 <= 1.3 points, P4.3 <= 0.5, P4.4b <= 0.1, P4.5 <= 0.1 (over = the part stops), P4.2 0, P4.6 0 (total 2.0). Up to and including P4.4 read "delta against P3.7". **Owner ruling 2026-12-12:** at the end of P4.4-2 run `node tests/speed.mjs --make-ref P4.4`; P4.4b and P4.5 are judged row by row against that reference; "delta vs P3.7" stays as information, with 2.0 per row as the cap.
+- **Owner ruling 2026-12-13:** at each part's close run `node tests/speed.mjs --make-ref <part>` (after that part's `--part <part>` run of the same build). Each later part is judged against the previous part's reference (close order, `tests/t5/refs.json`) with its own share; the 2.0 cap against `ref-p37.json` stays and that file is not rewritten. P4.6 is judged against P4.5 (PLAN 6.1).
 - P4.4 runs as P4.4-1 (steps 0-3) and P4.4-2 (steps 4-5), each with its own full run, code review and commit; T5 after steps 2, 3, 5 and at the end of each half. Step 0 counts the harness files to edit (over 30: stop).
 - Over a share: ONE attempt with levers that cost no slot-0 bytes and change no behaviour (direct calls into the shown run bank G9; mapper shadows that skip the OUT; float core in the run bank; moving a hot pair together). Still over: STOP and ask the owner. Levers that spend slot-0 room (hot opcodes, gate fast paths) always need the owner first.
 - Keep-together rule (ruling B): during RUN the hot set lives in slot 0 plus one slot-1 unit, reached by plain CALL; a pair crossing two slot-1 units needs a recorded owner ruling. P4.4 must fix the EXROM-to-chunk-1 pair (`VM_NUM_TO_TEXT` -> `V2_EXROM_ENTRY`, +1.32% at 189 T in `str-concat`, P4.1 census).
@@ -312,8 +313,8 @@ Needs P4.5 committed, or whatever is committed when the owner wants to test.
    and call it an early check.
 
 ### 11.4 After both
-P4.6 (level L): `node tests/speed.mjs --part P4.6 --column P2-P4`, rows judged against the P4.4 reference with the
-2.0 cap; fresh Sonnet check; commit. P4.6 and P5 onwards do not wait for T6 or the Pi (11.5).
+P4.6 (level L): `node tests/speed.mjs --part P4.6 --column P2-P4`, rows judged against the P4.5 reference (owner,
+2026-12-13) with the 2.0 cap; `--make-ref P4.6`; fresh Sonnet check; commit. P4.6 and P5 onwards do not wait for T6 or the Pi (11.5).
 
 ### 11.5 Speed-ups (owner ruling 2026-12-12: "do 2,4,5")
 These replace any earlier text that says otherwise (sections 10 and 11.1-11.4).

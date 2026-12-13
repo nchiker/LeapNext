@@ -12,6 +12,7 @@ as data in `tests/t5/budgets.json`.
 - **Rule:** per benchmark, `LN ticks <= Leap ticks * (1 + (budget + 0.01) / 100)`; the class budgets apply to run ticks; the compile class is checked
   on `compile-long` and on the sum of all compile ticks. `EDGE` = within 0.1% of the limit. `boot` is information only.
 - **Pi 400:** not tried on a Pi 400.
+- **WATCH boot (owner ruling 2026-12-11: a line at +10% or more):** boot is 80.81 frames on build `52c1abb690dc` against Leap's 67.85 (+19.10%; no budget). It was 76.81 (+13.20%) from P4.5 (`5bba6f62fd90`, `e994470fa125`); the 4.00 frames more are the cold-start zeroing of the stock screen `$4000-$5AFF` (owner 2026-12-13). Not tried on a Pi 400.
 
 ## Leap V2.1.2 baseline (locked in `speed.lock.json`)
 <!-- T5:leap:begin -->

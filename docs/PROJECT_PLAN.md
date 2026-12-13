@@ -87,11 +87,11 @@ exist only because of memory.
 | P4.2 | Fixed RAM (Part A only) | F | P4.1 | slot 7 | - | - | done (build `b4af1a7a6904`); Part B moved to P4.4b by the owner ruling of 2026-12-12 |
 | P4.3 | Windows | F | P4.2 | about 0.13K slot 0 | - | - | code-reviewed (Opus APPROVE WITH CHANGES), fix pass done (id e4ef5f60fa04), not committed |
 | P4.4 | Code into banks | F | P4.3 | 0.3K RST rewrite | - | - | P4.4-1 committed `a51092c`; P4.4-2 (steps 4-5) built `e579239e6b13`, Opus code review answered, tests and speed pass, commit pending |
-| P4.4b | Run-time region and paged operand stack (Part B of P4.2) | F | P4.4 | slots 5-6, 1K | - | - | built 2026-12-13, build `2ccf954f89fd`, not committed; code review pending (shared with P4.5); speed 13/13 within 0.1 |
-| P4.5 | Address view and 512K refusal screen | F | P4.4b | 0.2K | - | - | built 2026-12-13, build `5bba6f62fd90`, not committed; code review pending (shared with P4.4b); speed 13/13 within 0.1; open for the owner: 48K refusal text, zeroing `$4000-$5AFF` |
-| P4.6 | Speed check (then the first T6) | L | P4.5 | none | - | - | not started |
+| P4.4b | Run-time region and paged operand stack (Part B of P4.2) | F | P4.4 | slots 5-6, 1K | - | - | built 2026-12-13, build `2ccf954f89fd`, committed and merged; code review APPROVE WITH CHANGES; speed 13/13 within 0.1 |
+| P4.5 | Address view and 512K refusal screen | F | P4.4b | 0.2K | - | - | built 2026-12-13, build `5bba6f62fd90`, committed and merged; code review APPROVE WITH CHANGES; speed 13/13 within 0.1; 48K halts with no text and `$4000-$5AFF` zeroed at cold start (owner 2026-12-13) |
+| P4.6 | Speed check (then the first T6) | L | P4.5 | none | - | - | closed 2026-12-13: 13/13, +0 ticks against P4.5 (build `5bba6f62fd90`); ref-p45/p46 recorded |
 | P4.7 | 64-column editor (owner, 2026-12-12) | F | P4.6 | note | - | - | not started |
-| P5.1 | Allocator | F | P4.5 | bank 0, slot 0 about 20 B | ok | - | built, code review pending |
+| P5.1 | Allocator | F | P4.5 | bank 0 about 0.4K, slot 0 about 20 B | ok | - | built; code review APPROVE WITH CHANGES; low findings fixed (not committed) |
 | P5.2 | Arrays | F | P5.1 | 1.2K bank 0 | - | - | not started |
 | P5.3 | Elements and Array Store | F | P5.2 | 0.8K | - | - | not started |
 | P5.4 | Strings, `INSTR` | F | P5.3 | 1K bank 0 | - | - | not started |

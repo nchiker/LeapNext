@@ -1188,7 +1188,7 @@ T_CALL:                 equ 2
 T_PARAM:                equ 3
 
 ; VM_CS_ALLOC -- A = frame size. Out: HL = new frame, CSP lowered; carry set
-; (nothing changed) if it would run into ARRAYS_END. Destroys: AF, DE, HL.
+; (nothing changed) if it would go below RT_LIMIT. Destroys: AF, DE, HL.
 VM_CS_ALLOC:
         ld e,a
         ld d,0

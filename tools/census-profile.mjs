@@ -87,8 +87,9 @@ export async function profileMain({ argv, staticReport, writeDoc }) {
   const has = (f) => argv.includes(f), opt = (f) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : undefined; };
   const M = await import('./machine.mjs'), B = await import('../tests/t5/bench.mjs'), C = await import('../tests/t5/core.mjs');
   const programs = C.readPrograms();
-  // P4.4-2: the control compares with the newest per-part reference (tests/speed.mjs --make-ref P4.4), since the ticks of a P4.4 ROM differ from P3.7's by design
-  const refName = existsSync(P('tests/t5/ref-p44.json')) ? 'tests/t5/ref-p44.json' : 'tests/t5/ref-p37.json';
+  // P4.4-2: the control compares with the newest per-part reference (tests/speed.mjs --make-ref <part>, listed in tests/t5/refs.json), since a later ROM's ticks differ from P3.7's by design
+  const newest = existsSync(P('tests/t5/refs.json')) ? JSON.parse(readFileSync(P('tests/t5/refs.json'), 'utf8')).at(-1) : 'P3.7';
+  const refName = `tests/t5/ref-p${newest.slice(1).replace('.', '')}.json`;
   const ref = existsSync(P(refName)) ? JSON.parse(readFileSync(P(refName), 'utf8')) : null;
   const f = (p) => (existsSync(P(p)) ? sha(readFileSync(P(p))) : 'none');
   const key = sha(JSON.stringify({ build: ['out/build/leapnext-0.rom', 'out/build/leapnext-1.rom', 'out/build/leapnext-banks.bin'].map(f), programs: programs.map((p) => [p.id, p.sha]), tool: f('tools/census-profile.mjs'), census: f('tools/census.mjs'), bench: f('tests/t5/bench.mjs'), node: process.version }));

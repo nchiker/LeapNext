@@ -3,7 +3,7 @@
 // runs Leap); the records at the maximum and one above equal Leap's field by field (status, ce, ve, msg, line, rows 0-22, attrs, pixels). PLAN 5.1: "recursion depth 739 passes" = n 738, 739 frames of 12 B in the carve.
 // P4.4b: the control stack left the pool (n = 1266 on LeapNext); this unit takes the place of the note's t2:p44b-depth.
 // The lowest machine-stack SP over the maximum run and the stack headroom to $F800 are RECORDED (not budgets). Part A moves no carve, so the figure is the reference of Part B (P4.4b).
-// Control: the same comparison against a record whose error code is changed must FAIL (a unit that cannot fail proves nothing).
+// Control: the same comparison, of the failing run against itself with the error code changed, must FAIL on that field (a unit that cannot fail proves nothing).
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { ctxEnv, runCase, compare, describe } from '../lib/t3.mjs';
@@ -33,10 +33,11 @@ export default async function run(ctx) {
   }
   if (max === rec.depth.max && above.ve === 0 && !above.msg) bad.push('one above the maximum returned normally');
   // P4.3 code review L3: when the maximum rose, max+1 itself must still fail (ve 6)
-  if (max > rec.depth.max) { const top = go(max + 1); if (top.ve !== rec.depth.above.ve) bad.push(`n=${max + 1} (one above the raised maximum) did not fail like Leap above its maximum (ve ${rec.depth.above.ve}; got ${top.ve})`); }
-  // the control: the same comparison with the recorded error code changed must find a difference
-  const ctl = compare('t3r', depthProgram(max + 1), { ...rec.depth.above, ve: (rec.depth.above.ve + 1) & 255 }, above, 'control', []);
-  if (ctl.pass) bad.push('control: a changed error code was not detected');
+  let top = null;
+  if (max > rec.depth.max) { top = go(max + 1); if (top.ve !== rec.depth.above.ve) bad.push(`n=${max + 1} (one above the raised maximum) did not fail like Leap above its maximum (ve ${rec.depth.above.ve}; got ${top.ve})`); }
+  // the control: the failing run (one above the maximum) against itself with only the error code changed must differ, in ve alone (against Leap's record it would differ whatever the ROM does once the maximum has risen)
+  const fail = top ?? above, ctl = compare('t3r', depthProgram(max + 1), { ...fail, ve: (fail.ve + 1) & 255 }, fail, 'control', []);
+  if (ctl.pass || ctl.diffs.map((d) => d.field).join() !== 've') bad.push(`control: a changed error code was not detected alone (${ctl.diffs.map((d) => d.field).join() || 'no difference'})`);
   const headroom = minSp - 0xF800;
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `recursion maximum n=${max} (${max + 1} frames; Leap's n=${rec.depth.max}${max > rec.depth.max ? ', +' + (max - rec.depth.max) + ' = class L' : ''}); n=${max + 1} fails with ve ${rec.depth.above.ve}; at Leap's n=${cmpMax} and ${cmpMax + 1} the records are compared with Leap's; lowest machine SP $${minSp.toString(16)} at the maximum (${headroom} B above $F800) [record, not a budget]; ${runs} runs` };
 }

@@ -567,15 +567,19 @@ export function pollCheck(ev, { exempt = [0x45, 0x32] } = {}) {
 // accesses made inside stepInstruction count. An access made by code in RAM at $4000 or above (the user's own USR code; EXROM code at $C000-$DFFF is ROM and is checked: P3.6 code review H1) or by a PC in one of the `user` ranges ([lo, hi): the routines that ARE the
 // user's POKE and PEEK) is the program's and is counted apart: { rom: {r, w, f, first: [{kind, addr, pc}] one per distinct kind and PC, at most 16}, user: {r, w, f}, link: every value written to the link register $45, mapped: accesses ignored }.
 // stop() puts the bus back. A unit asserts rom is all zero and link is all 0 (the non-vacuity proof: the same wrapper on HEAD records 8 M writes; t2:p36-stock-out plants one).
-export function stockAccess(m, { user = [], copy = null, shown = null } = {}) {   // shown: the address of GATE_SHOWN: a `user` range in $2000-$3FFF is the user's only while bank H ($FF) is shown there (a command bank's code has the same addresses)   // copy: [lo, hi): also count the CPU writes there (res.copyW), the proof that the driver ran and wrote its attribute copy elsewhere
+// `boot` (bootFill): the one ROM access to the stock screen that is allowed, the cold start's zeroing fill (owner 2026-12-13): MEM_FILL_ZERO as called from WIN_BOOT (its return address on the stack),
+// and only before the first IO_READ_KEY. Counted apart in res.boot; everything else is judged as before.
+export const bootFill = (S) => ({ lo: S('MEM_FILL_ZERO'), hi: S('MEM_SHIFT_UP'), ret: S('WIN_BOOT_FILLED'), until: S('IO_READ_KEY') });
+export function stockAccess(m, { user = [], copy = null, shown = null, boot = null } = {}) {   // shown: the address of GATE_SHOWN: a `user` range in $2000-$3FFF is the user's only while bank H ($FF) is shown there (a command bank's code has the same addresses)   // copy: [lo, hi): also count the CPU writes there (res.copyW), the proof that the driver ran and wrote its attribute copy elsewhere
   const cb = m.bus.cpuBus, mem = m.added?.memory, hw = hwPorts(m), ring = rings.get(m);
   const r0 = cb.read, w0 = cb.write, f0 = cb.fetch, s0 = m.stepInstruction, pw0 = hw?.portWrite;
-  const res = { rom: { r: 0, w: 0, f: 0, first: [] }, user: { r: 0, w: 0, f: 0 }, link: [], mapped: 0, copyW: 0 };
-  let inCpu = false;
+  const res = { rom: { r: 0, w: 0, f: 0, first: [] }, user: { r: 0, w: 0, f: 0 }, boot: { r: 0, w: 0, f: 0 }, link: [], mapped: 0, copyW: 0 };
+  let inCpu = false, keyWaited = false;
   const note = (kind, a) => {
     if (!inCpu) return;
     if (mem && mem.slots[2] !== 0xFF) { res.mapped++; return; }
     const pc = ring.pcs[(ring.n - 1) & (RING - 1)];
+    if (boot && !keyWaited && kind !== 'f' && pc >= boot.lo && pc < boot.hi) { const sp = m.cpu.state.sp; if ((m.memory.ram[sp] | (m.memory.ram[(sp + 1) & 0xFFFF] << 8)) === boot.ret) { res.boot[kind]++; return; } }
     if ((pc >= 0x4000 && m.bus.map.read[pc >> 13] === m.bus.map.write[pc >> 13]) || (user.some(([lo, hi]) => pc >= lo && pc < hi) && (shown === null || pc < 0x2000 || m.memory.ram[shown] === 0xFF))) { res.user[kind]++; return; }
     res.rom[kind]++;
     if (res.rom.first.length < 16 && !res.rom.first.some((e) => e.kind === kind && e.pc === pc)) res.rom.first.push({ kind, addr: a, pc });   // the first hit of each (kind, PC)
@@ -583,7 +587,7 @@ export function stockAccess(m, { user = [], copy = null, shown = null } = {}) { 
   cb.read = (a) => { if (a - 0x4000 >>> 0 < 0x1B00) note('r', a); return r0(a); };
   cb.write = (a, v) => { if (a - 0x4000 >>> 0 < 0x1B00) note('w', a); else if (copy && a >= copy[0] && a < copy[1] && inCpu) res.copyW++; return w0(a, v); };
   if (f0) cb.fetch = (a) => { if (a - 0x4000 >>> 0 < 0x1B00) note('f', a); return f0(a); };
-  m.stepInstruction = () => { inCpu = true; s0(); inCpu = false; };
+  m.stepInstruction = () => { inCpu = true; s0(); inCpu = false; if (boot && m.cpu.state.pc === boot.until) keyWaited = true; };
   if (hw) hw.portWrite = (port, value, tick) => { if ((port & 0xFF) === 0x2F && hw.portRead(0x27, 0) === 0x45) res.link.push(value); pw0(port, value, tick); };
   return Object.assign(res, { stop() { cb.read = r0; cb.write = w0; if (f0) cb.fetch = f0; m.stepInstruction = s0; if (hw) hw.portWrite = pw0; inCpu = false; return res; } });
 }

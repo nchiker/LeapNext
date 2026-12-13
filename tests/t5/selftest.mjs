@@ -132,6 +132,28 @@ export async function selftest() {
     need(budgets.infoParts['P4.4b'] === 'P2-P4', 'P4.4b has a column in budgets.json');
     return C.checkLine44(res.check('P4.4b'), v);
   });
+  t('speed-refs (owner 2026-12-13): each part is judged against the one closed before it (close order, not number order); P4.4b against P4.4; parts up to P4.4 are not judged; P4.6 has share 0', () => {
+    const chain = ['P3.7', 'P4.4', 'P4.5', 'P4.6', 'P5.1'];
+    for (const [part, want] of [['P4.4b', 'P4.4'], ['P4.5', 'P4.4'], ['P4.6', 'P4.5'], ['P5.1', 'P4.6'], ['P4.7a', 'P5.1'], ['P3.7', null]]) need(C.prevRefPart(chain, part) === want, `${part}: previous ${C.prevRefPart(chain, part)}, want ${want}`);
+    need(['P4.4b', 'P4.5', 'P4.6', 'P4.7a', 'P5.2'].every(C.judgedByRef) && !['P1.2', 'P3.7', 'P4.1', 'P4.4'].some(C.judgedByRef), 'which parts are judged by a reference');
+    need(C.PART_SHARE['P4.6'] === 0 && C.PART_SHARE['P5.2'] === undefined && C.SHARE_CAP === 2.0, 'shares and cap');
+    return 'ok';
+  });
+  t('speed-share-and-cap: +1 tick on one row is over a share of 0; more than 2.0 points over P3.7 fails although the row is inside its share (both: CHECK OVER, exit 1); control: equal data passes; a part with no share is information only', () => {
+    const base = synth('ln', programs), records = Object.fromEntries(Object.entries(base).map(([id, r]) => [id, { compile: r.compile, run: r.run }]));
+    const judge = (ln, prev, p37, share) => { const res = C.compare({ leap: leapRecs, ln, programs, budgets, column: 'P2-P4', ref: { records: p37 } }); const v = C.vsRef44(res, prev, share, 'P4.5'); return { res, v, line: C.checkLine44(res.check('P4.6'), v), exit: C.exitPart(v, res.ok, false) }; };
+    const eq = judge(base, records, records, 0);
+    need(!eq.v.over && eq.exit === 0 && eq.line.endsWith(`vsP4.5=PASS rows=${eq.res.rows.length}`), `control: ${eq.line}, exit ${eq.exit}`);
+    const plus = JSON.parse(JSON.stringify(base)); plus['int-for'].run += 1;
+    const s = judge(plus, records, records, 0);
+    need(s.res.ok && s.v.over && s.exit === 1 && s.line.includes('vsP4.5=OVER') && s.v.lines.filter((l) => l.includes('OVER the share 0')).length === 1 && !s.v.lines.some((l) => l.includes('cap')), `over the share only: ${s.line}, exit ${s.exit}`);
+    const low37 = JSON.parse(JSON.stringify(records)); low37['int-for'].run -= Math.ceil(leapRecs['int-for'].run * 0.021);   // 2.1 points under today's ticks: over the cap, while the previous reference is equal
+    const c = judge(base, records, low37, 0.1);
+    need(c.res.ok && c.v.over && c.exit === 1 && c.line.includes('vsP4.5=OVER') && c.v.lines.filter((l) => l.includes('OVER the 2.0 cap')).length === 1 && !c.v.lines.some((l) => l.includes('OVER the share')), `over the cap only: ${c.line}, exit ${c.exit}`);
+    const none = judge(plus, records, low37, undefined);
+    need(!none.v.over && none.exit === 0 && none.line.includes('vsP4.5=INFO'), `no share: ${none.line}`);
+    return `${s.line} | ${c.line}`;
+  });
   t('speed-exact-match: the real bench.mjs findExact (and core tokenMatch) - 2005 is not found in a row 20050 (or 12005, or 2005.0000); control: a substring match would find it', () => {
     const good = [['2005', '2005'], ['n = 2005', '2005'], ['  2005  ', '2005'], ['LINE 200', 'LINE 200'], ['2005.0000', '2005.0000']];
     const bad = [['20050', '2005'], ['12005', '2005'], ['2005.0000', '2005'], ['LINE 2000', 'LINE 200'], ['item80', 'item8']];
@@ -269,6 +291,28 @@ export async function selftest() {
     const again = speedCli(['--add-benchmark', 'str-slice', '--reason', 'selftest']);
     need(again.code === 2 && /already locked/.test(again.summary), 'adding it again is a stop');
     return 'ok';
+  });
+
+  t('speed-make-ref (CLI): a run over its share makes no reference (exit 2); a run within it is recorded and added to refs.json; a run of another part is refused', () => {
+    writeScratch();
+    const dir = `${SCRATCH}/refs`, build = sha256(readFileSync(abs('out/build/leapnext-0.rom'))).slice(0, 12);
+    const ln = synth('ln', programs);   // equal to the scratch Leap records, so within every limit
+    const flatRef = { records: Object.fromEntries(Object.entries(ln).map(([id, r]) => [id, { compile: r.compile, run: r.run }])) };
+    mkdirSync(abs(dir), { recursive: true }); mkdirSync(abs(`${SCRATCH}/speed`), { recursive: true });
+    C.writeJson(`${dir}/refs.json`, ['P3.7', 'P4.5']); C.writeJson(`${dir}/ref-p37.json`, flatRef); C.writeJson(`${dir}/ref-p45.json`, flatRef);
+    process.env.LN_SPEED_REFDIR = dir; process.env.LN_SPEED_REF = `${dir}/ref-p37.json`;
+    try {
+      const run = (slow) => { const r = JSON.parse(JSON.stringify(ln)); r['int-for'].run += slow; C.writeJson(C.lnFile(), { build, part: 'P4.6', column: 'P2-P4', records: r }); };
+      run(1);
+      const over = speedCli(['--make-ref', 'P4.6']);
+      need(over.code === 2 && /over the share or the cap/.test(over.summary) && !existsSync(abs(`${dir}/ref-p46.json`)), `over: exit ${over.code}: ${over.summary.split('\n')[0]}`);
+      run(0);
+      const other = speedCli(['--make-ref', 'P4.7']);
+      need(other.code === 2 && /not P4\.7/.test(other.summary), `other part: exit ${other.code}: ${other.summary.split('\n')[0]}`);
+      const good = speedCli(['--make-ref', 'P4.6']);
+      need(good.code === 0 && C.readJson(`${dir}/ref-p46.json`).build === build && C.readJson(`${dir}/refs.json`).join() === 'P3.7,P4.5,P4.6', `good: exit ${good.code}: ${good.summary.split('\n')[0]}`);
+      return over.summary.split('\n')[0];
+    } finally { delete process.env.LN_SPEED_REFDIR; delete process.env.LN_SPEED_REF; }
   });
 
   // 4. machine checks: start phase and interrupts

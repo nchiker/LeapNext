@@ -26,6 +26,9 @@ export default async function run(ctx) {
     const poll = tr.ev.findIndex((e) => !e.w && e.d && e.sel === 0x52), out = tr.ev.findIndex((e) => e.w && e.d && (e.sel === 0x12 || e.sel === 0x13));
     if (poll < 0 || (out >= 0 && poll > out)) bad.push(`L=${l}: no chip poll before the slot write`);
   }
+  // L = 255: the second slot wraps to map[0] (P5.1 code review L4)
+  K.call('MAP_DATA', { e: 255 }); bad.push(...verdict(255));
+  if (peek(m, 0x6000)[0] !== 0xA0) bad.push('L=255: slot 3 does not show the bank of map[0]');
   K.call('MAP_POOL');
   if (k.slots().slice(2, 4).join() !== [lo, hi].join() || shadows().join() !== [lo, hi].join()) bad.push(`MAP_POOL: slots ${k.slots().slice(2, 4).join(',')}, shadows ${shadows().join(',')}, want ${lo},${hi}`);
   // control: a shadow that lies makes the mapper skip the write

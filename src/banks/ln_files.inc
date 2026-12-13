@@ -264,7 +264,7 @@ FP_NUM: call FP_SKIP
 .ov:    pop hl
         ret
 
-; FP_RANGE: HL = start, DE = length (not 0). Out: NC if the range lies in $4000-$BFFF, or in the user characters LN_UDG_TABLE..LN_UDG_RESERVED_END-1 ($F180-$F4FF), or in $FF00-$FFFF, and ends at or before $10000; else carry.
+; FP_RANGE: HL = start, DE = length (not 0). Out: NC if the range lies in $4000-$9FFF, or in the user characters LN_UDG_TABLE..LN_UDG_RESERVED_END-1 ($F180-$F4FF), or in $FF00-$FFFF, and ends at or before $10000; else carry.
 ; Not $0000-$3FFF (the bank is shown at $2000-$3FFF, ROM below), not $A000-$DFFF (P4.4b, owner ruling Q2: the live run tables, control stack and operand stack;
 ; VERIFY goes through this check too) and not $E000-$F17F or $F500-$FEFF (P4.2 H1: the fixed RAM cells moved there (system variables, VM and compiler cells,
 ; the three buffers, the label table below the user characters), the gate cells $F500-$F504 and the machine stack: a LOAD over them breaks the command that is running).

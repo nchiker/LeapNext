@@ -898,8 +898,8 @@ V2_CLEAR_ARRAYS:
     ld hl,(SYM_END_V)
     inc hl                       ; first byte after the (empty) table
     ld (ARRAYS_END),hl
-    ld hl,V2_SOURCE_END          ; R10.7 P3: a RUN carves its run-time tables from
-    ld (VARS_START),hl           ; the pool top (lowering VARS_START); any edit
+    ld hl,V2_SOURCE_END          ; P4.4b: a RUN carves its run-time tables in the run region
+    ld (VARS_START),hl           ; at $A000, not from the pool: VARS_START stays at the pool top; any edit
     ld hl,(PAS_END)              ; R10.7 P5.4: segment 2 (always-visible RAM at
     ld (ARR2_END),hl             ; $5B00, v2.1.2) is emptied with the main pool, but the
                                    ; Array Store below PAS_END survives

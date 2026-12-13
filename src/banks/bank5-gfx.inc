@@ -1899,6 +1899,13 @@ B5_FILL:
     or a
     scf
     ret z                                   ; no statement claim held (P5.1: MGR_E_FILL makes it): refused, nothing mapped
+    ld d,a                                  ; and a claim smaller than the mode needs is refused too (chip modes 1-2: 2 banks, 3-4: 3, 5-6: 4)
+    ld a,(TXT_MODE)
+    inc a
+    srl a                                   ; the count less 1
+    cp d
+    ccf
+    ret c
     ld a,(MGR_STMT)
     ld (F5_TOP),a                           ; the stack bank
     call PX_LIMITS

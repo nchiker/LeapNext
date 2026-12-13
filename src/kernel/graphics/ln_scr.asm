@@ -103,9 +103,10 @@ WIN_BOOT:
     ld   a, $FF
     ld   (WIN_CODE), a               ; 4a: the bytecode area is still stock RAM
     ENDIF
-    ld   hl, $5B00
-    ld   bc, $A000 - $5B00
-    call MEM_FILL_ZERO               ; P4.5: the stock RAM under the windows (PEEK sees it): zero, not power-on noise (the slots are still stock here). Not the stock screen $4000-$5AFF, which the ROM never writes on a supported machine (P3.6)
+    ld   hl, $4000
+    ld   bc, $A000 - $4000
+    call MEM_FILL_ZERO               ; P4.5: the stock RAM under the windows (PEEK sees it): zero, not power-on noise (the slots are still stock here). Owner 2026-12-13: the stock screen $4000-$5AFF too; this is the ROM's only write there (P3.6), and only at cold start
+WIN_BOOT_FILLED:                     ; the harness exempts exactly the fill called just above, before the first key wait (tools/machine.mjs bootFill)
     ld   a, $FE
     ld   (WIN_SH), a
     ld   (WIN_SH + 1), a

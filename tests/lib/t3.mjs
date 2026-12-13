@@ -3,7 +3,7 @@
 // It follows LP tools/qual/qharness.py (call_routine, install_package, put_store, screen_rows, load_syms), qbytecode.py (compile_only)
 // and manual_tapes.py (call_routine_break); see docs/parts/P0.4.md steps 2 and 3.
 import { createHash } from 'node:crypto';
-import { atHome, runUntil, poke, peek, w16, callRoutine, pressKeys, readMapped, chipPicture, stockAccess, stockAccessBad } from '../../tools/machine.mjs';
+import { atHome, runUntil, poke, peek, w16, callRoutine, pressKeys, readMapped, chipPicture, stockAccess, stockAccessBad, bootFill } from '../../tools/machine.mjs';
 
 const BOOT_BUDGET = 80_000_000, COMPILE_BUDGET = 200_000_000, PACKAGE_BUDGET = 3_000_000, GLYPH_BUDGET = 5_000_000;
 export const SYM_FILES = ['vendor/leap/build/exrom.sym', 'vendor/leap/build/test_basic.sym'];   // first wins, as qharness.load_syms
@@ -362,7 +362,7 @@ export function ctxEnv(ctx, watch = null) {   // P3.6: with `watch` (an array) e
   const msgNames = new Map();
   for (const n of parseSyms(SYM_FILES.map((f) => Buffer.from(ctx.file(f)).toString('utf8'))).order) if (n.startsWith('V2_MSG_')) { try { msgNames.set(sym(n), n.slice(7)); } catch { /* removed */ } }
   try { msgNames.set(sym('V2_MSG_NOTYET'), 'NOTYET'); } catch { /* before P2.3 */ }   // P2.3: LeapNext's own message (compile error 72), not in Leap's .sym files
-  return makeEnv({ read: (p) => ctx.file(p), newMachine: () => { const m = ctx.machine('full', { images: 'build' }); if (watch) watch.push(stockAccess(m)); return m; }, glyphFile, symbols: { sym, msgNames } });
+  return makeEnv({ read: (p) => ctx.file(p), newMachine: () => { const m = ctx.machine('full', { images: 'build' }); if (watch) watch.push(stockAccess(m, { boot: bootFill(sym) })); return m; }, glyphFile, symbols: { sym, msgNames } });
 }
 
 // ---- P4.2 (docs/parts/P4.2.md 8.1, plan review M2): the canary. Leap's method [R vendor/leap/tools/qual/qcanary.py:1-12, 24-27]: the spans of fixed RAM that no cell lives in are filled with $A5 after the boot and before

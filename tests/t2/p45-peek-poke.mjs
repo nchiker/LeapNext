@@ -6,8 +6,8 @@ import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
   const bad = [], SY = ctx.syms('build-exrom', 'build-home'), m = ctx.machine('full', { images: 'build' }), F = fileKit(m, SY), S = F.sym;
-  stockPoke(m, 0x5B00, new Uint8Array(0xA000 - 0x5B00).fill(0xA5)); F.boot();   // Q3: the cold start zeroes $5B00-$9FFF (the stock screen below it is not written)
-  if (!stockPeek(m, 0x5B00, 0xA000 - 0x5B00).every((v) => v === 0)) bad.push('the cold start did not zero stock $5B00-$9FFF');
+  stockPoke(m, 0x4000, new Uint8Array(0xA000 - 0x4000).fill(0xA5)); F.boot();   // Q3: the cold start zeroes $4000-$9FFF (owner 2026-12-13: the stock screen too)
+  if (!stockPeek(m, 0x4000, 0xA000 - 0x4000).every((v) => v === 0)) bad.push('the cold start did not zero stock $4000-$9FFF');
   const back = (tag) => { const w = windowsBack(m, S); if (w) bad.push(`${tag}: ${w}`); };
   // addresses whose window bytes this program does not use: segment 2 / pool edges and the top of the bytecode bank
   const addrs = [0x4000, 0x5FFF, 0x6000, 0x7FFF, 0x9F00, 0x9FFF];

@@ -145,6 +145,12 @@ export default async function run(ctx) {
     if (entered) bad.push(`guard: bank 5's FILL was entered ${entered} time(s) with the claim refused`);
     refusal('no claim held', far(5, B.S('B5_E_FILL')));
     if (entered !== 1) bad.push(`guard: B5_FILL entered ${entered} times by the direct call (the watch is vacuous)`);
+    // P5.1 code review L1: a claim smaller than the mode needs (3 banks in chip mode 5, which needs 4) is refused too
+    poke(m, mode, [5]); poke(m, B.S('MGR_STMT_N'), [3]); poke(m, STUB, far(5, B.S('B5_E_FILL')));
+    const short = B.K.call(STUB, { a: 0x39, b: 0 }, { iff: 1 });
+    if (!(short.f & 1) || sl0(m) !== s0 || chipState(m).link !== LINK_NORMAL) bad.push(`guard: a 3-bank claim in chip mode 5: carry ${short.f & 1}, slots ${sl0(m)}, $45 ${chipState(m).link}`);
+    res.push(`3-bank claim in mode 5:${(short.f & 1) ? 'refused' : 'RAN'}`);
+    poke(m, B.S('MGR_STMT_N'), [0]); poke(m, mode, [mode0]);
     notes.push(`the guard: ${res.join(', ')}, nothing mapped`);
   }
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 5).join('; ') : notes.join('; ') };

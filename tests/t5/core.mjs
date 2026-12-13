@@ -171,23 +171,37 @@ export function compare({ leap, ln, programs, budgets, column, info = false, ref
   return { rows, lines, ok, passed, total, check: (part) => `CHECK ${part} column=${column} ${info ? `INFO would=${ok ? 'PASS' : 'OVER'}` : ok ? 'PASS' : 'OVER'} n=${passed}/${total}` };
 }
 
-// P4.4-2 code review M2 (owner ruling Q5): from P4.4b a part's share is its own change, row by row against the P4.4 ROM's ticks (ref = tests/t5/ref-p44.json's records), and "delta vs P3.7" stays capped at 2.0 a row.
-// -> { lines, over, compared }. Over = the part stops: it goes into the CHECK line and the exit code, for an information part too.
-export function vsRef44(res, ref, share) {
+// Per-part references (owner 2026-12-13): `--make-ref <part>` records a part's ticks at its close, and each later part is judged row by row against the previous
+// part's reference with its own share. tests/t5/refs.json lists the references in close order (not number order: P5.1 closed before P4.7).
+// The 2.0 cap stays against the P3.7 reference (ref-p37.json, the "delta vs P3.7" of the compare).
+export const PART_SHARE = { 'P4.2': 0.1, 'P4.3': 0.5, 'P4.4': 1.3, 'P4.4b': 0.1, 'P4.5': 0.1, 'P4.6': 0, 'P4.7': 0, 'P4.7a': 0, 'P4.7b': 0, 'P4.7c': 0 };   // points of Leap's ticks (PLAN 6.1); P5 shares are not set yet
+export const SHARE_CAP = 2.0;
+export const judgedByRef = (part) => !/^P([123]\.|4\.[1-4]$)/.test(part);   // up to P4.4 a share is read as "delta vs P3.7"
+// The reference a part is judged against: the one closed before it (the newest one for a part that has none yet). P4.4b was judged against P4.4 (ruling 2026-12-12) and made no reference.
+export function prevRefPart(chain, part) {
+  if (part === 'P4.4b') return 'P4.4';
+  const i = chain.indexOf(part);
+  return (i >= 0 ? chain.slice(0, i) : chain).at(-1) ?? null;
+}
+// -> { lines, over, compared, name }. ref = the previous reference's records; share = undefined: information only (no share set, so no verdict).
+// Over = the part stops: it goes into the CHECK line and the exit code, for an information part too.
+export function vsRef44(res, ref, share, name = 'P4.4') {
   const lines = [];
   let over = false, compared = 0;
+  const judged = share !== undefined;
   for (const r of res.rows) {
     const [id, phase] = r.id === 'compile-sum' ? [r.id, 'compile'] : r.id.split('.');
     const was = r.id === 'compile-sum' ? Object.values(ref).reduce((a, x) => a + (x.oracle === false ? 0 : x.compile), 0) : ref[id]?.[phase];
     if (was === undefined) continue;
     compared++;
-    const d = r.ln - was, pts = d / r.leap * 100, overShare = pts > share, overCap = r.dRefPts > 2.0;
+    const d = r.ln - was, pts = d / r.leap * 100, overShare = judged && pts > share, overCap = judged && r.dRefPts > SHARE_CAP;
     over ||= overShare || overCap;
-    lines.push(`INFO vsP4.4 ${r.id} ${d >= 0 ? '+' : ''}${d} ticks ${pts >= 0 ? '+' : ''}${pts.toFixed(3)} pts of Leap${overShare ? ` OVER the share ${share}` : ''}${overCap ? ' OVER the 2.0 cap vs P3.7' : ''}`);
+    lines.push(`INFO vs${name} ${r.id} ${d >= 0 ? '+' : ''}${d} ticks ${pts >= 0 ? '+' : ''}${pts.toFixed(3)} pts of Leap${overShare ? ` OVER the share ${share}` : ''}${overCap ? ' OVER the 2.0 cap vs P3.7' : ''}`);
   }
-  return { lines, over, compared };
+  return { lines, over, compared, name, judged };
 }
-export const checkLine44 = (line, v) => `${line} vsP4.4=${v.over ? 'OVER' : 'PASS'} rows=${v.compared}`;
+export const checkLine44 = (line, v) => `${line} vs${v.name}=${v.over ? 'OVER' : v.judged ? 'PASS' : 'INFO'} rows=${v.compared}`;
+export const exitPart = (v, ok, info, hostBad = false) => (v?.over ? 1 : exitFor(ok, info, hostBad));
 
 // Exit code of a speed check: 0 PASS or information, 1 OVER (a RUNBOOK 7 stop for the part), 2 is a Stop.
 export const exitFor = (ok, info, hostBad = false) => (info || (ok && !hostBad) ? 0 : 1);
