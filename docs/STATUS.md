@@ -1,6 +1,7 @@
 # LeapNext status (2026-12-10)
 
 ## State
+- **P4.6 NOT CLOSED, needs an owner ruling.** `speed.mjs --part P4.6 --column P2-P4` on `5bba6f62fd90`: 13/13 PASS against Leap, but exit 1 (`vsP4.4=OVER rows=13`): share 0 against the P4.4 reference counts P4.4b + P4.5 (max +0.094 pts, `arr-num`; cumulative far under 2.0). P4.6 changes no code. Recommendation: `--make-ref` at P4.5 and judge P4.6 and P4.7 against it, no share value changed. P4.7 (share 0) would trip the same way, so it waits; P5.1 does not depend on either.
 - **P4.4b + P4.5 reviewed (Opus: both APPROVE WITH CHANGES, 9 low, none blocking; `docs/parts/P4.4b-P4.5_code_review.md`) and merged to `main`** (`c761f9a`, `4bbae2d`; build `5bba6f62fd90`). Any "NOT committed" line for these parts below is stale. Low findings 1-9 to be batched with the next build. **Owner items:** Q2 48K machine halts with no text; Q3 `$4000-$5AFF` not zeroed; B1 recorded by a unit (PLAN wording); confirm the closure allowance in `tools/p44-closure.mjs`; PLAN 1.7/1.9 edits proposed in P4.5.md section 9, not applied; boot +13.2% vs Leap (past the +10% watch).
 - **OWNER 2026-12-12:** all Opus P4.7 editor suggestions are in (S1-S6, including `[ ] \` on a bare 2068 and go-to-definition); this corrects the "S4, S5 not chosen" line in `docs/parts/P4.7_editor_review.md`.
 - **OWNER 2026-12-12:** consider other improvements as the work goes on: list them in `docs/IMPROVEMENTS.md` and offer them; build none without the owner's pick.
