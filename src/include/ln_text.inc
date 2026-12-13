@@ -57,7 +57,7 @@ B4_E_REFUSE     EQU $3FF6    ; P4.5: A = banks fitted: the 512K refusal screen o
 B5_E_PALETTE    EQU $2010    ; bank 5 (P3.3): B entry, C red, D green, E blue
 B5_E_PRINT      EQU $2013    ; bank 5: HL text, B row, C col, A attribute, D OVER -> B/C (the wide path)
 ; P3.5 (docs/parts/P3.5.md): the graphics statements, bank 5. Every entry: the values in S5_A0.. (raw 16-bit, as VM_POP_ADDR gave them, the first value in S5_A0), A = the print attribute, B = OVER (0/1;
-; INVERT passes 1). B5_E_FILL returns carry set when the machine has too few banks for its scratch (the VM then raises run-time error 64).
+; INVERT passes 1). B5_E_FILL returns carry set when no statement claim is held (P5.1: MGR_E_FILL in bank 0 claims the scratch banks, then calls it; refused claim = the VM's run-time error 64).
 B5_E_CIRCLE     EQU $2016    ; S5_A0 x, S5_A1 y, S5_A2 r
 B5_E_FILL       EQU $2019    ; S5_A0 x, S5_A1 y; ignores B (Leap passes OVER 0)
 B5_E_BLOCK      EQU $201C    ; S5_A0..A3 x0,y0,x1,y1
@@ -118,7 +118,7 @@ F5_XR       EQU $F59B        ; 2
 F5_Y        EQU $F59D        ; 2
 F5_PREV     EQU $F59F        ; 1
 F5_BAND     EQU $F5A0        ; 1: the band shown in slot 3 ($FF none)
-F5_TOP      EQU $F5A1        ; 1: the stack bank (fitted - 2); the band banks are F5_TOP-1.. -3
+F5_TOP      EQU $F5A1        ; 1: the stack bank (statement cell 0, P5.1); the band banks are cells 1-3
 F5_RB       EQU $F5A2        ; 2: the base address of the row in hand (slot 3)
 F5_SX       EQU $F5A4        ; 2: the seed popped / pushed: x
 F5_SY       EQU $F5A6        ; 2: y

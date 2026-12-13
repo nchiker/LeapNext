@@ -93,9 +93,9 @@ OP_FILL:
         ld b,2
         call GFX5_ARGS
         rst $30
-        DB 5
-        DW B5_E_FILL
-        jp c,VM_ERR_ARRAY_SPACE         ; fewer than 8 fitted banks: no scratch (the note's refusal)
+        DB 0
+        DW MGR_E_FILL                   ; P5.1: bank 0 claims FILL's scratch banks, calls B5_E_FILL, releases
+        jp c,VM_ERR_ARRAY_SPACE         ; the claim refused: no scratch banks
         jp (iy)
 OP_BLOCK:
         ld b,4

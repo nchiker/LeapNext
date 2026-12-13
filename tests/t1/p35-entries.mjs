@@ -1,8 +1,8 @@
 // P3.5 t1:p35-entries: bank 5's graphics entries and the rules they keep. (1) The entry table: `JP` at $2016 CIRCLE, $2019 FILL, $201C BLOCK, $201F FRAME, $2022 INVERT, $2025 CPLOT, $2028 COPY goes to B5_CIRCLE ...
 // B5_COPY, the addresses equal the B5_E_* constants of src/include/ln_text.inc, B5_PALETTE and B5_PRINT are still at $2010/$2013, and the code starts at $2040. (2) R8 over programs that run every word (modes 2 and 5, with
 // FILL's snapshot, sweep and write-back and the wide boxes): from the register traffic, a status poll comes before every register write after a command. (3) After the run: the bank shown is the one before (GATE_SHOWN),
-// $45 = 0, slots 2 and 3 back as before (FILL's scratch). (4) FILL's scratch-bank guard: the code refuses (carry set) when LN_SCRTOP gives less than 6, checked in the listing because no machine of the set has fewer than
-// 16 banks. The R3 rule (constants only on the select port) is T0's.
+// $45 = 0, slots 2 and 3 back as before (FILL's scratch). (4) FILL's scratch-bank guard (P5.1): the wrapper in bank 0 returns the claim's refusal (carry) without calling bank 5, and B5_FILL refuses when no statement claim is held; checked in the listings (t2:p35-fill-edges and
+// t2:p51-fill-claim run both). The R3 rule (constants only on the select port) is T0's.
 import { pathToFileURL } from 'node:url';
 import { LINK_NORMAL, shadowWatch, textKit, chipState, peek, typeKeys, runUntil, portTrace, pollCheck, slotState } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -21,7 +21,9 @@ export default async function run(ctx) {
   if (B5.get('B5_PRINT') < 0x2040 || B5.get('B5_PALETTE') < 0x2040) bad.push('the code starts below $2040');
   notes.push('the table: 9 entries ($2010-$2028) jump to their labels and equal ln_text.inc');
   const lst = Buffer.from(ctx.file('out/build/banks/5/bank.lst')).toString('utf8'), i = lst.indexOf('B5_FILL:'), seg = lst.slice(i, i + 3000);
-  if (!/call\s+LN_SCRTOP[\s\S]{0,200}cp\s+6[\s\S]{0,400}scf[\s\S]{0,300}ret/.test(seg)) bad.push('B5_FILL does not refuse (cp 6 / scf / ret) when the scratch banks are missing');
+  if (!/ld\s+a,\(MGR_STMT_N\)[\s\S]{0,200}or\s+a[\s\S]{0,200}scf[\s\S]{0,200}ret\s+z/.test(seg)) bad.push('B5_FILL does not refuse (no statement claim / scf / ret) when the scratch banks are missing');
+  const lst0 = Buffer.from(ctx.file('out/build/banks/0/bank.lst')).toString('utf8'), j = lst0.indexOf('MGR_FILL:');
+  if (!/call\s+MGR_CLAIM_STMT[\s\S]{0,120}jr\s+c,\.refused[\s\S]{0,300}B5_E_FILL[\s\S]{0,300}call\s+MGR_RELEASE/.test(lst0.slice(j, j + 3000))) bad.push('MGR_FILL does not claim, refuse on carry, call B5_E_FILL and release');
   const m = ctx.machine('full', { images: 'build' }), K = textKit(m, S); K.boot();
   const iok = S('IO_READ_KEY'), type = (s) => { typeKeys(m, SY, [...Buffer.from(s, 'latin1'), 13], { maxInstr: 600_000_000 }); if (runUntil(m, [iok], { maxInstr: 900_000_000 }).status !== 'HIT') throw new Error(`no key wait after ${s}`); };
   const fin = () => { for (let i = 0; i < 2; i++) { typeKeys(m, SY, [13], { maxInstr: 300_000_000 }); runUntil(m, [iok], { maxInstr: 300_000_000 }); } };
@@ -40,7 +42,7 @@ export default async function run(ctx) {
     if (peek(m, S('GATE_SHOWN'), 1)[0] !== s0) bad.push(`mode ${mode}: the bank shown is ${peek(m, S('GATE_SHOWN'), 1)[0]}, was ${s0}`);
     if (slotState(m).slots.join() !== sl0) bad.push(`mode ${mode}: slot registers ${slotState(m).slots.join()} after the run, were ${sl0}`);
   }
-  notes.push(`R8 over two programs that run all seven words (${cmds} commands, ${polls} polls, ${regW} register writes): no write after a command without a poll; the bank shown, $45 = 0 and the slot registers are as before; the FILL guard (cp 6 / refuse) is in the code`);
+  notes.push(`R8 over two programs that run all seven words (${cmds} commands, ${polls} polls, ${regW} register writes): no write after a command without a poll; the bank shown, $45 = 0 and the slot registers are as before; the FILL guard (claim refused / no claim: carry) is in the code`);
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

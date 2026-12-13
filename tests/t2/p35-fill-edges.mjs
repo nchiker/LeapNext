@@ -5,7 +5,8 @@
 // (3) BREAK during the snapshot (modes 2 and 5): nothing drawn, no cell record changed, slots 2 and 3 stock, $45 = 0 (the `$45`, slot 2 and slot 3 restores of that exit).
 // (4) BREAK latency: the longest time between two BREAK polls of a fill with the seed limit 3 (comb and dots; the sweep has a poll per cell, M1) and the write-back after a BREAK, in T-states.
 // (5) Boxes whose low corner is the largest coordinate (255 / 191, wide 511 / 383): BLOCK, FRAME, INVERT keep exactly the pixels they should (B5_AXIS).
-// (6) The scratch-bank guard (L1): LN_SCRTOP's `$18` read forced to 0, 1 and 7 (the subtraction wraps for 0 and 1): FILL refuses (carry set), slots and $45 untouched.
+// (6) The scratch-bank guard (L1; P5.1: the banks are a claim): the manager's free count forced below the claim (0 and 1 in mode 0, 3 in mode 5): MGR_E_FILL refuses (carry set) without entering bank 5's FILL; B5_E_FILL entered
+// with no claim held refuses too; nothing claimed, slots and $45 untouched.
 import { pathToFileURL } from 'node:url';
 import { LINK_NORMAL, textKit, chipWide, chipState, peek, poke, typeKeys, runUntil, slotState, watchFetches, ticks, doorCounts } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -122,19 +123,29 @@ export default async function run(ctx) {
 
   // ---------------- (6) the scratch-bank guard ----------------
   {
-    const B = kit(img()), m = B.m, STUB = 0xF940, st = m.cpu.state, SY = B.SY;
-    poke(m, STUB, [0xCD, B.S('FARCALL') & 255, B.S('FARCALL') >> 8, 5, B.S('B5_E_FILL') & 255, B.S('B5_E_FILL') >> 8, 0xC9]);
+    const B = kit(img()), m = B.m, STUB = 0xF940, SY = B.SY;
+    const far = (bank, at) => [0xCD, B.S('FARCALL') & 255, B.S('FARCALL') >> 8, bank, at & 255, at >> 8, 0xC9];
     poke(m, B.S('S5_A0'), [10, 0, 10, 0]);
-    const s0 = sl0(m), subAt = SY.get('LN_SCRTOP') + 6, res = [];
-    for (const v of [0, 1, 7]) {
-      let forced = 0;
-      const r = B.K.call(STUB, { a: 0x39, b: 0 }, { iff: 1, each: (n, pc) => { if (pc === subAt) { st.a = v; forced++; } } });
-      res.push(`${v}:${(r.f & 1) ? 'refused' : 'RAN'}`);
-      if (!forced) bad.push(`guard: LN_SCRTOP's subtraction was not reached (the +6 offset moved)`);
-      if (!(r.f & 1)) bad.push(`guard: $18 = ${v} did not refuse FILL`);
-      if (sl0(m) !== s0 || chipState(m).link !== LINK_NORMAL) bad.push(`guard: $18 = ${v}: slots ${sl0(m)} / $45 ${chipState(m).link} changed`);
+    const s0 = sl0(m), res = [], cnt = B.S('MGR_FREE_CNT'), mode = B.S('TXT_MODE'), count0 = m.memory.ram[cnt], mode0 = m.memory.ram[mode];
+    let entered = 0;
+    watch5(m, [B5.get('B5_FILL')], () => { entered++; });
+    const refusal = (tag, stub) => {
+      poke(m, STUB, stub);
+      const r = B.K.call(STUB, { a: 0x39, b: 0 }, { iff: 1 });
+      res.push(`${tag}:${(r.f & 1) ? 'refused' : 'RAN'}`);
+      if (!(r.f & 1)) bad.push(`guard: ${tag} did not refuse FILL`);
+      if (m.memory.ram[B.S('MGR_STMT_N')] !== 0) bad.push(`guard: ${tag}: a claim is held after the refusal`);
+      if (sl0(m) !== s0 || chipState(m).link !== LINK_NORMAL) bad.push(`guard: ${tag}: slots ${sl0(m)} / $45 ${chipState(m).link} changed`);
+    };
+    for (const [free, chip] of [[0, mode0], [1, mode0], [3, 5]]) {
+      poke(m, cnt, [free]); poke(m, mode, [chip]);
+      refusal(`${free} free, chip mode ${chip}`, far(0, SY.get('MGR_E_FILL')));
     }
-    notes.push(`the guard: $18 forced to 0, 1 and 7 (0 and 1 wrap the subtraction): ${res.join(', ')}, nothing mapped`);
+    poke(m, cnt, [count0]); poke(m, mode, [mode0]);
+    if (entered) bad.push(`guard: bank 5's FILL was entered ${entered} time(s) with the claim refused`);
+    refusal('no claim held', far(5, B.S('B5_E_FILL')));
+    if (entered !== 1) bad.push(`guard: B5_FILL entered ${entered} times by the direct call (the watch is vacuous)`);
+    notes.push(`the guard: ${res.join(', ')}, nothing mapped`);
   }
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 5).join('; ') : notes.join('; ') };
 }

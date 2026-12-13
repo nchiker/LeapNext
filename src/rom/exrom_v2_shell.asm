@@ -69,6 +69,7 @@ V2_COMMAND_LOOP:
                                   ; caller, confirmed via `grep -n
                                   ; V2_COMMAND_LOOP rom/*.asm`)
 .loop:
+    call MGR_STMT_DROP           ; P5.1: the catch-all: no statement claim survives a command (shell errors and BREAK pass no error path)
     call V2_RESET_DISPLAY        ; STUDY (U6): video mode 0, white border, default colour state
     rst $30
     DB 4

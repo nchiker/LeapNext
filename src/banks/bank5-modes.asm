@@ -5,6 +5,9 @@
     INCLUDE "build/v2_crossbank.inc"        ; TXT_GLYPH, GFX_SCROLL_OUTPUT_UP, LN_INVERSE
     INCLUDE "include/hardware.inc"          ; ATTR_ADDR
     INCLUDE "include/ln_text.inc"
+    DEFINE V2_COMPACT_SYSVARS
+    INCLUDE "include/sysvars.inc"           ; UDG_TABLE (ln_ram.inc checks it)
+    INCLUDE "include/ln_ram.inc"            ; P5.1: the statement claim's cells
     MACRO SELR r
         ld a,r
         out (CH_SEL),a

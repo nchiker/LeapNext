@@ -1217,10 +1217,11 @@ F5_ROWADDR:                                 ; HL = y -> HL = the address of that
     ret z
     ld a,d
     ld (F5_BAND),a
-    ld a,(F5_TOP)
-    dec a
-    sub d
-    ld e,a                                  ; the band's bank: fitted - 3 - band
+    add a,LOW (MGR_STMT + 1)
+    ld e,a
+    ld d,HIGH MGR_STMT
+    ld a,(de)
+    ld e,a                                  ; the band's bank: statement cell 1 + band (P5.1)
     ld a,$13
     jp F5_MAP
 
@@ -1894,15 +1895,12 @@ F5_WRITEBACK:
 B5_FILL:
     ld b,0                                  ; Leap's FILL ignores OVER
     call B5_IN
-    call LN_SCRTOP
-    jr c,.refuse                            ; the subtraction wrapped ($18 below 2)
-    cp 6
-    jr nc,.ok
-.refuse:
-    scf                                     ; fewer than 8 fitted banks: refused
-    ret
-.ok:
-    ld (F5_TOP),a
+    ld a,(MGR_STMT_N)
+    or a
+    scf
+    ret z                                   ; no statement claim held (P5.1: MGR_E_FILL makes it): refused, nothing mapped
+    ld a,(MGR_STMT)
+    ld (F5_TOP),a                           ; the stack bank
     call PX_LIMITS
     ld a,(TXT_MODE)
     cp 3

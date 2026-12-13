@@ -6,6 +6,7 @@
     INCLUDE "include/ln_ram.inc"                         ; P5.1: the manager's cells and entry addresses
     DEFINE V2_COMPACT_SYSVARS
     INCLUDE "include/sysvars.inc"                        ; UDG_TABLE (ln_ram.inc checks it)
+    INCLUDE "include/ln_text.inc"                        ; P5.1: TXT_MODE, B5_E_FILL
 OTHER EQU 1                                              ; the other test bank (P2.2)
     ORG $2000
     DB "LN", 1, BANK_NUMBER, BUILD_ID_HI, BUILD_ID_LO   ; bank header: signature, format 1, bank number, build id (2 bytes)

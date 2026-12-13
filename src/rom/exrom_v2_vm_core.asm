@@ -5410,6 +5410,9 @@ VM_MUL_CHECKED:
 VM_ERR_COMMON:
         ld (VM_ERROR_CODE),a
         call CHIP_ERR_RESET          ; P3.1 (PLAN 1.8 R6 step 4): the chip's engine idle, the ROM's register set back; every error path comes here
+    IFDEF V2_PRODUCTION
+        call MGR_STMT_DROP           ; P5.1: a statement's banks released (after the windows are back)
+    ENDIF
         ld a,1
         ld (VM_HALTED),a
         ld sp,(VM_RUN_SP)       ; QUAL (Q-03/Q-18): unwind. An error used to return into whatever

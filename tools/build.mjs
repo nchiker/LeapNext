@@ -184,8 +184,6 @@ function selftest() {
   };
   // a planted listing from a tiny source, into the HOME listing or into the bank listings
   const home = (src) => (b) => { b.homeLst = src; return b; };
-  // P2.3: HOME now has real FARCALL sites (to bank 2's entry table), so a planted bank listing keeps the real bank 2 at index 2 and an empty bank 1 (the sites of the real test banks are dropped, as before).
-  // P2.4: it also keeps the real banks 3-6 (HOME and the EXROM far-call bank 6's entry table; bank 6 carries the port-pair allowances)
   const bank = (src) => (b) => { b.bankLsts = [...base.bankLsts, src]; return b; };   // P5.1: an EXTRA listing: HOME far-calls bank 0, so a planted listing may not stand in for a real bank (its sites would fail for that, not for the plant)
   const homeAt = (name, org, ...lines) => assemble(name, at(org, ...lines));
 

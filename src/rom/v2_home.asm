@@ -126,6 +126,16 @@ KTAB_VM_RUN          EQU VM_RUN
 KTAB_COMPILER_INIT   EQU B3_E_COMPILER_INIT
 KTAB_COMPILE_PROGRAM EQU B3_E_COMPILE_PROGRAM
 KTAB_CHUNK_REFILL    EQU B3_E_CHUNK_REFILL
+; P5.1: a statement claim still held is released (M4: VM_ERR_COMMON and the command loop call it). The count is the test: 0 on zeroed RAM, so nothing is far-called before MGR_INIT. Destroys AF.
+MGR_STMT_DROP:
+    ld a,(MGR_STMT_N)
+    or a
+    ret z
+    ld a,MGR_H_STMT
+    rst $30
+    DB 0
+    DW MGR_E_RELEASE
+    ret
 ; the cold start's end (was the EXROM's entry)
 V2_SHELL_ENTRY:
     ld hl,ARR2_BASE

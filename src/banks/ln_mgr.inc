@@ -10,8 +10,36 @@ E_MGR_CLAIM_CSP:  JP MGR_CLAIM_CSP
 E_MGR_RELEASE:    JP MGR_RELEASE
 E_MGR_FREE:       JP MGR_FREE
     ASSERT E_MGR_INIT == MGR_E_INIT && E_MGR_CLAIM_STMT == MGR_E_CLAIM_STMT && E_MGR_CLAIM_DATA == MGR_E_CLAIM_DATA
-    ASSERT E_MGR_CLAIM_CSP == MGR_E_CLAIM_CSP && E_MGR_RELEASE == MGR_E_RELEASE && E_MGR_FREE == MGR_E_FREE
-    DS MGR_E_FILL + 3 - $, $FF                          ; MGR_E_FILL: the FILL wrapper (step b)
+E_MGR_FILL:       JP MGR_FILL
+    ASSERT E_MGR_CLAIM_CSP == MGR_E_CLAIM_CSP && E_MGR_RELEASE == MGR_E_RELEASE && E_MGR_FREE == MGR_E_FREE && E_MGR_FILL == MGR_E_FILL
+
+; MGR_FILL: FILL with its scratch claimed for the statement (P5.1 step b; plan review M2). In: B5_E_FILL's (A = the print attribute, S5_A0.. the values). Out: carry set = refused (the claim: OP_FILL raises error 64), nothing drawn.
+; The claim by the chip's mode: the stack bank and 1 band (modes 1-2: MODE 0 is chip mode 2), 2 bands (3-4) or 3 (5-6). The release covers FILL's normal end and its BREAK exit (both return here).
+MGR_FILL:
+    push af
+    ld a,(TXT_MODE)
+    ld b,2
+    cp 3
+    jr c,.claim
+    inc b
+    cp 5
+    jr c,.claim
+    inc b
+.claim:
+    call MGR_CLAIM_STMT
+    jr c,.refused
+    pop af
+    CALL FARCALL
+    DB 5
+    DW B5_E_FILL
+    push af
+    ld a,MGR_H_STMT
+    call MGR_RELEASE
+    pop af
+    ret
+.refused:
+    pop bc                          ; (the flags stay: carry set)
+    ret
 
 ; MGR_INIT: cold start, after WIN_BOOT (WIN_FIT and the window cells set; never below 64 banks). Destroys AF, BC, DE, HL.
 ; Free = banks 0 .. fitted-1, less the shim's slot-0 copy (fitted-1, computed as the shim computes it: no cell holds it) and the three window banks (read from their cells).
@@ -55,16 +83,6 @@ MGR_INIT:
     call MGR_TAKE
     ld a,(WIN_CODE)
     call MGR_TAKE                   ; ($FF, no bank, is over MGR_MAX_BANKS: ignored)
-    ; step a: FILL still uses fitted-2 .. fitted-5 by arithmetic, so they are held as fixed here
-    ld a,(WIN_FIT)
-    sub 5
-    ld c,a
-    ld b,4
-.fill:
-    ld a,c
-    call MGR_TAKE
-    inc c
-    djnz .fill
     ret
 
 ; MGR_BIT: A = a bank (< MGR_MAX_BANKS) -> HL = its bitmap byte, A = its mask. Destroys E, F.

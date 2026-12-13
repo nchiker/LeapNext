@@ -249,10 +249,13 @@ export function bankDump(m, bank) {
 }
 
 // P4.3: fills every added RAM bank with `value` before the boot (banks survive a Reset on the hardware, so a cold start must not trust them). The shim's copy bank is written by the shim anyway.
-export function poisonAddedRam(m, value) {
+// keep (P5.1): banks left as they are (a running machine's own code and data).
+export function poisonAddedRam(m, value, keep = []) {
   const mem = m.added?.memory;
   if (!mem) throw new Error('poisonAddedRam: no added memory on this machine');
+  const kept = keep.map((b) => [b, Uint8Array.from(mem.ram.subarray(b * 0x2000, (b + 1) * 0x2000))]);
   mem.ram.fill(value);
+  for (const [b, bytes] of kept) mem.ram.set(bytes, b * 0x2000);
 }
 // P4.3: the number of banks fitted (what $18 reads on this machine, at most the first 255) and a bank's bytes as a hash-able copy (bankDump gives hex; this gives the bytes).
 export function bankBytes(m, bank) { return Buffer.from(bankDump(m, bank), 'hex'); }
@@ -685,7 +688,6 @@ function mgrKitOn(m, S, K) {
   const freeSet = () => { const out = new Set(); for (let b = 0; b < S('MGR_MAX_BANKS'); b++) if (peek(m, S('MGR_BITMAP') + (b >> 3))[0] & (1 << (b & 7))) out.add(b); return out; };
   const owners = () => {
     const F = byte('WIN_FIT'), list = [F - 1, byte('WIN_POOL_LO'), byte('WIN_POOL_HI'), byte('WIN_CODE')];
-    for (let i = 2; i <= 5; i++) list.push(F - i);   // step a: FILL's four banks are held as fixed
     const n = byte('MGR_STMT_N'), d = byte('MGR_DATA_N'), c = byte('MGR_CSP_N'), db = byte('MGR_DATA_BASE'), cb = byte('MGR_CSP_BASE');
     for (let i = 0; i < n; i++) list.push(byte('MGR_STMT', i));
     const used = new Set();
