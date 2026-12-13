@@ -917,13 +917,13 @@ MEM_INIT_V2:
 ; program owns and nothing else: the carved run tables (scalars, floats, strings,
 ; array pointers) are zeroed in place, the ordinary-array arena restarts exactly as
 ; VM_INIT leaves it, and the persistent Array Store is rebound. It does NOT touch the
-; compile symbol table or VARS_START (the tables stay valid), the control stack,
+; compile symbol table or RT_BOT (the tables stay valid), the control stack,
 ; the program, or loaded packages.
 MEM_CLEAR_V2:
     ld hl,(SESS_ARENA_BASE)
     ld (ARRAYS_END),hl           ; as VM_INIT: the arena starts SESS_GAP past the symbol table
-    ld hl,V2_SOURCE_END
-    ld de,(VARS_START)
+    ld hl,RUN_TOP
+    ld de,(RT_BOT)
     or a
     sbc hl,de
     ld b,h

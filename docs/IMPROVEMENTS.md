@@ -9,3 +9,6 @@ approved:** nothing is built until the owner picks it.
 | 2026-12-12 | Static check: no pointer to chunk-1 ROM data is passed into a bank call (the P4.4-2 status-message bug) | catches G2b bugs without a test reaching them | tool only, about half a day | P4.6 | offered |
 | 2026-12-12 | Remove the unused editor hook RAM cells | tidier sysvars, a few RAM bytes | 0 B ROM | P4.6 | offered |
 | 2026-12-12 | One harness rule for chunk-1 addresses shared with bank code (fetch watches still need `homeShown` by hand) | stops tests passing or failing by address aliasing | harness only | P4.6 | offered |
+| 2026-12-13 | Raise the compiler's nesting guard (error 66 stops at 64 bracket levels, about 97 operand entries, though the operand stack now holds 340) | deeper expressions, PLAN 3.3's "about 300" | compile-stack room in the pool; size not estimated | P6.2 | offered |
+| 2026-12-13 | A speed reference per part (take one after each part) so a later part is not charged an earlier one's change | honest shares (P4.4b review L6) | tool only, small | P4.5 | offered |
+| 2026-12-13 | `t2:p44-exrom-retired` should not POKE into the live operand stack ($DFFE) | a less fragile unit | test only | P4.6 | offered |

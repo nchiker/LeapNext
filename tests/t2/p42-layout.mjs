@@ -10,7 +10,8 @@ const hex = (v) => '$' + v.toString(16).toUpperCase();
 // (a cell-offset change inside a cluster is caught here). P4.4: the compiler's cells are named by bank 3's symbol file, so it is read too. [old base, size, new-base symbol]
 export const OLD = [[0x8000, 602, 'SYSVARS_BASE'], [0xB600, 238, 'RAM_VM'], [0xB792, 22, 'RAM_VM2'], [0xB800, 382, 'RAM_SYM'], [0xB9E9, 23, 'RAM_FOR'], [0xBA00, 61, 'RAM_CMP'], [0xBD9F, 66, 'RAM_DEC'], [0xBE70, 98, 'RAM_SHELL'], [0xF228, 384, 'RAM_BUFS'], [0xF3A8, 32, 'RAM_FN']];
 // the bytecode area's top limit is an address EQU that equals RAM_VM's old base by coincidence ($B600): it is a limit of the unmoved bytecode area, not a cell
-const EXEMPT = new Set(['V2_CODE_LIMIT']);
+// P4.4b: the operand stack's bounds left RAM_VM for the paged stack at $DC00-$DFFF (checked by name in check() below), so they do not move with the cluster
+const EXEMPT = new Set(['V2_CODE_LIMIT', 'VM_STACK_TOP', 'VM_STACK_FLOOR']);
 export function checkMoves(L, B, S) {
   const bad = []; let n = 0;
   for (const [name, v] of L) {
@@ -32,7 +33,10 @@ export function check(S) {
     for (const [what, lo, hi] of keep) { if (c.lo <= hi && c.hi >= lo) bad.push(`${c.id} ${hex(c.lo)}-${hex(c.hi)} overlaps ${what} ${hex(lo)}-${hex(hi)}`); }
   }
   for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) if (C[i].lo <= C[j].hi && C[j].lo <= C[i].hi) bad.push(`${C[i].id} overlaps ${C[j].id}`);
-  if ((S('RAM_VM') & 0xFF) !== 0) bad.push(`RAM_VM ${hex(S('RAM_VM'))} is not on a page (VM_SP / VM_STACK_FLOOR / VM_STACK_TOP share one page; VM_POP relies on it)`);
+  if ((S('RAM_VM') & 0xFF) !== 0) bad.push(`RAM_VM ${hex(S('RAM_VM'))} is not on a page`);
+  if (S('VM_STACK_FLOOR') !== 0xDC00 || S('VM_STACK_TOP') !== 0xDFFF) bad.push(`the operand stack is ${hex(S('VM_STACK_FLOOR'))}-${hex(S('VM_STACK_TOP'))}, not the four pages $DC00-$DFFF (VM_PUSH, VM_POP and VM_TEMP_PICK rely on it)`);
+  if (S('RUN_BASE') !== 0xA000 || S('RUN_TOP') !== S('VM_STACK_FLOOR')) bad.push(`the run region is ${hex(S('RUN_BASE'))}-${hex(S('RUN_TOP'))}, wanted $A000 up to the operand stack`);
+  for (const c of ['RT_BOT', 'RT_LIMIT']) if (S(c) < S('RAM_VM') || S(c) + 2 > S('RAM_VM') + S('RAM_VM_SIZE')) bad.push(`${c} ${hex(S(c))} is outside RAM_VM`);
   const sc = S('SYM_COUNTS'), ss = S('SESS_SAVE') + 22; if ((sc >> 8) !== (ss >> 8)) bad.push(`SYM_COUNTS ${hex(sc)} .. SESS_SAVE+22 ${hex(ss)} are not in one page`);
   if (S('SYSVARS_END') !== S('SYSVARS_BASE') + 602) bad.push(`SYSVARS_END ${hex(S('SYSVARS_END'))} != SYSVARS_BASE + 602`);
   if (S('UDG_TABLE') !== 0xF180 || S('UDG_RUN_END') !== 0xF228 || S('UDG_RESERVED_END') !== 0xF500) bad.push('the user-character run moved');
@@ -49,10 +53,12 @@ export default async function run(ctx) {
   const plant = (tag, over, want) => { const r = check((n) => (n in over ? over[n] : S(n))); if (!r.some((x) => want.test(x))) bad.push(`control ${tag}: not caught (${r.length} reports)`); };
   plant('RAM_BUFS into the user characters', { RAM_BUFS: 0xF200 }, /RAM_BUFS .*overlaps the user characters/);
   plant('RAM_SHELL onto the hole', { RAM_SHELL: 0xF000 }, /RAM_SHELL .*overlaps the hole/);
+  plant('the operand stack moved off its pages', { VM_STACK_TOP: 0xDF80 }, /operand stack is/);
+  plant('RT_LIMIT outside RAM_VM', { RT_LIMIT: 0xED00 }, /RT_LIMIT .* outside RAM_VM/);
   plant('RAM_VM off its page', { RAM_VM: 0xEC40 }, /not on a page/);
   plant('RAM_SYM onto RAM_FN', { RAM_SYM: 0xEB90 }, /overlaps/);
   plant('RAM_CMP below slot 7', { RAM_CMP: 0xBA00 }, /not in slot 7/);
-  notes.push(`${mv.n} symbols shared with Leap moved by their cluster's delta; 10 clusters in slot 7, disjoint, clear of the keep spans; RAM_VM on a page; SYM_COUNTS..SESS_SAVE+22 in one page; stack floor $F800; 5 planted failures caught`);
+  notes.push(`${mv.n} symbols shared with Leap moved by their cluster's delta; 10 clusters in slot 7, disjoint, clear of the keep spans; RAM_VM on a page; SYM_COUNTS..SESS_SAVE+22 in one page; stack floor $F800; 7 planted failures caught; the paged stack $DC00-$DFFF above the run region from $A000`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

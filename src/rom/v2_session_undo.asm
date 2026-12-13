@@ -8,5 +8,5 @@ V2_SESSION_UNDO:                        ; (in the old KTAB space of the producti
         ld hl,(SYM_END_V)
         ld (hl),b                       ; the table's terminator
         ld hl,(RT_SYMTAB_PTR)
-        ld (VARS_START),hl              ; the lowest table's base
+        ld (RT_BOT),hl                  ; the lowest table's base (P4.4b)
         ret

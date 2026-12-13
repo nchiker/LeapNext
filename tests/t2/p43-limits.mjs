@@ -1,4 +1,4 @@
-// P4.3 t2:p43-limits (docs/parts/P4.3.md 8.1; the PLAN row's "pool 16K and code 8K limits"): (1) after the boot FREE(1) = 7,168 and FREE() is Leap's +5 B (a program of one line: 8,875 - the line's 11 B ... read from the screen, not assumed); the
+// P4.3 t2:p43-limits (docs/parts/P4.3.md 8.1; the PLAN row's "pool 16K and code 8K limits"): (1) after the boot FREE(1) = 7,168 and FREE() is Leap's +5 B and, from P4.4b, +148 B (a program of one line: 9,023 - the line's 11 B ... read from the screen, not assumed); the
 // arrays fill the pool first, then segment 2 (DIM a(3000) takes 6,003 B from the pool, DIM b(3000) the same from segment 2), and a third DIM gives OUT OF MEMORY (error 64): the measured order of Leap's design on 16,384 B. (2) the bytecode limit:
 // 40 long assignment lines compile to 7,001 B (over Leap's 4,011 B, under 8,192 B) and compile and run; 60 of them stop at compile error 55 (the full-code message; 8,192 B is the bound: V2_CODE_SIZE). (3) the layout's own sizes from the symbols:
 // segment 2 7,168 B, pool 9,216 B, the pair 16,384 B, bytecode 8,192 B. The Array Store is empty here (no LeapNext statement fills it before P5.3: not checked) [U].
@@ -24,7 +24,7 @@ export default async function run(ctx) {
     if (p0[1] !== 7168 || p1[1] !== 7168) bad.push(`FREE(1) is ${p0[1]} / ${p1[1]}, wanted 7168 until the pool is full`);
     if (p0[0] - p1[0] !== 6003) bad.push(`DIM a(3000) took ${p0[0] - p1[0]} B of the pool, wanted 6003`);
     if (p2[0] !== p1[0] || 7168 - p2[1] !== 6003) bad.push(`DIM b(3000) went to the pool (FREE() ${p1[0]} -> ${p2[0]}) or took ${7168 - p2[1]} B of segment 2, wanted 6003`);
-    if (p0[0] > 8875 || p0[0] < 8875 - 200) bad.push(`FREE() at the start is ${p0[0]}, outside 8,875 less the program's own lines`);
+    if (p0[0] > 9023 || p0[0] < 9023 - 200) bad.push(`FREE() at the start is ${p0[0]}, outside 9,023 (P4.4b: the 148 B of empty run tables left the pool) less the program's own lines`);
   }
   if (!/OUT OF MEMORY/.test(text)) bad.push(`the third DIM did not give OUT OF MEMORY: ${text.slice(-80)}`);
   // (2) the bytecode limit

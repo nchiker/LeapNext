@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { classify, CLASSES } from '../lib/t3.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
-const PIN = { W: 0, P: 0, O: 0, I: 17, B: 59, F: 18, H: 4, E: 25, L: 15, total: 495 };   // P4.3: class L (changed memory sizes): the four manual FREE cases, 15 entries (rows[n] and pixels); total 480 -> 495   // P3.5: the seven words are built: the 18 oracle cases of ce 72 (package and keyword cases) now run, so their ~278 NOT YET and carried screen entries leave (758 -> 480); class B 22 -> 59 (the six words are keywords, also as a variable name, as `FOR frame`); class I 0 -> 17 (manual:pkg.shapes.1: nested CIRCLEs plotted in INK 7 = the paper, then FILL; the chip stores them as paper)
+const PIN = { W: 0, P: 0, O: 0, I: 17, B: 59, F: 18, H: 4, E: 25, L: 3, R: 12, total: 495 };   // P4.3: class L (changed memory sizes): the four manual FREE cases, 15 entries (rows[n] and pixels); total 480 -> 495   // P3.5: the seven words are built: the 18 oracle cases of ce 72 (package and keyword cases) now run, so their ~278 NOT YET and carried screen entries leave (758 -> 480); class B 22 -> 59 (the six words are keywords, also as a variable name, as `FOR frame`); class I 0 -> 17 (manual:pkg.shapes.1: nested CIRCLEs plotted in INK 7 = the paper, then FILL; the chip stores them as paper)
 // earlier:   // P3.4: classes W and P ended (their 16 class-P entries, all in manual:app.chars.3, vanish: the pixel family is the chip's; total 774 -> 758)   // P3.3 (code review M2, L2): W stays 0 (the 4 hi-colour MODE 1 entries are class H; class H is tried before W), B/F/H/E are the P3.3 classes (part P3.3); E: pkg.mode.bad ends in MODE 5, whose end screen T3 now marks as wide (no stale stock memory)
 
 export default async function run(ctx) {
@@ -16,6 +16,12 @@ export default async function run(ctx) {
   const gotL = { L: 0 };
   for (const e of entries) if (e.part === 'P4.3') { if (!(e.class in gotL)) bad.push(`${e.unit} ${e.field}: P4.3 class "${e.class}"`); else gotL[e.class]++; }
   if (gotL.L !== PIN.L) bad.push(`class L: ${gotL.L} entries, pinned ${PIN.L}`);
+  // P4.4b: class R (the run tables left the pool) took the FREE() cases over from class L (12 entries); FREE(1)'s case stays L (3 entries); the total is unchanged
+  const gotR = entries.filter((e) => e.part === 'P4.4b');
+  if (gotR.length !== PIN.R || gotR.some((e) => e.class !== 'R')) bad.push(`class R: ${gotR.length} entries, pinned ${PIN.R}`);
+  if (classify({ lines: ['PRINT FREE()'] }, { rows: [] }, { field: 'rows[0]', want: '1', got: '2' }) !== 'R') bad.push('FREE() with a row difference is not class R');
+  if (classify({ lines: ['PRINT FREE(1)'] }, { rows: [] }, { field: 'rows[0]', want: '1', got: '2' }) !== 'L') bad.push('FREE(1) with a row difference is not class L');
+  if (classify({ lines: ['PRINT FREE()'] }, { rows: [] }, { field: 'ce', want: 0, got: 1 }) !== null) bad.push('a ce difference of a FREE() case was classified');
   for (const e of entries) if (e.part === 'P3.1') { if (!(e.class in got)) bad.push(`${e.unit} ${e.field}: class "${e.class}"`); else got[e.class]++; }
   for (const c of ['W', 'P', 'O', 'I']) if (got[c] !== PIN[c]) bad.push(`class ${c}: ${got[c]} entries, pinned ${PIN[c]}`);
   if (entries.length !== PIN.total) bad.push(`${entries.length} entries in total, pinned ${PIN.total}`);
@@ -54,7 +60,7 @@ export default async function run(ctx) {
   if (/oldEntries|existsSync\(join\(LN, outFile\)\)/.test(gen)) bad.push('the generator reads its own previous output');
   if (!/p31-carried\.json/.test(gen)) bad.push('the generator does not read tools/p31-carried.json');
   if (!/--selftest/.test(gen) || !/no class explains it/.test(gen)) bad.push('the generator has no --selftest (planted baseline refused, unplanted accepted); run it with node tools/gen-expected-diffs.mjs --selftest');
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : `the generator reads no previous output and carries tools/p31-carried.json (its refusal of a planted baseline difference is run by node tools/gen-expected-diffs.mjs --selftest); classes ${CLASSES.map((c) => c.id + ' ' + ({ ...got, ...got3 })[c.id]).join(', ')}, ${entries.length} entries in total; unexplained differences are refused, explained ones classified` };
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : `the generator reads no previous output and carries tools/p31-carried.json (its refusal of a planted baseline difference is run by node tools/gen-expected-diffs.mjs --selftest); classes ${CLASSES.map((c) => c.id + ' ' + (({ ...got, ...got3, L: gotL.L, R: gotR.length })[c.id] ?? 0)).join(', ')}, ${entries.length} entries in total; unexplained differences are refused, explained ones classified` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p31-excused-count');

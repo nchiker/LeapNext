@@ -58,6 +58,11 @@ export const CLASSES = [
     fields: (f) => /^rows\[\d+\]$/.test(f) || f === 'pixels' || f === 'attrs' || f === 'attrs2' },
   // ---- P4.3 (docs/parts/P4.3.md 5.2; plan review M4): segment 2 and the Array Store are 7,168 B (was 7,424) and the pool is 9,216 B (was 9,211): FREE(1) prints 7,168 and FREE() prints 5 more. The detector keys on the case text
   // (FREE called with a bracket); the printed digits change, so the text rows and the screen hash differ (attrs do not). Cases that print FREE in the oracle: manual:kw.free.1, manual:mem.free.1, manual:mem.free.2 (the corpus fn.free* cases only compare FREE() > 1000).
+  // ---- P4.4b (docs/parts/P4.4b.md 5; owner ruling Q1): FREE() is the free pool, $8000 - ARRAYS_END: the run tables and the control stack left the pool. Before class L, so a case that calls FREE() is R; FREE(1) alone stays L.
+  { id: 'R', name: 'run tables outside the pool', ends: 'permanent', tiers: ['t3r'],
+    reason: 'class R (run region, P4.4b): FREE() is the free pool ($8000 - ARRAYS_END); the run tables (148 B on an empty machine, more with symbols) and the control stack are at $A000-$DBFF now, so FREE() is larger than Leap\'s by them (and by class L\'s 5 B) and no longer falls with recursion depth; PLAN 1.4',
+    detect: (text) => /(?<![A-Za-z0-9_$])FREE\s*\(\s*\)/i.test(text),
+    fields: (f) => /^rows\[\d+\]$/.test(f) || f === 'pixels' },
   { id: 'L', name: 'changed memory sizes', ends: 'permanent', tiers: ['t3r'],
     reason: 'class L (changed memory sizes, P4.3): FREE(1) is 7,168 (segment 2 + Array Store is 7,168 B, was 7,424 B) and FREE() is 5 B larger (pool 9,216 B, was 9,211 B); PLAN 3.3; the printed number differs',
     detect: (text) => /(?<![A-Za-z0-9_$])FREE\s*\(/i.test(text),

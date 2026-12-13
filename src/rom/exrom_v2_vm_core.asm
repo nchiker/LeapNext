@@ -224,15 +224,16 @@
 VM_CODE_BASE:       equ V2_CODE_BASE ; base address bytecode JMP offsets are relative to
 VM_IP:              equ RAM_VM   ; instruction pointer (2 bytes, absolute address)
 VM_SP:              equ RAM_VM + $02   ; operand-stack pointer (2 bytes, grows down)
-VM_STACK_TOP:       equ RAM_VM + $80   ; operand stack lives RAM_VM + $04..$7F (Leap $B604-$B67F) (initial SP)
-VM_STACK_FLOOR:     equ RAM_VM + $04   ; lowest legal SP value (overflow if SP-3 < this)
+; P4.4b: the operand stack is paged, $DC00-$DFFF, four pages of 85 entries at low bytes $00, $03 ... $FC (value lo, hi, tag), growing
+; down. VM_SP = the top entry's address. Low byte $FF = "this page is empty": an empty stack is VM_STACK_TOP, and a push from $FF lands on $FC.
+VM_STACK_TOP:       equ $DFFF   ; the empty stack (initial SP)
+VM_STACK_FLOOR:     equ $DC00   ; the lowest entry's address (overflow below this page)
 VM_TOS_TAG:         equ RAM_VM + $82   ; tag of the value last pushed: 0=INT, 1=FLOAT
 VM_ERROR_CODE:      equ RAM_VM + $83   ; 0 = no error; see header for nonzero codes
 VM_HALTED:          equ RAM_VM + $84   ; nonzero once HALT (or an error-halt) executes
                                 ; $B685-$B687: free (5.5: VM_PUSH needs no scratch)
-; 5.5: VM_PUSH and VM_POP move only the low byte of VM_SP, so the pointer, the stack and its
-; floor must share one page (the high byte of VM_SP stays $B6).
-    ASSERT HIGH VM_SP == HIGH VM_STACK_FLOOR && HIGH VM_SP == HIGH VM_STACK_TOP
+; P4.4b: the page and low-byte forms VM_PUSH, VM_POP, VM_TEMP_PICK and the two temp allocators rely on.
+    ASSERT VM_STACK_FLOOR == $DC00 && VM_STACK_TOP == $DFFF && LOW VM_STACK_TOP == $FF
 ; R10.7 item 7 (re-attempted: see SYMTAB_BASE/CSYMTAB_MAX_ENTRIES's own
 ; header comments for the original revert and the now-fixed, unrelated
 ; VM_ARR_VALUE_TMP/VM_INPUT_COUNT collision that caused it): VM_CALL_STACK
@@ -727,7 +728,7 @@ VM_INIT_SESSION:
         push de                         ; the first byte to zero
         ld a,l
         cp VM_CARVE_DESC & $FF
-        ld de,V2_SOURCE_END             ; the highest table ends at the pool top
+        ld de,RUN_TOP                   ; the highest table ends at the top of the run region
         jr z,.top
         dec hl
         ld d,(hl)
@@ -756,8 +757,8 @@ VM_INIT_SESSION:
 
 ; ---------------------------------------------------------------------------
 ; VM_CARVE_TABLES -- R10.7 P3. The run-time tables are no longer fixed
-; reservations: they are carved, exactly sized, from the TOP of the pool (just
-; below the compile/run zone) from the counts the compiler produced:
+; reservations: they are carved, exactly sized, from the counts the compiler
+; produced; from P4.4b from RUN_TOP ($DC00) down, outside the pool:
 ;
 ;   table               bytes                              pointer
 ;   SYMTAB              3 * N                              RT_SYMTAB_PTR
@@ -770,32 +771,31 @@ VM_INIT_SESSION:
 ; Variable access stays direct and indexed (base pointer in RAM; the old tier
 ; compare is gone, so it is no slower). The round-robin string and float temp
 ; slots sit just above the program's own variables, so their indices start at
-; M / N; RT_STR_COUNT / RT_NUM_COUNT hold M / N for that. VARS_START becomes
-; the bottom of the carved block, which is exactly the ceiling the array arena
-; already checks, so FREE() stays VARS_START - ARRAYS_END. If the block does
-; not fit above ARRAYS_END (which starts just past the compile symbol table)
-; the run is refused with VM_ERR_ARRAY_SPACE (error 64, "OUT OF MEMORY").
-; The whole block is zeroed.
+; M / N; RT_STR_COUNT / RT_NUM_COUNT hold M / N for that. RT_BOT becomes the
+; bottom of the carved block, which is the empty control stack; VARS_START stays
+; V2_SOURCE_END (the pool ceiling of the arrays and the program store). If the
+; block does not fit above RT_LIMIT the run is refused with VM_ERR_ARRAY_SPACE
+; (error 64, "OUT OF MEMORY"). The whole block is zeroed.
 ; ---------------------------------------------------------------------------
 VM_CARVE_TABLES:
         call VM_CARVE_PTRS
-        ld hl,V2_SOURCE_END
-        ld de,(VARS_START)
+        ld hl,RUN_TOP
+        ld de,(RT_BOT)
         or a
         sbc hl,de               ; HL = block length (never 0: the temp slots)
         ld b,h
         ld c,l
         ex de,hl                ; HL = block start
         jp MEM_FILL_ZERO
-; VM_CARVE_PTRS -- size and place the run-time tables for the current symbol counts (bases, VARS_START,
+; VM_CARVE_PTRS -- size and place the run-time tables for the current symbol counts (bases, RT_BOT,
 ; VM_CSP); the contents are not touched.
 VM_CARVE_PTRS:
         ld a,(CSYM_COUNT)
         ld (RT_NUM_COUNT),a
         ld a,(STRSYM_COUNT)
         ld (RT_STR_COUNT),a
-        ld hl,V2_SOURCE_END
-        ld (VARS_START),hl
+        ld hl,RUN_TOP
+        ld (RT_BOT),hl
         ld hl,VM_CARVE_DESC
         ld b,5
 .table:
@@ -826,10 +826,10 @@ VM_CARVE_PTRS:
         djnz .mul
 .mulend:
         ex de,hl                ; DE = size
-        ld hl,(VARS_START)
+        ld hl,(RT_BOT)
         or a
         sbc hl,de               ; HL = new base
-        ld (VARS_START),hl
+        ld (RT_BOT),hl
         pop de                  ; DE = pointer cell
         ex de,hl
         ld (hl),e
@@ -838,12 +838,12 @@ VM_CARVE_PTRS:
         pop hl                  ; next descriptor
         pop bc
         djnz .table
-        ld hl,(VARS_START)
-        ld de,(ARRAYS_END)
+        ld hl,(RT_BOT)
+        ld de,(RT_LIMIT)
         or a
         sbc hl,de
         jp c,VM_ERR_ARRAY_SPACE ; the block does not fit
-        ld hl,(VARS_START)
+        ld hl,(RT_BOT)
         ld (VM_CSP),hl          ; R10.7 P4: control stack starts empty at the
         ret
 VM_CARVE_DESC:
@@ -1101,15 +1101,15 @@ VM_PUSH_INT:                   ; RC shrink: push HL as an INT
         xor a                   ; TAG_INT
 VM_PUSH:                       ; input: HL = value, A = tag
                                 ; out: DE = value, HL -> the tag byte, A = tag, F as on entry
-        push af                 ; 5.5: one page, low byte only (116 T, was 234)
+        push af                 ; P4.4b: the paged stack; the page change is VM_PUSH_PAGE (kernel/memory/ln_stack.asm)
         ex de,hl                ; DE = value
-        ld hl,VM_SP             ; H = the stack's page
-        ld a,(hl)
-        sub 3                   ; the new SP's low byte
-        cp LOW VM_STACK_FLOOR
-        jp c,VM_ERR_STACK_OVERFLOW   ; new SP < floor (the error unwinds from VM_RUN_SP)
-        ld (hl),a               ; commit the new SP
+        ld hl,(VM_SP)
+        ld a,l
+        sub 3                   ; the new SP's low byte; from $FF (an empty page) $FC, no borrow
+        jp c,VM_PUSH_PAGE       ; L was $00: this page is full
         ld l,a
+        ld (VM_SP),a            ; commit the new SP (the page is unchanged)
+.store:
         ld (hl),e
         inc l
         ld (hl),d
@@ -1138,20 +1138,21 @@ PUSH_INT_CONTINUE:
         jp (iy)
 
 VM_POP:                        ; output: HL = value, A = tag, DE = the new SP; CF set, ZF clear
-        ld hl,VM_SP             ; 5.5: H = the stack's page (105 T, was 140)
-        ld a,(hl)
-        cp LOW VM_STACK_TOP     ; SP = TOP: the stack is empty (else CF set, ZF clear, as before)
-        jp z,VM_ERR_STACK_UNDERFLOW
-        ld l,a                  ; HL -> the top entry
+        ld hl,(VM_SP)
+        ld a,l
+        cp $FF                  ; an empty page (else CF set, ZF clear, as before)
+        jp z,VM_POP_PAGE        ; the next page up, or underflow
+.read:                          ; HL -> the top entry
         ld e,(hl)
         inc l
         ld d,(hl)
         inc l
         ld a,(hl)
-        inc l                   ; (inc leaves CF; L <= $80, so ZF stays clear)
+        inc l                   ; (inc leaves CF; from $FE to $FF, never wraps, so ZF stays clear)
         ex de,hl                ; HL = value; DE = the new SP; A still holds the tag
         ld (VM_SP),de
         ret
+        DS 1,$FF                ; P4.4b: the routine is 1 B shorter; nothing after it moves
 
 ; VM_POP_CHECK_INT -- shared "pop, then require a plain TAG_INT value"
 ; tail used by OP_ARR_LOAD/STORE and OP_STRARR_LOAD/STORE's own array-
@@ -1172,7 +1173,7 @@ VM_POP_CHECK_INT:
 ; ---------------------------------------------------------------------------
 ; ---------------------------------------------------------------------------
 ; R10.7 P4 -- unified typed control stack. One memory-limited stack, growing
-; DOWN from VARS_START (the carved-table block's bottom) toward ARRAYS_END,
+; DOWN from RT_BOT (the carved-table block's bottom) toward RT_LIMIT (P4.4b),
 ; replaces the fixed 12-deep call, 12-deep param-save and 15-deep FOR stacks.
 ; Frames (tag first, lowest address = top):
 ;   T_FOR   [1][var][limit:5][step:5]  (QUAL: calculator form)  12 B
@@ -1196,11 +1197,11 @@ VM_CS_ALLOC:
         sbc hl,de
         ret c
         ex de,hl                ; DE = new CSP
-        ld hl,(ARRAYS_END)
+        ld hl,(RT_LIMIT)
         or a
-        sbc hl,de               ; arrays end - new
+        sbc hl,de               ; limit - new
         jr z,.ok
-        jr nc,.fail             ; the stack would run into the arrays
+        jr nc,.fail             ; the stack would pass the limit
 .ok:
         ld (VM_CSP),de
         ex de,hl                ; HL = new frame
@@ -1215,7 +1216,7 @@ VM_CS_ALLOC:
 VM_CS_UNWIND:
         ld hl,(VM_CSP)
 .next:
-        ld de,(VARS_START)
+        ld de,(RT_BOT)
         or a
         sbc hl,de
         jr z,.empty
@@ -1904,7 +1905,7 @@ ARENA_ALLOC_STRING:
         jr VM_ARENA_DONE
 
 ; VM_ARENA_FIT -- R10.7 P5.4. HL = bytes needed. Carry SET if they fit: first in
-; the main pool (ARRAYS_END + needed < VM_CSP), else in segment 2, in which case
+; the main pool (ARRAYS_END + needed < VARS_START = the pool top), else in segment 2, in which case
 ; ARRAYS_END and ARR2_END are exchanged so the allocator's unchanged code
 ; allocates there; VM_ARENA_DONE exchanges them back. Carry clear: fits neither.
 VM_ARENA_FIT:
@@ -1913,7 +1914,7 @@ VM_ARENA_FIT:
         add hl,de
         ccf                     ; QUAL (Q-04): a 16-bit overflow means "does not fit"
         jr nc,.main_done        ; (it used to wrap and look like room)
-        ld de,(VM_CSP)
+        ld de,(VARS_START)      ; P4.4b: the pool top (the control stack left the pool); 4 B as before, so nothing moves
         or a
         sbc hl,de
 .main_done:
@@ -2516,7 +2517,7 @@ VM_FOR_DST:         equ VM_FOR_STEP         ; scratch: VM_FOR_POP5_AT's destinat
 VM_FIND_FOR:
         ld hl,(VM_CSP)
 .l:
-        ld de,(VARS_START)
+        ld de,(RT_BOT)
         or a
         sbc hl,de
         jr z,.none
@@ -2581,7 +2582,7 @@ OP_FOR_NEXT:
         ; 5.3: the integer fast path -- v INT, its frame the innermost one, limit and step INTs (both
         ; in the small-integer form). Anything else, or a sum that overflows, takes the general path
         ; below from the start (nothing has been written). An empty control stack cannot pass for a
-        ; frame: VM_CSP = VARS_START is then the first SYMTAB record (the lowest carved table), and
+        ; frame: VM_CSP = RT_BOT is then the first SYMTAB record (the lowest carved table), and
         ; [T_FOR][c] there would be a FLOAT symbol 0 (a FLOAT record holds its own index) with c = 0,
         ; i.e. v itself FLOAT, which the first test refuses.
         ld a,c
@@ -3827,7 +3828,7 @@ OP_CLEAR:
         call MEM_CLEAR_V2
         call VM_CS_UNWIND        ; RC (Q-21): drop the FOR frames above the innermost CALL/PARAM frame
         jr nc,.keep              ; (a FOR loop around CLEAR then ends at its NEXT: error 7, as a
-        ld hl,(VARS_START)       ; cleared loop variable does on the Spectrum; it looped forever)
+        ld hl,(RT_BOT)           ; cleared loop variable does on the Spectrum; it looped forever)
 .keep:
         ld (VM_CSP),hl
         jp (iy)
@@ -4815,35 +4816,41 @@ VM_TEMP_PICK:
 .try:
         ld d,a                   ; D = candidate
         ld hl,(VM_SP)
-.scan:
+.scan:                           ; P4.4b: the paged stack; the loop is laid out so that the page test costs what inc l saves (speed gate H1)
         ld a,l
-        cp LOW VM_STACK_TOP      ; the operand stack lies in one page (RAM_VM page-aligned)
-        jr nc,.free
-        ld a,(hl)                ; value low
-        inc hl
+        inc a
+        jr nz,.entry             ; L = $FF: no more entries in this page
+        ld a,h
+        cp HIGH VM_STACK_TOP
+.free:
+        ld a,d
+        ret z                    ; the last page: every entry has been seen, D is free
+        inc h
+        ld l,0
+        jr .scan
+.entry:
+        ld a,(hl)                ; value low (entries never cross a page)
+        inc l
         cp d
         jr nz,.skip2
         ld a,(hl)                ; value high (temp indices are < 256)
         or a
         jr nz,.skip2
-        inc hl
+        inc l
         ld a,(hl)                ; tag
         cp e
         jr z,.used
         jr .next
 .skip2:
-        inc hl
+        inc l
 .next:
-        inc hl
+        inc l
         jr .scan
 .used:
         ld a,d
         inc a
         djnz .try
         jp VM_ERR_STACK_OVERFLOW
-.free:
-        ld a,d
-        ret
 
 ; CHR$(n) -- the 1-character string with ASCII code n. Int-only
 ; argument (VM_POP's own tag is ignored), matching V1's real CHR$
@@ -5276,15 +5283,14 @@ BUILTIN_FN_RAD:
 ; wrapper over kernel/memory/memory.asm's own MEM_FREE_BYTES, which
 ; already computes and is already labeled "Backs BASIC's FREE()".
 BUILTIN_FN_FREE:
-        ld hl,(VM_CSP)           ; R10.7 P4: the gap between the arrays and
-        ld de,(ARRAYS_END)       ; the control stack is what is really free
+        ld hl,V2_SOURCE_END      ; P4.4b (owner ruling Q1): the free pool, what a DIM
+        ld de,(ARRAYS_END)       ; can use; the run tables and control stack are outside it
         or a
         sbc hl,de
         jp VM_PUSH_INT          ; RC shrink: TAG_INT + VM_PUSH
 
 ; FREE(n) -- R10.7 P5.5. FREE(1) = bytes free in array segment 2 ($5B00-$77FF; v2.1.2: up to $6000
-; while MODE 1 is on, ARR2_TOP); any other argument behaves as FREE() (the main pool, up to the
-; control stack).
+; while MODE 1 is on, ARR2_TOP); any other argument behaves as FREE() (the main pool).
 BUILTIN_FN_FREE_N:
         rst $18                  ; HL = n
         dec hl

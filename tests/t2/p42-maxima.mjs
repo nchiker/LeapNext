@@ -8,6 +8,9 @@ import { ctxEnv, runCase, compare, describe } from '../lib/t3.mjs';
 import { maximaPrograms } from '../lib/p42-cases.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
+// P4.4b (docs/parts/P4.4b.md 1.2): the run tables and the control stack left the pool, so programs that ran out of memory in Leap now run. Each such program is pinned here to its exact outcome; any other difference from Leap still fails.
+const LIFTED = { 'strs.180': ['x'], 'all.100': ['1', 'x'] };
+
 export default async function run(ctx) {
   const bad = [], text = Buffer.from(ctx.file('out/baseline/p42.json')), sha = (b) => createHash('sha256').update(b).digest('hex');
   const rec = JSON.parse(text.toString('utf8')), lock = JSON.parse(Buffer.from(ctx.file('p42.lock.json')).toString('utf8'));
@@ -15,6 +18,7 @@ export default async function run(ctx) {
   if (sha(Buffer.from(ctx.file('tests/lib/p42-cases.mjs'))) !== rec.cases_sha256) bad.push('tests/lib/p42-cases.mjs changed since the oracle was recorded: node tools/oracle-p42.mjs --rebuild --reason "..." --relock');
   const env = ctxEnv(ctx), seen = [];
   let rtErr = 0, ceErr = 0, ctl = null, classL = '';
+  const lifted = [];
   for (const k of maximaPrograms()) {
     const want = rec.maxima[k.id];
     if (!want) { bad.push(`${k.id}: not recorded`); continue; }
@@ -22,18 +26,24 @@ export default async function run(ctx) {
     if (got.ve !== 0) rtErr++;
     if (got.ce !== 0) ceErr++;
     let res = compare('t3r', k, want, got, `t2:p42-maxima:${k.id}`, []);
-    if (k.id === 'free' && !res.pass) {   // P4.3 class L (plan review M4): FREE() is Leap's +5 B, FREE(1) is 7,168 (-256 B); the digits move the rows and the screen hash and nothing else
+    if (LIFTED[k.id]) {
+      const rows = got.rows.slice(0, LIFTED[k.id].length).map((r) => r.trim());
+      if (want.ve !== 64 || got.status !== 'OK' || got.ce !== 0 || got.ve !== 0 || got.msg || String(rows) !== String(LIFTED[k.id])) bad.push(`${k.id}: lifted outcome wrong (Leap ve ${want.ve}; got ve ${got.ve} ce ${got.ce} rows ${rows})`);
+      else { lifted.push(k.id); res = { pass: true }; }
+    }
+    if (k.id === 'free' && !res.pass) {   // P4.3 class L (plan review M4) and P4.4b class R: FREE() is Leap's +5 B (pool) +148 B (the empty run tables left the pool), FREE(1) is 7,168 (-256 B); the digits move the rows and the screen hash and nothing else
       const n = (r) => Number(String(r).trim()), d0 = n(got.rows[0]) - n(want.rows[0]), d1 = n(got.rows[1]) - n(want.rows[1]);
       const rest = compare('t3r', k, { ...want, rows: got.rows, pixels: got.pixels }, got, 'class L', []);
-      if (d0 === 5 && d1 === -256 && rest.pass) { res = { pass: true }; classL = `FREE() +${d0}, FREE(1) ${d1}`; }
+      if (d0 === 5 + 148 && d1 === -256 && rest.pass) { res = { pass: true }; classL = `FREE() +${d0}, FREE(1) ${d1}`; }
     }
     if (!res.pass) bad.push(`${k.id}: ${describe(res.diffs)}`);
     seen.push(`${k.id}=${got.ce ? 'ce' + got.ce : got.ve ? 've' + got.ve : 'ok'}`);
     if (k.id === 'arrs.255') ctl = compare('t3r', k, { ...want, ve: (want.ve + 1) & 255 }, got, 'control', []);
   }
   if (ctl === null || ctl.pass) bad.push('control: a changed error code was not detected');
+  if (lifted.length !== Object.keys(LIFTED).length) bad.push(`lifted outcomes met: ${lifted.join(' ') || 'none'}, expected ${Object.keys(LIFTED).join(' ')}`);
   if (rtErr < 1 || ceErr < 1) bad.push(`no limit was reached (run-time errors ${rtErr}, compile errors ${ceErr})`);
-  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 3).join(' | ') : `${seen.length} maxima programs equal Leap's recorded outcomes (${seen.join(' ')}), apart from class L on the free program (${classL || 'none'}) [reference of Part B]` };
+  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 3).join(' | ') : `${seen.length} maxima programs equal Leap's recorded outcomes (${seen.join(' ')}), apart from the free program (${classL || 'none'}) and the outcomes P4.4b lifted from OUT OF MEMORY to a normal run (${lifted.join(' ')})` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p42-maxima');

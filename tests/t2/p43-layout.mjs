@@ -1,7 +1,7 @@
 // P4.3 t2:p43-layout (docs/parts/P4.3.md 8.1, extends t2:p42-layout): the static geometry of the window pair and slot 4, read from the build's symbols. Checks: ARR2_BASE $4000, ARR2_LIMIT = PROG_AREA_START $5C00 (segment 2 7,168 B),
 // V2_SOURCE_END = V2_CODE_BASE $8000 (pool 9,216 B), segment 2 + pool = the 16,384 B pair, V2_CODE_LIMIT $A000 (bytecode 8,192 B), PROG_AREA_MAX = V2_SOURCE_END; the fixed-bank table (F-1 shim copy, F-2..F-5 FILL, F-6..F-8 windows)
-// has no duplicate and nothing below F-8 is claimed; the window cells lie inside RAM_WIN ($E2F8-$E2FF), above the sysvars and the 28 B allocator span, and the canary's watched spans do NOT cover RAM_WIN (plan review H1) but do cover the vacated
-// $A000-$B5FF; no cell of the P4.2 clusters lies in the pair or in slot 4. Controls: a planted overlap, a RAM_WIN cell outside its block, a canary that covers RAM_WIN, and a fixed-bank table with a duplicate are each reported.
+// has no duplicate and nothing below F-8 is claimed; the window cells lie inside RAM_WIN ($E2F8-$E2FF), above the sysvars and the 28 B allocator span, and the canary's watched spans do NOT cover RAM_WIN (plan review H1) and in the run region
+// $A000-$DFFF (P4.4b) cover only the four unused operand-stack page-end bytes; no cell of the P4.2 clusters lies in the pair or in slot 4. Controls: a planted overlap, a RAM_WIN cell outside its block, a canary that covers RAM_WIN, and a fixed-bank table with a duplicate are each reported.
 import { pathToFileURL } from 'node:url';
 import { canarySpans, deadGaps } from '../lib/t3.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -24,7 +24,9 @@ export function check(S, spans) {
   if (lo !== 0xE2F8 || n !== 8) bad.push(`RAM_WIN ${hex(lo)} size ${n}, wanted $E2F8 / 8`);
   if (lo < S('SYSVARS_BASE') + S('SYSVARS_SIZE') + 28) bad.push('RAM_WIN overlaps the sysvars or the 28 B allocator span');
   if (spans.some(([a, b]) => a <= lo + n - 1 && b >= lo)) bad.push(`the canary's watched spans cover RAM_WIN (${hex(lo)}-${hex(lo + n - 1)}): it would overwrite the window cells`);
-  if (!spans.some(([a, b]) => a <= 0xA000 && b >= 0xB5FF)) bad.push('the canary does not watch the vacated $A000-$B5FF');
+  // P4.4b (plan review M1): $A000-$DFFF is live run data now; the only watched bytes there are the unused last byte of each operand-stack page
+  const inRun = spans.filter(([a, b]) => a <= 0xDFFF && b >= 0xA000).map(([a, b]) => `${hex(a)}-${hex(b)}`).sort().join(' ');
+  if (inRun !== '$DCFF-$DCFF $DDFF-$DDFF $DEFF-$DEFF $DFFF-$DFFF') bad.push(`the canary's spans in the run region are "${inRun}", wanted the four unused page-end bytes`);
   for (const [name, a, size] of [['RAM_VM', S('RAM_VM'), S('RAM_VM_SIZE')], ['RAM_SYM', S('RAM_SYM'), S('RAM_SYM_SIZE')], ['SYSVARS_BASE', S('SYSVARS_BASE'), S('SYSVARS_SIZE')], ['RAM_BUFS', S('RAM_BUFS'), S('RAM_BUFS_SIZE')]]) if (a < 0xE000 || a + size > 0x10000) bad.push(`${name} ${hex(a)} is not in slot 7`);
   return bad;
 }
@@ -38,9 +40,10 @@ export default async function run(ctx) {
   plant('a window cell outside RAM_WIN', { WIN_FIT: 0xE300 }, null, /WIN_FIT .* outside RAM_WIN/);
   plant('a canary over RAM_WIN', {}, [...spans, [0xE2F8, 0xE2FF]], /canary's watched spans cover RAM_WIN/);
   plant('RAM_WIN on the sysvars', { RAM_WIN: 0xE200 }, null, /RAM_WIN/);
+  plant('a canary over the run tables', {}, [...spans, [0xC000, 0xDBFF]], /spans in the run region/);
   plant('bytecode limit moved', { V2_CODE_LIMIT: 0xB600 }, null, /V2_CODE_LIMIT/);
   void deadGaps;
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `segment 2 ${hex(S('ARR2_BASE'))}-${hex(S('ARR2_LIMIT') - 1)} (7,168 B), pool ${hex(S('PROG_AREA_START'))}-${hex(S('V2_SOURCE_END') - 1)} (9,216 B), bytecode ${hex(S('V2_CODE_BASE'))}-${hex(S('V2_CODE_LIMIT') - 1)} (8,192 B); RAM_WIN ${hex(S('RAM_WIN'))} holds the 5 cells and is outside the canary; 5 planted faults caught` };
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `segment 2 ${hex(S('ARR2_BASE'))}-${hex(S('ARR2_LIMIT') - 1)} (7,168 B), pool ${hex(S('PROG_AREA_START'))}-${hex(S('V2_SOURCE_END') - 1)} (9,216 B), bytecode ${hex(S('V2_CODE_BASE'))}-${hex(S('V2_CODE_LIMIT') - 1)} (8,192 B); RAM_WIN ${hex(S('RAM_WIN'))} holds the 5 cells and is outside the canary; 6 planted faults caught` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p43-layout');

@@ -21,7 +21,7 @@ export default async function run(ctx) {
     if (!r.carry || r.a !== 66) bad.push(`SAVE: ${JSON.stringify({ c: r.carry, a: r.a, frames: r.frames })}`); const f = d.get('OLD.BAS'); if (!f || f.length !== 50) bad.push(`SAVE BREAK: OLD.BAS is ${f ? f.length : 'gone'} B`);
     shut(m, K, 'SAVE'); r = file(K, m, 0, '"NEW1"'); if (r.carry) bad.push(`the next SAVE: status ${r.a}`); else if (d.get('NEW1.BAS')?.length !== text.length) bad.push('the next SAVE wrote a wrong file'); shut(m, K, 'next SAVE');
     notes.push(`SAVE: 66 after ${8} frames, old file intact, handle closed, the next SAVE succeeds`);
-    poke(m, 40000, new Uint8Array(3000).fill(5)); r = file(K, m, 0, '"OLD" CODE 40000,3000', { breakAfterFrames: 3 }); K.setHalt(0);
+    poke(m, 36000, new Uint8Array(3000).fill(5)); r = file(K, m, 0, '"OLD" CODE 36000,3000', { breakAfterFrames: 3 }); K.setHalt(0);
     if (!r.carry || r.a !== 66) bad.push(`SAVE CODE: ${JSON.stringify({ c: r.carry, a: r.a })}`); if (d.get('OLD.TAP')?.length !== 50) bad.push('SAVE CODE BREAK: OLD.TAP changed'); shut(m, K, 'SAVE CODE'); notes.push('SAVE CODE: 66, old file intact'); }
   { const { m, K } = mk({ slow: SLOW }); setProg(m, recs.slice(0, 30)); poke(m, TOUCH, [0]);
     let r = file(K, m, 1, '"BIG"', { breakAfterFrames: 9 }); K.setHalt(0);
@@ -32,8 +32,8 @@ export default async function run(ctx) {
     const r = file(K, m, 1, '"BIG"'); K.setHalt(0); if (!r.carry || r.a !== 66) bad.push(`LOAD with BREAK set before: ${JSON.stringify({ c: r.carry, a: r.a })}`);
     if (pend(m) !== START + recs.slice(0, 30).length) bad.push('a BREAK before the first read changed the program'); shut(m, K, 'LOAD before'); notes.push('BREAK before the first read leaves the old program'); }
   { const { d, m, K } = mk({ slow: SLOW, files: { 'C.TAP': new Uint8Array(0), 'BIG.BAS': Uint8Array.from(text) } });
-    poke(m, 40000, new Uint8Array(2500).fill(3)); let r = file(K, m, 0, '"C" CODE 40000,2500'); if (r.carry) bad.push(`set-up SAVE CODE: ${r.a}`);
-    poke(m, 40000, new Uint8Array(2500)); r = file(K, m, 1, '"C" CODE', { breakAfterFrames: 3 }); K.setHalt(0); if (!r.carry || r.a !== 66) bad.push(`LOAD CODE: ${JSON.stringify({ c: r.carry, a: r.a })}`); shut(m, K, 'LOAD CODE');
+    poke(m, 36000, new Uint8Array(2500).fill(3)); let r = file(K, m, 0, '"C" CODE 36000,2500'); if (r.carry) bad.push(`set-up SAVE CODE: ${r.a}`);
+    poke(m, 36000, new Uint8Array(2500)); r = file(K, m, 1, '"C" CODE', { breakAfterFrames: 3 }); K.setHalt(0); if (!r.carry || r.a !== 66) bad.push(`LOAD CODE: ${JSON.stringify({ c: r.carry, a: r.a })}`); shut(m, K, 'LOAD CODE');
     r = file(K, m, 2, '"C" CODE', { breakAfterFrames: 3 }); K.setHalt(0); if (!r.carry || r.a !== 66) bad.push(`VERIFY CODE: ${JSON.stringify({ c: r.carry, a: r.a })}`); shut(m, K, 'VERIFY CODE');
     setProg(m, recs); r = file(K, m, 2, '"BIG"', { breakAfterFrames: 5 }); K.setHalt(0); if (!r.carry || r.a !== 66) bad.push(`VERIFY: ${JSON.stringify({ c: r.carry, a: r.a })}`); shut(m, K, 'VERIFY'); void d;
     notes.push('LOAD CODE, VERIFY CODE, VERIFY: 66, handle closed'); }

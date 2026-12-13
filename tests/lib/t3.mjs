@@ -377,7 +377,7 @@ export function ctxEnv(ctx, watch = null) {   // P3.6: with `watch` (an array) e
 // hole $F000-$F00F (a corpus case pokes it). A cluster that shrinks or moves therefore leaves no unwatched dead byte. The spans outside that range stay literal (they are fixed by the P3 cells and the vacated Leap spans, not by this layout).
 const CLUSTERS = [['SYSVARS_BASE', 'SYSVARS_SIZE'], ['RAM_FN', 'RAM_FN_SIZE'], ['RAM_FOR', 'RAM_FOR_SIZE'], ['RAM_VM2', 'RAM_VM2_SIZE'], ['RAM_VM', 'RAM_VM_SIZE'], ['RAM_SYM', 'RAM_SYM_SIZE'], ['RAM_BUFS', 'RAM_BUFS_SIZE'], ['RAM_SHELL', 'RAM_SHELL_SIZE'], ['RAM_CMP', 'RAM_CMP_SIZE'], ['RAM_DEC', 'RAM_DEC_SIZE'], ['RAM_WIN', 'RAM_WIN_SIZE']];   // P4.3 plan review H1: the window cells are a named cluster, so the canary never overwrites them
 const subtract = (spans, [lo, hi]) => spans.flatMap(([a, b]) => (hi < a || lo > b ? [[a, b]] : [...(lo > a ? [[a, lo - 1]] : []), ...(hi < b ? [[hi + 1, b]] : [])]));
-// P4.4-2 (note section 8 item 1): $C000-$DFFF, the retired EXROM's range, is plain RAM that no ROM byte reads or writes; a write through a stale pointer into it is a finding (P4.4b removes the span).
+// P4.4-2 (note section 8 item 1): $C000-$DFFF, the retired EXROM's range; from P4.4b canarySpans takes the whole run region out again (runRegion).
 export const CANARY_FIXED = [[0xF505, 0xF510], [0xF51B, 0xF51F], [0xF531, 0xF53F], [0xF740, 0xF7FF], [0xBB00, 0xBD9E], [0xBED2, 0xBFFF], [0xF3C8, 0xF4FF], [0xC000, 0xDFFF]];
 export function deadGaps(sym) {
   let g = [[0xE25A, 0xE7FF], [0xEB00, 0xF0FF]];
@@ -395,7 +395,15 @@ export function canarySpans(sym) {
   const srcEnd = sym('V2_SOURCE_END'), codeBase = sym('V2_CODE_BASE'), codeLimit = sym('V2_CODE_LIMIT');
   if (codeBase > srcEnd) spans.push([srcEnd, codeBase - 1]);
   if (codeLimit <= 0xB5FF) spans.push([codeLimit, 0xB5FF]);
-  return spans;
+  return runRegion(sym, spans);
+}
+// P4.4b (plan review M1): from RUN_BASE to $DFFF is the run region (tables and control stack up to RUN_TOP, then the paged operand stack), so no span stays in it, computed from the build's symbols.
+// What stays watched there: the last byte of each of the four operand-stack pages ($xxFF), which no entry ever uses (85 entries of 3 B).
+function runRegion(sym, spans) {
+  let base, top;
+  try { base = sym('RUN_BASE'); top = sym('RUN_TOP'); } catch { return spans; }   // before P4.4b the build has no run region
+  if (base === undefined || top === undefined) return spans;
+  return [...subtract(spans, [base, 0xDFFF]), ...[0, 1, 2, 3].map((p) => [top + p * 256 + 255, top + p * 256 + 255])];
 }
 export const canaryFill = (m, spans) => { for (const [lo, hi] of spans) m.memory.ram.fill(0xA5, lo, hi + 1); };
 export const canaryDirty = (m, spans) => { const bad = []; for (const [lo, hi] of spans) for (let a = lo; a <= hi; a++) if (m.memory.ram[a] !== 0xA5) bad.push(a); return bad; };

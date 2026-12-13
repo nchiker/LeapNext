@@ -207,6 +207,7 @@ function selftest() {
   // P4.4-2: no EXROM, and the editor's bank
   const addHome = (name, line) => (b) => { b.homeLst += assemble(name, at(0x3F80, line)); return b; };
   plant('a HOME instruction that names the old EXROM range', N.noexrom, addHome('p442_nx0', '    ld hl,$D000'), ['noexrom']);
+  plant('one more HOME instruction that names the top of the run tables', N.noexrom, addHome('p44b_nx3', 'RUN_TOP EQU $DC00\n    ld hl,RUN_TOP\n    ld hl,RUN_TOP\n    ld hl,RUN_TOP\n    ld hl,RUN_TOP'), ['noexrom']);
   plant('a write of $F4 that can select chunk 6', N.noexrom, addHome('p442_nx1', '    ld a,$40\n    out ($F4),a'), ['noexrom']);
   plant('a paging name defined again', N.noexrom, (b) => { b.exromSym += 'BANK_PAGE_EXROM_IN: EQU 0x00000EAF\n'; return b; }, ['noexrom']);
   const b4 = (name, line) => (b) => { b.bankLsts[4] += assemble(name, at(0x3F80, line)); return b; };

@@ -120,9 +120,7 @@
    "kind": "as built",
    "lo": 46592,
    "hi": 47183,
-   "excludeNames": [
-    "VM_STACK_FLOOR"
-   ]
+   "excludeNames": []
   },
   {
    "name": "CHUNK_BUF (PLAN 1.5: 520 from P6; 264 as built)",

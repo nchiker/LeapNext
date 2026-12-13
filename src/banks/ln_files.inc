@@ -262,8 +262,8 @@ FP_NUM: call FP_SKIP
         ret
 
 ; FP_RANGE: HL = start, DE = length (not 0). Out: NC if the range lies in $4000-$BFFF, or in the user characters LN_UDG_TABLE..LN_UDG_RESERVED_END-1 ($F180-$F4FF), or in $FF00-$FFFF, and ends at or before $10000; else carry.
-; Not $0000-$3FFF (the bank is shown at $2000-$3FFF, ROM below), not $C000-$DFFF (the EXROM is shown there during a far call from HOME: a read there
-; "succeeds" and loses the data, P2.4 code review L1) and not $E000-$F17F or $F500-$FEFF (P4.2 H1: the fixed RAM cells moved there (system variables, VM and compiler cells,
+; Not $0000-$3FFF (the bank is shown at $2000-$3FFF, ROM below), not $A000-$DFFF (P4.4b, owner ruling Q2: the live run tables, control stack and operand stack;
+; VERIFY goes through this check too) and not $E000-$F17F or $F500-$FEFF (P4.2 H1: the fixed RAM cells moved there (system variables, VM and compiler cells,
 ; the three buffers, the label table below the user characters), the gate cells $F500-$F504 and the machine stack: a LOAD over them breaks the command that is running).
 ; $F180-$F4FF (the 21 user characters, and the vacated old buffer span) and $FF00-$FFFF stay. DE is kept; BC is not.
 FP_RANGE:
@@ -283,9 +283,9 @@ FP_RANGE:
         cp HIGH LN_SYSVARS_BASE              ; $E0
         jr nc,.hi                            ; starts at $E000 or above
         ld a,h
-        cp $C0
+        cp HIGH LN_RUN_BASE                  ; $A0
         ccf
-        ret c                                ; ends at $C000 or above and starts below $E000: it touches $C000-$DFFF
+        ret c                                ; ends at $A000 or above and starts below $E000: it touches the run region $A000-$DFFF
         or a
         ret
 .hi:    cp $FF

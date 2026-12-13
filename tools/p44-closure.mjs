@@ -56,15 +56,25 @@ export function checkCompileBank(b) {
 
 // P4.4-2 step 4: the EXROM is retired. No listing's instruction names an address in $C000-$DFFF (plain RAM now), no paging name is left, and no write of $F4 can select a chunk.
 const GONE = /^(V2_EXROM_\S*|BANK_PAGE_EXROM\S*|BANK_EXROM_DEPTH)$/;
+// P4.4b: $C000-$DFFF is now the top of the run tables ($DC00) and the paged operand stack ($DC00-$DFFF). The only instructions that may name an address there are
+// these, in HOME, by their exact text and value, and at most this many times each; a literal, another name, another listing or one more site still fails.
+export const RUN_REGION_SITES = [['ld hl,VM_STACK_TOP', 0xDFFF, 1], ['ld hl,RUN_TOP', 0xDC00, 3], ['ld de,RUN_TOP', 0xDC00, 1]];
 export function checkNoExrom(b) {
-  const bad = [];
+  const bad = [], used = new Map();
   const lists = [['HOME', b.homeLst], ['EXROM', b.exromLst], ...(b.bankLsts ?? []).map((t, i) => [`bank ${i}`, t])];
   for (const [name, text] of lists) {
     let prev = null;
     for (const l of parseListing(text ?? '')) {
       if (!l.isInstr) continue;
       const at1 = operandAt(l.bytes), where = `${name} line ${l.line}: "${l.src.slice(0, 40)}"`;
-      if (at1 !== null) { const nn = word(l, at1); if (nn >= 0xC000 && nn <= 0xDFFF) bad.push(`${where} names ${hex(nn)}, in the old EXROM range`); }
+      if (at1 !== null) {
+        const nn = word(l, at1);
+        if (nn >= 0xC000 && nn <= 0xDFFF) {
+          const text1 = l.src.replace(/;.*$/, '').trim().replace(/\s+/g, ' '), site = name === 'HOME' && RUN_REGION_SITES.find(([t, v]) => t === text1 && v === nn);
+          if (site) used.set(site, (used.get(site) ?? 0) + 1);
+          if (!site || used.get(site) > site[2]) bad.push(`${where} names ${hex(nn)}, in the old EXROM range`);
+        }
+      }
       const [o, n] = l.bytes;
       if (o === 0xD3 && n === 0xF4) {
         const ok = prev && (prev.bytes[0] === 0xAF || (prev.bytes[0] === 0x3E && !(prev.bytes[1] & 0x40)));
@@ -77,7 +87,7 @@ export function checkNoExrom(b) {
   for (const [name, text] of [['home.sym', b.homeSym], ['exrom.sym', b.exromSym], ...(b.bankSyms ?? []).map((t, i) => [`bank ${i}`, t])]) {
     for (const n of symMap(text ?? '').keys()) if (GONE.test(n)) bad.push(`${name} still defines ${n}`);
   }
-  return result('no EXROM', bad, `${lists.length} listings: no instruction names $C000-$DFFF, no paging name, no $F4 write that selects chunk 6`);
+  return result('no EXROM', bad, `${lists.length} listings: no instruction names $C000-$DFFF but the ${[...used.values()].reduce((a, n) => a + n, 0)} run-region site(s), no paging name, no $F4 write that selects chunk 6`);
 }
 
 // P4.4-2: the editor runs in bank 4 (HOME chunk 1 is hidden while it does). Nothing in bank 4 names $2000-$3FFF outside the bank (instruction operands and DW words; the far-call records are judged by their bank byte), its gate calls into HOME are the key wait and the shell's two hooks, and the slot-0 code it calls reaches no chunk 1.

@@ -14,6 +14,7 @@ export default async function run(ctx) {
   if (f4.length) bad.push(`cold start wrote $F4 ${f4.length} time(s), values ${f4.slice(0, 4).join(',')}`);
   if (ports.size === 0) bad.push('control: the port log saw no write at all');
   const imm = (line) => { F.type(line); F.dismiss(); if (peek(m, F.ERRC, 1)[0] !== 0 || peek(m, SY.get('COMPILE_ERROR_CODE'), 1)[0] !== 0) bad.push(`${line}: an error`); };
+  // P4.4b: $C000-$DFFF is live run data. This round trip holds because $DFFF is a byte no operand-stack entry uses and nothing is pushed after the POKE that writes $DFFE (the bottom entry's tag); an edit here must keep that.
   imm(':POKE 49152,165');
   imm(':POKE 57343,90');
   imm(':a = PEEK(49152)');

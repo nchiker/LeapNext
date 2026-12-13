@@ -11,7 +11,10 @@
   "SECOND_DISPLAY_ADDR": "stock second display file; not a cell",
   "V2_CODE_BASE": "start of the bytecode area = V2_CODE_LIMIT - V2_CODE_SIZE [R v2_layout.inc:13]",
   "V2_CODE_LIMIT": "end of the bytecode area $A000 (P4.3: one whole slot-4 bank) [R ln_ram.inc]",
-  "VM_STACK_TOP": "initial SP of the operand stack, the end of VM_STACK_FLOOR's run [R exrom_v2_vm_core.asm:227]",
+  "VM_STACK_TOP": "initial SP of the paged operand stack $DFFF (P4.4b): an edge, not a cell",
+  "VM_STACK_FLOOR": "the lowest entry of the paged operand stack $DC00 (P4.4b): 1,024 B to VM_STACK_TOP, in slots 5-6, not fixed RAM",
+  "RUN_BASE": "the floor of the run tables and control stack $A000 (P4.4b: ln_ram.inc), RT_LIMIT's value; not a cell",
+  "RUN_TOP": "the top of the run tables = the start of the operand stack $DC00 (P4.4b: ln_ram.inc); not a cell",
   "PROG_AREA_MAX": "top of program RAM = V2_SOURCE_END $8000 (P4.3)",
   "V2_COMPILE_STACK_FLOOR": "compile stack floor (stack headroom edge), not a cell [R exrom_v2_compiler.asm:4361]",
   "V2_MACHINE_STACK_TOP": "initial machine SP $FF00 [R v2_layout.inc:157]",
@@ -104,10 +107,6 @@
   "STR_FUNC_POOL": {
    "size": 128,
    "why": "STR_FUNC_POOL_SLOTS x 32 [R sysvars.inc ASSERT STR_FUNC_POOL + 128 == $F3A8]"
-  },
-  "VM_STACK_FLOOR": {
-   "size": 124,
-   "why": "the operand stack lives $B604-$B67F [R exrom_v2_vm_core.asm:227]"
   },
   "V2_ZONE_BASE": {
    "size": 302,

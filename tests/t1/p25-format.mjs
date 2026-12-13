@@ -30,7 +30,7 @@ export default async function run(ctx) {
   const file = (word, t) => { poke(m, K.NAME, [...Buffer.from(t, 'latin1'), 0]); try { return K.call(FS_E_FILE, { a: word, h: K.NAME >> 8, l: K.NAME & 255 }); } catch (e) { throw new Error(`FS_FILE ${word} ${t}: ${e.message}`); } };
   const closed3 = () => partHandle(m, 3).state === 'closed' && K.own() === 0;
   // writer vs reader
-  const ranges = [[16384, 1], [32768, 255], [32768, 256], [32768, 257], [40000, 1000], [16384, 4096], [24576, 2048], [65535, 1], [65534, 2], [16384, 4000]];   // [65534, 2] and [65535, 1] end at $FFFF (the bytes are read, not poked: the stack is below)
+  const ranges = [[16384, 1], [32768, 255], [32768, 256], [32768, 257], [38000, 1000], [16384, 4096], [24576, 2048], [65535, 1], [65534, 2], [16384, 4000]];   // [65534, 2] and [65535, 1] end at $FFFF (the bytes are read, not poked: the stack is below)
   for (const [ri, [start, n]] of ranges.entries()) {
     const nm = `T${ri}`;
     const bytes = start >= 65534 ? peek(m, start, n) : Uint8Array.from({ length: n }, (_, i) => (i * 7 + start) & 255);

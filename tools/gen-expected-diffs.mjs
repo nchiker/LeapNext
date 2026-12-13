@@ -101,7 +101,7 @@ const isScreen = (f) => /^rows\[\d+\]$/.test(f) || ['pixels', 'attrs', 'attrs2',
 function byClass(id, k, tier, d) {
   const cls = classify(k, baseT3r[id], d, tier, { clash: got.get(id)?.clash === true });   // P3.4: the witness of the LeapNext run   // P3.3: t3c too (the classes of P3.3 name their tiers)
   if (!cls) { problems.push(`${id}: ${tier}:${d.field} differs (want ${JSON.stringify(d.want)?.slice(0, 40)}, got ${JSON.stringify(d.got)?.slice(0, 40)}) and no class explains it`); return; }
-  entries.push({ unit: `${tier}:${id}`, field: d.field, want: d.want, got: d.got, reason: classReason(cls), part: cls === 'B' || cls === 'F' || cls === 'H' || cls === 'E' ? 'P3.3' : cls === 'L' ? 'P4.3' : 'P3.1', class: cls });
+  entries.push({ unit: `${tier}:${id}`, field: d.field, want: d.want, got: d.got, reason: classReason(cls), part: cls === 'B' || cls === 'F' || cls === 'H' || cls === 'E' ? 'P3.3' : cls === 'L' ? 'P4.3' : cls === 'R' ? 'P4.4b' : 'P3.1', class: cls });
   classCount[cls]++;
 }
 for (const k of cases) {

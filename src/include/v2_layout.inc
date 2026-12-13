@@ -95,7 +95,7 @@ RT_NUM_COUNT:     equ RAM_SYM + $17   ; 1: numeric symbols (float temp slots fol
 RT_STR_COUNT:     equ RAM_SYM + $18   ; 1: string symbols (string temp slots follow them)
 VM_CSP:           equ RAM_SYM + $19   ; 2: control stack pointer (lowest used byte); R10.7 P4
 ; R10.7 P5.4 -- second array segment. When an array does not fit in the main pool
-; (ARRAYS_END .. VM_CSP), OP_DIM / array LOAD place it in segment 2. v2.1.2 (item C, owner
+; (ARRAYS_END .. V2_SOURCE_END), OP_DIM / array LOAD place it in segment 2. v2.1.2 (item C, owner
 ; decision G1): $5B00-$77FF (7424 bytes; was $E000-$E7FF, 2048 bytes, now idle), the RAM between
 ; the screen and $7800 that nothing else in the ROM uses; $7800-$7FFF stays free for machine code.
 ; MODE 1's attribute file is $6000-$77FF (SECOND_DISPLAY_ADDR): GFX_SET_MODE refuses MODE 1
@@ -138,7 +138,7 @@ ASV_CHECK:        equ CSTK_BASE + 2        ; 1: nonzero = ARR_RUN_CHECK (compare
     ASSERT ARR2_LIMIT <= PROG_AREA_START               ; below the pool (SA_CHAIN, SA_RESTORE's pointer check)
     ASSERT (ARR2_BASE & $FF) == 0 && (ARR2_LIMIT & $FF) == 0
     ASSERT ARR2_LIMIT == PROG_AREA_START               ; the pair holds segment 2 then the pool, nothing between
-    ASSERT PROG_AREA_START + 9216 == V2_SOURCE_END     ; pool 9,216 B (Leap's 9,211 B + 5; keeps the 739-frame recursion rule)
+    ASSERT PROG_AREA_START + 9216 == V2_SOURCE_END     ; pool 9,216 B (Leap's 9,211 B + 5); from P4.4b the run tables and control stack are outside it
     ASSERT V2_SOURCE_END == $8000                      ; the pool ends where the pair ends
     ASSERT ARR2_LIMIT - ARR2_BASE + (V2_SOURCE_END - PROG_AREA_START) == 16384   ; segment 2 + pool = the 16K pair
     ASSERT PROG_AREA_MAX == V2_SOURCE_END

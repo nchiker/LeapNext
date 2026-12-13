@@ -49,6 +49,8 @@ V2_COLD_START:
     call MEM_INIT
     ld hl, V2_SOURCE_END
     ld (VARS_START), hl
+    ld hl, RUN_BASE
+    ld (RT_LIMIT), hl                ; P4.4b: the floor of the run tables and control stack
     call NK_INIT                     ; P3.2: the native keys (kernel/interrupt/ln_keys.asm): the cells, and $24 bit 0 when the keyboard part is fitted; then KBD_ISR_INIT (same size as the call it replaces)
     im 1
     ei
@@ -69,6 +71,7 @@ DECOMP_END_ADDR EQU V2_DECOMP_END_ADDR
     INCLUDE "kernel/graphics/graphics.asm"
     INCLUDE "kernel/graphics/ln_text.asm"      ; P3.1: the text driver's slot-0 half (the old text bodies left graphics.asm)
     INCLUDE "kernel/graphics/ln_scr.asm"       ; P3.5: the slot mapper of FILL's scratch banks
+    INCLUDE "kernel/memory/ln_stack.asm"       ; P4.4b: the paged operand stack's out-of-line paths
 ; P2.1 room 2 (slot 0): the cell-sprite code, GFX_SPRITE_INVALIDATE's calls and MODE 1's code left graphics.asm; math.asm
 ; resumes at its Leap address, so everything from here to $2007 stays where it was and the freed bytes are one free run.
     ASSERT $ <= $0CD5

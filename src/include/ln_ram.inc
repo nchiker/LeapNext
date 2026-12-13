@@ -22,8 +22,14 @@ MACHINE_STACK_FLOOR EQU $F800     ; the lowest address the machine stack may rea
 
 ; ---- the cluster bases (step 2 of the build order: today's values; the moves change these EQUs only) ----
 SYSVARS_BASE        EQU $E000     ; system variables, ISR state, float/string/array/session cells (602 B)
-RAM_VM              EQU $EC00     ; VM cells incl. the operand stack (238 B; page-sensitive: VM_SP/VM_STACK_FLOOR/VM_STACK_TOP share one page, L <= $80)
+RAM_VM              EQU $EC00     ; VM cells (238 B; on a page. The operand stack left it at P4.4b: +$04..+$07 are RT_BOT and RT_LIMIT, +$08..+$7F are free)
 RAM_VM_SIZE         EQU 238
+; P4.4b (docs/parts/P4.4b.md 1.2, 1.3): the run region. The run tables and the control stack grow down from RUN_TOP to the limit in RT_LIMIT (RUN_BASE); the
+; paged operand stack is RUN_TOP..$DFFF. RT_BOT = the bottom of the tables (the empty control stack), in the room the old operand stack left in RAM_VM.
+RUN_BASE            EQU $A000     ; slots 5-6, stock RAM: straight after the bytecode
+RUN_TOP             EQU $DC00     ; the end of the run tables = the start of the operand stack
+RT_BOT              EQU RAM_VM + $04   ; 2
+RT_LIMIT            EQU RAM_VM + $06   ; 2: the lowest address the control stack may use (PLAN 1.4; P6.4's spill can move it); written at cold start
 RAM_VM2             EQU $EBB7     ; VM FOR/CALL/array scratch (22 B)
 RAM_VM2_SIZE        EQU 22
 RAM_SYM             EQU $ED00     ; symbol, run-table, array-store and session cells + the compile zone (382 B; SYM_COUNTS..SESS_SAVE+22 share a page)
@@ -55,6 +61,7 @@ WIN_CODE_LIVE       EQU 1             ; 0 = the bytecode area is still stock RAM
 WIN_LIVE            EQU 1             ; 0 = P4.3a (dormant: the windows stay stock, WIN_BOOT maps nothing); 1 = P4.3b (the geometry move: the three windows are fixed banks)
     ASSERT RAM_WIN + RAM_WIN_SIZE == $E300 && RAM_WIN >= SYSVARS_BASE + SYSVARS_SIZE + 28   ; above the sysvars and the 28 B allocator bitmap span; the last 8 B of the page
     ASSERT WIN_FIT < RAM_WIN + RAM_WIN_SIZE
+    ASSERT RUN_BASE == V2_CODE_LIMIT && RUN_TOP + $400 == SYSVARS_BASE && (RUN_TOP & $FF) == 0   ; P4.4b
     ASSERT SYSVARS_SIZE == 602
     ; P4.2 code review L1: the clusters are disjoint, in this order, inside $E000-$F0FF (the label table starts at $F100), and RAM_VM sits on a page
     ASSERT SYSVARS_BASE == $E000
