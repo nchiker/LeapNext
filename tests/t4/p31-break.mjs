@@ -1,4 +1,4 @@
-// P3.1 t4:p31-break (finding 8): BREAK during a scrolling PRINT loop stops the run with the chip left in its normal state ($45 = 0, $4A = 1, mode 2), the stock attribute shadow equal to the records (I1);
+// P3.1 t4:p31-break (finding 8): BREAK during a scrolling PRINT loop stops the run with the chip left in its normal state ($45 = 0, $4A = 1), the program screen's attribute shadow equal to the records (I1) and the editor back in mode 4;
 // and an error raised in the engine's busy time (right after a scroll command) leaves $4A = 1 (CHIP_ERR_RESET waits for the engine first).
 import { pathToFileURL } from 'node:url';
 import { LINK_NORMAL, textKit, chipText, chipState, typeKeys, runUntil, runFrames, pressKeys, chipPort } from '../../tools/machine.mjs';
@@ -11,15 +11,17 @@ export default async function run(ctx) {
   typeKeys(m, SY, [...Buffer.from('RUN', 'latin1'), 13], { maxInstr: 200_000_000 }); runFrames(m, 30);
   const mid = chipText(m).slice(15, 23).filter((r) => r.startsWith('ABCDEFGH')).length; if (mid < 5) bad.push('the PRINT loop was not scrolling before BREAK');
   const before = chipState(m).seen.letters;
-  pressKeys(m, [[0, 0], [7, 0]], true); runFrames(m, 5);
+  pressKeys(m, [[0, 0], [7, 0]], true);
+  // P4.7a: the program's screen (mode 2, with its attribute copy) is read as the editor return starts; the editor then takes mode 4
+  if (runUntil(m, [S('V2_RESET_DISPLAY')], { maxInstr: 200_000_000, home: true }).status !== 'HIT') bad.push('the editor return was not reached after BREAK');
+  if (chipState(m).mode !== 2 || K.i1()) bad.push(`after BREAK: mode ${chipState(m).mode}, I1 fails for ${K.i1()} cells`);
   const r = runUntil(m, [iok], { maxInstr: 200_000_000 }); pressKeys(m, [[0, 0], [7, 0]], false);
   if (r.status !== 'HIT') bad.push('the run did not stop at BREAK');
-  const s = chipState(m); if (s.link !== LINK_NORMAL || s.regset !== 1 || s.mode !== 2) bad.push(`after BREAK: link ${s.link}, regset ${s.regset}, mode ${s.mode}`);
-  if (K.i1()) bad.push(`after BREAK: I1 fails for ${K.i1()} cells`);
+  const s = chipState(m); if (s.link !== LINK_NORMAL || s.regset !== 1 || s.mode !== 4) bad.push(`after BREAK: link ${s.link}, regset ${s.regset}, mode ${s.mode}`);
   // an error in the engine's busy time: a scroll command is in flight when CHIP_ERR_RESET runs (as VM_ERR_COMMON would call it), with $4A poked to 0 in between
-  K.call('GFX_SCROLL_OUTPUT_UP'); chipPort(m, 0x4A, 0); K.call('CHIP_ERR_RESET');
+  K.progScreen(); K.call('GFX_SCROLL_OUTPUT_UP'); chipPort(m, 0x4A, 0); K.call('CHIP_ERR_RESET');
   const e = chipState(m); if (e.regset !== 1 || e.link !== LINK_NORMAL) bad.push(`after an error in the engine's busy time: regset ${e.regset}, link ${e.link}`);
-  notes.push(`BREAK during a scrolling PRINT loop (${s.seen.letters - before} letters drawn since the scroll was seen): stops at the key wait with $45 = 0, $4A = 1, mode 2, I1 holds; an error after a scroll command leaves $4A = 1`);
+  notes.push(`BREAK during a scrolling PRINT loop (${s.seen.letters - before} letters drawn since the scroll was seen): stops with the program screen's copy equal to the records (I1) and returns to the editor with $45 = 0, $4A = 1, mode 4; an error after a scroll command leaves $4A = 1`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

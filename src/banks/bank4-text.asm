@@ -119,8 +119,9 @@ B4_MODE:
     ld (TXT_ROWS),a
     ret
 
-; GFX_SET_MODE's hook (every return to the editor): the colour cells and the print path back to their defaults; if the chip is not initialised ($41 = 0) init it; if it is in
-; another mode than 2 switch back and clear to $38 (the stock view redraw of the switch is wiped); then restore the palette if PALETTE changed it. Keeps BC, DE, HL.
+; GFX_SET_MODE's hook (every return to the editor, P4.7a: the editor runs in mode 4, 64 x 24): the colour cells and the print path back to their defaults; if the chip is in another
+; mode than 4 (not started: B4_INIT first) switch to 4 and clear to $38; in mode 4 already (every Enter) no switch and no clear. Every exit leaves TXT_MODE 4, TXT_COLS 64, TXT_ROWS 24.
+; Then restore the palette if PALETTE changed it. Keeps BC, DE, HL.
 B4_SETMODE:
     push bc
     push de
@@ -131,17 +132,20 @@ B4_SETMODE:
     out (CH_DAT),a                          ; P3.6 review L5: $45 = 0 on every return to the editor (a user OUT 47,1 would turn the watch on)
     SELR CR_MODE
     in a,(CH_DAT)
-    cp 2
-    jr z,.pal
+    cp 4
+    jr z,.wide
     or a
-    jr nz,.back
-    call B4_INIT
-    jr .pal
-.back:
-    ld a,2
+    call z,B4_INIT
+    ld a,4
     call B4_MODE
     ld a,TXT_ATTR_DEFAULT
     call B4_CLS
+    jr .pal
+.wide:
+    ld a,4
+    ld (TXT_MODE),a                         ; B4_CELLS set the 32-column values
+    ld a,64
+    ld (TXT_COLS),a
 .pal:
     ld a,(TXT_PALDIRTY)
     or a
@@ -315,11 +319,26 @@ B4_CLS:
     ld a,1
     out (CH_DAT),a                          ; command 1: clear the window to its paper, every cell's record to its colours
     pop af
+    ld b,a
+    ld a,(TXT_MODE)
+    cp 3
+    ret nc                                  ; P4.7a (L2b): modes 3-6 keep no shadow (as B4_SCROLL)
+    ld a,b
+    ; P4.7a: the shadow (I1), unrolled (about 12.6 T a byte against LDIR's 21): pays for the mode switch at RUN
+    ASSERT (ATTR_ADDR & $FF) == 0
     ld hl,ATTR_ADDR
-    ld de,ATTR_ADDR+1
-    ld bc,767
+    ld c,3
+.page:
+    ld b,32
+.fill:
+    REPT 8
     ld (hl),a
-    ldir                                    ; the shadow (I1)
+    inc l
+    ENDR
+    djnz .fill
+    inc h
+    dec c
+    jr nz,.page
     ret
 
 ; Scroll the 24 rows up one; the new bottom row is ATTR_DEFAULT. The command goes first and the shadow copy runs while the engine works.
@@ -352,6 +371,9 @@ B4_SCROLL:
 
 ; INVERT (the editor's cursor): B row, C col. The cell's ink and paper swap, FLASH on; out of range does nothing.
 B4_INVERT:
+    ld a,(TXT_MODE)
+    cp 3
+    jp nc,B4_INVERT_W                       ; P4.7a: the 64-column cursor
     ld a,b
     cp 24
     ret nc
@@ -381,6 +403,9 @@ B4_INVERT:
 
 ; CELL_DEFAULT (the editor's cursor clear): B row, C col: the cell in ATTR_DEFAULT again, its character kept.
 B4_CELLDEF:
+    ld a,(TXT_MODE)
+    cp 3
+    jp nc,B4_CELLDEF_W                      ; P4.7a
     ld a,TXT_ATTR_DEFAULT
 ; B row, C col, A = the new attribute: ask the cell's pattern ($81), set the shadow (the attribute copy), draw the pattern again in that attribute. Out of range does nothing.
 PXL_CELL:
@@ -429,6 +454,9 @@ B4_CLEARROW:
     ld a,b
     cp 24
     ret nc
+    ld a,(TXT_MODE)
+    cp 3
+    jp nc,B4_CLEARROW_W                     ; P4.7a
     ld a,TXT_ATTR_DEFAULT
 ; B row (< 24), A = the colours: a box over the row in window 0's colours (command 4), the shadow row = A (the attribute copy); no stock bitmap row is touched (P3.6: TXT_GFX is gone).
 B4_ROWFILL:
@@ -545,6 +573,40 @@ B4_STATUS_W:
     ld a,(TXT_ROWS)
     dec a
     ld b,a
+    call B4_BOXW                            ; the bar
+    ld a,(TXT_COLS)
+    sub 3
+    ld c,a
+.swatch:
+    call B4_STCOL
+    ld hl,LN_FONT_TABLE
+    call B4_WCELL                           ; a space in the swatch colours
+    inc c
+    ld a,(TXT_COLS)
+    cp c
+    jr nz,.swatch
+    pop hl
+    ld c,0
+.text:
+    ld a,(TXT_COLS)
+    cp c
+    ret z
+    ld a,(hl)
+    or a
+    ret z
+    push hl
+    push bc
+    call TXT_GLYPH
+    pop bc
+    call B4_STCOL
+    call B4_WCELL
+    pop hl
+    inc hl
+    inc c
+    jr .text
+
+; B = a row (0-47): a filled box over it across TXT_COLS cells in window 0's paper (command 4). Destroys AF, HL. Polls first.
+B4_BOXW:
     IDLE
     SELR CR_PIDX
     xor a
@@ -584,37 +646,8 @@ B4_STATUS_W:
     out (CH_DAT),a                          ; 15 bit 0: fill with the paper
     SELR CR_CMD
     ld a,4
-    out (CH_DAT),a                          ; command 4: the filled box (the bar)
-    ld a,(TXT_COLS)
-    sub 3
-    ld c,a
-.swatch:
-    call B4_STCOL
-    ld hl,LN_FONT_TABLE
-    call B4_WCELL                           ; a space in the swatch colours
-    inc c
-    ld a,(TXT_COLS)
-    cp c
-    jr nz,.swatch
-    pop hl
-    ld c,0
-.text:
-    ld a,(TXT_COLS)
-    cp c
-    ret z
-    ld a,(hl)
-    or a
-    ret z
-    push hl
-    push bc
-    call TXT_GLYPH
-    pop bc
-    call B4_STCOL
-    call B4_WCELL
-    pop hl
-    inc hl
-    inc c
-    jr .text
+    out (CH_DAT),a                          ; command 4: the filled box
+    ret
 
 ; C = a column -> E ink, D paper: the bar ($07: ink 7 on 0) or, in the last three columns, the swatches (ink 0 on red 2, green 4, blue 1). Destroys A.
 B4_STCOL:
@@ -634,8 +667,17 @@ B4_STCOL:
     ld d,1
     ret
 
-; HL = a glyph (8 bytes), B row (0-47), C col (0-63), E ink, D paper: command 10, flags 0. Keeps BC, DE; HL moves on 8. Polls first.
+; HL = a glyph (8 bytes), B row (0-47), C col (0-63), E ink, D paper: command 10, flags 0 (B4_WCELL), or B4_WCELLP then B4_WCELLT with the flags in A. Keeps BC, DE; HL moves on 8. Polls first.
 B4_WCELL:
+    call B4_WCELLP
+    xor a
+B4_WCELLT:
+    out (CH_DAT),a                          ; 28 flags
+    SELR CR_CMD
+    ld a,10
+    out (CH_DAT),a
+    ret
+B4_WCELLP:
     IDLE
     SELR CR_PIDX
     ld a,16
@@ -654,11 +696,6 @@ B4_WCELL:
     out (CH_DAT),a                          ; 26 ink
     ld a,d
     out (CH_DAT),a                          ; 27 paper
-    xor a
-    out (CH_DAT),a                          ; 28 flags
-    SELR CR_CMD
-    ld a,10
-    out (CH_DAT),a
     ret
 
 ; ============================================================================
@@ -1159,6 +1196,164 @@ KTAB_GFX_CELL_DEFAULT EQU GFX_CELL_DEFAULT
     INCLUDE "include/ln_kwcells.inc"
     INCLUDE "banks/ln_kwspans.inc"
 ; The editor's entry slots. A slot is any $2010+3k; these sit at the end of the bank so that the text and pixel code keep their places (B4_INIT stays at $2040, t1:p34-entries).
+; P4.7a: one wrapped row of the editor in 64 columns. HL = the row's text (RAM or slot 0, never chunk 1), B = the row, C = its length (0-64), D = its offset in the line, E = nonzero: keywords
+; (KW_SPAN_TABLE, by the offset) bold and upper case. Ink 0 on paper 7. Spaces are not drawn (every caller clears the row or the screen first). Destroys AF, BC, DE, HL.
+B4_ED_ROW:
+    ld   a, c
+    or   a
+    ret  z
+    ld   a, e
+    ld   e, c                        ; E = the characters left
+    ld   c, 0                        ; C = the column
+    push af                          ; the bold flag
+.char:
+    ld   a, (hl)
+    cp   ' '
+    jr   z, .next
+    pop  af
+    push af
+    or   a                           ; carry clear
+    jr   z, .kind
+    push hl
+    push bc
+    ld   a, d
+    call V2_KW_OFFSET_BOLD           ; carry = inside a keyword span
+    pop  bc
+    pop  hl
+.kind:
+    ld   a, (hl)
+    push hl
+    push bc
+    push de
+    jr   nc, .plain
+    and  $DF                         ; keyword span: shown in upper case (the stored source keeps the typed case)
+    call TXT_GLYPH
+    ld   de, TXT_BUF                 ; bold: the glyph widened, as TXT_CELL_B does
+    ld   b, 8
+.wide:
+    ld   a, (hl)
+    ld   c, a
+    rrca
+    or   c
+    ld   (de), a
+    inc  hl
+    inc  de
+    djnz .wide
+    ld   hl, TXT_BUF
+    jr   .draw
+.plain:
+    call TXT_GLYPH
+.draw:
+    pop  de
+    pop  bc
+    push de
+    ld   de, $0700                   ; ink 0, paper 7
+    call B4_WCELL
+    pop  de
+    pop  hl
+.next:
+    inc  hl
+    inc  c
+    inc  d
+    dec  e
+    jr   nz, .char
+    pop  af
+    ret
+
+; A = a character's offset in the line KW_DETECT_SPANS last scanned. Carry set if it is inside a recorded [start, start+len) span. Destroys AF, BC, HL.
+V2_KW_OFFSET_BOLD:
+    ld   b, a
+    ld   a, (KW_SPAN_COUNT)
+    or   a
+    ret  z
+    ld   c, a
+    ld   hl, KW_SPAN_TABLE
+.loop:
+    ld   a, b
+    sub  (hl)                        ; offset - start; carry: before it
+    jr   c, .miss
+    inc  hl
+    cp   (hl)                        ; against len
+    jr   c, .hit
+    jr   .miss_after_len
+.miss:
+    inc  hl
+.miss_after_len:
+    inc  hl
+    dec  c
+    jr   nz, .loop
+    or   a
+    ret
+.hit:
+    scf
+    ret
+
+; P4.7a: the cursor cell in 64 columns: ask the cell's pattern (question $81), draw it again inverted and flashing (INVERT) or black on white (CELLDEF). B row, C col.
+B4_INVERT_W:
+    ld   de, $0007                   ; ink 7, paper 0
+    ld   a, 8                        ; FLASH
+    jr   B4_CUR_W
+B4_CELLDEF_W:
+    ld   de, $0700                   ; ink 0, paper 7
+    xor  a
+B4_CUR_W:
+    push af
+    ld   a, b
+    cp   24
+    jr   nc, .out
+    ld   a, c
+    cp   64
+    jr   nc, .out
+    push de
+    push bc
+    IDLE
+    SELR CR_PIDX
+    xor  a
+    out  (CH_DAT), a
+    SELR CR_PDAT
+    ld   a, c
+    out  (CH_DAT), a                 ; 0: x = the column
+    xor  a
+    out  (CH_DAT), a
+    ld   a, b
+    out  (CH_DAT), a                 ; 2: y = the row
+    xor  a
+    out  (CH_DAT), a
+    SELR CR_CMD
+    ld   a, $81
+    out  (CH_DAT), a
+    IDLE
+    SELR CR_AIDX
+    xor  a
+    out  (CH_DAT), a
+    SELR CR_ADAT
+    ld   hl, TXT_BUF
+    ld   bc, $0800+CH_DAT
+    inir
+    pop  bc
+    pop  de
+    ld   hl, TXT_BUF
+    call B4_WCELLP
+    pop  af
+    jp   B4_WCELLT
+.out:
+    pop  af
+    ret
+
+; P4.7a: CLEAR_ROW in 64 columns. B row (< 24).
+B4_CLEARROW_W:
+    push bc
+    ld   a, TXT_ATTR_DEFAULT
+    call B4_WINCOL
+    pop  bc
+    jp   B4_BOXW
+
+; P4.7a: the editor is left for a program (V2_COMPILE_RUN.go): mode 2, 32 x 24, cleared to black on white.
+B4_ED_LEAVE:
+    ld   a, 2
+    call B4_MODE
+    ld   a, TXT_ATTR_DEFAULT
+    jp   B4_CLS
 ; P4.5: the 512K refusal screen (PLAN 1.9; docs/parts/P4.5.md 1.3). In: A = banks fitted (below 64). The chip is still in mode 0 from reset: this draws on the stock display with the slot-0 font, and returns (WIN_HALT halts).
 B4_REFUSE:
     push af
@@ -1275,6 +1470,10 @@ B4_REF_TEXT:
     JP V2_KW_DETECT_SPANS
     ASSERT $ == B4_E_REFUSE
     JP B4_REFUSE                      ; P4.5
+    ASSERT $ == B4_E_ED_ROW
+    JP B4_ED_ROW                      ; P4.7a
+    ASSERT $ == B4_E_ED_LEAVE
+    JP B4_ED_LEAVE                    ; P4.7a
     ASSERT $ <= $4000
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

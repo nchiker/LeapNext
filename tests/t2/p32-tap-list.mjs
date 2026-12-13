@@ -4,14 +4,14 @@
 // Control: the same LIST with no tap waits at page 1 and stays there. Limits asserted: a 1-frame tap is not latched (debounce 2); a 2-frame tap is; a second key overwrites the first (single slot).
 // A tap is counted in interrupts (the FRAMES word), not in time.
 import { pathToFileURL } from 'node:url';
-import { fileKit, spinLoop, runFrames, runUntil, runInterrupts, poke, peek, w16, nativeKey, watchFetches, chipText, typeKeys } from '../../tools/machine.mjs';
+import { fileKit, spinLoop, runFrames, runUntil, runInterrupts, poke, peek, w16, nativeKey, watchFetches, screenRows, typeKeys } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
   const SY = ctx.syms('build-exrom', 'build-home'), bad = [], notes = [];
   const IOK = SY.get('IO_READ_KEY'), HIT = SY.get('KBD_KEYHIT'), LASTK = SY.get('KBD_LASTK'), FR = SY.get('FRAMES');
   const prog = []; for (let i = 1; i <= 60; i++) prog.push(`PRINT "${i} THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG ${i} ZZZZZZ"`);
-  const first = (m) => chipText(m)[0].trim();
+  const first = (m) => screenRows(m)[0].trim();   // P4.7a: LIST is 64 columns
   function listed(tapFrames, mutate) {
     const m = ctx.machine('full', { images: 'build' }), F = fileKit(m, SY); F.boot(); F.setProgram(prog);
     typeKeys(m, SY, [...Buffer.from('LIST', 'latin1'), 13], { maxInstr: 200_000_000 });   // returns as the ENTER is taken: LIST starts to draw
@@ -68,7 +68,7 @@ export default async function run(ctx) {
     typeKeys(b, SY, [...Buffer.from('RUN', 'latin1'), 13], { maxInstr: 200_000_000 });
     if (tapIt) { nativeKey(b, 3, true); runInterrupts(b, 3); nativeKey(b, 3, false); }
     const r = runUntil(b, [IOK], { maxInstr: 400_000_000 });
-    return [r.status === 'HIT', chipText(b)[0].trim(), r.instr];
+    return [r.status === 'HIT', screenRows(b)[0].trim(), r.instr];
   };
   const withTap = busy(true), without = busy(false);
   if (!withTap[0] || withTap[1] !== '1') bad.push(`tap during a FOR loop: the program printed ${JSON.stringify(withTap[1])}, wanted "1" (INKEY$() = the latched DOWN)`);

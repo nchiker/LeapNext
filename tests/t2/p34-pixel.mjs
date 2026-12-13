@@ -2,7 +2,7 @@
 // it compiles in an expression with other terms, runs (the colour numbers of a paper pixel, a plotted pixel, a colour above 7, a value outside the screen), is a separate function from POINT (a pixel in colour 7 on paper 7
 // reads POINT 0 and PIXEL 7; a plotted pixel reads POINT 1 and PIXEL = its colour), and LIST prints it back as `PIXEL(` (the decompiler row of the EXROM). The word is reserved NOT YET no more: no compile error 72.
 import { pathToFileURL } from 'node:url';
-import { textKit, chipText, peek, typeKeys, runUntil } from '../../tools/machine.mjs';
+import { textKit, chipText, screenRows, peek, typeKeys, runUntil } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -22,7 +22,7 @@ export default async function run(ctx) {
   if (/NOT YET|UNEXPECTED|SYNTAX/.test(mm)) bad.push(`the program stopped with a message: ${mm.split('\n').filter((l) => /NOT YET|UNEXPECTED|SYNTAX/.test(l))[0]}`);
   // LIST after the run (LIST leaves the editor in its listing mode, so it comes last)
   type('LIST');
-  const text = chipText(m).join('\n');
+  const text = screenRows(m).join('\n');   // P4.7a: LIST is 64 columns
   if (!/PIXEL\(10,\s*10\)/.test(text)) bad.push(`LIST does not print PIXEL( back: ${JSON.stringify(text.split('\n').filter((l) => /PIXEL|POKE/.test(l)).slice(0, 3))}`);
 
   notes.push('PIXEL compiles in expressions, runs (colour numbers 2, 200, the paper 7, clamped values), differs from POINT (a pixel in the paper colour reads POINT 0), LIST prints PIXEL( back');

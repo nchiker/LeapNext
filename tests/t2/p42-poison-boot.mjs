@@ -4,7 +4,7 @@
 // Control: a machine whose PROG_END is poisoned AFTER the boot (the end of the program store; the cold clear and MEM_INIT have already run) must show a different screen, so the comparison can fail.
 // P4.2 code review M1: the RAM from SYSVARS_BASE to UDG_RUN_END (the span the cold clear covers) must also be equal after both boots (0 differences on the real build, 775 on a clear that stops at RAM_BUFS: scratch-copy mutant).
 import { pathToFileURL } from 'node:url';
-import { typeKeys, runUntil, peek, chipText } from '../../tools/machine.mjs';
+import { typeKeys, runUntil, peek, screenRows } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const PROGRAM = ['DEF FN f(x) = x * 10', 'a$ = "ab" + "cd"', 'FOR i = 1 TO 3', 'PRINT i * FN f(i); a$', 'NEXT i', 'RUN'];
@@ -19,7 +19,7 @@ export default async function run(ctx) {
     const gate = [Array.from(peek(m, S('GATE_JP'), 1))[0], Array.from(peek(m, S('GATE_SHOWN'), 1))[0]];
     if (after) after(m);
     for (const l of PROGRAM) { typeKeys(m, SY, [...Buffer.from(l, 'latin1'), 13], { maxInstr: 200_000_000 }); if (runUntil(m, [iok], { maxInstr: 200_000_000 }).status !== 'HIT') throw new Error(`no key wait after ${l}`); }
-    return { cells, gate, rows: chipText(m).map((r) => r.trimEnd()).join('\n') };
+    return { cells, gate, rows: screenRows(m).map((r) => r.trimEnd()).join('\n') };
   };
   const zero = go(false), poison = go(true);
   for (const [tag, r] of [['zeroed', zero], ['poisoned', poison]]) if (r.gate[0] !== 0xC3 || r.gate[1] !== 0xFF) bad.push(`${tag} boot: GATE_JP $${r.gate[0].toString(16)} (want $C3), GATE_SHOWN $${r.gate[1].toString(16)} (want $FF)`);

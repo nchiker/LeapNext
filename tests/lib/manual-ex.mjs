@@ -4,7 +4,7 @@
 // (`leapScreenBold` for keys, `leapScreen` for sessions, exactly as Leap's runner chooses them). It reads no files: the caller gives env = { newMachine(), sym(name), glyphs }.
 // Key delivery: the key code is written to KBD_LASTK/KBD_KEYHIT at IO_READ_KEY (as Leap's runner does). `typedNative` (a LeapNext unit only) instead delivers arrows and DEL
 // as REAL native key presses through the frame interrupt.
-import { atHome, runUntil, poke, peek, w16, callRoutine, pressKeys, nativeKey, runFrames } from '../../tools/machine.mjs';
+import { editorText, chipWide, atHome, runUntil, poke, peek, w16, callRoutine, pressKeys, nativeKey, runFrames } from '../../tools/machine.mjs';
 import { createHash } from 'node:crypto';
 import { boot, putStore, snapScreen, screenFields, leapScreen, leapScreenBold, rowsText, makeEnv, glyphPath, classify } from './t3.mjs';
 
@@ -180,6 +180,26 @@ export function compareRecords(want, got, k) {
 export const describeDiffs = (diffs) => diffs.slice(0, 3).map((d) => `${d.field}: want ${JSON.stringify(d.want)?.slice(0, 80)} got ${JSON.stringify(d.got)?.slice(0, 80)}`).join('; ') + (diffs.length > 3 ? ` (+${diffs.length - 3} more)` : '');
 // The text a class detector reads for an example: the typed lines or the program.
 export const caseLines = (ex) => (ex.kind === 'session' ? [...(ex.lines ?? []), ...ex.steps.map((s) => s[0])] : [ex.keys ?? '', ...(ex.store ?? [])]);
+
+// P4.7a: a case whose screen has a line of more than 32 characters cannot equal the 32-column oracle: the editor runs in 64 columns. Its expected screen is pinned here by hand-checked text in the
+// unit: rows (all 24, 64 columns), the cursor cell ('row,col' or ''), every other cell of rows 0-22 ink 0 on paper 7, and row 23's text equal to the oracle's row 23.
+export function wideUnit(ctx, set, id, { rows, cursor = '' }) {
+  const file = recordedExamples(ctx), want = file[set][id];
+  if (!want) throw new Error(`${set}/${id} is not in examples.json`);
+  const env = lnEnv(ctx), make = env.newMachine;
+  let m; env.newMachine = () => (m = make());
+  runExample(env, file.inputs[id]);
+  const bad = [], got = editorText(m), w = chipWide(m), all = Array.from({ length: 24 }, (_, i) => rows[i] ?? '');
+  all[23] = want.rows[23];
+  got.forEach((t, i) => { if (t !== all[i]) bad.push(`rows[${i}]: want ${JSON.stringify(all[i])} got ${JSON.stringify(t)}`); });
+  const at = [];
+  for (let r = 0; r < 23; r++) for (let c = 0; c < 64; c++) {
+    const x = w.cell(r, c);
+    if (x.flags === 8 && x.ink === 7 && x.paper === 0) at.push(`${r},${c}`); else if (x.ink !== 0 || x.paper !== 7 || x.flags !== 0) bad.push(`cell ${r},${c}: ink ${x.ink} paper ${x.paper} flags ${x.flags}`);
+  }
+  if (at.join(' ') !== cursor) bad.push(`cursor at "${at.join(' ')}", want "${cursor}"`);
+  return bad.length ? { pass: false, detail: bad.slice(0, 3).join('; ') } : { pass: true, detail: `${id}: the 64-column screen as pinned, row 23 as the oracle's` };
+}
 
 // The body of every t2:p32-ex-*, p32-edit-* and p32-list-* unit: run the example on LeapNext and compare with the recorded oracle. `set` = 'examples' | 'cases'.
 // `pinned` = the number of excused fields the unit may have (default 0): a different count fails (the excusals are pinned by count, as t2:p31-excused-count pins T3's).

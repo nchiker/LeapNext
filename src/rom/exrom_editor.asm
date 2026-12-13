@@ -673,10 +673,10 @@ EDITOR_REDRAW_SCREEN:
 ; ============================================================================
 ; EDITOR_WRAP_CALC
 ; Splits one null-terminated line of text into display rows of at most
-; 32 columns, breaking at the last space at-or-before column 32 (word-
+; 64 columns (P4.7a), breaking at the last space in the window (word-
 ; boundary wrap) rather than always at a fixed column — no word is ever
-; split across rows. Falls back to a hard break at exactly column 32 only
-; when a single "word" itself has no space within the whole 32-char
+; split across rows. Falls back to a hard break at exactly column 64 only
+; when a single "word" itself has no space within the whole 64-char
 ; window (e.g. a very long unbroken identifier or string literal) —
 ; unavoidable, there's nowhere else to break.
 ;
@@ -717,10 +717,10 @@ EDITOR_WRAP_CALC_LEN:
 .row_loop:
     ; last row? remaining fits in one row outright — no scan needed
     ld   a, (WRAP_REMAIN)
-    cp   33
-    jr   c, .last_row                  ; remaining <= 32
+    cp   65
+    jr   c, .last_row                  ; remaining <= 64
 
-    ; scan the 32-char window starting at WRAP_TEXT_PTR for the LAST
+    ; scan the 64-char window starting at WRAP_TEXT_PTR for the LAST
     ; space — IX walks the window without disturbing WRAP_TEXT_PTR,
     ; which stays the row's own start until a break is chosen below
     ld   hl, (WRAP_TEXT_PTR)
@@ -728,7 +728,7 @@ EDITOR_WRAP_CALC_LEN:
     pop  ix
     ld   c, $FF                        ; C = position of last space
                                        ; found so far, $FF = "none yet"
-    ld   b, 0                          ; B = window position 0-31
+    ld   b, 0                          ; B = window position 0-63
 .scan_window:
     ld   a, (ix+0)
     cp   ' '
@@ -738,7 +738,7 @@ EDITOR_WRAP_CALC_LEN:
     inc  ix
     inc  b
     ld   a, b
-    cp   32
+    cp   64
     jr   nz, .scan_window
 
     ld   a, c
@@ -755,8 +755,8 @@ EDITOR_WRAP_CALC_LEN:
     jr   .store_row
 
 .hard_break:
-    ld   d, 32                         ; row content length = full width
-    ld   e, 32                         ; consumed = 32, nothing skipped
+    ld   d, 64                         ; row content length = full width
+    ld   e, 64                         ; consumed = 64, nothing skipped
     jr   .store_row
 
 .last_row:

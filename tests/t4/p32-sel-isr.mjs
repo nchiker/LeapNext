@@ -24,7 +24,7 @@ export default async function run(ctx) {
   ];
   const fresh = (leave) => {
     const m = leave ? ctx.machine('full', { images: 'build', home: mutant, invariant: { off: 'the control runs a mutant ISR (the HOME bytes are patched) that leaves $27 changed on purpose: the driver then writes the wrong register, which may show a command bank' } }) : ctx.machine('full', { images: 'build' });
-    const K = textKit(m, S); K.boot(); K.put('BEFORE', 5, 5, 0x38); nativeKey(m, 3, true); return { m, K };
+    const K = textKit(m, S); K.boot(); K.progScreen(); K.put('BEFORE', 5, 5, 0x38); nativeKey(m, 3, true); return { m, K };
   };
   const sig = (m) => { const img = chipPicture(m); let h = 0; for (let i = 0; i < img.length; i++) h = (h * 31 + img[i]) >>> 0; const r = []; for (let c = 0; c < 32; c++) r.push(chipRecord(m, 23, c).paper); return `${h}:${img.purity}:${r.join('')}:$27=${selected(m)}`; };
   const isPair = (b0, b1) => (b0 === 0xDB && b1 === 0x2F) || (b0 === 0xD3 && (b1 === 0x2F || b1 === 0x27)) || (b0 === 0xED && (b1 === 0xA3 || b1 === 0xB2 || b1 === 0xB3 || b1 === 0xA2 || b1 === 0xB0));

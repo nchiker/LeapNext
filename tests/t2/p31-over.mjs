@@ -11,7 +11,7 @@ const cellOf = (img, row, col) => Array.from({ length: 8 }, (_, k) => { const y 
 export default async function run(ctx) {
   const bad = [], notes = [];
   const ref = SETUP(ctx);   // a machine of its own for the two reference glyphs (its driver calls leave the CPU in a spin loop)
-  ref.K.call('GFX_CLS'); ref.K.put('A', 20, 0, 0x38); ref.K.put('_', 21, 0, 0x38);
+  ref.K.progScreen(); ref.K.call('GFX_CLS'); ref.K.put('A', 20, 0, 0x38); ref.K.put('_', 21, 0, 0x38);
   const A = cellOf(chipPicture(ref.m), 20, 0), U = cellOf(chipPicture(ref.m), 21, 0), want = A.map((b, i) => b ^ U[i]);
   const { m, type } = SETUP(ctx);
   for (const l of ['CLS', 'AT 0,0', 'PRINT "A";', 'AT 0,0', 'OVER 1', 'PRINT "_";']) type(l);

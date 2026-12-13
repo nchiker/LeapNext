@@ -13,7 +13,7 @@ export default async function run(ctx) {
   const rec = JSON.parse(Buffer.from(ctx.file('out/baseline/p34.json')).toString('utf8')), lock = JSON.parse(Buffer.from(ctx.file('p34.lock.json')).toString('utf8'));
   if (sha(Buffer.from(ctx.file('out/baseline/p34.json'))) !== lock.sha256) bad.push('out/baseline/p34.json does not match p34.lock.json');
   if (sha(Buffer.from(ctx.file('tests/lib/p34-cases.mjs'))) !== rec.cases_sha256) bad.push('tests/lib/p34-cases.mjs changed since the oracle was recorded');
-  const m = ctx.machine('full', { images: 'build' }), K = textKit(m, S); K.boot();
+  const m = ctx.machine('full', { images: 'build' }), K = textKit(m, S); K.boot(); K.progScreen();   /* P4.7a: the narrow driver runs on the program's screen (mode 2) */
   const STUB = 0xF940; poke(m, STUB, [0xCD, S('FARCALL') & 255, S('FARCALL') >> 8, 4, S('B4_E_LINE') & 255, S('B4_E_LINE') >> 8, 0xC9]);
   const cases = lineCases(), X0 = S('GFX_LINE_X0'), AT = S('GFX_LINE_ATTR'), OV = S('GFX_LINE_OVER');
   if (cases.length !== rec.lines.length) bad.push(`${cases.length} cases, ${rec.lines.length} recorded`);

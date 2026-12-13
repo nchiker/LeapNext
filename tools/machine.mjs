@@ -167,8 +167,11 @@ export const screenText = (m) => leapText(m, ROMS.leap.home);
 // (video.freeAt: a flush without a stall), because the simulator draws marked cells once a frame or before the next command. `purity` (a property of the image) counts the
 // pixels of rows 0-22 whose colour is neither the cell record's ink nor its paper (the compared field of PLAN 3.1's colour rule). A machine without SCLD 2 in mode 2
 // (the oracle's plain machine, or a full machine before the first CLS) gives its stock memory as it is.
+// P4.7a: the editor runs in mode 4 (64 x 24). Mode 4 is read as a 32 x 24 picture, and only when nothing would be dropped: columns 32-63 of rows 0-22 are blank paper (colour 7), and of row 23
+// columns 29-60 are blank bar (ink 7 on 0) when the row is a bar (column 0 has paper 0), else blank paper; row 23 is columns 0-28 followed by 61-63. Anything else throws, as every other wide mode does (use chipWide).
 export function chipPicture(m) {
   const v = m.added?.video, img = new Uint8Array(6912);
+  if (v && m.added?.startup && v.mode === 4) return chipNarrow4(m, v);
   // P3.3: mode 1 (256x192 in 16 colours, 4-bit pixels, 128 bytes a line [D SCLD2_REGISTERS.md]) is read exactly too; modes 3-6 have no stock layout and give the stock memory as before (chipWide reads them).
   // P3.6 (plan review L9): the stock memory is never the picture of a full machine in a wide mode; a read of it there would be the user's stale RAM, so it is an error (chipWide reads modes 3-6; t3.mjs snap marks them).
   if (v && m.added?.startup && v.mode >= 3) throw new Error(`chipPicture: chip mode ${v.mode} has no stock layout (the stock memory is not the picture): use chipWide`);
@@ -197,6 +200,57 @@ export function chipPicture(m) {
   Object.defineProperty(img, 'purity', { value: purity });
   return img;
 }
+function chipNarrow4(m, v, first = 0) {
+  const img = new Uint8Array(6912);
+  if (first) img.fill(0xFF);                         // row 23 only: the rest is marked as unreadable
+  v.freeAt(m.bus.ticks);
+  const base = v.drawn * 196608, vram = v.ram;
+  let purity = 0;
+  const colours = (r) => { const bright = (r.flags & 4) !== 0; return [bright && r.ink < 8 ? r.ink + 8 : r.ink, bright && r.paper < 8 ? r.paper + 8 : r.paper]; };
+  const pattern = (row, col, paper) => Array.from({ length: 8 }, (_, k) => { let b = 0; for (let x = 0; x < 8; x++) if (vram[base + (row * 8 + k) * 512 + col * 8 + x] !== paper) b |= 0x80 >> x; return b; });
+  const blank = (row, col, ink, paper) => { const r = v.record(row * 64 + col); if ((ink !== null && r.ink !== ink) || r.paper !== paper || r.flags !== 0 || pattern(row, col, paper).some((b) => b)) throw new Error(`chipPicture: mode 4, row ${row} column ${col} is not blank: the screen has no 32-column reading (use chipWide)`); };
+  for (let row = first; row < 24; row++) {
+    if (row < 23) for (let col = 32; col < 64; col++) blank(row, col, null, 7);
+    else { const bar = v.record(row * 64).paper === 0; for (let col = 29; col <= 60; col++) blank(row, col, bar ? 7 : null, bar ? 0 : 7); }
+    for (let col = 0; col < 32; col++) {
+      const at4 = row === 23 && col >= 29 ? col + 32 : col, r = v.record(row * 64 + at4), [ink, paper] = colours(r);
+      img[6144 + row * 32 + col] = (r.ink & 7) | ((r.paper & 7) << 3) | ((r.flags & 4) << 4) | ((r.flags & 8) << 4);
+      for (let k = 0; k < 8; k++) {
+        const y = row * 8 + k, at = ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | col;
+        let byte = 0;
+        for (let b = 0; b < 8; b++) {
+          const c = vram[base + y * 512 + at4 * 8 + b];
+          if (c !== paper) byte |= 0x80 >> b;
+          if (row < 23 && c !== paper && c !== ink) purity++;
+        }
+        img[at] = byte;
+      }
+    }
+  }
+  Object.defineProperty(img, 'purity', { value: purity });
+  return img;
+}
+// P4.7a: the editor's whole 64 x 24 screen (mode 4) as text: 24 rows, columns 0-63, trailing blanks cut. Each half is read as a 32-column stock picture by the same glyph matcher as chipText.
+export function editorText(m) {
+  const v = m.added.video; v.freeAt(m.bus.ticks);
+  if (v.mode !== 4) throw new Error(`editorText: chip mode ${v.mode}, the editor is in mode 4`);
+  const base = v.drawn * 196608, vram = v.ram;
+  const half = (from) => {
+    const ram = new Uint8Array(0x10000);
+    for (let row = 0; row < 24; row++) for (let col = 0; col < 32; col++) {
+      const r = v.record(row * 64 + from + col), paper = (r.flags & 4) && r.paper < 8 ? r.paper + 8 : r.paper;
+      ram[0x5800 + row * 32 + col] = (r.ink & 7) | ((r.paper & 7) << 3) | ((r.flags & 4) << 4) | ((r.flags & 8) << 4);
+      for (let k = 0; k < 8; k++) { const y = row * 8 + k; let b = 0; for (let x = 0; x < 8; x++) if (vram[base + y * 512 + (from + col) * 8 + x] !== paper) b |= 0x80 >> x; ram[0x4000 + (((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | col)] = b; }
+    }
+    return leapText({ memory: { ram } }, ROMS.leap.home);
+  };
+  const a = half(0), b = half(32);
+  return a.map((t, i) => (t.padEnd(32) + b[i]).trimEnd());
+}
+// P4.7a: a mode-4 screen with text beyond column 31: row 23 alone as chipPicture reads it (the status row and messages), every other byte $FF.
+export const chipPictureRow23 = (m) => chipNarrow4(m, m.added.video, 23);
+// P4.7a: the screen's text as it is: the editor's 64 columns in mode 4, else chipText.
+export const screenRows = (m) => (m.added?.video?.mode === 4 ? editorText(m) : chipText(m));
 // P3.3: the chip's picture in any mode, for units that compute their own expectations (the wide modes have no oracle; PLAN review finding 21). cell(row, col) gives the eight pattern bytes
 // ("set" = not the cell's paper, as chipPicture), the cell's record (ink, paper, flags) and the ink pixel colours found; pixel(x, y) the palette index; shape = { cols, rows, width, height, colours }.
 export function chipWide(m) {
@@ -393,7 +447,7 @@ export function fileKit(m, SY) {
   const boot = () => { if (runUntil(m, [iok], { maxInstr: 80_000_000 }).status !== 'HIT') throw new Error('boot did not reach IO_READ_KEY'); return m; };
   const type = (s) => { typeKeys(m, SY, [...Buffer.from(s, 'latin1'), 13], { maxInstr }); wait(); };
   const dismiss = () => { typeKeys(m, SY, [32], { maxInstr }); wait(); };
-  const rows = () => chipText(m).map((r) => r.trimEnd());   // P3.1: the text driver draws on the chip
+  const rows = () => screenRows(m).map((r) => r.trimEnd());   // P3.1: the text driver draws on the chip; P4.7a: all 64 columns while the editor (mode 4) is up
   const row23 = () => (rows()[23] ?? '').trim();
   const cmd = (line) => { type(line); const t = row23(); dismiss(); return t; };
   const end = () => w16(m, PEND);
@@ -495,7 +549,7 @@ export function partPut(m, vol, nm, bytes) {
 // P3.6: the link register ($45) the ROM keeps for its whole life: 0, the display watch off (it was 1 until P3.5). The one place a unit names it.
 export const LINK_NORMAL = 0;
 export const chipState = (m) => { const v = m.added.video; return { mode: v.mode, link: v.link, regset: v.regset, seen: { ...v.seen } }; };
-export const chipRecord = (m, row, col) => { const r = m.added.video.record(row * 32 + col); return { ink: r.ink, paper: r.paper, flags: r.flags }; };
+export const chipRecord = (m, row, col) => { const v = m.added.video, r = v.record(row * (v.mode >= 3 ? 64 : 32) + col); return { ink: r.ink, paper: r.paper, flags: r.flags }; };   // P4.7a: the record grid is 64 wide in modes 3-6 (the editor)
 // A write to a chip register through the real port path ($27 selects, $2F writes): the way a unit disturbs the chip (a poke of $4A = 0 before an error).
 export const chipPort = (m, reg, value) => { const hw = hwPorts(m); hw.portWrite(0x27, reg, m.bus.ticks); hw.portWrite(0x2F, value, m.bus.ticks); };
 // Calls a slot-0 routine (S gives HOME symbols): the return address is a spin loop at $FA00, interrupts off unless iff is given; each(n, pc) runs before every instruction.
@@ -522,7 +576,9 @@ export function textKit(m, S) {
   const shadow = () => peek(m, S('ATTR_ADDR'), 768);
   // I1: the 768 stock attribute bytes against the chip's records read back; returns the number of cells that differ
   const i1 = () => { const img = chipPicture(m), sh = shadow(); let bad = 0; for (let i = 0; i < 768; i++) if (img[6144 + i] !== sh[i]) bad++; return bad; };
-  return { boot, call, put, rows, shadow, i1, STR, SPIN };
+  // P4.7a: after boot the chip is in the editor's mode 4. The narrow driver's entries (slot 0) run on the program's screen: this leaves the editor as V2_COMPILE_RUN.go does (B4_E_ED_LEAVE: mode 2, cleared).
+  const progScreen = () => { poke(m, 0xF9C0, [0xF7, 4, 0xFC, 0x3F, 0xC9]); call(0xF9C0); return m; };
+  return { boot, call, put, rows, shadow, i1, progScreen, STR, SPIN };
 }
 
 // P3.1 code review (finding 3): a log of the register traffic. Wraps the hardware-registers device's portRead/portWrite; each event is

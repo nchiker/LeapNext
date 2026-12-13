@@ -55,8 +55,8 @@ V2_LINE_COUNT EQU RAM_SHELL + $36
 ; parse cells at $BE7C-$BE7F, $BE81-$BE83, $BEBC-$BEBF, $BEC7-$BECA, are unused now and not reused.)
 
 V2_COMMAND_LOOP:
-    call KTAB_GFX_CLS
     call V2_RESET_DISPLAY        ; STUDY (U6): the same reset now also runs on every return to the editor
+    call KTAB_GFX_CLS            ; P4.7a: after the reset, so the chip is not started and cleared in mode 2 first
     call V2_RESET_EDIT
     call V2_DRAW_STATUS          ; VER: the ROM's version on row 23 (V2_VER_FLAG, armed by V2_COLD_START), up
                                  ; before the chime's first note and kept to the first key's redraw
@@ -731,7 +731,9 @@ V2_COMPILE_RUN:
     ld hl,VM_CODE_BASE
 .go:
     ld (VM_IP),hl
-    call KTAB_GFX_CLS
+    rst $30                      ; P4.7a: a program runs in 32 columns (mode 2, cleared)
+    DB 4
+    DW B4_E_ED_LEAVE
     call KTAB_VM_RUN
     ld a,(VM_ERROR_CODE)
     or a
@@ -1041,8 +1043,8 @@ V2_COPY_RECORD:
     ld (de),a
     ret
 
-; V2_WRAP_EDIT -- EDITOR_WRAP_CALC on EDIT_LINE_BUF, with one more, empty, row after a last row of 32
-; characters: the cursor after the last character goes there (its column 32 is off the screen).
+; V2_WRAP_EDIT -- EDITOR_WRAP_CALC on EDIT_LINE_BUF, with one more, empty, row after a last row of 64
+; characters: the cursor after the last character goes there (its column 64 is off the screen).
 ; V2_WRAP -- the same for the text at HL: only the edit buffer gets that row (a settled line has no
 ; cursor).  Out: Z = the row was added.  Destroys AF BC DE HL IX.
 V2_WRAP_EDIT:
@@ -1063,17 +1065,17 @@ V2_WRAP:
     ld de,EDIT_WRAP_LEN-1
     add hl,de                    ; HL = the last row's length
     ld a,(hl)
-    cp 32
+    cp 64
     ret nz
     inc hl
     ld (hl),0                    ; the new row: no characters ...
     ld de,EDIT_WRAP_START-EDIT_WRAP_LEN-1
     add hl,de
     ld a,(hl)
-    add a,32
+    add a,64
     inc hl
-    ld (hl),a                    ; ... from the end of the text (a 127-character line takes at most 7
-    ld hl,EDIT_WRAP_COUNT        ; rows, so the eighth table entry is free)
+    ld (hl),a                    ; ... from the end of the text (a 127-character line takes at most 5
+    ld hl,EDIT_WRAP_COUNT        ; rows with this one, so the table's eight entries are enough)
     inc (hl)
     cp a                         ; Z: added
     ret
@@ -1098,111 +1100,29 @@ V2_DRAW_TEXT:
     ret nc
     ld e,a
     ld d,0
+    ld hl,EDIT_WRAP_LEN
+    add hl,de
+    ld c,(hl)                    ; C = the row's length
     ld hl,EDIT_WRAP_START
     add hl,de
     ld e,(hl)
-    ld d,0
     ld hl,(V2_DRAW_PTR)
-    add hl,de
-    ld (V2_WORK_PTR),hl
-    ld a,(V2_DRAW_SUBROW)
-    ld e,a
-    ld d,0
-    ld hl,EDIT_WRAP_LEN
-    add hl,de
-    ld a,(hl)
-    ld (V2_DRAW_LEN),a
-    xor a
-    ld (V2_DRAW_COL),a
-.char:
-    ld a,(V2_DRAW_COL)
-    ld b,a
-    ld a,(V2_DRAW_LEN)
-    cp b
-    jr z,.next_row
-    ld hl,(V2_WORK_PTR)
-    push hl
-    ld de,(V2_DRAW_PTR)
-    or a
-    sbc hl,de                    ; HL = this char's absolute offset
-                                    ; within the line (V2_WORK_PTR
-                                    ; walks across sub-row wrap
-                                    ; boundaries, V2_DRAW_PTR is the
-                                    ; line's own fixed start)
+    add hl,de                    ; HL = the row's text
+    ld d,e                       ; D = its offset in the line
     ld a,(V2_DRAW_BOLD_ENABLE)
-    or a
-    jr z,.plain_flag
-    ld a,l
-    call V2_KW_OFFSET_BOLD        ; carry set = this offset is inside
-                                     ; a recorded keyword span
-    jr .have_flag
-.plain_flag:
-    or a                           ; carry clear
-.have_flag:
-    pop hl
-    ld a,(hl)
     ld e,a
-    inc hl
-    ld (V2_WORK_PTR),hl
     ld a,(V2_DRAW_ROW)
     ld b,a
-    ld a,(V2_DRAW_COL)
-    ld c,a
-    ld a,e
-    jr nc,.putchar_plain
-    and $DF                       ; keyword span: display uppercase (the
-                                    ; stored source keeps typed case)
-    call KTAB_GFX_PUTCHAR_BOLD
-    jr .char_done
-.putchar_plain:
-    call KTAB_GFX_PUTCHAR
-.char_done:
-    ld a,(V2_DRAW_COL)
-    inc a
-    ld (V2_DRAW_COL),a
-    jr .char
-.next_row:
-    ld a,(V2_DRAW_ROW)
-    inc a
-    ld (V2_DRAW_ROW),a
-    ld a,(V2_DRAW_SUBROW)
-    inc a
-    ld (V2_DRAW_SUBROW),a
-    jp .row
+    rst $30                      ; P4.7a: the row is drawn in bank 4 (64 columns)
+    DB 4
+    DW B4_E_ED_ROW
+    ld hl,V2_DRAW_ROW
+    inc (hl)
+    ld hl,V2_DRAW_SUBROW
+    inc (hl)
+    jr .row
 
 ; The keyword highlighter's scan (V2_KW_DETECT_SPANS) is in bank 4 (banks/ln_kwspans.inc, P4.4-2 code review M3): the shell far-calls B4_E_ED_SPANS.
-
-; V2_KW_OFFSET_BOLD -- in: A = a character's absolute offset within the
-; line V2_KW_DETECT_SPANS was last called on. Out: carry set if that
-; offset falls inside a recorded [start,start+len) span. Destroys: AF,
-; BC, HL.
-V2_KW_OFFSET_BOLD:
-    ld b,a
-    ld a,(KW_SPAN_COUNT)
-    or a
-    ret z
-    ld c,a
-    ld hl,KW_SPAN_TABLE
-.loop:
-    ld a,b
-    sub (hl)                              ; A = offset - start; carry
-                                            ; set if offset < start
-    jr c,.miss
-    inc hl
-    cp (hl)                                 ; (offset-start) vs len
-    jr c,.hit                                ; in range -> bold
-    jr .miss_after_len
-.miss:
-    inc hl
-.miss_after_len:
-    inc hl
-    dec c
-    jr nz,.loop
-    or a
-    ret
-.hit:
-    scf
-    ret
 
 ; The editor hook redraws the authoritative source view.
 V2_REDRAW:
@@ -1434,6 +1354,10 @@ V2_REDRAW_NAV:
     push bc                      ; B = direction
     ld de,(V2_RD_INDEX)
     call V2_FIND_INDEX           ; HL = the OLD record, or $FFFF = it was the append line
+    ld a,h                       ; P4.7a: index = the line count gives 0 (past the last record), which is the append line too;
+    or l                         ; its "text" (ROM at 0) was drawn when it happened to take one row
+    jr nz,$+3
+    dec hl
     ld (V2_CMD_PTR),hl
     ld a,h
     and l
@@ -1569,9 +1493,9 @@ V2_MEASURE:
     ex (sp),hl                   ; (SP) = the next record
     dec e                        ; E = the characters (a record holds at most 127, no CR or NUL among them)
     ld a,e
-    cp 33
+    cp 65
     ld a,1
-    jr c,.done                   ; 32 or fewer: one row
+    jr c,.done                   ; 64 or fewer: one row
     push bc
     ld (WRAP_TEXT_PTR),hl
     ld b,e

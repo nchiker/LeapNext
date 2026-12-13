@@ -47,9 +47,12 @@ export default async function run(ctx) {
   if (sa.link.some((v) => v !== LINK_NORMAL) || sa.link.length < 1) bad.push(`$45 writes: ${sa.link.join(',') || 'none'}`);
   if (chipState(m).link !== LINK_NORMAL) bad.push(`$45 is ${chipState(m).link} at the end`);
   if (stockPeek(m, 22528, 1)[0] !== 2 || stockPeek(m, 16384, 1)[0] !== 255) bad.push(`the user's POKEs did not survive PRINT/CLS: $5800 holds ${stockPeek(m, 22528, 1)[0]}, $4000 holds ${stockPeek(m, 16384, 1)[0]}`);
-  if (K.i1()) bad.push(`I1: ${K.i1()} cells of the attribute copy differ from the chip's records`);
   const t = chipText(m).slice(0, 23).join('|');
   if (!/2/.test(t)) bad.push(`PRINT PEEK(22528) printed nothing with a 2 on the screen: "${t.slice(0, 80)}"`);
+  // I1 on the program's screen (P4.7a: the editor, mode 4, keeps no attribute copy): the last program again, checked while it waits for its key
+  type('RUN');
+  if (chipState(m).mode !== 2 || K.i1()) bad.push(`I1: mode ${chipState(m).mode}, ${K.i1()} cells of the attribute copy differ from the chip's records`);
+  fin();
   // non-vacuity (b): the same program with NO exemption: OP_POKE_V and BUILTIN_FN_PEEK are ROM code, so the wrapper must flag them
   const m2 = ctx.machine('full', { images: 'build', invariant: { off: 'P4.3 control: slot 2 is put back to stock RAM on purpose, so the window shadow disagrees with the register' } }), K2 = textKit(m2, S); K2.boot();
   showSlot(m2, 2, 0xFF); m2.memory.ram[S('WIN_SH')] = 0xFF;   // slot 2 stock again (the pre-P4.3 state): a stock access of $4000-$5AFF is then visible

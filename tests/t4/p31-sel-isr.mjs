@@ -14,7 +14,7 @@ export default async function run(ctx) {
     ['INVERT', (K) => { K.call('GFX_INVERT_ATTR', { b: 4, c: 4 }, { iff: 1 }); }, 1],
     ['CLS', (K) => { K.call('GFX_CLS_ATTR', { a: 0x2D }, { iff: 1 }); }, 23],
   ];
-  const fresh = (leave) => { const m = ctx.machine('full', leave ? { images: 'build', invariant: { off: 'the control leaves $27 changed on purpose: the driver then writes the wrong register, which may show a command bank' }, fence: { off: 'the control leaves $27 changed between the gate\'s select of $32 and its write: the bank is not switched and the bank-4 entry address runs HOME, on purpose' } } : { images: 'build' }), K = textKit(m, S); K.boot(); K.put('BEFORE', 5, 5, 0x38); return { m, K }; };
+  const fresh = (leave) => { const m = ctx.machine('full', leave ? { images: 'build', invariant: { off: 'the control leaves $27 changed on purpose: the driver then writes the wrong register, which may show a command bank' }, fence: { off: 'the control leaves $27 changed between the gate\'s select of $32 and its write: the bank is not switched and the bank-4 entry address runs HOME, on purpose' } } : { images: 'build' }), K = textKit(m, S); K.boot(); K.progScreen(); K.put('BEFORE', 5, 5, 0x38); return { m, K }; };
   const sig = (m) => { const img = chipPicture(m); let h = 0; for (let i = 0; i < img.length; i++) h = (h * 31 + img[i]) >>> 0; const r = []; for (let c = 0; c < 32; c++) r.push(chipRecord(m, 23, c).paper); return `${h}:${img.purity}:${r.join('')}`; };
   for (const [name, op, stride] of OPS) {
     const sites = [];

@@ -22,7 +22,7 @@ export default async function run(ctx) {
   }
   if (B4.get('B4_INIT') !== 0x2040) bad.push(`B4_INIT is at $${B4.get('B4_INIT')?.toString(16)}, want $2040`);
   // (2) the stubs through the gate
-  const m = ctx.machine('full', { images: 'build' }), K = textKit(m, S); K.boot();
+  const m = ctx.machine('full', { images: 'build' }), K = textKit(m, S); K.boot(); K.progScreen();
   const shown = () => peek(m, S('GATE_SHOWN'), 1)[0];
   const ST = { B4_E_PLOT: 0xF940, B4_E_POINT: 0xF948, B4_E_LINE: 0xF950 };   // a far-call stub per entry: CALL FARCALL / DB 4 / DW entry / RET
   for (const [n, at] of Object.entries(ST)) poke(m, at, [0xCD, S('FARCALL') & 255, S('FARCALL') >> 8, 4, S(n) & 255, S(n) >> 8, 0xC9]);

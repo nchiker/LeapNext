@@ -440,6 +440,12 @@
   }
  ],
  "locals": [
+  "V2_DRAW_TEXT.char",
+  "V2_DRAW_TEXT.char_done",
+  "V2_DRAW_TEXT.have_flag",
+  "V2_DRAW_TEXT.plain_flag",
+  "V2_DRAW_TEXT.putchar_plain",
+  "V2_DRAW_TEXT.next_row",
   "COMPILE_LPRINT.not_loaded",
   "COMPILE_LPRINT.str_arg",
   "COMPILE_STATEMENT_LIST.not_extension",

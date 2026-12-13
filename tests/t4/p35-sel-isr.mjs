@@ -24,7 +24,7 @@ export default async function run(ctx) {
   ];
   const fresh = (leave, setup) => {
     const m = leave ? ctx.machine('full', { images: 'build', home: mutant, invariant: { off: 'the control runs a mutant ISR (the HOME bytes are patched) that leaves $27 changed on purpose: the driver then writes the wrong register, which may show a command bank' } }) : ctx.machine('full', { images: 'build' });
-    const K = textKit(m, S); K.boot(); const fc = (at, bank, e) => poke(m, at, [0xCD, S('FARCALL') & 255, S('FARCALL') >> 8, bank, e & 255, e >> 8, 0xC9]);
+    const K = textKit(m, S); K.boot(); K.progScreen(); const fc = (at, bank, e) => poke(m, at, [0xCD, S('FARCALL') & 255, S('FARCALL') >> 8, bank, e & 255, e >> 8, 0xC9]);
     fc(STUB, 0, ctx.sym('build-home', 'MGR_E_FILL')); fc(STUB + 0x10, 5, S('B5_E_FRAME')); fc(STUB + 0x20, 5, S('B5_E_BLOCK')); fc(STUB + 0x30, 5, S('B5_E_INVERT')); fc(STUB + 0x40, 5, S('B5_E_COPY'));
     setup && setup(K, m); nativeKey(m, 3, true); return { m, K };
   };

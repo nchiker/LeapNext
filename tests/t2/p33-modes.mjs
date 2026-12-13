@@ -107,9 +107,10 @@ export default async function run(ctx) {
     const writes = tr.ev.filter((e) => e.w && e.sel === 0x41);   // (the error path itself writes $4A (R6) and the editor $45)
     err = peek(m, T.S('VM_ERROR_CODE'), 1)[0]; fin();
     if (err !== 12) bad.push(`MODE ${v}: run-time error ${err}, want 12`);
-    if (writes.length) bad.push(`MODE ${v}: ${writes.length} writes of the mode register $41 before the error`);
+    // P4.7a: an immediate statement runs in 32 columns, so V2_COMPILE_RUN.go writes $41 = 2 once before it; MODE itself must write nothing
+    if (writes.length !== 1 || writes[0].v !== 2) bad.push(`MODE ${v}: $41 writes ${writes.map((w) => w.v)} before the error, want only the RUN switch to 2`);
   }
-  notes.push('MODE 7, -1, 258, 300, 1000: run-time error 12 and no write of the mode register $41');
+  notes.push('MODE 7, -1, 258, 300, 1000: run-time error 12 and no write of the mode register $41 by MODE (only the switch to 2 before the statement)');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 5).join('; ') : notes.join('; ') };
 }
 

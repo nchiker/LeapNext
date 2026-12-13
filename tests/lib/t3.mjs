@@ -3,7 +3,7 @@
 // It follows LP tools/qual/qharness.py (call_routine, install_package, put_store, screen_rows, load_syms), qbytecode.py (compile_only)
 // and manual_tapes.py (call_routine_break); see docs/parts/P0.4.md steps 2 and 3.
 import { createHash } from 'node:crypto';
-import { atHome, runUntil, poke, peek, w16, callRoutine, pressKeys, readMapped, chipPicture, stockAccess, stockAccessBad, bootFill } from '../../tools/machine.mjs';
+import { atHome, runUntil, poke, peek, w16, callRoutine, pressKeys, readMapped, chipPicture, chipPictureRow23, stockAccess, stockAccessBad, bootFill } from '../../tools/machine.mjs';
 
 const BOOT_BUDGET = 80_000_000, COMPILE_BUDGET = 200_000_000, PACKAGE_BUDGET = 3_000_000, GLYPH_BUDGET = 5_000_000;
 export const SYM_FILES = ['vendor/leap/build/exrom.sym', 'vendor/leap/build/test_basic.sym'];   // first wins, as qharness.load_syms
@@ -134,6 +134,11 @@ const poke16 = (m, addr, v) => poke(m, addr, [v & 255, (v >> 8) & 255]);
 // It is marked instead: every byte $FF (a screen no oracle shows), `wide` = the mode, so T3r differs and class E (tests/lib/classes.mjs) excuses the end screen; the wide screen is checked by its own units.
 const snap = (m) => {
   const v = m.added?.video;
+  // P4.7a: the editor is in mode 4: read as 32 x 24 when nothing lies beyond (chipPicture is strict there); a mode-4 program screen that uses the wide part is marked as before.
+  if (v && v.mode === 4) {
+    try { return chipPicture(m); } catch { /* wide content in rows 0-22: marked below, row 23 (never wide for the ROM's own status and messages) still read */ }
+    const img = chipPictureRow23(m); Object.defineProperty(img, 'wide', { value: 4 }); return img;
+  }
   if (v && v.mode >= 3) { const img = new Uint8Array(6912).fill(0xFF); Object.defineProperty(img, 'wide', { value: v.mode }); return img; }
   return v ? chipPicture(m) : Uint8Array.from(m.memory.ram.subarray(0x4000, 0x5B00));
 };
