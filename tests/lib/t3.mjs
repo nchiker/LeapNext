@@ -3,7 +3,7 @@
 // It follows LP tools/qual/qharness.py (call_routine, install_package, put_store, screen_rows, load_syms), qbytecode.py (compile_only)
 // and manual_tapes.py (call_routine_break); see docs/parts/P0.4.md steps 2 and 3.
 import { createHash } from 'node:crypto';
-import { runUntil, poke, peek, w16, callRoutine, pressKeys, readMapped, chipPicture, stockAccess, stockAccessBad } from '../../tools/machine.mjs';
+import { atHome, runUntil, poke, peek, w16, callRoutine, pressKeys, readMapped, chipPicture, stockAccess, stockAccessBad } from '../../tools/machine.mjs';
 
 const BOOT_BUDGET = 80_000_000, COMPILE_BUDGET = 200_000_000, PACKAGE_BUDGET = 3_000_000, GLYPH_BUDGET = 5_000_000;
 export const SYM_FILES = ['vendor/leap/build/exrom.sym', 'vendor/leap/build/test_basic.sym'];   // first wins, as qharness.load_syms
@@ -179,7 +179,7 @@ function messageOf(m, env, withText) {
 function t3c(m, env, budget) {
   const S = env.sym, stops = new Map([[S('V2_COMPILE_RUN.compiled'), 'compiled'], [S('V2_SHOW_MESSAGE'), 'message'], [S('V2_COMMAND_LOOP.loop'), 'loop'], [S('IO_READ_KEY'), 'keywait']]);
   callRoutine(m, S('V2_RUN_STORED'), { retTo: S('V2_COMMAND_LOOP.loop') });
-  const r = runUntil(m, new Set(stops.keys()), { maxInstr: budget });
+  const r = runUntil(m, new Set(stops.keys()), { maxInstr: budget, home: true });
   const stop = r.status === 'HIT' ? stops.get(r.pc) : 'budget';
   const base = S('VM_CODE_BASE'), end = w16(m, S('EMIT_PTR'));
   const bytecode = stop === 'compiled' && base <= end && end < base + 8192 ? hex(peek(m, base, end - base)) : '';
@@ -251,7 +251,7 @@ function t3r(m, env, kase, c, want) {
   while (status === null) {
     let pc;
     if (pending !== null) { pc = pending; pending = null; first = false; } else {
-      const r = runUntil(m, stops, { maxInstr: first ? maxi - c.instr : maxi });   // the budget is per segment, as LP's self.run(budget)
+      const r = runUntil(m, stops, { maxInstr: first ? maxi - c.instr : maxi, home: true });   // the budget is per segment, as LP's self.run(budget)
       first = false;
       if (r.status !== 'HIT') { status = 'HUNG'; break; }
       pc = r.pc;
@@ -280,17 +280,17 @@ function t3rBreak(env, kase, want, onRunMachine = null) {
   const stops = new Set([iok, msgAt, loop]), after = kase.brk, KEYS = [[0, 0], [7, 0]];
   onRunMachine?.(m);   // P4.2: the canary hook (opts.onRunMachine); the oracle passes none
   callRoutine(m, S('V2_RUN_STORED'), { retTo: loop });
-  if (runUntil(m, stops, { maxInstr: after }).status === 'HIT') throw new Error(`${kase.id}: the program stopped by itself before BREAK was pressed`);
+  if (runUntil(m, stops, { maxInstr: after, home: true }).status === 'HIT') throw new Error(`${kase.id}: the program stopped by itself before BREAK was pressed`);
   pressKeys(m, KEYS, true);
-  runUntil(m, stops, { maxInstr: after });
+  runUntil(m, stops, { maxInstr: after, home: true });
   pressKeys(m, KEYS, false);
-  for (let i = 0; i < 40 && !stops.has(st(m).pc); i++) runUntil(m, stops, { maxInstr: after });   // the PC is tested first [r2-2]
+  for (let i = 0; i < 40 && !(stops.has(st(m).pc) && atHome(m, st(m).pc)); i++) runUntil(m, stops, { maxInstr: after, home: true });   // the PC is tested first [r2-2]
   let msg = null, scr = null;
-  if (st(m).pc === msgAt) {
+  if (st(m).pc === msgAt && atHome(m, st(m).pc)) {
     msg = messageOf(m, env, false);
     scr = snap(m);
     m.stepInstruction();
-    runUntil(m, new Set([iok, loop]), { maxInstr: kase.maxi });
+    runUntil(m, new Set([iok, loop]), { maxInstr: kase.maxi, home: true });
   }
   return finish(m, env, 'OK', msg, scr, 0, want);
 }
@@ -358,7 +358,7 @@ export function ctxEnv(ctx, watch = null) {   // P3.6: with `watch` (an array) e
   const glyphFile = glyphPath(JSON.parse(Buffer.from(ctx.file('out/baseline/meta.json')).toString('utf8')).images.key);
   // P2.1: LeapNext's symbols, one name at a time (a unit records only the names it uses; exrom.sym first, then home.sym, as Leap's SYM_FILES order).
   // The V2_MSG_* names come from Leap's unchanging .sym files; a name LeapNext no longer has (the tape messages) is simply absent.
-  const sym = (n) => { try { return ctx.sym('build-exrom', n); } catch { try { return ctx.sym('build-home', n); } catch { return ctx.sym('build-bank3', n); } } };
+  const sym = (n) => { try { return ctx.sym('build-exrom', n); } catch { try { return ctx.sym('build-home', n); } catch { try { return ctx.sym('build-bank3', n); } catch { return ctx.sym('build-bank4', n); } } } };
   const msgNames = new Map();
   for (const n of parseSyms(SYM_FILES.map((f) => Buffer.from(ctx.file(f)).toString('utf8'))).order) if (n.startsWith('V2_MSG_')) { try { msgNames.set(sym(n), n.slice(7)); } catch { /* removed */ } }
   try { msgNames.set(sym('V2_MSG_NOTYET'), 'NOTYET'); } catch { /* before P2.3 */ }   // P2.3: LeapNext's own message (compile error 72), not in Leap's .sym files
@@ -377,7 +377,8 @@ export function ctxEnv(ctx, watch = null) {   // P3.6: with `watch` (an array) e
 // hole $F000-$F00F (a corpus case pokes it). A cluster that shrinks or moves therefore leaves no unwatched dead byte. The spans outside that range stay literal (they are fixed by the P3 cells and the vacated Leap spans, not by this layout).
 const CLUSTERS = [['SYSVARS_BASE', 'SYSVARS_SIZE'], ['RAM_FN', 'RAM_FN_SIZE'], ['RAM_FOR', 'RAM_FOR_SIZE'], ['RAM_VM2', 'RAM_VM2_SIZE'], ['RAM_VM', 'RAM_VM_SIZE'], ['RAM_SYM', 'RAM_SYM_SIZE'], ['RAM_BUFS', 'RAM_BUFS_SIZE'], ['RAM_SHELL', 'RAM_SHELL_SIZE'], ['RAM_CMP', 'RAM_CMP_SIZE'], ['RAM_DEC', 'RAM_DEC_SIZE'], ['RAM_WIN', 'RAM_WIN_SIZE']];   // P4.3 plan review H1: the window cells are a named cluster, so the canary never overwrites them
 const subtract = (spans, [lo, hi]) => spans.flatMap(([a, b]) => (hi < a || lo > b ? [[a, b]] : [...(lo > a ? [[a, lo - 1]] : []), ...(hi < b ? [[hi + 1, b]] : [])]));
-export const CANARY_FIXED = [[0xF505, 0xF510], [0xF51B, 0xF51F], [0xF531, 0xF53F], [0xF740, 0xF7FF], [0xBB00, 0xBD9E], [0xBED2, 0xBFFF], [0xF3C8, 0xF4FF]];
+// P4.4-2 (note section 8 item 1): $C000-$DFFF, the retired EXROM's range, is plain RAM that no ROM byte reads or writes; a write through a stale pointer into it is a finding (P4.4b removes the span).
+export const CANARY_FIXED = [[0xF505, 0xF510], [0xF51B, 0xF51F], [0xF531, 0xF53F], [0xF740, 0xF7FF], [0xBB00, 0xBD9E], [0xBED2, 0xBFFF], [0xF3C8, 0xF4FF], [0xC000, 0xDFFF]];
 export function deadGaps(sym) {
   let g = [[0xE25A, 0xE7FF], [0xEB00, 0xF0FF]];
   g = subtract(g, [0xF000, 0xF00F]);

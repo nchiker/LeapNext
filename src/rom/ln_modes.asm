@@ -47,7 +47,7 @@ OP_MODE:
         jr nz,.go
         ld a,2
 .go:
-        call FARCALL
+        rst $30
         DB 4
         DW B4_E_MODE
         call VM_SETX
@@ -76,7 +76,7 @@ OP_PALETTE:
         ld d,a
         pop af
         ld e,a
-        call FARCALL
+        rst $30
         DB 5
         DW B5_E_PALETTE
         jp (iy)
@@ -85,14 +85,14 @@ OP_PALETTE:
 OP_CIRCLE:
         ld b,3
         call GFX5_ARGS
-        call FARCALL
+        rst $30
         DB 5
         DW B5_E_CIRCLE
         jp (iy)
 OP_FILL:
         ld b,2
         call GFX5_ARGS
-        call FARCALL
+        rst $30
         DB 5
         DW B5_E_FILL
         jp c,VM_ERR_ARRAY_SPACE         ; fewer than 8 fitted banks: no scratch (the note's refusal)
@@ -100,14 +100,14 @@ OP_FILL:
 OP_BLOCK:
         ld b,4
         call GFX5_ARGS
-        call FARCALL
+        rst $30
         DB 5
         DW B5_E_BLOCK
         jp (iy)
 OP_FRAME:
         ld b,4
         call GFX5_ARGS
-        call FARCALL
+        rst $30
         DB 5
         DW B5_E_FRAME
         jp (iy)
@@ -115,21 +115,21 @@ OP_INVERT:
         ld b,4
         call GFX5_ARGS
         ld b,1
-        call FARCALL
+        rst $30
         DB 5
         DW B5_E_INVERT
         jp (iy)
 OP_CPLOT:
         ld b,2
         call GFX5_ARGS
-        call FARCALL
+        rst $30
         DB 5
         DW B5_E_CPLOT
         jp (iy)
 OP_COPY_BOX:
         ld b,6
         call GFX5_ARGS
-        call FARCALL
+        rst $30
         DB 5
         DW B5_E_COPY
         jp (iy)
@@ -210,7 +210,7 @@ VM_SETX:
 
 ; The wide path's far-call stub (the three PRINT sites call TXT_PVEC, which jumps here): B5_PRINT in bank 5. In and out as GFX_PRINT_STRING_ATTR.
 VM_PRINT_WIDE:
-        call FARCALL
+        rst $30
         DB 5
         DW B5_E_PRINT
         ret

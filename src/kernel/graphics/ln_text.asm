@@ -356,34 +356,34 @@ TXT_RUN:
 
 ; ---- far-call stubs into bank 4 (7 bytes each: CALL FARCALL / DB bank / DW entry / RET) ----
 GFX_SCROLL_OUTPUT_UP:
-    call FARCALL
+    rst $30
     DB 4
     DW B4_E_SCROLL
     ret
 GFX_CLS:                            ; the editor's clear: every cell ATTR_DEFAULT
     ld   a, ATTR_DEFAULT
 GFX_CLS_ATTR:                       ; A = the attribute every cell gets (OP_CLS: the print attribute)
-    call FARCALL
+    rst $30
     DB 4
     DW B4_E_CLS
     ret
 GFX_INVERT_ATTR:                    ; B row, C col: the cursor cell, ink and paper swapped and FLASH on
-    call FARCALL
+    rst $30
     DB 4
     DW B4_E_INVERT
     ret
 GFX_CELL_DEFAULT:                   ; B row, C col: the cell redrawn in ATTR_DEFAULT (the editor's cursor clear)
-    call FARCALL
+    rst $30
     DB 4
     DW B4_E_CELLDEF
     ret
 GFX_CLEAR_ROW:                      ; B row: blank, ATTR_DEFAULT
-    call FARCALL
+    rst $30
     DB 4
     DW B4_E_CLEARROW
     ret
 GFX_STATUS_BAR:                     ; HL text: row 23 in the bar colours, the last three cells in the swatch colours
-    call FARCALL
+    rst $30
     DB 4
     DW B4_E_STATUS
     ret

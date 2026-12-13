@@ -5,6 +5,13 @@
     DEVICE NOSLOT64K
     INCLUDE "build/v2_crossbank.inc"        ; TXT_CELL_B, TXT_GLYPH, LN_FONT_TABLE
     INCLUDE "include/hardware.inc"          ; SCREEN_ADDR, ATTR_ADDR
+    INCLUDE "include/ln_ram.inc"            ; P4.4-2: the editor needs the RAM cell names (sysvars.inc)
+    DEFINE V2_COMPACT_SYSVARS
+    DEFINE V2_PRODUCTION
+    DEFINE V2_FAST_REDRAW   ; P4.4-2 code review H1: without it the editor redraws the whole screen on every key (t2:p44-editor-farcalls)
+    INCLUDE "include/sysvars.inc"
+    INCLUDE "include/v2_layout.inc"
+    INCLUDE "include/keys.inc"
     INCLUDE "include/ln_text.inc"
     MACRO SELR r
         ld a,r
@@ -1138,5 +1145,35 @@ PX_DELTA:
     neg
     ret
 PX_END:
+; P4.4-2: the full-screen editor. Its calls out are slot-0 routines, plus the key wait and the two shell hooks, which go through the gate (bank H).
+    DEFINE LN_EDITOR_BANK
+KTAB_MEM_FILL_ZERO  EQU MEM_FILL_ZERO
+KTAB_MEM_SHIFT_UP   EQU MEM_SHIFT_UP
+KTAB_MEM_SHIFT_DOWN EQU MEM_SHIFT_DOWN
+KTAB_MEM_LINE_DELETE_RANGE EQU MEM_LINE_DELETE_RANGE
+KTAB_GFX_INVERT_ATTR EQU GFX_INVERT_ATTR
+KTAB_GFX_CELL_DEFAULT EQU GFX_CELL_DEFAULT
+    DS 9, $FF                     ; pad: no editor instruction on a watched address
+    INCLUDE "rom/exrom_editor.asm"
+    INCLUDE "include/ln_names.inc"          ; BANK_NAMES, NAME_KW_ADDR
+    INCLUDE "include/ln_kwcells.inc"
+    INCLUDE "banks/ln_kwspans.inc"
+; The editor's entry slots. A slot is any $2010+3k; these sit at the end of the bank so that the text and pixel code keep their places (B4_INIT stays at $2040, t1:p34-entries).
+    ASSERT $ <= B4_E_ED_INIT
+    DS B4_E_ED_INIT - $, $FF
+    JP EDITOR_INIT                    ; B4_E_ED_INIT
+    ASSERT $ == B4_E_ED_ENTER
+    JP EDITOR_ENTER
+    ASSERT $ == B4_E_ED_TORC
+    JP EDITOR_WRAP_OFFSET_TO_ROWCOL
+    ASSERT $ == B4_E_ED_TOOFS
+    JP EDITOR_WRAP_ROWCOL_TO_OFFSET
+    ASSERT $ == B4_E_ED_CALC
+    JP EDITOR_WRAP_CALC
+    ASSERT $ == B4_E_ED_CALCLEN
+    JP EDITOR_WRAP_CALC_LEN
+    ASSERT $ == B4_E_ED_SPANS
+    JP V2_KW_DETECT_SPANS
+    ASSERT $ <= $4000
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

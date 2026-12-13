@@ -3851,7 +3851,7 @@ OP_PLOT:
         ld a,c                   ; A = attribute
         pop hl                   ; HL = x
         pop de                   ; DE = y
-        call FARCALL             ; bank 4 B4_PLOTS: the chip's command 8 (docs/parts/P3.4.md); 6 + 20 B, the rest is pad: every address up to VM_CALL_INDIRECT is pinned
+        rst $30                  ; bank 4 B4_PLOTS: the chip's command 8 (docs/parts/P3.4.md); 6 + 20 B, the rest is pad: every address up to VM_CALL_INDIRECT is pinned
         DB 4
         DW B4_E_PLOTS
         jp (iy)
@@ -3891,7 +3891,7 @@ OP_LINE:
         ld a,(CURRENT_OVER)
         ld b,a                  ; B = over
         ld a,c                  ; A = attribute
-        call FARCALL            ; bank 4 B4_LINES: command 8 at the start, then command 7 to the end
+        rst $30                 ; bank 4 B4_LINES: command 8 at the start, then command 7 to the end
         DB 4
         DW B4_E_LINES
         jp (iy)
@@ -4577,7 +4577,7 @@ BUILTIN_FN_PQ:
         push hl                 ; same fix as BUILTIN_FN_MOD/DIV above
         rst $18                 ; HL = x
         pop de                  ; DE = y
-        call FARCALL
+        rst $30
         DB 4
         DW B4_E_POINT
         ret
@@ -4594,7 +4594,7 @@ BUILTIN_FN_ATTR:
         jr nz,.attr_zero
         ld b,l                  ; B = row
         ld c,e                  ; C = col
-        call FARCALL
+        rst $30
         DB 4
         DW B4_E_ATTR
         ld l,a
@@ -5421,15 +5421,9 @@ VM_ERR_COMMON:
                                 ; out of bounds after VM_ARR_VALIDATE_INDEX failed; OP_AND/OP_OR
                                 ; returned through a pushed operand -> jp $0001 = cold start)
     IFDEF V2_PRODUCTION
-        ; Back-port plan item 2.3 (after 2068-Leap-C's CC_ERROR / RT_RUN): the VM runs at paging
-        ; depth 1 with the EXROM in (the shell called it from there), whatever depth the error was
-        ; raised at. Every path is balanced today (qcanary --banking, 667 cases), but nothing
-        ; enforced it: an unwind from depth 0 (package code) or 2 would return into the shell with
-        ; the wrong page or count. Depth 0, then a real page-in: depth 1, EXROM in. VM_RUN's caller
-        ; reads the error from VM_ERROR_CODE, not A.
-        xor a
-        ld (BANK_EXROM_DEPTH),a
-        jp BANK_PAGE_EXROM_IN
+        ; P4.4-2: no paging to restore (the shell that called the VM is HOME code). Interrupts on, as the old page-in left them.
+        ei
+        ret
     ELSE
         ret
     ENDIF

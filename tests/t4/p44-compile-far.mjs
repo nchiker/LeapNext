@@ -1,10 +1,10 @@
-// P4.4 T4 t4:p44-compile-far (note 5.1): an interrupt at every instruction boundary of the shell -> bank 3 far call and its return, at the real site (V2_COMPILE_AT_BASE, CALL FARCALL / DB 3 / DW
-// COMPILER_INIT, reached by RUN), callee included; then an interrupt at every STRIDE-th boundary of the whole compile of a short program (the next far call, COMPILE_PROGRAM). Each pass starts from the
+// P4.4 T4 t4:p44-compile-far (note 5.1): an interrupt at every instruction boundary of the shell -> bank 3 far call and its return, at the real site (V2_COMPILE_AT_BASE, rst $30 / DB 3 / DW
+// COMPILER_INIT, reached by RUN; P4.4-2: the site was CALL FARCALL), callee included; then an interrupt at every STRIDE-th boundary of the whole compile of a short program (the next far call, COMPILE_PROGRAM). Each pass starts from the
 // same RAM and registers, just after a frame interrupt. End state equal to the reference (the same pass with its interrupt before the CALL): registers, SP, IFF, GATE_SHOWN, $32, GATE_JP and all RAM
 // but the free stack below SP and FRAMES. In every ISR run: no instruction in the gate, none in $2000-$3FFF, $32 and GATE_SHOWN as the ISR found them. $32 changes only at gate PCs, after GATE_SHOWN.
 // Control: a handler that spoils the gate's saved bank word on the stack must be seen.
 import { pathToFileURL } from 'node:url';
-import { runUntil, typeKeys, peek, w16, doorCounts, readMapped, poke, addedRamHashExcept } from '../../tools/machine.mjs';
+import { runUntil, typeKeys, peek, w16, doorCounts, readMapped, poke, addedRamHashExcept, chipPort } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const STRIDE = 97, MARK = 0xF600, STACK_LOW = 0xFA00, RAM = 0x4000, NONE = 4096;   // RAM: $4000-$FFFF as the CPU sees it (the windows included); NONE: no added bank is left out of the hash
@@ -13,7 +13,7 @@ export default async function run(ctx) {
   const bad = [], notes = [];
   const SY = ctx.syms('build-exrom', 'build-home', 'build-bank3'), S = (n) => SY.get(n);
   const m = ctx.machine('full', { images: 'build' }), st = m.cpu.state;
-  const KEY = S('IO_READ_KEY'), GS = S('GATE_START'), GE = S('GATE_END'), GJ = S('GATE_JP'), SHOWN = S('GATE_SHOWN'), FRAMES = S('FRAMES'), FARCALL = S('FARCALL');
+  const KEY = S('IO_READ_KEY'), GS = S('GATE_START'), GE = S('GATE_END'), GJ = S('GATE_JP'), SHOWN = S('GATE_SHOWN'), FRAMES = S('FRAMES');
   const inGate = (pc) => (pc >= GS && pc < GE) || pc === GJ;
   const cmd = () => doorCounts(m).command;
   const shown = () => peek(m, SHOWN, 1)[0];
@@ -24,11 +24,11 @@ export default async function run(ctx) {
   const site = S('V2_COMPILE_AT_BASE') + 3;   // past `ld (SRC_PTR),hl`
   if (runUntil(m, [site], { maxInstr: 600_000_000 }).status !== 'HIT') throw new Error('RUN did not reach the compile call');
   const record = (at, label) => {
-    const want = [0xCD, FARCALL & 255, FARCALL >> 8, 3, S(label) & 255, S(label) >> 8], got = Array.from(readMapped(m, at, 6));
-    if (String(got) !== String(want)) throw new Error(`$${at.toString(16)} is not CALL FARCALL / DB 3 / DW ${label}: ${got.join(' ')}`);
+    const want = [0xF7, 3, S(label) & 255, S(label) >> 8], got = Array.from(readMapped(m, at, 4));
+    if (String(got) !== String(want)) throw new Error(`$${at.toString(16)} is not rst $30 / DB 3 / DW ${label}: ${got.join(' ')}`);
   };
   record(site, 'B3_E_COMPILER_INIT');
-  const site2 = site + 6 + 6;                 // ld hl,VM_CODE_BASE / ld (EMIT_PTR),hl
+  const site2 = site + 4 + 6;                 // ld hl,VM_CODE_BASE / ld (EMIT_PTR),hl
   record(site2, 'B3_E_COMPILE_PROGRAM');
   const REGS = ['a', 'f', 'b', 'c', 'd', 'e', 'h', 'l', 'af_', 'bc_', 'de_', 'hl_', 'ix', 'iy', 'sp', 'iff1', 'iff2'];
   const view = () => peek(m, RAM, 0x10000 - RAM);
@@ -43,7 +43,7 @@ export default async function run(ctx) {
     Object.assign(st, s.regs, { pc: s.pc, ei: 0, halted: 0, prefix: 0 });
   }
   // From the snapshot to `end` (SP back), an interrupt before boundary `at`. spoil: the control's handler.
-  function pass(s, end, at, { spoil = null, trace = null } = {}) {
+  function pass(s, end, at, { spoil = null, trace = null, inComp = null } = {}) {
     restore(s);
     const sp0 = s.regs.sp;
     let k = 0, injected = false, fault = null, isrSp = null, entry = null, natural = 0, prev = cmd();
@@ -58,7 +58,7 @@ export default async function run(ctx) {
           if (spoil) spoil.armed = true;
           continue;
         }
-        trace?.push(pc); k++;
+        trace?.push(pc); inComp?.push(shown() === 3); k++;
       } else {
         if (inGate(pc)) fault ??= `G1: gate instruction $${pc.toString(16)} inside the ISR`;
         if (pc >= 0x2000 && pc <= 0x3FFF) fault ??= `the ISR ran $${pc.toString(16)}, in slot 1`;
@@ -92,9 +92,9 @@ export default async function run(ctx) {
     return null;
   }
   function sweep(what, s, end, stride) {
-    const trace = [], plain = pass(s, end, -1, { trace });
+    const trace = [], inComp = [], plain = pass(s, end, -1, { trace, inComp });
     if (plain.fault) { bad.push(`${what}: plain run: ${plain.fault}`); return null; }
-    const ref = pass(s, end, 0), N = trace.length, gateSites = trace.filter(inGate).length, inBank = trace.filter((pc) => pc >= 0x2000 && pc <= 0x3FFF).length;
+    const ref = pass(s, end, 0), N = trace.length, gateSites = trace.filter(inGate).length, inBank = inComp.filter(Boolean).length;   // P4.4-2: the site itself is HOME chunk 1 (slot 1), so bank 3 is told by GATE_SHOWN, not by the address
     if (ref.fault) bad.push(`${what}: reference run: ${ref.fault}`);
     let tried = 0, fails = 0, first = null;
     for (let at = 0; at < N; at++) {
@@ -105,26 +105,27 @@ export default async function run(ctx) {
     }
     if (fails) bad.push(`${what}: ${fails} of ${tried} interrupted runs differ; first ${first}`);
     if (!gateSites || !inBank) bad.push(`${what}: ${gateSites} gate and ${inBank} bank boundaries (the sweep missed the far call)`);
-    notes.push(`${what}: ${N} boundaries (${gateSites} in the gate, ${inBank} in slot 1), ${tried} interrupted`);
-    return { ref, trace };
+    notes.push(`${what}: ${N} boundaries (${gateSites} in the gate, ${inBank} in bank 3), ${tried} interrupted`);
+    return { ref, trace, inComp };
   }
   const s1 = snapshot();
-  const init = sweep('COMPILER_INIT call and return', s1, site + 6, 1);
+  const init = sweep('COMPILER_INIT call and return', s1, site + 4, 1);
   restore(s1);
   if (runUntil(m, [site2], { maxInstr: 5_000_000 }).status !== 'HIT') throw new Error('the second compile call was not reached');
   const s2 = snapshot();
-  sweep('COMPILE_PROGRAM, the whole compile', s2, site2 + 6, STRIDE);
+  sweep('COMPILE_PROGRAM, the whole compile', s2, site2 + 4, STRIDE);
   // control: after the ISR, while bank 3 is shown, the old-bank word of the gate's frame becomes 3: the return leaves the bank shown
   if (init) {
-    const at = init.trace.findIndex((pc) => pc >= 0x2000 && pc <= 0x3FFF);
+    const at = init.inComp.indexOf(true);
     const frame = s1.regs.sp - 4;   // [old bank][&record + 3] below the SP at the call
     let was = null;
-    const r = pass(s1, site + 6, at, { spoil: { armed: false, fn: () => { was = peek(m, frame, 1)[0]; poke(m, frame, [3]); } } });
+    const r = pass(s1, site + 4, at, { spoil: { armed: false, fn: () => { was = peek(m, frame, 1)[0]; poke(m, frame, [3]); } } });
     const d = differs(init.ref, r, s1.regs.sp);
     if (was !== 0xFF || !d) bad.push(`control: the spoiled frame was not seen (old-bank byte ${was}, ${d})`);
     else notes.push(`control seen: ${d.slice(0, 60)}`);
   }
-  // back to a clean end: the compile and the run finish
+  // back to a clean end: the compile and the run finish. The control leaves bank 3 shown ($32 = 3); P4.4-2: the call site is now HOME chunk 1, which that hides, so $32 is put back first.
+  chipPort(m, 0x32, 0xFF);
   restore(s1);
   go();
   if (cmd() !== null || shown() !== 0xFF || peek(m, S('COMPILE_ERROR_CODE'), 1)[0] !== 0) bad.push(`after the sweeps: bank ${cmd()}, GATE_SHOWN ${shown()}, compile error ${peek(m, S('COMPILE_ERROR_CODE'), 1)[0]}`);

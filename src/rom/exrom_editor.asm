@@ -111,7 +111,13 @@ EDITOR_ENTER:
     ; basic/'s use of both for its multi-line program view.
     call EDITOR_REDRAW_SCREEN
 EDITOR_LOOP:
+    IFDEF LN_EDITOR_BANK
+    call FARCALL                  ; P4.4-2: the key wait runs with bank H shown (the editor is bank 4), so nothing sees a bank while waiting
+    DB $FF
+    DW IO_READ_KEY
+    ELSE
     call KTAB_IO_READ_KEY         ; including CAPS SHIFT+digit cursor/
+    ENDIF
                                   ; delete combos (see docs/hardware_
                                   ; notes.md — the TS2068 uses the
                                   ; standard Spectrum scheme, not
@@ -205,7 +211,13 @@ EDITOR_LOOP:
     IFDEF V2_PRODUCTION
 .do_nav_only:                     ; production: every hook key (UP, DOWN, delete and insert
                                   ; line) shares this dispatch; A = its EDIR_* code
+    IFDEF LN_EDITOR_BANK
+    call FARCALL                   ; P4.4-2: the only hook is the shell's V2_NAV, in bank H (a `jp (hl)` would land in this bank)
+    DB $FF
+    DW V2_NAV
+    ELSE
     ld   hl, (EDITOR_NAV_HOOK)
+    ENDIF
     ELSE
     push af                       ; save direction across the hook check
     ld   hl, (EDITOR_NAV_HOOK)
@@ -230,9 +242,11 @@ EDITOR_LOOP:
     ; own routine) — reachable via a bare JP regardless of chunk 6's
     ; own paging state, since Home ROM is always mapped below $4000;
     ; see this file's own header for the full paging reasoning.
+    IFNDEF LN_EDITOR_BANK
     ld   de, .hook_returned
     push de
     jp   (hl)
+    ENDIF
 .hook_returned:
     call EDITOR_REDRAW_SCREEN
     jp   EDITOR_LOOP
@@ -622,6 +636,12 @@ EDITOR_BLOCK_DELETE:
 ; know BASIC exists.
 ; ============================================================================
 EDITOR_REDRAW_SCREEN:
+    IFDEF LN_EDITOR_BANK
+    call FARCALL                    ; P4.4-2: the only hook is the shell's V2_REDRAW, in bank H
+    DB $FF
+    DW V2_REDRAW
+    ret
+    ELSE
     ld   hl, (EDITOR_REDRAW_HOOK)
     IFNDEF V2_PRODUCTION            ; (production: the hook is always set)
     ld   a, h
@@ -648,6 +668,7 @@ EDITOR_REDRAW_SCREEN:
     jp   (hl)                     ; Home address — safe regardless of
                                   ; chunk 6's own paging state, see this
                                   ; file's own header
+    ENDIF
 
 ; ============================================================================
 ; EDITOR_WRAP_CALC

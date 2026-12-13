@@ -61,11 +61,11 @@ export function measure(m, S, prog, { align = true, extra = 0, mark = () => {} }
   callRoutine(m, S('V2_RUN_STORED'), { retTo: loop });
   const t0 = ticks(m), i0 = instructions(m), f0 = w16(m, FR);
   mark('start');
-  let r = runUntil(m, [compiled, message, loop, keywait], { maxInstr: PHASE_BUDGET });
+  let r = runUntil(m, [compiled, message, loop, keywait], { maxInstr: PHASE_BUDGET, home: true });
   if (r.status !== 'HIT' || r.pc !== compiled) return { ok: false, why: r.status !== 'HIT' ? 'budget before the compile ended' : `stopped at $${r.pc.toString(16)} before the compile ended (a message?)` };
   const compile = ticks(m) - t0;
   mark('compiled');
-  r = runUntil(m, [message, loop, keywait], { maxInstr: PHASE_BUDGET });
+  r = runUntil(m, [message, loop, keywait], { maxInstr: PHASE_BUDGET, home: true });
   mark('end');
   const end = ticks(m), instr = instructions(m) - i0, framesSysvar = (w16(m, FR) - f0) & 0xFFFF;
   if (r.status !== 'HIT') return { ok: false, why: 'budget in the run phase' };

@@ -7,6 +7,7 @@
 //   node tests/speed.mjs --gfx [--force --reason "text"]      P3.7: information programs (oracle:false) at SPEED 1 and 8: far calls, remaps; cached; no pass or fail
 //   node tests/speed.mjs --force ID... --reason "text"          rerun named units regardless (ID = ln:int-for, t5:leap:boot, ...)
 //   node tests/speed.mjs --make-ref P3.7 [--force --reason "text"]   P4.1: write tests/t5/ref-p37.json from out/speed/ln.json (refuses unless it is the P3.7 build and equals docs/SPEED.md's P3.7 block)
+//   node tests/speed.mjs --make-ref P4.4 [--force --reason "text"]   P4.4-2: the same for tests/t5/ref-p44.json (the last --part P4.4 run, of this build, within limits); P4.4b, P4.5 and P4.6 are judged against it
 //   node tests/speed.mjs --selftest                             planted faults for the compare, guard, alignment and match logic
 // Exit: 0 PASS (or information), 1 OVER, 2 STOP. An agent reads only out/speed/summary.txt and docs/SPEED.md.
 // Only `node:` modules are imported statically; the lib modules are imported after summary.txt is deleted and the stop handlers are set, so a
@@ -148,25 +149,55 @@ async function cmdPart() {
   const fresh = await runUnits(allUnits(programs), force);
   C.checkFreshLeap(leap, fresh.leap);
   const ln = records('ln', programs);
-  C.writeJson(C.lnFile(), { ticksPerFrame: C.TICKS_PER_FRAME, records: ln });
+  C.writeJson(C.lnFile(), { ticksPerFrame: C.TICKS_PER_FRAME, build: romId(), records: ln });
   const res = C.compare({ leap: leap.records, ln, programs, budgets, column, info, ref: C.readRef() });
   const lines = [...(has('--force') ? [`FORCED reason: ${flatText(opt('--reason'))}`] : []), ...res.lines];
   if (!info) lines.push(...hostLines(budgets), ...(programs.some((p) => p.oracle === false) ? C.gfxLines(gfxRecord(programs)) : []));
-  const SHARE = { 'P4.2': 0.1, 'P4.3': 0.5, 'P4.4': 1.3, 'P4.5': 0.1 };   // owner ruling 2026-12-11 Q1, points of Leap's ticks (PLAN 6.1)
-  if (info && SHARE[part] !== undefined) lines.push(`WARNING: ${part} is an information part: the exit code does NOT report a share overrun. Read "delta vs P3.7" (points of Leap) against the share ${SHARE[part]} of this part and the cumulative ${Object.entries(SHARE).filter(([k]) => k <= part).reduce((a, [, v]) => a + v, 0).toFixed(1)} up to it; over = the part stops (PLAN 6.1).`);
-  lines.push(res.check(part));
+  const SHARE = { 'P4.2': 0.1, 'P4.3': 0.5, 'P4.4': 1.3, 'P4.4b': 0.1, 'P4.5': 0.1 };   // owner ruling 2026-12-11 Q1, points of Leap's ticks (PLAN 6.1)
+  const v44 = AFTER_P44.includes(part) ? ref44(res, part, SHARE[part] ?? 0) : null;
+  if (v44) lines.push(...v44.lines);
+  if (info && !v44 && SHARE[part] !== undefined) lines.push(`WARNING: ${part} is an information part: the exit code does NOT report a share overrun. Read "delta vs P3.7" (points of Leap) against the share ${SHARE[part]} of this part and the cumulative ${Object.entries(SHARE).filter(([k]) => k <= part).reduce((a, [, v]) => a + v, 0).toFixed(1)} up to it; over = the part stops (PLAN 6.1).`);
+  lines.push(v44 ? C.checkLine44(res.check(part), v44) : res.check(part));
   let doc = C.readDoc();
   doc = C.setBlock(doc, 'leap', C.leapBlock(leap, programs));
   doc = C.setPart(doc, part, C.partBlock(part, column, res, info));
   C.writeDoc(doc);
   const hostBad = lines.some((l) => l.startsWith('HOST OVER') || l.startsWith('HOST STALE'));
-  finish(lines, C.exitFor(res.ok, info, hostBad));
+  finish(lines, v44?.over ? 1 : C.exitFor(res.ok, info, hostBad));
+}
+
+const romId = () => createHash('sha256').update(readFileSync(abs('out/build/leapnext-0.rom'))).digest('hex').slice(0, 12);
+// ---- P4.4-2: the per-part reference (owner ruling Q5, 2026-12-12: from P4.4b a part's share is its own change, row by row against the P4.4 ticks; "delta vs P3.7" stays, capped at 2.0 a row) ----
+const AFTER_P44 = ['P4.4b', 'P4.5', 'P4.6'];
+const ref44File = () => process.env.LN_SPEED_REF44 ?? 'tests/t5/ref-p44.json';
+function ref44(res, part, share) {
+  if (!existsSync(abs(ref44File()))) C.stop(`${ref44File()} is missing (node tests/speed.mjs --make-ref P4.4): ${part} cannot be judged`);
+  const v = C.vsRef44(res, C.readJson(ref44File()).records, share);
+  if (v.compared === 0) C.stop(`${ref44File()} has no row of this run: ${part} cannot be judged`);
+  return v;
+}
+async function makeRef44() {
+  checkPins();
+  const file = ref44File();
+  if (existsSync(abs(file)) && !has('--force')) C.stop(`${file} exists: it is made once (--force --reason "text" to remake it)`);
+  if (has('--force') && !opt('--reason')) C.stop('--force needs --reason "text"');
+  const build = romId(), programs = C.readPrograms(), budgets = C.readBudgets();
+  if (!existsSync(abs(C.lnFile()))) C.stop(`${C.lnFile()} is missing: run node tests/speed.mjs --part P4.4 first`);
+  const data = C.readJson(C.lnFile()), ln = data.records;
+  if (data.build !== build) C.stop(`${C.lnFile()} is of build ${data.build}, not ${build}: run node tests/speed.mjs --part P4.4 first`);
+  const res = C.compare({ leap: C.loadLocked(programs).leap.records, ln, programs, budgets, column: budgets.parts['P4.4'] ?? budgets.infoParts['P4.4'], info: true });
+  if (!res.ok) C.stop(`build ${build} is over its limits (${res.passed}/${res.total}): no reference is made from it`);
+  const records = {};
+  for (const p of programs) { const r = ln[p.id]; if (!r) C.stop(`${C.lnFile()} has no record for ${p.id}`); records[p.id] = { compile: r.compile, run: r.run, instr: r.instr, framesSysvar: r.framesSysvar, screenSha: r.screenSha, ...(p.oracle === false ? { oracle: false } : {}) }; }
+  C.writeJson(file, { part: 'P4.4', build, date: today(), ticksPerFrame: C.TICKS_PER_FRAME, note: `The ticks of the P4.4 ROM (build ${build}), made by node tests/speed.mjs --make-ref P4.4 after a --part P4.4 run within limits. P4.4b, P4.5 and P4.6 are judged against them. Data, never rewritten without --force --reason.`, records });
+  finish([`MAKE-REF P4.4 ${Object.keys(records).length} records from build ${build}`], 0);
 }
 
 // ---- --make-ref P3.7 (P4.1): the reference ticks of the P3.7 ROM, made once, before any ROM byte changes ----
 const P37_BUILD = '96e2d4985e6c', P37_EXROM = '7de72fe97a95', P37_BANKS = '0:3785755e 1:7bd66327 2:ffe6beb4 3:66251fe4 4:55b1002c 5:4ea948a6 6:2f6a009f';
 async function cmdMakeRef() {
-  if (opt('--make-ref') !== 'P3.7') C.stop('--make-ref takes P3.7');
+  if (opt('--make-ref') === 'P4.4') return makeRef44();
+  if (opt('--make-ref') !== 'P3.7') C.stop('--make-ref takes P3.7 or P4.4');
   checkPins();
   const file = C.refFile();
   if (existsSync(abs(file)) && !has('--force')) C.stop(`${file} exists: it is made once (--force --reason "text" to remake it)`);
@@ -307,7 +338,7 @@ async function cmdHost() {
   } else {
     const M = await import('../tools/machine.mjs'), B = await import('./t5/bench.mjs');
     const rd = (p) => new Uint8Array(readFileSync(abs(p)));
-    const S1 = M.syms(abs('vendor/leap/build/exrom.sym')), S2 = M.syms(abs('out/build/exrom.sym')), S3 = M.syms(abs('out/build/home.sym')), S4 = M.syms(abs('out/build/banks/0/bank.sym'));
+    const S1 = M.syms(abs('vendor/leap/build/exrom.sym')), S2 = M.syms(abs('out/build/home.sym')), S3 = M.syms(abs('out/build/home.sym')), S4 = M.syms(abs('out/build/banks/0/bank.sym'));
     const leapImgs = { home: M.ROMS.leap.home, ex: M.ROMS.leap.ex };
     const build = { home: rd('out/build/leapnext-0.rom'), ex: rd('out/build/leapnext-1.rom'), banks: rd('out/build/leapnext-banks.bin') };
     const kinds = {
@@ -406,7 +437,7 @@ async function cmdGfx() {
     if (has('--force') && !opt('--reason')) C.stop('--force needs --reason "text"');
     const M = await import('../tools/machine.mjs'), B = await import('./t5/bench.mjs');
     const rd = (p) => new Uint8Array(readFileSync(abs(p)));
-    const S2 = M.syms(abs('out/build/exrom.sym')), S3 = M.syms(abs('out/build/home.sym')), S4 = M.syms(abs('out/build/banks/0/bank.sym'));
+    const S2 = M.syms(abs('out/build/home.sym')), S3 = M.syms(abs('out/build/home.sym')), S4 = M.syms(abs('out/build/banks/0/bank.sym'));
     const build = { home: rd('out/build/leapnext-0.rom'), ex: rd('out/build/leapnext-1.rom'), banks: rd('out/build/leapnext-banks.bin') };
     const mk = (speed) => () => M.fullMachine({ ...build, speed });
     const control = {};

@@ -4,7 +4,7 @@
 // (`leapScreenBold` for keys, `leapScreen` for sessions, exactly as Leap's runner chooses them). It reads no files: the caller gives env = { newMachine(), sym(name), glyphs }.
 // Key delivery: the key code is written to KBD_LASTK/KBD_KEYHIT at IO_READ_KEY (as Leap's runner does). `typedNative` (a LeapNext unit only) instead delivers arrows and DEL
 // as REAL native key presses through the frame interrupt.
-import { runUntil, poke, peek, w16, callRoutine, pressKeys, nativeKey, runFrames } from '../../tools/machine.mjs';
+import { atHome, runUntil, poke, peek, w16, callRoutine, pressKeys, nativeKey, runFrames } from '../../tools/machine.mjs';
 import { createHash } from 'node:crypto';
 import { boot, putStore, snapScreen, screenFields, leapScreen, leapScreenBold, rowsText, makeEnv, glyphPath, classify } from './t3.mjs';
 
@@ -28,7 +28,7 @@ export function callLeap(m, env, routine, keys = [], maxi = 60_000_000) {
   let stops = new Set([iok, msgAt, ret]), msg = null, scr = null, status = 'OK';
   const queue = [...keys];
   for (;;) {
-    const r = runUntil(m, stops, { maxInstr: maxi });
+    const r = runUntil(m, stops, { maxInstr: maxi, home: true });
     if (r.status !== 'HIT') { status = 'HUNG'; break; }
     if (r.pc === msgAt && stops.has(msgAt)) {
       msg = true; scr = snapScreen(m);
@@ -50,13 +50,13 @@ export function callLeap(m, env, routine, keys = [], maxi = 60_000_000) {
 export function callBreak(m, env, routine, after, maxi = 60_000_000) {
   const S = env.sym, iok = S('IO_READ_KEY'), msgAt = S('V2_SHOW_MESSAGE'), ret = S('V2_COMMAND_LOOP.loop'), stops = new Set([iok, msgAt, ret]), KEYS = [[0, 0], [7, 0]];
   callRoutine(m, S(routine), { retTo: ret });
-  if (runUntil(m, stops, { maxInstr: after }).status === 'HIT') throw new Error('the program stopped by itself before BREAK was pressed');
+  if (runUntil(m, stops, { maxInstr: after, home: true }).status === 'HIT') throw new Error('the program stopped by itself before BREAK was pressed');
   pressKeys(m, KEYS, true);
-  runUntil(m, stops, { maxInstr: after });
+  runUntil(m, stops, { maxInstr: after, home: true });
   pressKeys(m, KEYS, false);
-  for (let i = 0; i < 40 && !stops.has(st(m).pc); i++) runUntil(m, stops, { maxInstr: after });
+  for (let i = 0; i < 40 && !(stops.has(st(m).pc) && atHome(m, st(m).pc)); i++) runUntil(m, stops, { maxInstr: after, home: true });
   let msg = null, scr = null;
-  if (st(m).pc === msgAt) { msg = true; scr = snapScreen(m); m.stepInstruction(); runUntil(m, new Set([iok, ret]), { maxInstr: maxi }); }
+  if (st(m).pc === msgAt && atHome(m, st(m).pc)) { msg = true; scr = snapScreen(m); m.stepInstruction(); runUntil(m, new Set([iok, ret]), { maxInstr: maxi, home: true }); }
   return { status: 'OK', msg, scr: scr ?? snapScreen(m), ce: peek(m, S('COMPILE_ERROR_CODE'))[0], ve: peek(m, S('VM_ERROR_CODE'))[0] };
 }
 
@@ -69,14 +69,14 @@ export function runKeys(env, ex, opts = {}) {
   const m = boot(env), S = env.sym, iok = S('IO_READ_KEY'), maxi = ex.maxi ?? 300_000_000;
   if (ex.store) putStore(m, env, ex.store);
   for (const k of ex.keycodes) {
-    if (st(m).pc !== iok && runUntil(m, [iok], { maxInstr: maxi }).status !== 'HIT') throw new Error(`key ${k}: no key wait`);
+    if (st(m).pc !== iok && runUntil(m, [iok], { maxInstr: maxi, home: true }).status !== 'HIT') throw new Error(`key ${k}: no key wait`);
     if (opts.native && opts.native(m, k, env)) continue;
     poke(m, S('KBD_LASTK'), [k]); poke(m, S('KBD_KEYHIT'), [1]);
     let n = 0;
     do { if (++n > maxi) throw new Error(`key ${k}: the key was not taken`); m.stepInstruction(); } while (st(m).pc === iok || peek(m, S('KBD_KEYHIT'))[0] !== 0);
-    if (runUntil(m, [iok], { maxInstr: maxi }).status !== 'HIT') throw new Error(`key ${k}: machine did not return to a key wait (pc=${st(m).pc.toString(16)})`);
+    if (runUntil(m, [iok], { maxInstr: maxi, home: true }).status !== 'HIT') throw new Error(`key ${k}: machine did not return to a key wait (pc=${st(m).pc.toString(16)})`);
   }
-  if (st(m).pc !== iok && runUntil(m, [iok], { maxInstr: maxi }).status !== 'HIT') throw new Error('no final key wait');
+  if (st(m).pc !== iok && runUntil(m, [iok], { maxInstr: maxi, home: true }).status !== 'HIT') throw new Error('no final key wait');
   const scr = snapScreen(m), rec = screenRecord(env, scr, true);
   return { kind: 'keys', text: rowsText(rec.rows), ...rec };
 }
@@ -130,7 +130,7 @@ export function nativeDeliver(m, code, env, frames = 3) {
   runFrames(m, frames);                                                  // the foreground sits in IO_READ_KEY's poll; the interrupt latches the key and it takes it
   nativeKey(m, n, false);
   runFrames(m, 3);
-  if (st(m).pc !== iok && runUntil(m, [iok], { maxInstr: 300_000_000 }).status !== 'HIT') throw new Error('nativeDeliver: no key wait after the press');
+  if (st(m).pc !== iok && runUntil(m, [iok], { maxInstr: 300_000_000, home: true }).status !== 'HIT') throw new Error('nativeDeliver: no key wait after the press');
   if (peek(m, S('KBD_KEYHIT'))[0] !== 0) throw new Error('nativeDeliver: the key was not taken');
   return true;
 }
@@ -139,7 +139,7 @@ export function nativeDeliver(m, code, env, frames = 3) {
 
 // The env of a LeapNext unit: the build's symbols (exrom.sym first), Leap's glyph table (the oracle's own, named by out/baseline/meta.json), the machine from ctx.
 export function lnEnv(ctx, opts = {}) {
-  const sym = (n) => { try { return ctx.sym('build-exrom', n); } catch { try { return ctx.sym('build-home', n); } catch { return ctx.sym('build-bank3', n); } } };
+  const sym = (n) => { try { return ctx.sym('build-exrom', n); } catch { try { return ctx.sym('build-home', n); } catch { try { return ctx.sym('build-bank3', n); } catch { return ctx.sym('build-bank4', n); } } } };
   const glyphFile = glyphPath(JSON.parse(Buffer.from(ctx.file('out/baseline/meta.json')).toString('utf8')).images.key);
   return makeEnv({ read: (p) => ctx.file(p), newMachine: opts.newMachine ?? (() => ctx.machine('full', { images: 'build' })), glyphFile, symbols: { sym, msgNames: new Map() } });
 }

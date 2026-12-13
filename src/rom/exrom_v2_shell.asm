@@ -39,14 +39,7 @@ V2_ERR_RUN_COUNT EQU RAM_SHELL + $17    ; V2_JUMP_TO_ERROR_LINE's own running
 ; KW_SPAN_MAX [start_offset][length] pairs, silently capped like this
 ; project's other small bounded tables.
 V2_DRAW_BOLD_ENABLE EQU RAM_SHELL + $19
-V2_KW_LINE_BASE     EQU RAM_SHELL + $1A
-V2_KW_WORD_START    EQU RAM_SHELL + $1F
-V2_KW_SCAN_RESUME   EQU RAM_SHELL + $21
-V2_KW_WORD_LEN      EQU RAM_SHELL + $23
-V2_KW_TMP_OFFSET    EQU RAM_SHELL + $24
-KW_SPAN_COUNT       EQU RAM_SHELL + $25
-KW_SPAN_TABLE       EQU RAM_SHELL + $26
-KW_SPAN_MAX: equ 8
+    INCLUDE "include/ln_kwcells.inc"     ; the highlighter's cells (bank 4 writes them, V2_KW_OFFSET_BOLD reads them)
 ; ($BE96 + 8*2 = $BEA6 -- next free byte for the status-line block
 ; below)
 
@@ -77,11 +70,9 @@ V2_COMMAND_LOOP:
                                   ; V2_COMMAND_LOOP rom/*.asm`)
 .loop:
     call V2_RESET_DISPLAY        ; STUDY (U6): video mode 0, white border, default colour state
-    call EDITOR_INIT
-    ld hl,V2_REDRAW
-    ld (EDITOR_REDRAW_HOOK),hl
-    ld hl,V2_NAV
-    ld (EDITOR_NAV_HOOK),hl
+    rst $30
+    DB 4
+    DW B4_E_ED_INIT
     call V2_LOAD_EDIT
 .reenter:                       ; STUDY (D9b): PROGRAM FULL comes back here, not to .loop,
                                 ; so the typed line (EDIT_LINE_BUF, hooks) survives
@@ -89,7 +80,9 @@ V2_COMMAND_LOOP:
     jr nz,.edit_existing
     ld hl,(PROG_END)
 .edit_existing:
-    call EDITOR_ENTER
+    rst $30
+    DB 4
+    DW B4_E_ED_ENTER
     ld a,(EDIT_LINE_BUF)
     or a
     jr z,.loop
@@ -501,25 +494,33 @@ V2_NAV:
     ret nz
 .wrap_down:
     call V2_WRAP_EDIT
-    call EDITOR_WRAP_OFFSET_TO_ROWCOL
+    rst $30
+    DB 4
+    DW B4_E_ED_TORC
     ld a,(EDIT_WRAP_COUNT)
     dec a
     cp b
     jr z,.down
     inc b
-    call EDITOR_WRAP_ROWCOL_TO_OFFSET
+    rst $30
+    DB 4
+    DW B4_E_ED_TOOFS
     ld (EDIT_BUF_OFFSET),a
     xor a
     ld (EDIT_BUF_OFFSET+1),a
     ret
 .wrap_up:
     call V2_WRAP_EDIT
-    call EDITOR_WRAP_OFFSET_TO_ROWCOL
+    rst $30
+    DB 4
+    DW B4_E_ED_TORC
     ld a,b
     or a
     jr z,.up
     dec b
-    call EDITOR_WRAP_ROWCOL_TO_OFFSET
+    rst $30
+    DB 4
+    DW B4_E_ED_TOOFS
     ld (EDIT_BUF_OFFSET),a
     xor a
     ld (EDIT_BUF_OFFSET+1),a
@@ -634,7 +635,7 @@ V2_BUILD_SOURCE:
     ld hl,CHUNK_BUF
     ld (SRC_PTR),hl
     ld (CHUNK_FILL_PTR),hl
-    call FARCALL             ; P4.4: the compiler is bank 3
+    rst $30                  ; P4.4: the compiler is bank 3
     DB BANK_COMPILE
     DW KTAB_CHUNK_REFILL
     ret
@@ -660,12 +661,12 @@ V2_RUN_IMMEDIATE:
     ldir                         ; the counts and table bases before this statement
     ld hl,EDIT_LINE_BUF+1
     ld (SRC_PTR),hl
-    call FARCALL             ; P4.4: the compiler is bank 3
+    rst $30                  ; P4.4: the compiler is bank 3
     DB BANK_COMPILE
     DW B3_E_INIT_SESSION
     ld hl,(SESS_CODE_END)
     ld (EMIT_PTR),hl
-    call FARCALL             ; P4.4: the compiler is bank 3
+    rst $30                  ; P4.4: the compiler is bank 3
     DB BANK_COMPILE
     DW KTAB_COMPILE_PROGRAM
     ld a,(COMPILE_ERROR_CODE)
@@ -751,12 +752,12 @@ V2_COMPILE_STORED:
     ld hl,V2_SOURCE_STAGE
 V2_COMPILE_AT_BASE:
     ld (SRC_PTR),hl
-    call FARCALL             ; P4.4: the compiler is bank 3
+    rst $30                  ; P4.4: the compiler is bank 3
     DB BANK_COMPILE
     DW KTAB_COMPILER_INIT
     ld hl,VM_CODE_BASE
     ld (EMIT_PTR),hl
-    call FARCALL             ; P4.4: the compiler is bank 3
+    rst $30                  ; P4.4: the compiler is bank 3
     DB BANK_COMPILE
     DW KTAB_COMPILE_PROGRAM
     ld a,(COMPILE_ERROR_CODE)
@@ -868,7 +869,7 @@ V2_DISPATCH:
     ld hl,ARR2_BASE
     ld (PAS_END),hl              ; NEW (only) clears the Array Store
     call MEM_INIT_V2
-    CALL FARCALL                 ; P2.4: NEW closes every storage handle (PLAN 1.9; bank 6 FS_RESET, entry $2025)
+    rst $30                      ; P2.4: NEW closes every storage handle (PLAN 1.9; bank 6 FS_RESET, entry $2025)
     DB 6
     DW FS_E_RESET
     call V2_RESET_EDIT
@@ -889,7 +890,7 @@ V2_DISPATCH:
 ; a later array save/load (P5.3) can never read stale ones. The two tables are
 ; contiguous (ASSERTed). (P2.1: SAVE/LOAD ... ARRAY are gone.)
 V2_CLEAR_ARRAYS:
-    call FARCALL                 ; P4.4: bank 3. The compile symbol table lives at PROG_END and
+    rst $30                      ; P4.4: bank 3. The compile symbol table lives at PROG_END and
     DB BANK_COMPILE
     DW B3_E_SYM_RESET
                                    ; is invalidated by the same events
@@ -996,7 +997,9 @@ V2_LIST:
     ld (V2_CMD_PTR),hl
     call V2_COPY_RECORD
     ld hl,DETOK_BUF
-    call V2_KW_DETECT_SPANS
+    rst $30
+    db 4
+    dw B4_E_ED_SPANS
     ld a,1
     ld (V2_DRAW_BOLD_ENABLE),a
     ld hl,DETOK_BUF
@@ -1045,7 +1048,9 @@ V2_WRAP_EDIT:
     ld hl,EDIT_LINE_BUF
 V2_WRAP:
     push hl
-    call EDITOR_WRAP_CALC
+    rst $30
+    DB 4
+    DW B4_E_ED_CALC
     pop de
     ld hl,EDIT_LINE_BUF
     or a
@@ -1164,128 +1169,7 @@ V2_DRAW_TEXT:
     ld (V2_DRAW_SUBROW),a
     jp .row
 
-; R10 keyword-bolding prototype -- V2-native replacement for V1's
-; rom/exrom_highlight.asm (274 lines, EXROM-resident, never migrated to
-; V2 production; its own rendering primitive GFX_PUTCHAR_BOLD DID
-; survive, in kernel/graphics/graphics.asm, unlike its keyword-
-; detection table-walk). Reuses the COMPILER's real KEYWORD_TABLE data
-; (rom/exrom_v2_compiler.asm) with zero duplication, via the tiny
-; KTAB_GET_KEYWORD_TABLE stub -- HOME is always visible regardless of
-; EXROM's own paging state (kernel/bank/bank.asm: "Pages chunk 6
-; ($C000-$DFFF) to EXROM. Every other chunk stays Home"), so this
-; EXROM-resident scan lives entirely here and just reads HOME's table
-; bytes directly once it has the real address, no bank-switch needed
-; and no separate EXROM-local keyword-string copy required.
-;
-; Trigger matches V1's own established UX exactly: NOT live-as-you-
-; type. Callers only invoke this for already-settled lines (V2_LIST,
-; V2_REDRAW's .settled path) — the actively-edited row is always drawn
-; plain (V2_DRAW_BOLD_ENABLE left at 0, no span detection performed).
-;
-; In: HL = null-terminated line text (uppercase BASIC source, matching
-; KEYWORD_TABLE's own literal casing).
-; Out: KW_SPAN_TABLE/KW_SPAN_COUNT populated (up to KW_SPAN_MAX entries,
-; silently capped past that, same convention this project's other small
-; bounded tables use). Destroys: AF, BC, DE, HL.
-V2_KW_DETECT_SPANS:
-    ld (V2_KW_LINE_BASE),hl
-    xor a
-    ld (KW_SPAN_COUNT),a
-    ld hl,(V2_KW_LINE_BASE)
-.scan:
-    ld a,(hl)
-    or a
-    ret z
-    cp '"'
-    jr nz,.notquote
-.string:
-    inc hl                  ; string contents are never keywords
-    ld a,(hl)
-    or a
-    ret z
-    cp '"'
-    jr nz,.string
-    jp .advance
-.notquote:
-    and $DF             ; case-insensitivity: fold a copy for this A-Z
-                         ; word-boundary test only -- (hl) itself (and
-                         ; the span offsets recorded below) still point
-                         ; at the real, as-typed source text
-    cp 'A'
-    jp c,.advance
-    cp 'Z'+1
-    jp nc,.advance
-    ld (V2_KW_WORD_START),hl
-.wordlen:
-    inc hl
-    ld a,(hl)
-    cp '$'
-    jr nz,.not_dollar
-    inc hl                  ; string identifier suffix ("To$"): part of
-    jr .wordlen_done        ; the word, so it can never equal a keyword
-.not_dollar:
-    cp '0'
-    jr c,.wordlen_done
-    cp '9'+1
-    jr c,.wordlen           ; digits continue an identifier ("To1")
-    and $DF
-    cp 'A'
-    jr c,.wordlen_done
-    cp 'Z'+1
-    jr c,.wordlen
-.wordlen_done:
-    ld (V2_KW_SCAN_RESUME),hl        ; one past the word's last char
-    ld de,(V2_KW_WORD_START)
-    or a
-    sbc hl,de                         ; HL = word length
-    ld a,l
-    ld (V2_KW_WORD_LEN),a
-    ld hl,(V2_KW_WORD_START)
-    ld a,(V2_KW_WORD_LEN)
-    ld b,a
-    call FARCALL                    ; P2.3: the keyword is looked up in bank 2's name table
-    db BANK_NAMES
-    dw NAME_KW_ADDR                 ; Out: carry + A = token ($FF = a word not built yet: still a keyword)
-    jr nc,.word_done
-    ld (V2_KW_TMP_OFFSET),a
-.record_span:
-    ld a,(KW_SPAN_COUNT)
-    cp KW_SPAN_MAX
-    jr nc,.word_done                              ; already full
-    ld hl,KW_SPAN_TABLE
-    ld d,0
-    ld e,a
-    add hl,de
-    add hl,de                                      ; HL -> this span's
-                                                      ; own [start][len]
-                                                      ; pair (2 bytes/
-                                                      ; entry)
-    ld de,(V2_KW_WORD_START)
-    ld bc,(V2_KW_LINE_BASE)
-    push hl
-    ex de,hl
-    or a
-    sbc hl,bc                                        ; HL = offset =
-                                                        ; word_start -
-                                                        ; line_base
-    ld a,l
-    pop hl
-    ld (hl),a
-    inc hl
-    ld a,(V2_KW_WORD_LEN)
-    ld (hl),a
-    ld a,(KW_SPAN_COUNT)
-    inc a
-    ld (KW_SPAN_COUNT),a
-    ld a,(V2_KW_TMP_OFFSET)
-    cp TOK_KW_REM
-    ret z                                          ; comment text follows
-.word_done:
-    ld hl,(V2_KW_SCAN_RESUME)
-    jp .scan
-.advance:
-    inc hl
-    jp .scan
+; The keyword highlighter's scan (V2_KW_DETECT_SPANS) is in bank 4 (banks/ln_kwspans.inc, P4.4-2 code review M3): the shell far-calls B4_E_ED_SPANS.
 
 ; V2_KW_OFFSET_BOLD -- in: A = a character's absolute offset within the
 ; line V2_KW_DETECT_SPANS was last called on. Out: carry set if that
@@ -1395,7 +1279,9 @@ V2_REDRAW:
 .settled:
     call V2_COPY_RECORD
     ld hl,DETOK_BUF
-    call V2_KW_DETECT_SPANS
+    rst $30
+    db 4
+    dw B4_E_ED_SPANS
     ld a,1
     ld (V2_DRAW_BOLD_ENABLE),a
     ld hl,DETOK_BUF
@@ -1430,7 +1316,9 @@ V2_REDRAW:
     ld (V2_RD_WRAPS),a
     ld hl,(CUR_EDIT_INDEX)
     ld (V2_RD_INDEX),hl
-    call EDITOR_WRAP_OFFSET_TO_ROWCOL
+    rst $30
+    DB 4
+    DW B4_E_ED_TORC
     ld a,(V2_ACTIVE_ROW)
     add a,b
     cp 23
@@ -1478,7 +1366,9 @@ V2_RD_DRAW_ACTIVE:
 ; Cursor cell of the active line (inverted attribute), if it is on screen.
 V2_RD_CURSOR:
     call V2_WRAP_EDIT
-    call EDITOR_WRAP_OFFSET_TO_ROWCOL
+    rst $30
+    DB 4
+    DW B4_E_ED_TORC
     ld a,(V2_ACTIVE_ROW)
     add a,b
     cp 23
@@ -1550,7 +1440,9 @@ V2_REDRAW_NAV:
     jr z,.old_blank
     call V2_COPY_RECORD          ; DETOK_BUF = its text
     ld hl,DETOK_BUF
-    call EDITOR_WRAP_CALC
+    rst $30
+    DB 4
+    DW B4_E_ED_CALC
     ld a,(EDIT_WRAP_COUNT)
     ld hl,V2_RD_WRAPS
     cp (hl)
@@ -1587,7 +1479,9 @@ V2_REDRAW_NAV:
     inc a
     jr z,.new                    ; the old line was the empty append line: nothing to draw
     ld hl,DETOK_BUF              ; (a record: DETOK_BUF still holds its text)
-    call V2_KW_DETECT_SPANS
+    rst $30
+    db 4
+    dw B4_E_ED_SPANS
     ld a,1
     ld (V2_DRAW_BOLD_ENABLE),a
     ld hl,DETOK_BUF
@@ -1680,7 +1574,9 @@ V2_MEASURE:
     push bc
     ld (WRAP_TEXT_PTR),hl
     ld b,e
-    call EDITOR_WRAP_CALC_LEN    ; wrapped in place, no copy
+    rst $30         ; wrapped in place, no copy
+    DB 4
+    DW B4_E_ED_CALCLEN
     pop bc
     ld a,(EDIT_WRAP_COUNT)
 .done:
@@ -1753,21 +1649,44 @@ V2_STATUS_PREFIX: DB "LINE ",0
 V2_SHOW_MESSAGE:
     xor a
     ld (V2_REDRAW_SCOPE),a       ; STUDY: row 23 is about to be overwritten -> the next redraw must be a full one
+    ld a,h                       ; P4.4-2 (G2b): a message in ROM is HOME chunk 1 data, hidden while bank 4 draws it: copy it to the status buffer first
+    cp $40
+    jr nc,.draw
+    ld de,V2_STATUS_BUF          ; 20 bytes: the longest message is 19 characters (ASSERT below)
+    push de
+    call V2_STATUS_APPEND
+    xor a
+    ld (de),a
+    pop hl
+.draw:
     call KTAB_GFX_STATUS_BAR         ; P3.1: HL = the message; the driver clears row 23, draws it and sets the bar colours
     jp KTAB_IO_READ_KEY
 
 V2_KW_RUN: DB "RUN",0
 V2_KW_LIST: DB "LIST",0
 V2_KW_NEW: DB "NEW",0
+; V2_SHOW_MESSAGE copies a message into the 20-byte V2_STATUS_BUF: every message is asserted (code review L1)
 V2_MSG_SYNTAX: DB "SYNTAX ERROR ",0    ; trailing space: V2_COMPILE_MSG appends the code after it
+    ASSERT $ - V2_MSG_SYNTAX <= 20
 V2_MSG_RUNTIME: DB "RUNTIME ERROR ",0   ; trailing space: V2_RUNTIME_MSG appends the code
+    ASSERT $ - V2_MSG_RUNTIME <= 20
 V2_MSG_BREAK: DB "BREAK",0
+    ASSERT $ - V2_MSG_BREAK <= 20
 V2_MSG_NOTYET: DB "NOT YET",0
+    ASSERT $ - V2_MSG_NOTYET <= 20
 V2_MSG_FULL: DB "PROGRAM FULL",0
+    ASSERT $ - V2_MSG_FULL <= 20
 V2_MSG_NOMEM: DB "OUT OF MEMORY",0
+    ASSERT $ - V2_MSG_NOMEM <= 20
 V2_MSG_STACK: DB "STACK OVERFLOW",0
+    ASSERT $ - V2_MSG_STACK <= 20
 V2_MSG_NAMELEN: DB "NAME TOO LONG",0
+    ASSERT $ - V2_MSG_NAMELEN <= 20
 V2_MSG_NEST: DB "NESTING TOO DEEP",0
+    ASSERT $ - V2_MSG_NEST <= 20
 V2_MSG_UNEXPECTED: DB "UNEXPECTED TOKEN",0
+    ASSERT $ - V2_MSG_UNEXPECTED <= 20
 V2_MSG_TOOMANY: DB "TOO MANY VARIABLES",0
+    ASSERT $ - V2_MSG_TOOMANY <= 20
 V2_MSG_ARRAY_SHAPE: DB "ARRAY SIZE MISMATCH",0
+    ASSERT $ - V2_MSG_ARRAY_SHAPE <= 20

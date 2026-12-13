@@ -2,7 +2,7 @@
 // to 8-15 before the cut), INK 300 keeps the low 8 bits (44) with no error (plan review O2), INVERSE swaps the 8-bit pair, the stock shadow keeps the low 3 bits (I1 = 0 in modes 1-2, also after INK 9 and INVERSE with
 // INK 200), and the print path follows the colours: the narrow GFX_PRINT_STRING_ATTR for ink and paper 0-7 in modes 1-2, the wide stub for 8 and up and in modes 3-6 (fetch probe on VM_PRINT_WIDE).
 import { pathToFileURL } from 'node:url';
-import { textKit, chipWide, chipPicture, peek, typeKeys, runUntil, watchFetches } from '../../tools/machine.mjs';
+import { textKit, chipWide, chipPicture, peek, typeKeys, runUntil, watchFetches, homeShown } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -11,7 +11,7 @@ export default async function run(ctx) {
   const iok = S('IO_READ_KEY'), type = (s) => { typeKeys(m, SY, [...Buffer.from(s, 'latin1'), 13], { maxInstr: 300_000_000 }); if (runUntil(m, [iok], { maxInstr: 300_000_000 }).status !== 'HIT') throw new Error(`no key wait after ${s}`); };
   const fin = () => { for (let i = 0; i < 2; i++) { typeKeys(m, SY, [13], { maxInstr: 300_000_000 }); runUntil(m, [iok], { maxInstr: 300_000_000 }); } };
   const cell = (n) => peek(m, S(n), 1)[0], vec = () => { const v = peek(m, S('TXT_PVEC'), 3); return [v[0], v[1] | (v[2] << 8)]; };
-  let wideFetches = 0; watchFetches(m, [S('VM_PRINT_WIDE')], () => { wideFetches++; });
+  let wideFetches = 0; watchFetches(m, [S('VM_PRINT_WIDE')], () => { if (homeShown(m)) wideFetches++; });   // P4.4-2: VM_PRINT_WIDE is in HOME chunk 1; the editor in bank 4 has code at the same addresses
   const hexs = (a) => a.map((b) => b.toString(16).padStart(2, '0')).join('');
   const rom = ctx.file('out/build/leapnext-0.rom'), ft = S('FONT_TABLE'), glyph = (ch) => { const c = ch.charCodeAt(0); return [...rom.subarray(ft + 8 * (c - 54), ft + 8 * (c - 54) + 8)]; };
   const prog = (line, check) => { wideFetches = 0; type(`:${line}: INPUT a$`); const r = check(chipWide(m)); fin(); return r; };

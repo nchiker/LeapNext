@@ -179,13 +179,13 @@
 ; Compiler state. Placed by the including driver
 ; (rom/test_v2_compiler_r2.asm for now).
 ; ---------------------------------------------------------------------------
-SRC_PTR:            equ RAM_CMP   ; pointer into source text being compiled
-EMIT_PTR:           equ RAM_CMP + $02   ; pointer into bytecode output buffer
+; SRC_PTR: include/ln_cmpcells.inc (the shell names it too)
+; EMIT_PTR: include/ln_cmpcells.inc (the shell names it too)
 TOK_TYPE:           equ RAM_CMP + $04   ; current token type (1 byte)
 TOK_VAL:            equ RAM_CMP + $05   ; current token numeric value (2 bytes)
 TOK_NAME:           equ RAM_CMP + $07   ; current token identifier text pointer (2B)
 TOK_LEN:            equ RAM_CMP + $09   ; current token identifier length (1 byte)
-COMPILE_ERROR_CODE: equ RAM_CMP + $0A   ; 0 = no error; see header for nonzero codes
+; COMPILE_ERROR_CODE: include/ln_cmpcells.inc (the shell names it too)
 
                                   ; 0-15 (unchanged address/size from R2)
 ; R10.7 item 7 overflow tiers: 144 contiguous extra bytes (16 more entries
@@ -418,7 +418,7 @@ TOK_KW_PRINT:       equ 38   ; R8.5 additions below: the text I/O
 TOK_KW_LPRINT:      equ 39    ; system, plus END/STOP/REM (see docs/
 TOK_KW_END:         equ 40     ; ARCHITECTURE_B_IMPLEMENTATION_PLAN.md's
 TOK_KW_STOP:        equ 41      ; own R8.5 section for the real capability
-TOK_KW_REM:         equ 42       ; audit this covers)
+; TOK_KW_REM: include/ln_cmpcells.inc (the shell names it too)
 ; R8.5 Group 3 -- the full relop set (this dialect only ever had '<' and
 ; '=' before) plus AND/OR/NOT.
 TOK_GT:             equ 43   ; '>'

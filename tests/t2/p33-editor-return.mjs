@@ -5,7 +5,7 @@
 //  - the next RUN prints through the narrow path in ink 0 (no INK 200 left over) and `$45` is 0 (P3.6: the hold is gone, the watch stays off);
 //  - a program that ends in mode 2 with INK 9 and no wide mode also starts the next run narrow (the editor reset, not only the switch, resets the cells).
 import { pathToFileURL } from 'node:url';
-import { LINK_NORMAL, textKit, chipWide, chipState, chipReg, chipColour, chipPicture, peek, typeKeys, runUntil, watchFetches } from '../../tools/machine.mjs';
+import { LINK_NORMAL, textKit, chipWide, chipState, chipReg, chipColour, chipPicture, peek, typeKeys, runUntil, watchFetches, homeShown } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const reset = (n) => { if (n < 16) { const v = n & 8 ? 255 : 205; return [n & 2 ? v : 0, n & 4 ? v : 0, n & 1 ? v : 0]; }
@@ -19,7 +19,7 @@ export default async function run(ctx) {
   const fin = () => { for (let i = 0; i < 2; i++) { typeKeys(m, SY, [13], { maxInstr: 300_000_000 }); go(); } };
   const cell = (n) => peek(m, S(n), 1)[0], vec = () => { const v = peek(m, S('TXT_PVEC'), 3); return [v[0], v[1] | (v[2] << 8)]; };
   const palOk = () => { for (let n = 0; n < 256; n++) if (chipColour(m, n).join() !== reset(n).join()) return n; return -1; };
-  let wideFetches = 0; watchFetches(m, [S('VM_PRINT_WIDE')], () => { wideFetches++; });
+  let wideFetches = 0; watchFetches(m, [S('VM_PRINT_WIDE')], () => { if (homeShown(m)) wideFetches++; });   // P4.4-2: VM_PRINT_WIDE is in HOME chunk 1; the editor in bank 4 has code at the same addresses
   const state = (what) => {
     const s = chipState(m);
     if (s.mode !== 2 || chipReg(m, 0x41) !== 2 || s.link !== LINK_NORMAL || s.regset !== 1) bad.push(`${what}: $41 ${s.mode}, $45 ${s.link}, $4A ${s.regset}`);

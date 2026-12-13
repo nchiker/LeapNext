@@ -422,6 +422,21 @@
     "VM_CLAMP_Y191",
     "VM_CLAMP_YCOORD"
    ]
+  },
+  {
+   "reason": "P4.4-2: the EXROM is retired (the shell and files are HOME code, the editor is bank 4): its entry and image constants, the pairing check, the paging routines, and the editor's unused non-production print name",
+   "names": [
+    "KTAB_GFX_PRINT_STRING",
+    "V2_EXROM_CLEAR_ADDR",
+    "V2_EXROM_ENTRY",
+    "V2_EXROM_ENTRY_ADDR",
+    "V2_EXROM_IMAGE_END",
+    "V2_EXROM_IMAGE_SIZE",
+    "V2_VERIFY_KTAB",
+    "BANK_PAGE_EXROM_IN",
+    "BANK_PAGE_EXROM_OUT",
+    "BANK_EXROM_DEPTH"
+   ]
   }
  ],
  "locals": [

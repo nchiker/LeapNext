@@ -232,19 +232,19 @@ Information only (P4.3 has no verdict of its own; the numbers are checked agains
 <!-- T5:part:P4.4:begin -->
 | part | column | benchmark | class | Leap frames | LN frames | delta | limit | result | delta vs P3.7 (ticks) | delta vs P3.7 (%) | delta vs P3.7 (points of Leap) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| P4.4 | P2-P4 | `int-for.run` | loops | 248.99 | 237.44 | -4.64% | +3.01% | info: PASS | -4756312 | -4.092% | -4.069 |
-| P4.4 | P2-P4 | `int-goto.run` | loops | 262.30 | 250.83 | -4.37% | +3.01% | info: PASS | -4756312 | -3.882% | -3.862 |
-| P4.4 | P2-P4 | `proc-call.run` | loops | 74.64 | 70.61 | -5.40% | +3.01% | info: PASS | -666880 | -1.972% | -1.903 |
-| P4.4 | P2-P4 | `proc-fib.run` | loops | 177.93 | 176.05 | -1.06% | +3.01% | info: PASS | -928 | -0.001% | -0.001 |
-| P4.4 | P2-P4 | `float-arith.run` | float | 166.15 | 158.40 | -4.66% | +3.01% | info: PASS | -2727600 | -3.538% | -3.497 |
-| P4.4 | P2-P4 | `float-step.run` | float | 214.38 | 203.41 | -5.12% | +3.01% | info: PASS | -4376176 | -4.382% | -4.348 |
-| P4.4 | P2-P4 | `str-concat.run` | strings | 76.08 | 73.26 | -3.70% | +3.01% | info: PASS | -140048 | -0.406% | -0.392 |
-| P4.4 | P2-P4 | `str-slice.run` | strings | 73.05 | 70.54 | -3.44% | +3.01% | info: PASS | -848 | -0.003% | -0.002 |
-| P4.4 | P2-P4 | `arr-num.run` | arrays | 80.45 | 77.90 | -3.16% | +3.01% | info: PASS | -928 | -0.003% | -0.002 |
-| P4.4 | P2-P4 | `arr-str.run` | arrays | 57.83 | 55.06 | -4.78% | +3.01% | info: PASS | -24128 | -0.093% | -0.089 |
-| P4.4 | P2-P4 | `print-scroll.run` | print | 507.43 | 93.73 | -81.53% | +0.01% | info: PASS | -98232 | -0.223% | -0.041 |
-| P4.4 | P2-P4 | `compile-long.compile` | compile | 255.44 | 110.38 | -56.79% | +10.01% | info: PASS | +312680 | +0.607% | +0.261 |
-| P4.4 | P2-P4 | `compile-sum` | compile | 317.35 | 143.55 | -54.77% | +10.01% | info: PASS | +504728 | +0.755% | +0.339 |
+| P4.4 | P2-P4 | `int-for.run` | loops | 248.99 | 237.44 | -4.64% | +3.01% | info: PASS | -4756280 | -4.092% | -4.069 |
+| P4.4 | P2-P4 | `int-goto.run` | loops | 262.30 | 250.83 | -4.37% | +3.01% | info: PASS | -4756280 | -3.882% | -3.862 |
+| P4.4 | P2-P4 | `proc-call.run` | loops | 74.64 | 70.61 | -5.40% | +3.01% | info: PASS | -666848 | -1.972% | -1.903 |
+| P4.4 | P2-P4 | `proc-fib.run` | loops | 177.93 | 176.05 | -1.06% | +3.01% | info: PASS | -896 | -0.001% | -0.001 |
+| P4.4 | P2-P4 | `float-arith.run` | float | 166.15 | 158.40 | -4.66% | +3.01% | info: PASS | -2727568 | -3.538% | -3.496 |
+| P4.4 | P2-P4 | `float-step.run` | float | 214.38 | 203.41 | -5.12% | +3.01% | info: PASS | -4376144 | -4.382% | -4.348 |
+| P4.4 | P2-P4 | `str-concat.run` | strings | 76.08 | 73.26 | -3.70% | +3.01% | info: PASS | -140016 | -0.405% | -0.392 |
+| P4.4 | P2-P4 | `str-slice.run` | strings | 73.05 | 70.54 | -3.44% | +3.01% | info: PASS | -816 | -0.002% | -0.002 |
+| P4.4 | P2-P4 | `arr-num.run` | arrays | 80.45 | 77.90 | -3.16% | +3.01% | info: PASS | -896 | -0.002% | -0.002 |
+| P4.4 | P2-P4 | `arr-str.run` | arrays | 57.83 | 55.06 | -4.78% | +3.01% | info: PASS | -24096 | -0.093% | -0.089 |
+| P4.4 | P2-P4 | `print-scroll.run` | print | 507.43 | 93.74 | -81.53% | +0.01% | info: PASS | -92536 | -0.210% | -0.039 |
+| P4.4 | P2-P4 | `compile-long.compile` | compile | 255.44 | 110.38 | -56.79% | +10.01% | info: PASS | +312776 | +0.607% | +0.261 |
+| P4.4 | P2-P4 | `compile-sum` | compile | 317.35 | 143.55 | -54.77% | +10.01% | info: PASS | +505880 | +0.756% | +0.340 |
 
 Information only (P4.4 has no verdict of its own; the numbers are checked against the `P2-P4` limits for reading).
 

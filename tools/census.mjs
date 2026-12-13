@@ -297,7 +297,7 @@ export function analyze(inp, over = {}) {
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
       if (l.skipped || !l.bytes.length) continue;
-      if (l.mn === 'CALL' && l.operand.trim() === 'FARCALL') {
+      if ((l.mn === 'CALL' && l.operand.trim() === 'FARCALL') || (l.mn === 'RST' && l.operand.trim() === '$30' && im.id === 'home')) {
         const nx = []; for (let j = i + 1; j < lines.length && nx.length < 2; j++) if (lines[j].bytes.length) nx.push(lines[j]);
         if (nx.length === 2) far.push({ image: im.id, site: l.addr, bank: nx[0].bytes[0], target: nx[1].bytes[0] | (nx[1].bytes[1] << 8), where: `${relOf(l.file)}:${l.line}` });
         continue;

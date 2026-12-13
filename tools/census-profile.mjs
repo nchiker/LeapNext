@@ -87,7 +87,9 @@ export async function profileMain({ argv, staticReport, writeDoc }) {
   const has = (f) => argv.includes(f), opt = (f) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : undefined; };
   const M = await import('./machine.mjs'), B = await import('../tests/t5/bench.mjs'), C = await import('../tests/t5/core.mjs');
   const programs = C.readPrograms();
-  const ref = existsSync(P('tests/t5/ref-p37.json')) ? JSON.parse(readFileSync(P('tests/t5/ref-p37.json'), 'utf8')) : null;
+  // P4.4-2: the control compares with the newest per-part reference (tests/speed.mjs --make-ref P4.4), since the ticks of a P4.4 ROM differ from P3.7's by design
+  const refName = existsSync(P('tests/t5/ref-p44.json')) ? 'tests/t5/ref-p44.json' : 'tests/t5/ref-p37.json';
+  const ref = existsSync(P(refName)) ? JSON.parse(readFileSync(P(refName), 'utf8')) : null;
   const f = (p) => (existsSync(P(p)) ? sha(readFileSync(P(p))) : 'none');
   const key = sha(JSON.stringify({ build: ['out/build/leapnext-0.rom', 'out/build/leapnext-1.rom', 'out/build/leapnext-banks.bin'].map(f), programs: programs.map((p) => [p.id, p.sha]), tool: f('tools/census-profile.mjs'), census: f('tools/census.mjs'), bench: f('tests/t5/bench.mjs'), node: process.version }));
   const cacheFile = 'out/census/profile.json';
@@ -95,18 +97,18 @@ export async function profileMain({ argv, staticReport, writeDoc }) {
   if (rec && rec.key === key && !has('--force')) console.log(`census --profile: SKIP (same key, ${cacheFile})`);
   else {
     if (has('--force') && !opt('--reason')) { console.error('census --profile: --force needs --reason "text"'); return 2; }
-    if (!ref) { console.error('census --profile: tests/t5/ref-p37.json is missing (node tests/speed.mjs --make-ref P3.7 first): the tick-neutral control needs it'); return 2; }
+    if (!ref) { console.error(`census --profile: ${refName} is missing (node tests/speed.mjs --make-ref first): the tick-neutral control needs it`); return 2; }
     const build = loadAll();
-    const sy = M.syms(P('out/build/exrom.sym')), sh = M.syms(P('out/build/home.sym'));
+    const sy = M.syms(P('out/build/home.sym')), sh = M.syms(P('out/build/home.sym'));
     const S = (n) => sy.get(n);
     const { model } = staticReport();
     const tab = routineTable(model);
-    const out = { key, build: sha(build.home).slice(0, 12), date: new Date().toISOString().slice(0, 10), node: process.version, note: 'ticks, counts and ranks are emulated and equal on every computer; costs are arithmetic on P2.2\'s gate costs. Not tried on a Pi 400.', programs: {} };
+    const out = { key, refName, build: sha(build.home).slice(0, 12), date: new Date().toISOString().slice(0, 10), node: process.version, note: 'ticks, counts and ranks are emulated and equal on every computer; costs are arithmetic on P2.2\'s gate costs. Not tried on a Pi 400.', programs: {} };
     const t0 = Date.now();
     for (const p of programs) {
       const r = await runOne(M, B, build, S, p, sh.get('GATE_SHOWN'), sh.get('FARCALL_FAR'), 1);
       const rf = ref.records?.[p.id];
-      if (!rf || rf.compile !== r.compile || rf.run !== r.run || rf.instr !== r.instr) { console.error(`census --profile: STOP: ${p.id} ticks ${r.compile}/${r.run}/${r.instr} differ from the P3.7 reference ${rf?.compile}/${rf?.run}/${rf?.instr}: the wrapper changed timing or the build is not P3.7's`); return 2; }
+      if (!rf || rf.compile !== r.compile || rf.run !== r.run || rf.instr !== r.instr) { console.error(`census --profile: STOP: ${p.id} ticks ${r.compile}/${r.run}/${r.instr} differ from ${refName} ${rf?.compile}/${rf?.run}/${rf?.instr}: the wrapper changed timing or the build is not the reference's`); return 2; }
       // aggregate
       const edges = {}, regs = {};
       for (const [k, n] of r.trans) {
@@ -151,7 +153,7 @@ export function renderProfile(rec, TPF) {
   const homeEx = (p) => { let n = 0; for (const [k, v] of Object.entries(p.pairs)) { const [ph, pair, kind] = k.split('|'); if (ph === phaseOf(p) && !kind.startsWith('gate') && /^(EXROM<>chunk1|EXROM<>slot0)$/.test(pair)) n += v; } return n; };
   const farRun = (p) => Object.entries(p.far).filter(([k]) => k.startsWith('1|')).reduce((s, [, v]) => s + v, 0);
   L.push(`Build \`${rec.build}\`, ${rec.date}, Node ${rec.node}; SPEED 1; ${progs.length} programs (${budget.length} budget, ${progs.length - budget.length} information, run once each). ${rec.note}`);
-  L.push('The wrapper is tick-neutral: every program\'s compile ticks, run ticks and instruction count equal the P3.7 reference (`tests/t5/ref-p37.json`) [M, control]. The information programs are profiled at SPEED 1 only here (SPEED 8 is in docs/SPEED.md "Information programs"). Typed sessions (editor, LIST) are not profiled; T6 covers them.');
+  L.push(`The wrapper is tick-neutral: every program\'s compile ticks, run ticks and instruction count equal the per-part reference (\`${rec.refName}\`) [M, control]. The information programs are profiled at SPEED 1 only here (SPEED 8 is in docs/SPEED.md "Information programs"). Typed sessions (editor, LIST) are not profiled; T6 covers them.`);
   L.push('');
   L.push('### E-F. Per program');
   L.push('');

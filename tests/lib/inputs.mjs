@@ -24,12 +24,14 @@ export const expectedFile = () => process.env.LN_EXPECTED_FILE ?? 'expected_diff
 
 export const SYM_FILES = {
   home: 'vendor/leap/build/test_basic.sym', exrom: 'vendor/leap/build/exrom.sym',
-  'build-home': 'out/build/home.sym', 'build-exrom': 'out/build/exrom.sym',
+  'build-home': 'out/build/home.sym',
+  'build-exrom': 'out/build/home.sym',   // P4.4-2: the EXROM is retired and what it held is HOME code; the id stays for the units that name it (plan review L11)
   'build-bank3': 'out/build/banks/3/bank.sym',   // P4.4: the compiler's labels (bank 3)
+  'build-bank4': 'out/build/banks/4/bank.sym',   // P4.4-2: the editor's (and text driver's) labels
 };
 export function symPath(id) {
   if (id.startsWith('file:')) return rel(id.slice(5));
-  if (!SYM_FILES[id]) throw new Error(`unknown symbol file id "${id}" (home, exrom, build-home, build-exrom, build-bank3, file:<path>)`);
+  if (!SYM_FILES[id]) throw new Error(`unknown symbol file id "${id}" (home, exrom, build-home, build-exrom, build-bank3, build-bank4, file:<path>)`);
   return SYM_FILES[id];
 }
 export const IMAGE_SETS = {

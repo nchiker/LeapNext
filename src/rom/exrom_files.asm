@@ -24,7 +24,7 @@ V2_FILE_CMD:
     ld (VM_HALTED),a                     ; an immediate statement clears the BREAK flag and the error code once (P2.4 "Immediate versus run mode")
     ld (VM_ERROR_CODE),a
     ld a,c
-    CALL FARCALL
+    rst $30
     DB 6
     DW FS_E_FILE
     push af
@@ -87,7 +87,12 @@ V2_FILE_KW_SAVE: DB "SAVE",0
 V2_FILE_KW_LOAD: DB "LOAD",0
 V2_FILE_KW_VERIFY: DB "VERIFY",0
 V2_FILE_MSG_SAVED: DB "SAVED",0
+    ASSERT $ - V2_FILE_MSG_SAVED <= 20
 V2_FILE_MSG_LOADED: DB "LOADED",0
+    ASSERT $ - V2_FILE_MSG_LOADED <= 20
 V2_FILE_MSG_VERIFIED: DB "VERIFIED",0
+    ASSERT $ - V2_FILE_MSG_VERIFIED <= 20
 V2_FILE_MSG_BADFILE: DB "BAD FILE",0
+    ASSERT $ - V2_FILE_MSG_BADFILE <= 20
 V2_FILE_MSG_VFAIL: DB "VERIFY FAILED",0
+    ASSERT $ - V2_FILE_MSG_VFAIL <= 20

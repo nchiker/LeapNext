@@ -68,12 +68,15 @@ export function syms(...paths) {
 }
 
 // Steps instructions until pc is in pcSet (checked after each instruction, so at least one is stepped) or the budget is spent.
-export function runUntil(m, pcSet, { maxInstr = 80_000_000 } = {}) {
+// home (P4.4-2): the addresses are HOME chunk-1 labels (the shell's), and a command bank over slot 1 holds other code at the same addresses: a hit there counts only while no bank is shown.
+export const homeShown = (m) => !m.added?.memory || m.added.memory.command === null || m.added.memory.command === undefined;
+export const atHome = (m, pc) => pc < 0x2000 || pc > 0x3FFF || homeShown(m);
+export function runUntil(m, pcSet, { maxInstr = 80_000_000, home = false } = {}) {
   const set = pcSet instanceof Set ? pcSet : new Set(pcSet), st = m.cpu.state;
   let instr = 0;
   while (instr < maxInstr) {
     m.stepInstruction(); instr++;
-    if (set.has(st.pc)) return { pc: st.pc, instr, status: 'HIT' };
+    if (set.has(st.pc) && (!home || atHome(m, st.pc))) return { pc: st.pc, instr, status: 'HIT' };
   }
   return { pc: st.pc, instr, status: 'BUDGET' };
 }
@@ -271,6 +274,8 @@ export function slotState(m) {
 // Reset, as the Reset button does (CPU, every device's reset(); stock RAM and added RAM are kept).
 export function resetMachine(m) { m.reset(); }
 // fn(addr) before each instruction fetch from one of addrs (bus.watchFetches: the call comes before the byte is read).
+// P4.4-2: every OUT the CPU makes: fn(port, value). (Units may not touch m.bus, so the wrapper lives here.)
+export function watchOuts(m, fn) { const cb = m.bus.cpuBus, out = cb.out; cb.out = (port, value, ...rest) => { fn(port, value); return out(port, value, ...rest); }; }
 export function watchFetches(m, addrs, fn) { m.bus.watchFetches(addrs, fn); }
 // SHA-256 (hex) of all added RAM except bank `bank` (an index from 0): to show that nothing else was written.
 export function addedRamHashExcept(m, bank) {

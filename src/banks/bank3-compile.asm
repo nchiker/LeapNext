@@ -14,6 +14,7 @@
     INCLUDE "include/v2_ktab.inc"
     INCLUDE "include/ln_gate.inc"
     INCLUDE "include/ln_compile.inc"
+    INCLUDE "include/ln_cmpcells.inc"
     INCLUDE "build/v2_bank3.inc"
     DEVICE NOSLOT64K
     ORG $2000

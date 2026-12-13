@@ -171,6 +171,24 @@ export function compare({ leap, ln, programs, budgets, column, info = false, ref
   return { rows, lines, ok, passed, total, check: (part) => `CHECK ${part} column=${column} ${info ? `INFO would=${ok ? 'PASS' : 'OVER'}` : ok ? 'PASS' : 'OVER'} n=${passed}/${total}` };
 }
 
+// P4.4-2 code review M2 (owner ruling Q5): from P4.4b a part's share is its own change, row by row against the P4.4 ROM's ticks (ref = tests/t5/ref-p44.json's records), and "delta vs P3.7" stays capped at 2.0 a row.
+// -> { lines, over, compared }. Over = the part stops: it goes into the CHECK line and the exit code, for an information part too.
+export function vsRef44(res, ref, share) {
+  const lines = [];
+  let over = false, compared = 0;
+  for (const r of res.rows) {
+    const [id, phase] = r.id === 'compile-sum' ? [r.id, 'compile'] : r.id.split('.');
+    const was = r.id === 'compile-sum' ? Object.values(ref).reduce((a, x) => a + (x.oracle === false ? 0 : x.compile), 0) : ref[id]?.[phase];
+    if (was === undefined) continue;
+    compared++;
+    const d = r.ln - was, pts = d / r.leap * 100, overShare = pts > share, overCap = r.dRefPts > 2.0;
+    over ||= overShare || overCap;
+    lines.push(`INFO vsP4.4 ${r.id} ${d >= 0 ? '+' : ''}${d} ticks ${pts >= 0 ? '+' : ''}${pts.toFixed(3)} pts of Leap${overShare ? ` OVER the share ${share}` : ''}${overCap ? ' OVER the 2.0 cap vs P3.7' : ''}`);
+  }
+  return { lines, over, compared };
+}
+export const checkLine44 = (line, v) => `${line} vsP4.4=${v.over ? 'OVER' : 'PASS'} rows=${v.compared}`;
+
 // Exit code of a speed check: 0 PASS or information, 1 OVER (a RUNBOOK 7 stop for the part), 2 is a Stop.
 export const exitFor = (ok, info, hostBad = false) => (info || (ok && !hostBad) ? 0 : 1);
 

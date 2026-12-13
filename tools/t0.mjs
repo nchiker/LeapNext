@@ -1,12 +1,13 @@
 // P0.5: T0, the build checks (PLAN 1.8 R9). Pure functions over a loaded build; tools/build.mjs calls them.
 // Each check returns { name, status: 'PASS' | 'FAIL' | 'INFO', detail }. INFO = the check is not active yet (ACTIVE_FROM) and its finding is reported only.
 import { crc32 } from 'node:zlib';
-import { checkCompileBank, checkCompileFence, BANK_COMPILE, RST_ALLOW } from './p44-closure.mjs';
+import { checkCompileBank, checkCompileFence, checkEditorFence, checkNoExrom, BANK_COMPILE, RST_ALLOW } from './p44-closure.mjs';
 
+const BANK_EDITOR = 4;   // P4.4-2
 export const HOME_SIZE = 16384, EX_SIZE = 8192, BANK_SIZE = 8192, MAX_BANKS = 8;
 // A check becomes a gate in the part named here. `force` (selftest) turns one on early.
-export const ACTIVE_FROM = { no0055: 'P2.1', watched: 'P1.1', shim: 'P1.1', wiring: 'P1.1', crossbank: 'P2.2', r3: 'P2.2', removed: 'P2.1', compilebank: 'P4.4', compilefence: 'P4.4' };
-export const ACTIVE = { no0055: true, watched: true, shim: true, wiring: true, crossbank: true, r3: true, removed: true, compilebank: true, compilefence: true };   // P1.1: the shim checks are gates; P2.1: no0055 (nothing is at $0055) and removed; P2.2: crossbank and r3
+export const ACTIVE_FROM = { no0055: 'P2.1', watched: 'P1.1', shim: 'P1.1', wiring: 'P1.1', crossbank: 'P2.2', r3: 'P2.2', removed: 'P2.1', compilebank: 'P4.4', compilefence: 'P4.4', editorfence: 'P4.4', noexrom: 'P4.4' };
+export const ACTIVE = { no0055: true, watched: true, shim: true, wiring: true, crossbank: true, r3: true, removed: true, compilebank: true, compilefence: true, editorfence: true, noexrom: true };   // P1.1: the shim checks are gates; P2.1: no0055 (nothing is at $0055) and removed; P2.2: crossbank and r3
 const HEX = (n, w = 4) => '$' + n.toString(16).toUpperCase().padStart(w, '0');
 
 // ---- the sjasmplus listing (layout of sjasmplus 1.23.1, the pinned version; tools/build.mjs refuses any other) ----
@@ -69,18 +70,18 @@ const symNames = (text) => { const out = new Set(); for (const line of String(te
 export function checkRemoved(b, force) {
   const active = force || ACTIVE.removed, R = b.removed;
   const res = (bad, ok) => ({ name: 'removed names', status: bad.length ? (active ? 'FAIL' : 'INFO') : 'PASS', detail: bad.length ? bad.slice(0, 3).join('; ') + (bad.length > 3 ? ` (+${bad.length - 3} more)` : '') + (active ? '' : ` (gate from ${ACTIVE_FROM.removed})`) : ok });
-  if (!R || !b.homeSym || !b.exromSym || !b.leapNames) return res(['tools/removed-symbols.json, the build symbols or Leap\'s symbols are missing'], '');
+  if (!R || !b.homeSym || b.exromSym === undefined || !b.leapNames) return res(['tools/removed-symbols.json, the build symbols or Leap\'s symbols are missing'], '');
   const listed = new Map();
   for (const [f, names] of Object.entries(R.features)) for (const n of names) listed.set(n, f);
   for (const g of R.also_lost) for (const n of g.names) listed.set(n, 'also_lost');
   for (const n of R.locals) listed.set(n, 'local');
-  const built = new Set([...symNames(b.homeSym), ...symNames(b.exromSym), ...symNames(b.bankSyms?.[BANK_COMPILE] ?? '')]), bad = [];   // P4.4: the compiler's labels are in bank 3
+  const built = new Set([...symNames(b.homeSym), ...symNames(b.exromSym), ...symNames(b.bankSyms?.[BANK_COMPILE] ?? ''), ...symNames(b.bankSyms?.[BANK_EDITOR] ?? '')]), bad = [];   // P4.4: the compiler's labels are in bank 3, the editor's in bank 4
   for (const n of built) { const f = listed.get(n) ?? (n.includes('.') ? listed.get(n.split('.')[0]) : undefined); if (f !== undefined) bad.push(`(a) ${n} (${f}) is defined in a build .sym`); }
   let lost = 0;
   for (const n of b.leapNames) if (!built.has(n)) { lost++; if (!listed.has(n) && !(n.includes('.') && listed.has(n.split('.')[0]))) bad.push(`(b) ${n} is in Leap's symbols, not in the build, and on no list`); }
   const words = [...listed.keys()].filter((n) => !n.includes('.'));
   const rx = new RegExp(`(?<![A-Za-z0-9_.])(${words.map((w) => w.replace(/[$]/g, '\\$&')).join('|')})(?![A-Za-z0-9_])`);
-  for (const [which, lst] of [['home.lst', b.homeLst], ['exrom.lst', b.exromLst ?? ''], ['bank 3', b.bankLsts?.[BANK_COMPILE] ?? '']]) {
+  for (const [which, lst] of [['home.lst', b.homeLst], ['exrom.lst', b.exromLst ?? ''], ['bank 3', b.bankLsts?.[BANK_COMPILE] ?? ''], ['bank 4', b.bankLsts?.[BANK_EDITOR] ?? '']]) {
     for (const l of parseListing(lst)) {
       if (!l.bytes.length) continue;
       const code = l.src.replace(/"[^"]*"|'[^']*'/g, '""').replace(/;.*$/, '');
@@ -276,9 +277,12 @@ export function checkCrossBank(b, force) {
   const scan = (name, lines, key) => {
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
-      if (!l.bytes.length || !(FARCALL_WORD.test(codeOf(l)) || holdsWord(l, farVal))) continue;
+      // P4.4-2: in HOME and the EXROM `RST $30` ($F7) is a far-call site too (the vector at $0030 is `jp FARCALL`); a bank keeps CALL FARCALL ((c) bans its RST $30).
+      const rst = key !== 'banks' && l.isInstr && l.mnemonic === 'RST' && l.bytes[0] === 0xF7;
+      if (!l.bytes.length || !(rst || FARCALL_WORD.test(codeOf(l)) || holdsWord(l, farVal))) continue;
+      if (key === 'HOME' && l.addr === 0x30 && l.mnemonic === 'JP' && l.bytes.length === 3 && (l.bytes[1] | (l.bytes[2] << 8)) === farVal) continue;   // the vector itself
       const where = `${name} line ${l.line}`;
-      const unconditional = l.isInstr && l.mnemonic === 'CALL' && l.operand.trim() === 'FARCALL';
+      const unconditional = rst || (l.isInstr && l.mnemonic === 'CALL' && l.operand.trim() === 'FARCALL');
       if (!unconditional) { bad.push(`${where}: "${l.src.slice(0, 40)}" names FARCALL but is not an unconditional CALL FARCALL (a)`); continue; }
       const rest = []; for (let j = i + 1; j < lines.length && rest.length < 2; j++) if (lines[j].bytes.length) rest.push(lines[j]);
       if (rest.length < 2 || rest[0].mnemonic !== 'DB' || rest[0].bytes.length !== 1 || rest[1].mnemonic !== 'DW' || rest[1].bytes.length !== 2) { bad.push(`${where}: CALL FARCALL is not followed by a DB line and a DW line (a)`); continue; }
@@ -293,6 +297,8 @@ export function checkCrossBank(b, force) {
       }
     }
   };
+  // P4.4-2: the RST $30 vector in the HOME image is `jp FARCALL`
+  if (b.home && farVal !== undefined && !(b.home[0x30] === 0xC3 && (b.home[0x31] | (b.home[0x32] << 8)) === farVal)) bad.push(`HOME $0030 is not JP FARCALL ${HEX(farVal)} (b)`);
   scan('HOME', parseListing(b.homeLst ?? ''), 'HOME');
   scan('EXROM', parseListing(b.exromLst ?? ''), 'EXROM');
   parsedBanks.forEach((lines, i) => scan(`bank ${i}`, lines, 'banks'));
@@ -369,5 +375,5 @@ export function checkR3(b, force) {
 }
 export function runT0(b, { force = [] } = {}) {
   return [checkSizes(b), checkHeaders(b), checkCrc(b), checkListings(b), check0055(b, force.includes('no0055')), checkWatched(b, force.includes('watched')),
-    checkShimContainment(b, force.includes('shim')), checkShimWiring(b, force.includes('wiring')), checkCrossBank(b, force.includes('crossbank')), checkR3(b, force.includes('r3')), ...[['compilebank', checkCompileBank], ['compilefence', checkCompileFence]].map(([k, f]) => { const r = f(b); return r.status === 'FAIL' && !(ACTIVE[k] || force.includes(k)) ? { ...r, status: 'INFO' } : r; }), checkRemoved(b, force.includes('removed')), checkRegistry(b)];
+    checkShimContainment(b, force.includes('shim')), checkShimWiring(b, force.includes('wiring')), checkCrossBank(b, force.includes('crossbank')), checkR3(b, force.includes('r3')), ...[['compilebank', checkCompileBank], ['compilefence', checkCompileFence], ['editorfence', checkEditorFence], ['noexrom', checkNoExrom]].map(([k, f]) => { const r = f(b); return r.status === 'FAIL' && !(ACTIVE[k] || force.includes(k)) ? { ...r, status: 'INFO' } : r; }), checkRemoved(b, force.includes('removed')), checkRegistry(b)];
 }

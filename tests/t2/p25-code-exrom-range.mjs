@@ -1,4 +1,5 @@
-// P2.5 T2 t2:p25-code-exrom-range (the duty P2.4 code review L1 handed to this part): while the EXROM is shown at $C000-$DFFF (P2-P3), FS_READ into that range "succeeds" and loses the data, so CODE must refuse any range that touches it.
+// P2.5 T2 t2:p25-code-exrom-range (the duty P2.4 code review L1 handed to this part): $C000-$DFFF was the EXROM in P2-P3 (FS_READ into it "succeeded" and lost the data), so CODE refuses any range that touches it.
+// P4.4-2: the EXROM is retired and $C000-$DFFF is plain RAM that the ROM does not use; FP_RANGE still refuses it until P4.4b rules (docs/parts/P4.4.md 8 item 1). The unit keeps its name and checks.
 // Typed SAVE CODE over $C000, $DFFF, $BFFF+2, $DFFF+2, $B000+$2000, $C000+$2000 -> SYNTAX ERROR and no file; LOAD and VERIFY of host-made files whose header start or whose typed start touches the range -> BAD FILE (no data read into it);
 // the edges are accepted: $BFFF (1 byte), $BFF0+16, $F180 (1 byte), $F4F0+16, $FFFF (1 byte); [P4.2 H1: $E000 is moved fixed RAM, refused] save and (where RAM is free) load. Handle 3 closed after every command.
 import { pathToFileURL } from 'node:url';

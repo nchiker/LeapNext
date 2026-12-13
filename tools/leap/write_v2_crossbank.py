@@ -129,6 +129,9 @@ NAMES = (
     "FS_CSTART",
     "FS_CLEN",
     "FS_TOUCH",
+    # P4.4-2: bank 4's editor: the key wait and the shell's two hooks, reached through the gate
+    "V2_REDRAW",
+    "V2_NAV",
 )
 # P2.4: names exported under another name. FRAMES is a sysvars.inc label that the EXROM defines itself, so exporting it as FRAMES would be a duplicate label there.
 # P2.5: the program store and the three scratch buffers, for bank 6 (the same names are sysvars.inc labels in the EXROM, so they go out under LN_).

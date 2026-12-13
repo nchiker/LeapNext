@@ -98,7 +98,7 @@ function build() {
   // 3 the cross-bank include, from HOME's symbols (and the compile bank's cell names), then EXROM
   const py = spawnSync('python3', ['-I', '-B', 'tools/leap/write_v2_crossbank.py', 'out/build/home.sym', 'out/build/v2_crossbank.inc', `out/build/banks/${BANK_COMPILE}/bank.sym`], { cwd: LN, encoding: 'utf8' });
   if (py.status !== 0) fail('write_v2_crossbank.py failed: ' + (py.stderr || py.stdout).trim());
-  sjasmplus([...DEFS, '-I', '../out', prefix('../out/build'), '--sym=../out/build/exrom.sym', '--lst=../out/build/exrom.lst', 'rom/v2_exrom.asm']);
+  sjasmplus([...DEFS, `-DBUILD_ID_HI=0x${buildId.slice(0, 2)}`, `-DBUILD_ID_LO=0x${buildId.slice(2, 4)}`, '-I', '../out', prefix('../out/build'), '--sym=../out/build/exrom.sym', '--lst=../out/build/exrom.lst', 'rom/v2_exrom.asm']);
   const ex = readFileSync(join(OUT, 'v2_exrom.bin'));
   // 4 the other 8K banks: one per src/banks/bankN-*.asm, numbered by N (= index)
   bs.files.forEach((_, i) => { if (i !== BANK_COMPILE) bankBuild(i); });
@@ -170,7 +170,7 @@ function selftest() {
   const base = loadBuild();
   for (const k of Object.keys(ACTIVE)) ACTIVE[k] = false;   // the gates of the real build are off here: a plant forces the one check it is about
   const clone = () => ({ ...base, home: Buffer.from(base.home), banks: Buffer.from(base.banks), json: JSON.parse(JSON.stringify(base.json)), bankLsts: [...base.bankLsts], shim: base.shim ? { ...base.shim } : null });
-  const N = { wiring: 'shim wiring', sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP', r3: 'R3 register pair', bank3: 'compile bank', fence: 'compile fence', removed: 'removed names', registry: 'registry' };
+  const N = { wiring: 'shim wiring', sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP', r3: 'R3 register pair', bank3: 'compile bank', fence: 'compile fence', removed: 'removed names', registry: 'registry', noexrom: 'no EXROM', edfence: 'editor fence' };
   let bad = 0;
   const tally = (ok, line) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${line}`); if (!ok) bad++; };
   const failing = (b, force) => runT0(b, { force }).filter((r) => r.status === 'FAIL').map((r) => r.name);
@@ -192,7 +192,7 @@ function selftest() {
 
   clean('the real build, gates off', (b) => b);
   // P4.4: the compile bank: one plant each
-  clean('the real build with the compile bank and fence checks forced on', (b) => b, ['compilebank', 'compilefence']);
+  clean('the real build with the compile bank and fence checks forced on', (b) => b, ['compilebank', 'compilefence', 'editorfence', 'noexrom']);
   plant('a bank-3 entry slot that jumps one byte past its label', N.bank3, (b) => { b.banks[3 * BANK_SIZE + 0x13] += 1; b.json.banks = b.json.banks.map((x, i) => ({ ...x, crc32: bankCrcs(b.banks)[i] })); return b; }, ['compilebank']);
   // the operand scan: one plant for each place a 16-bit word can sit ($3F80 has no bank-3 byte; $D000 is in the EXROM range)
   const b3 = (name, line) => (b) => { b.bankLsts[3] += assemble(name, at(0x3F00, line)); return b; };
@@ -201,6 +201,19 @@ function selftest() {
     ['a DW word in the EXROM range', '    dw $D000'], ['a CALL into the EXROM range', '    call $D000']].forEach(([label, line], i) => plant(`bank 3: ${label}`, N.fence, b3(`p44_op${i}`, line), ['compilefence']));
   for (const v of [8, 0x20]) plant(`bank 3: one RST $${v.toString(16).padStart(2, '0')} above the allowed count`, N.bank3, b3(`p44_rst${v}`, `    rst $${v.toString(16).padStart(2, '0')}`), ['compilebank']);
   plant('a bank-3 CALL into HOME chunk 1', N.fence, (b) => { b.bankLsts[3] += assemble('p44_fence', at(0x3F00, '    call $3F80')); return b; }, ['compilefence']);   // an address with no bank-3 instruction (a HOME name can only get in through v2_bank3.inc, which is checked)
+  // P4.4-2: the RST $30 site form in HOME, and the vector
+  plant('a HOME rst $30 with no DB/DW record after it', N.cross, (b) => { b.homeLst += assemble('p442_rst0', at(0x3F80, '    rst $30\n    nop')); return b; }, ['crossbank']);
+  plant('the $0030 vector does not jump to FARCALL', N.cross, (b) => { b.home[0x31] += 1; return b; }, ['crossbank']);
+  // P4.4-2: no EXROM, and the editor's bank
+  const addHome = (name, line) => (b) => { b.homeLst += assemble(name, at(0x3F80, line)); return b; };
+  plant('a HOME instruction that names the old EXROM range', N.noexrom, addHome('p442_nx0', '    ld hl,$D000'), ['noexrom']);
+  plant('a write of $F4 that can select chunk 6', N.noexrom, addHome('p442_nx1', '    ld a,$40\n    out ($F4),a'), ['noexrom']);
+  plant('a paging name defined again', N.noexrom, (b) => { b.exromSym += 'BANK_PAGE_EXROM_IN: EQU 0x00000EAF\n'; return b; }, ['noexrom']);
+  const b4 = (name, line) => (b) => { b.bankLsts[4] += assemble(name, at(0x3F80, line)); return b; };
+  plant('a bank-4 CALL into HOME chunk 1', N.edfence, b4('p442_ed0', '    call $3F00'), ['editorfence']);
+  plant('a bank-4 DW word into HOME chunk 1', N.edfence, b4('p442_ed2', '    dw $3F00'), ['editorfence']);
+  plant('a bank-4 RST $28 (the calculator is chunk 1)', N.edfence, b4('p442_ed3', '    rst $28'), ['editorfence']);
+  plant('a bank-4 gate call into HOME other than the three', N.edfence, b4('p442_ed1', 'FARCALL EQU $0056\n    call FARCALL\n    db $FF\n    dw $0100'), ['editorfence']);
   clean('the real shim with the P1.1 gates (watched, shim containment, shim wiring) forced on', (b) => b, ['watched', 'shim', 'wiring']);
   plant('a 16,383-byte HOME', N.sizes, (b) => { b.home = b.home.subarray(0, 16383); return b; });
   plant('a bank header with the wrong bank number', N.headers, (b) => { b.banks[3] = 1; b.json.banks = b.json.banks.map((x, i) => ({ ...x, crc32: bankCrcs(b.banks)[i] })); return b; });

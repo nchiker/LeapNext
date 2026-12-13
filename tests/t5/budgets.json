@@ -14,6 +14,6 @@
   "P5.6": "P5-P6", "P6.7": "P5-P6",
   "P7.3": "Final", "P8.4": "Final", "P9.3": "Final", "P10.4": "Final", "P11.1": "Final", "P12.8": "Final"
  },
- "infoParts": { "P1.2": "P2-P4", "P4.1": "P2-P4", "P4.2": "P2-P4", "P4.3": "P2-P4", "P4.4": "P2-P4", "P4.5": "P2-P4" },
+ "infoParts": { "P1.2": "P2-P4", "P4.1": "P2-P4", "P4.2": "P2-P4", "P4.3": "P2-P4", "P4.4": "P2-P4", "P4.4b": "P2-P4", "P4.5": "P2-P4" },
  "host": { "totalOverPct": 10, "watchPct": 10, "remapsPerFrame": 200, "farCallsPerFrame": 100 }
 }

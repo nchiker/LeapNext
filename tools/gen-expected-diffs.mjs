@@ -34,7 +34,7 @@ const { pinRule } = await import('../tests/t2/p23-reserved-pins.mjs');
 // ---- one case on LeapNext, as unitRun does it: the build's symbols (exrom.sym first), msgNames by Leap's V2_MSG_* names, packages dropped ----
 function makeLeapNextEnv() {
   const home = rd('out/build/leapnext-0.rom'), ex = rd('out/build/leapnext-1.rom'), banks = rd('out/build/leapnext-banks.bin');
-  const S = T3.parseSyms(['out/build/exrom.sym', 'out/build/home.sym', 'out/build/banks/3/bank.sym'].map(txt)).S;
+  const S = T3.parseSyms(['out/build/home.sym', 'out/build/banks/3/bank.sym', 'out/build/banks/4/bank.sym'].map(txt)).S;
   const sym = T3.symLookup(S);
   const msgNames = new Map();
   for (const n of T3.parseSyms(T3.SYM_FILES.map(txt)).order) if (n.startsWith('V2_MSG_') && S.has(n)) msgNames.set(S.get(n), n.slice(7));

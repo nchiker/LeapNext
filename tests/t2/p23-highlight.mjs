@@ -1,4 +1,4 @@
-// P2.3 t2:p23-highlight: the editor's keyword highlighter (V2_KW_DETECT_SPANS, EXROM shell) now asks bank 2 for every word (one far call a word). Fresh lines, expected spans in this file.
+// P2.3 t2:p23-highlight: the editor's keyword highlighter (V2_KW_DETECT_SPANS; bank 4 since P4.4-2, called through the gate as the shell calls it) asks bank 2 for every word (one far call a word). Fresh lines, expected spans in this file.
 // A reserved (NY) word is still a word and is marked, as every table word was before; a function name, a name that only starts with a keyword, a word in a string and the REM text are not.
 import { pathToFileURL } from 'node:url';
 import { runUntil, callRoutine, poke, peek } from '../../tools/machine.mjs';
@@ -20,12 +20,12 @@ export default async function run(ctx) {
   const m = ctx.machine('full', { images: 'build' });
   let r = runUntil(m, [H('IO_READ_KEY')], { maxInstr: 80_000_000 });
   if (r.status !== 'HIT') throw new Error('no prompt ' + r.status);
-  const trap = 0xFE00, problems = [];
-  callRoutine(m, H('BANK_PAGE_EXROM_IN'), { retTo: trap }); r = runUntil(m, [trap], { maxInstr: 1000 });
+  const trap = 0xFE00, stub = 0xF600, problems = [];
+  poke(m, stub, [0xCD, H('FARCALL') & 255, H('FARCALL') >> 8, 4, H('B4_E_ED_SPANS') & 255, H('B4_E_ED_SPANS') >> 8, 0xC3, trap & 255, trap >> 8]);   // CALL FARCALL / DB 4 / DW the entry / JP trap
   for (const [line, want] of CASES) {
     poke(m, 0xB500, [...line].map((c) => c.charCodeAt(0)).concat([0]));
     m.cpu.state.h = 0xB5; m.cpu.state.l = 0x00;
-    callRoutine(m, S('V2_KW_DETECT_SPANS'), { retTo: trap }); r = runUntil(m, [trap], { maxInstr: 2_000_000 });
+    callRoutine(m, stub, { retTo: trap }); r = runUntil(m, [trap], { maxInstr: 2_000_000 });
     const n = peek(m, S('KW_SPAN_COUNT'))[0], t = peek(m, S('KW_SPAN_TABLE'), 16), got = [];
     for (let i = 0; i < n; i++) got.push(line.substr(t[2 * i], t[2 * i + 1]));
     if (r.status !== 'HIT' || JSON.stringify(got) !== JSON.stringify(want)) problems.push(`${JSON.stringify(line)}: ${r.status} ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);

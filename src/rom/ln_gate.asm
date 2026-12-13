@@ -57,7 +57,7 @@ GATE_ERR:                     ; jp here from a bank routine with A = error code 
     ld a,(FS_OWN)
     or a
     jr z,.skip                ; no statement-owned storage handle: the 5 instructions above are the whole cost
-    CALL FARCALL
+    rst $30
     DB 6
     DW FS_E_UNWIND            ; bank 6 FS_UNWIND: DISCARD every owned handle (entry-table address $2022, ln_fs.inc)
 .skip:

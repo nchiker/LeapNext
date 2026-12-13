@@ -311,7 +311,7 @@ GFX_SET_MODE:
     and  %11111000                  ; clear bits 0-2, keep 3-7 (ink/paper select, INTEN, EXROM)
     ld   (PORT_FF_SHADOW), a
     out  (PORT_SCLD), a
-    call FARCALL                    ; P3.1: the chip's init when its mode is not 2 (bank 4 B4_SETMODE reads $41; the mode is never rewritten when it is 2)
+    rst $30                         ; P3.1: the chip's init when its mode is not 2 (bank 4 B4_SETMODE reads $41; the mode is never rewritten when it is 2)
     DB   4
     DW   B4_E_SETMODE
     ret

@@ -45,6 +45,14 @@ B4_E_LINE       EQU $2031    ; GFX_LINE's contract: GFX_LINE_X0/Y0/X1/Y1/ATTR/OV
 B4_E_LINES      EQU $2034    ; the LINE statement: PX_X0/Y0/X1/Y1 (raw signed 16-bit), A attribute, B over; each end goes to the nearest edge
 B4_E_POINT      EQU $2037    ; HL x, DE y (clamped) -> A = 1 if the pixel is not its cell's paper, else 0; B = its colour number (POINT and PIXEL())
 B4_E_ATTR       EQU $203A    ; B row, C col -> A = the stock-layout attribute of the cell (0 outside TXT_ROWS x TXT_COLS)
+; P4.4-2: the editor's entries (rom/exrom_editor.asm in bank 4), far-called by the shell.
+B4_E_ED_INIT    EQU $3FE1
+B4_E_ED_ENTER   EQU $3FE4
+B4_E_ED_TORC    EQU $3FE7    ; EDITOR_WRAP_OFFSET_TO_ROWCOL
+B4_E_ED_TOOFS   EQU $3FEA    ; EDITOR_WRAP_ROWCOL_TO_OFFSET
+B4_E_ED_CALC    EQU $3FED    ; EDITOR_WRAP_CALC
+B4_E_ED_CALCLEN EQU $3FF0    ; EDITOR_WRAP_CALC_LEN
+B4_E_ED_SPANS   EQU $3FF3    ; V2_KW_DETECT_SPANS (the keyword highlighter's scan, banks/ln_kwspans.inc)
 B5_E_PALETTE    EQU $2010    ; bank 5 (P3.3): B entry, C red, D green, E blue
 B5_E_PRINT      EQU $2013    ; bank 5: HL text, B row, C col, A attribute, D OVER -> B/C (the wide path)
 ; P3.5 (docs/parts/P3.5.md): the graphics statements, bank 5. Every entry: the values in S5_A0.. (raw 16-bit, as VM_POP_ADDR gave them, the first value in S5_A0), A = the print attribute, B = OVER (0/1;

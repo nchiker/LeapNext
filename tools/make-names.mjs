@@ -17,7 +17,7 @@ export const CONST = { BANK_NAMES: 2, NAME_KW_ADDR: 0x2010, NAME_FN_ADDR: 0x2013
 
 export function generate() {
   const d = JSON.parse(txt('tools/names.json')), problems = [];
-  const leap = txt('vendor/leap/rom/exrom_v2_compiler.asm'), mine = txt('src/rom/exrom_v2_compiler.asm');
+  const leap = txt('vendor/leap/rom/exrom_v2_compiler.asm'), mine = txt('src/rom/exrom_v2_compiler.asm') + txt('src/include/ln_cmpcells.inc');   // P4.4-2: TOK_KW_REM is defined in the include HOME shares
   // Leap's own tables (the built rows must equal them)
   const lk = leap.slice(leap.indexOf('\nKEYWORD_TABLE:'), leap.indexOf('COMPILE-TIME SYMBOL TABLE'));
   const lf = leap.slice(leap.indexOf('\nBUILTIN_FN_TABLE:'), leap.indexOf('\nCOMPILE_NUMBER_LITERAL:'));

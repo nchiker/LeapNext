@@ -2392,7 +2392,11 @@ BASIC_CHECK_ONLY:    DEFS 1           ; 1 byte — 0 = real execution (USR
 ; inner, nested pair just adjusts the counter and leaves chunk 6
 ; mapped exactly as the outer caller left it. The single-call (depth
 ; 0->1->0) case — every caller before this — is completely unchanged.
-BANK_EXROM_DEPTH:    DEFS 1           ; 1 byte — 0 = chunk 6 currently Home
+    IFDEF V2_COMPACT_SYSVARS
+                     DEFS 1           ; P4.4-2: was BANK_EXROM_DEPTH (the EXROM is retired); the byte is kept so no later cell moves
+    ELSE
+BANK_EXROM_DEPTH:    DEFS 1           ; the legacy EXROM paging depth (rom/test_*.asm only)
+    ENDIF
 
 ; ---- GOSUB/RETURN return-address stack (2026-08-22) ----
 ; Same shape as FOR_STACK below (fixed array + depth counter) — the

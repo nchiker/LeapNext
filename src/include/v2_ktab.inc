@@ -12,15 +12,8 @@
     ENDIF
     ENDIF
 V2_KTAB_BASE EQU $0040
-V2_EXROM_ENTRY_ADDR EQU $C000
-V2_EXROM_IMAGE_END EQU $E000
-V2_EXROM_IMAGE_SIZE EQU V2_EXROM_IMAGE_END - V2_EXROM_ENTRY_ADDR
-; RC: the fixed EXROM entry slots HOME calls, packed (6 bytes each: `call V2_VERIFY_KTAB` +
-; `jp target`; rom/v2_exrom.asm ASSERTs every one). The V1-era SAVE/LOAD/EDITOR_* slots, which
-; nothing called, and the padding between slots are gone (was $C000-$C0E5).
-; P4.4 (docs/parts/P4.4.md step 3): the calculator, number text, float built-ins, array service are HOME (chunk 1) code and the fuse is in the compile bank, so their slots are gone.
-; One slot is left until the shell moves (P4.4-2): MEM_CLEAR_V2, which HOME's OP_CLEAR calls.
-V2_EXROM_CLEAR_ADDR EQU V2_EXROM_ENTRY_ADDR + 9
+; P4.4-2: the EXROM is retired (kept as an 8K stamp, rom/v2_exrom.asm): no entry slots and no pairing check are left.
+; The byte V2_KTAB_MAGIC stays at $0055 as data (nothing may be fetched there).
     IFDEF V2_MAINT_AY_BEEP
 AY_BEEP_FPS EQU 60              ; display frames per second of the TS2068 (NTSC)
     ENDIF

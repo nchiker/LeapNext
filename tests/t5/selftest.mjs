@@ -118,6 +118,20 @@ export async function selftest() {
     need(none.rows.every((r) => r.dRef === undefined) && none.lines.every((l) => !/vsP3\.7/.test(l)), 'with no reference file there is no column and the lines are as before');
     return `+1000 ticks on int-for.run: ${row.dRef} ticks, ${row.dRefPct.toFixed(5)}%, ${row.dRefPts.toFixed(5)} pts`;
   });
+  t('speed-vs-p44 (P4.4-2 review M2): the per-part share stops a part - an equal reference reads vsP4.4=PASS; a reference with one row lowered past the share (planted) reads OVER in the row, the CHECK line and the verdict', () => {
+    const ln = synth('ln', programs), records = Object.fromEntries(Object.entries(ln).map(([id, r]) => [id, { compile: r.compile, run: r.run }]));
+    const res = C.compare({ leap: leapRecs, ln, programs, budgets, column: 'P2-P4', info: true });
+    const eq = C.vsRef44(res, records, 0.1);
+    need(!eq.over && eq.compared === res.rows.length && C.checkLine44(res.check('P4.4b'), eq).endsWith(`vsP4.4=PASS rows=${res.rows.length}`), `control: an equal reference must PASS (${eq.compared} rows)`);
+    const low = JSON.parse(JSON.stringify(records));
+    low['int-for'].run -= Math.ceil(leapRecs['int-for'].run * 0.002);   // 0.2 point, past the 0.1 share
+    const v = C.vsRef44(res, low, 0.1);
+    need(v.over && v.lines.filter((l) => l.includes('OVER the share 0.1')).length === 1 && v.lines.some((l) => l.startsWith('INFO vsP4.4 int-for.run') && l.includes('OVER')), 'the planted row is OVER, alone');
+    need(C.checkLine44(res.check('P4.4b'), v).includes('vsP4.4=OVER'), 'the CHECK line says OVER');
+    need(!C.vsRef44(res, low, 0.3).over, 'control: inside a larger share it passes');
+    need(budgets.infoParts['P4.4b'] === 'P2-P4', 'P4.4b has a column in budgets.json');
+    return C.checkLine44(res.check('P4.4b'), v);
+  });
   t('speed-exact-match: the real bench.mjs findExact (and core tokenMatch) - 2005 is not found in a row 20050 (or 12005, or 2005.0000); control: a substring match would find it', () => {
     const good = [['2005', '2005'], ['n = 2005', '2005'], ['  2005  ', '2005'], ['LINE 200', 'LINE 200'], ['2005.0000', '2005.0000']];
     const bad = [['20050', '2005'], ['12005', '2005'], ['2005.0000', '2005'], ['LINE 2000', 'LINE 200'], ['item80', 'item8']];
@@ -288,8 +302,8 @@ export async function selftest() {
     B.putStore(m, S, prog.lines);
     M.callRoutine(m, S('V2_RUN_STORED'), { retTo: S('V2_COMMAND_LOOP.loop') });
     const t0 = M.ticks(m), fr0 = M.w16(m, FR);
-    M.runUntil(m, [S('V2_COMPILE_RUN.compiled')], { maxInstr: 200_000_000 });
-    M.runUntil(m, [S('V2_SHOW_MESSAGE'), S('V2_COMMAND_LOOP.loop'), S('IO_READ_KEY')], { maxInstr: 200_000_000 });
+    M.runUntil(m, [S('V2_COMPILE_RUN.compiled')], { maxInstr: 200_000_000, home: true });
+    M.runUntil(m, [S('V2_SHOW_MESSAGE'), S('V2_COMMAND_LOOP.loop'), S('IO_READ_KEY')], { maxInstr: 200_000_000, home: true });
     const bad = (M.ticks(m) - t0) / C.TICKS_PER_FRAME, badFrames = (M.w16(m, FR) - fr0) & 0xFFFF;
     need(Math.abs(badFrames - bad) > 1.5, `control: the planted fault was not seen (FRAMES ${badFrames} vs ticks ${bad.toFixed(2)})`);
     return `measure: FRAMES ${good.framesSysvar} vs ${((good.compile + good.run) / C.TICKS_PER_FRAME).toFixed(2)} frames; planted fault: FRAMES ${badFrames} vs ${bad.toFixed(2)}`;

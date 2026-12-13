@@ -4,7 +4,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { abs } from './inputs.mjs';
 
-export const HOME_SRC = 'out/build/leapnext-0.rom', BANKS_SRC = 'out/build/leapnext-banks.bin', FENCED_BANK = 3;
+export const HOME_SRC = 'out/build/leapnext-0.rom', BANKS_SRC = 'out/build/leapnext-banks.bin', FENCED_BANK = 3, FENCED_BANKS = [3, 4];   // P4.4-2: the editor is bank 4
 const DATA = /^(DB|DW|DD|DEFB|DEFW|DEFD|DS|DEFS|DM|DEFM|DZ|DC|BLOCK|ALIGN|INCBIN|BYTE|WORD|HEX|EQU)\b/i;
 const cache = new Map();
 
@@ -25,11 +25,12 @@ function setFor(key, path) {
   if (!cache.has(key)) cache.set(key, existsSync(abs(path)) ? starts(readFileSync(abs(path), 'latin1')) : null);
   return cache.get(key);
 }
-export function resetFence() { cache.clear(); homeSet = bankSet = undefined; }
+export function resetFence() { cache.clear(); homeSet = undefined; bankSets.clear(); }
 // Which unit of the fence an image holds. The recorder asks this once per mapped chunk, not once per fetch: comparing the source path strings on every
 // fetch made a fetch-heavy run take about twice as long.
 export const fenceUnit = (img) => (img.src === HOME_SRC ? 'home' : img.src === BANKS_SRC ? 'bank3' : null);
-let homeSet, bankSet;   // undefined until the first fetch that needs the listing
+let homeSet;   // undefined until the first fetch that needs the listing
+const bankSets = new Map();
 // unit: fenceUnit(img), not null; off: the offset inside the image; addr: the CPU address, inside $2000-$3FFF. -> a fault text or null.
 export function fenceUnitFault(unit, off, addr) {
   let set;
@@ -37,11 +38,13 @@ export function fenceUnitFault(unit, off, addr) {
     if (off !== addr) return null;   // so off >= $2000: HOME chunk 1
     set = homeSet === undefined ? (homeSet = setFor('home', 'out/build/home.lst')) : homeSet;
   } else {
-    if ((off >>> 13) !== FENCED_BANK) return null;
-    set = bankSet === undefined ? (bankSet = setFor('bank3', `out/build/banks/${FENCED_BANK}/bank.lst`)) : bankSet;
+    const bank = off >>> 13;
+    if (!FENCED_BANKS.includes(bank)) return null;
+    if (!bankSets.has(bank)) bankSets.set(bank, setFor(`bank${bank}`, `out/build/banks/${bank}/bank.lst`));
+    set = bankSets.get(bank);
   }
   if (!set || set.has(addr)) return null;
-  return `phase fence: opcode fetch at $${addr.toString(16).toUpperCase()} from ${unit === 'home' ? 'bank H (HOME chunk 1)' : 'bank 3'} starts no instruction of its listing`;
+  return `phase fence: opcode fetch at $${addr.toString(16).toUpperCase()} from ${unit === 'home' ? 'bank H (HOME chunk 1)' : `bank ${off >>> 13}`} starts no instruction of its listing`;
 }
 // img: the recorder's image { src }; off: the offset inside the image; addr: the CPU address. -> a fault text or null.
 export function fenceFault(img, off, addr) {

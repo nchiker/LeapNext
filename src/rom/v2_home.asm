@@ -2,6 +2,11 @@
     INCLUDE "include/hardware.inc"
     INCLUDE "include/ln_ram.inc"         ; P4.2: where every fixed RAM cell group lives
     DEFINE V2_COMPACT_SYSVARS   ; R10.7 P5: drop V1-only sysvars (see include/sysvars.inc)
+    DEFINE V2_FAST_REDRAW       ; STUDY: selective redraw of the active line while typing (P4.4: the shell is HOME code)
+V2_RD_WRAPS     EQU RAM_SHELL + $51       ; STUDY: wrap-row count of the active line at the last full/selective redraw
+V2_RD_INDEX     EQU RAM_SHELL + $52       ; STUDY: CUR_EDIT_INDEX at the last redraw (2 bytes)
+V2_RD_NEWROW    EQU RAM_SHELL + $54       ; STUDY: scratch of the two-line path
+V2_RD_NEWH      EQU RAM_SHELL + $55
     INCLUDE "include/sysvars.inc"
     INCLUDE "include/v2_layout.inc"
     INCLUDE "include/ln_names.inc"
@@ -13,6 +18,8 @@
     INCLUDE "include/ln_fs.inc"           ; P2.4: bank 6 entry addresses that HOME names (FS_E_UNWIND)
     INCLUDE "include/ln_fs_cells.inc"     ; P2.4: the storage driver's RAM cells (HOME only)
     INCLUDE "include/ln_keys.inc"         ; P3.2: the native keys' RAM cells (HOME only)
+    INCLUDE "include/keys.inc"
+    INCLUDE "include/ln_cmpcells.inc"     ; P4.4-2: the compiler's cells the shell names
     DEVICE NOSLOT64K
     ORG $0000
     di
@@ -47,8 +54,7 @@ V2_COLD_START:
     ei
     ld a,2
     ld (V2_VER_FLAG),a               ; VER: the version stays for the boot draw and the editor's first redraw
-    call BANK_PAGE_EXROM_IN
-    jp V2_EXROM_ENTRY_ADDR           ; EXROM resident production shell
+    jp V2_SHELL_ENTRY                ; P4.4: the shell is HOME chunk 1 code (no EXROM)
 
 V2_CALC_ENTRY       EQU CALC_EXROM_ENTRY   ; P4.4: the calculator is HOME chunk 1 code (RST $28 jumps straight in; END-CALC is `ei`/`ret`, rom/exrom_calc.asm)
 
@@ -56,9 +62,7 @@ V2_CALC_ENTRY       EQU CALC_EXROM_ENTRY   ; P4.4: the calculator is HOME chunk 
 ; checks VARS_START before growing; this is its first production setting.
 ; VM helper references formerly resolved inside standalone single-bank
 ; harnesses. These fixed EXROM entries preserve the same call contracts.
-; P4.4: only the V2_MAINT_AY_HOME configuration is built (tools/build.mjs DEFS): the SOUND and AY_BEEP EXROM slots are gone.
 DECOMP_END_ADDR EQU V2_DECOMP_END_ADDR
-MEM_CLEAR_V2 EQU V2_EXROM_CLEAR_ADDR
 
     INCLUDE "kernel/memory/memory.asm"
     INCLUDE "kernel/io/io.asm"
@@ -74,7 +78,6 @@ MEM_CLEAR_V2 EQU V2_EXROM_CLEAR_ADDR
     INCLUDE "kernel/sound/sound.asm"
     ENDIF
     INCLUDE "kernel/interrupt/interrupt.asm"
-    INCLUDE "kernel/bank/bank.asm"
 ; P2.1 room 3 (slot 0): the package registry (ext_registry.asm, $0EDB-$1012 in Leap) is gone; the VM resumes at its Leap address.
     INCLUDE "kernel/interrupt/ln_keys.asm"      ; P3.2: the native keys in the interrupt (room 3)
     ASSERT $ <= $1013
@@ -97,6 +100,35 @@ KTAB_MEM_FILL_ZERO  EQU MEM_FILL_ZERO
     INCLUDE "rom/exrom_format.asm"
     INCLUDE "rom/exrom_v2_float_fn.asm"    ; 5.9: the float built-ins
     INCLUDE "rom/exrom_v2_arrstore.asm"
+; P4.4 step 4: the shell and the typed file commands (were the EXROM). The KTAB_ names are these files' own, as above.
+KTAB_MEM_LINE_DELETE_RANGE EQU MEM_LINE_DELETE_RANGE
+KTAB_MEM_LINE_FIRST  EQU MEM_LINE_FIRST
+KTAB_MEM_LINE_NEXT   EQU MEM_LINE_NEXT
+KTAB_MEM_LINE_STORE  EQU MEM_LINE_STORE
+KTAB_MEM_LINE_INSERT EQU MEM_LINE_INSERT
+KTAB_IO_READ_KEY     EQU IO_READ_KEY
+KTAB_GFX_CLS         EQU GFX_CLS
+KTAB_GFX_CLS_ATTR    EQU GFX_CLS_ATTR
+KTAB_GFX_INVERT_ATTR EQU GFX_INVERT_ATTR
+KTAB_GFX_PUTCHAR     EQU GFX_PUTCHAR
+KTAB_GFX_PUTCHAR_BOLD EQU GFX_PUTCHAR_BOLD
+KTAB_GFX_CLEAR_ROW   EQU GFX_CLEAR_ROW
+KTAB_GFX_SET_BORDER  EQU GFX_SET_BORDER
+KTAB_GFX_SET_MODE    EQU GFX_SET_MODE
+KTAB_GFX_STATUS_BAR  EQU GFX_STATUS_BAR
+KTAB_GFX_CELL_DEFAULT EQU GFX_CELL_DEFAULT
+KTAB_VM_INIT         EQU VM_INIT
+KTAB_VM_RUN          EQU VM_RUN
+KTAB_COMPILER_INIT   EQU B3_E_COMPILER_INIT
+KTAB_COMPILE_PROGRAM EQU B3_E_COMPILE_PROGRAM
+KTAB_CHUNK_REFILL    EQU B3_E_CHUNK_REFILL
+; the cold start's end (was the EXROM's entry)
+V2_SHELL_ENTRY:
+    ld hl,ARR2_BASE
+    ld (PAS_END),hl              ; cold start: the Array Store is empty
+    jp V2_COMMAND_LOOP
+    INCLUDE "rom/exrom_v2_shell.asm"
+    INCLUDE "rom/exrom_files.asm"            ; P2.5: SAVE / LOAD / VERIFY
     INCLUDE "rom/ln_shim.asm"               ; P1.1: LeapNext's boot shim in the free run at $3EF2 (PLAN 1.3)
     DS V2_HOME_IMAGE_END - $, $FF
     SAVEBIN "v2_home.bin", $0000, V2_HOME_IMAGE_END

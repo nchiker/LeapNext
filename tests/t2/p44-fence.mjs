@@ -1,4 +1,4 @@
-// P4.4 T2 t2:p44-fence: the phase fence (tests/lib/fence.mjs) faults a fetch that starts no instruction of the shown unit's listing, in bank H and in bank 3, and passes the real starts.
+// P4.4 T2 t2:p44-fence: the phase fence (tests/lib/fence.mjs) faults a fetch that starts no instruction of the shown unit's listing, in bank H, bank 3 and bank 4 (P4.4-2: the editor), and passes the real starts.
 // (Every other unit runs under the fence through the footprint recorder.) Planted: an address inside an instruction, and an address of one unit that is mid-instruction in the other.
 import { pathToFileURL } from 'node:url';
 import { starts, fenceFault, HOME_SRC, BANKS_SRC } from '../lib/fence.mjs';
@@ -8,8 +8,9 @@ export default async function run(ctx) {
   const bad = [];
   ctx.noMachine([ctx.images('build')]);
   const text = (f) => Buffer.from(ctx.file(f)).toString('latin1');
-  const H = starts(text('out/build/home.lst')), B = starts(text('out/build/banks/3/bank.lst'));
-  const units = [['bank H', H, B, (a) => fenceFault({ src: HOME_SRC }, a, a)], ['bank 3', B, H, (a) => fenceFault({ src: BANKS_SRC }, 3 * 0x2000 + a - 0x2000, a)]];
+  const H = starts(text('out/build/home.lst')), B = starts(text('out/build/banks/3/bank.lst')), E = starts(text('out/build/banks/4/bank.lst'));
+  const units = [['bank H', H, B, (a) => fenceFault({ src: HOME_SRC }, a, a)], ['bank 3', B, H, (a) => fenceFault({ src: BANKS_SRC }, 3 * 0x2000 + a - 0x2000, a)],
+    ['bank 4', E, H, (a) => fenceFault({ src: BANKS_SRC }, 4 * 0x2000 + a - 0x2000, a)]];
   const seen = [];
   for (const [name, own, other, fault] of units) {
     const mine = [...own].filter((a) => a >= 0x2000 && a <= 0x3FFF);

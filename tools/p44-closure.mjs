@@ -1,5 +1,5 @@
 // P4.4 (docs/parts/P4.4.md 1.2, 1.3, 5.1): the T0 checks of the compile bank (bank 3), and their CLI.
-//   node tools/p44-closure.mjs     prints both checks over out/build
+//   node tools/p44-closure.mjs     prints the P4.4 checks over out/build (compile bank, compile fence, editor fence, no EXROM)
 // compile bank: the entry table ($2010+3k) jumps to the named labels; the RST $08/$20 count of bank 3 is the allowed one; HOME reaches the table only by the slot-0 vectors and stubs.
 // compile fence: the static closure of bank 3 leaves it only by slot 0, the gate (CALL FARCALL records) and the list below. The walk follows CALL/JP/JR/DJNZ/RST and fall-through;
 // computed jumps, `jp (iy)` and the calculator's literal streams are not edges (the harness phase fence is the dynamic proof). Every 16-bit operand word (instruction bytes 1-2, or 2-3 after a
@@ -11,6 +11,8 @@ import { parseListing } from './t0.mjs';
 export const BANK_COMPILE = 3;
 export const ENTRIES = ['LEX_NEXT_TOKEN', 'EMIT_BYTE', 'COMPILE_1ARG_STMT', 'COMPILER_INIT', 'COMPILER_INIT_SESSION', 'COMPILE_PROGRAM', 'CHUNK_REFILL', 'SYM_RESET', 'NAME_CMP_FOLD'];
 export const RST_ALLOW = { 0x08: 109, 0x20: 98 };
+// P4.4-2: the shell is HOME code, so HOME also gate-calls the shell's entries; the three slot-0 vector entries stay vector-only.
+export const HOME_GATE_ENTRIES = ['COMPILER_INIT', 'COMPILER_INIT_SESSION', 'COMPILE_PROGRAM', 'CHUNK_REFILL', 'SYM_RESET', 'NAME_CMP_FOLD'];
 const SLOT = (k) => 0x2010 + 3 * k;
 const symMap = (text) => new Map([...String(text).matchAll(/^(\S+?):* EQU 0x([0-9A-Fa-f]+)/gm)].map((m) => [m[1], parseInt(m[2], 16)]));
 const word = (l, i = 1) => l.bytes[i] | (l.bytes[i + 1] << 8);
@@ -25,6 +27,9 @@ export function operandAt(by) {
   if (by.length !== 3) return null;
   return o === 0xCD || o === 0xC3 || (o & 0xC7) === 0xC2 || (o & 0xC7) === 0xC4 || (o & 0xCF) === 0x01 || o === 0x22 || o === 0x2A || o === 0x32 || o === 0x3A ? 1 : null;
 }
+
+// A far-call site of HOME (P4.4-2: `rst $30`, or `CALL FARCALL`), followed by its DB and DW lines.
+export const isFarSite = (l) => l.isInstr && ((l.mnemonic === 'RST' && l.bytes[0] === 0xF7) || (l.mnemonic === 'CALL' && l.operand.trim() === 'FARCALL'));
 
 export function checkCompileBank(b) {
   const bank = b.banks.subarray(BANK_COMPILE * 8192, (BANK_COMPILE + 1) * 8192), bad = [];
@@ -47,6 +52,90 @@ export function checkCompileBank(b) {
   for (const a of found) if (a >= 0x2000) bad.push(`HOME ${hex(a)} names a bank-3 entry outside slot 0`);
   if (found.size !== 3) bad.push(`HOME has ${found.size} instructions naming a bank-3 entry, expected 3 (RST $08, RST $20, COMPILE_PAUSE)`);
   return result('compile bank', bad, `${ENTRIES.length} entry slots to their labels; RST $08 x ${RST_ALLOW[8]}, RST $20 x ${RST_ALLOW[0x20]}; HOME reaches the table only from slot 0`);
+}
+
+// P4.4-2 step 4: the EXROM is retired. No listing's instruction names an address in $C000-$DFFF (plain RAM now), no paging name is left, and no write of $F4 can select a chunk.
+const GONE = /^(V2_EXROM_\S*|BANK_PAGE_EXROM\S*|BANK_EXROM_DEPTH)$/;
+export function checkNoExrom(b) {
+  const bad = [];
+  const lists = [['HOME', b.homeLst], ['EXROM', b.exromLst], ...(b.bankLsts ?? []).map((t, i) => [`bank ${i}`, t])];
+  for (const [name, text] of lists) {
+    let prev = null;
+    for (const l of parseListing(text ?? '')) {
+      if (!l.isInstr) continue;
+      const at1 = operandAt(l.bytes), where = `${name} line ${l.line}: "${l.src.slice(0, 40)}"`;
+      if (at1 !== null) { const nn = word(l, at1); if (nn >= 0xC000 && nn <= 0xDFFF) bad.push(`${where} names ${hex(nn)}, in the old EXROM range`); }
+      const [o, n] = l.bytes;
+      if (o === 0xD3 && n === 0xF4) {
+        const ok = prev && (prev.bytes[0] === 0xAF || (prev.bytes[0] === 0x3E && !(prev.bytes[1] & 0x40)));
+        if (!ok) bad.push(`${where} writes $F4 without loading A with bit 6 clear just before`);
+      }
+      if ((o === 0x0E && n === 0xF4) || (o === 0x01 && n === 0xF4)) bad.push(`${where} loads port $F4 into C`);
+      prev = l;
+    }
+  }
+  for (const [name, text] of [['home.sym', b.homeSym], ['exrom.sym', b.exromSym], ...(b.bankSyms ?? []).map((t, i) => [`bank ${i}`, t])]) {
+    for (const n of symMap(text ?? '').keys()) if (GONE.test(n)) bad.push(`${name} still defines ${n}`);
+  }
+  return result('no EXROM', bad, `${lists.length} listings: no instruction names $C000-$DFFF, no paging name, no $F4 write that selects chunk 6`);
+}
+
+// P4.4-2: the editor runs in bank 4 (HOME chunk 1 is hidden while it does). Nothing in bank 4 names $2000-$3FFF outside the bank (instruction operands and DW words; the far-call records are judged by their bank byte), its gate calls into HOME are the key wait and the shell's two hooks, and the slot-0 code it calls reaches no chunk 1.
+export const BANK_EDITOR = 4;
+export const EDITOR_HOME_TARGETS = ['IO_READ_KEY', 'V2_REDRAW', 'V2_NAV'];
+export function checkEditorFence(b) {
+  const bad = [];
+  const bankLines = parseListing(b.bankLsts?.[BANK_EDITOR] ?? ''), homeLines = parseListing(b.homeLst ?? ''), homeSym = symMap(b.homeSym ?? '');
+  const here = new Set(bankLines.filter((l) => l.bytes.length && !l.constant).map((l) => l.addr));
+  const allowed = new Set(EDITOR_HOME_TARGETS.map((n) => homeSym.get(n))), roots = new Set();
+  let gates = 0, words = false;   // words: inside a DW directive (as in the compile fence)
+  for (let i = 0; i < bankLines.length; i++) {
+    const l = bankLines[i];
+    if (l.mnemonic !== '') words = l.mnemonic === 'DW' || l.mnemonic === 'DEFW' || l.mnemonic === 'WORD';
+    if (!l.isInstr) {
+      if (words) for (let k = 0; k + 1 < l.bytes.length; k += 2) {
+        const v = word(l, k);
+        if (v >= 0x2000 && v <= 0x3FFF && !here.has(v)) bad.push(`bank 4 line ${l.line}: a DW word ${hex(v)}, in HOME chunk 1 and not in this bank`);
+        else if (v >= 0xC000 && v <= 0xDFFF) bad.push(`bank 4 line ${l.line}: a DW word ${hex(v)}, in the old EXROM range`);
+      }
+      continue;
+    }
+    if (l.mnemonic === 'RST' && (l.bytes[0] & 0x38) === 0x28) bad.push(`bank 4 line ${l.line}: RST $28 (the calculator is HOME chunk 1, hidden while bank 4 runs)`);   // P4.4-2 code review L2
+    if (l.mnemonic === 'CALL' && l.operand.trim() === 'FARCALL') {
+      const db = bankLines.slice(i + 1).filter((x) => x.bytes.length);
+      if (db[0]?.bytes[0] === 0xFF) { gates++; if (!allowed.has(word(db[1], 0))) bad.push(`bank 4 line ${l.line}: a gate call into HOME at ${hex(word(db[1], 0))}, not one of ${EDITOR_HOME_TARGETS.join(', ')}`); }
+      i += 2; continue;
+    }
+    const at1 = operandAt(l.bytes);
+    if (at1 === null) continue;
+    const o = l.bytes[0], nn = word(l, at1);
+    if (nn >= 0x2000 && nn <= 0x3FFF && !here.has(nn)) bad.push(`bank 4 line ${l.line}: "${l.src.slice(0, 40)}" reaches ${hex(nn)}, not in this bank`);
+    if ((o === 0xCD || o === 0xC3 || (o & 0xC7) === 0xC2 || (o & 0xC7) === 0xC4) && nn < 0x2000) roots.add(nn);
+  }
+  const n = slot0Closure(homeLines, homeSym, roots, 'bank 4', () => false, bad);
+  return result('editor fence', bad, `bank 4 leaves itself only by slot 0 (${n} instructions walked) and the gate (${gates} gate calls into bank H: the key wait and the shell's hooks)`);
+}
+
+// The closure of `roots` through slot 0: it must reach neither HOME chunk 1 (except where `entry` says) nor the old EXROM range. -> the number of addresses walked.
+function slot0Closure(homeLines, homeSym, roots, who, entry, bad) {
+  const at = new Map(homeLines.filter((l) => l.isInstr).map((l) => [l.addr, l]));
+  const stop = new Set([homeSym.get('FARCALL'), homeSym.get('GATE_ERR')]), seen = new Set(), todo = [...roots].map((a) => [a, who]);
+  while (todo.length) {
+    const [a, from] = todo.pop();
+    if (seen.has(a) || stop.has(a) || a >= 0xE000) continue;
+    seen.add(a);
+    if (a >= 0xC000) { bad.push(`slot-0 closure reaches the EXROM range at ${hex(a)} (from ${from})`); continue; }
+    if (a >= 0x2000) { if (!entry(a)) bad.push(`slot-0 closure reaches HOME chunk 1 at ${hex(a)} (from ${from})`); continue; }
+    const l = at.get(a);
+    if (!l) continue;
+    const o = l.bytes[0], here = hex(a);
+    if (isFarSite(l)) { todo.push([a + l.bytes.length + 3, here]); continue; }   // the gate is not walked; the code goes on past the record
+    if (o === 0xCD || o === 0xC3 || (o & 0xC7) === 0xC2 || (o & 0xC7) === 0xC4) todo.push([word(l), here]);
+    else if (o === 0x10 || o === 0x18 || (o & 0xE7) === 0x20) todo.push([(a + 2 + (l.bytes[1] << 24 >> 24)) & 0xFFFF, here]);
+    else if ((o & 0xC7) === 0xC7) todo.push([o & 0x38, here]);
+    if (!(o === 0xC9 || o === 0xC3 || o === 0x18 || o === 0xE9 || (o === 0xED && (l.bytes[1] === 0x4D || l.bytes[1] === 0x45)) || ((o === 0xDD || o === 0xFD) && l.bytes[1] === 0xE9))) todo.push([a + l.bytes.length, here]);
+  }
+  return seen.size;
 }
 
 export function checkCompileFence(b) {
@@ -89,40 +178,25 @@ export function checkCompileFence(b) {
     if (v >= 0x2000 && v <= 0x3FFF && m[1] !== 'NUM_PARSE_GUARD') bad.push(`v2_bank3.inc ${m[1]} is ${hex(v)}, in HOME chunk 1`);
   }
   // closure through slot 0
-  const at = new Map(homeLines.filter((l) => l.isInstr).map((l) => [l.addr, l]));
-  const stop = new Set([homeSym.get('FARCALL'), homeSym.get('GATE_ERR')]), seen = new Set(), todo = [...roots].map((a) => [a, 'bank 3']);
-  while (todo.length) {
-    const [a, from] = todo.pop();
-    if (seen.has(a) || stop.has(a) || a >= 0xE000) continue;
-    seen.add(a);
-    if (a >= 0xC000) { bad.push(`slot-0 closure reaches the EXROM range at ${hex(a)} (from ${from})`); continue; }
-    if (a >= 0x2000) { if (!ENTRIES.some((_, k) => SLOT(k) === a)) bad.push(`slot-0 closure reaches HOME chunk 1 at ${hex(a)} (from ${from})`); continue; }
-    const l = at.get(a);
-    if (!l) continue;
-    const o = l.bytes[0], here = hex(a);
-    if (o === 0xCD || o === 0xC3 || (o & 0xC7) === 0xC2 || (o & 0xC7) === 0xC4) todo.push([word(l), here]);
-    else if (o === 0x10 || o === 0x18 || (o & 0xE7) === 0x20) todo.push([(a + 2 + (l.bytes[1] << 24 >> 24)) & 0xFFFF, here]);
-    else if ((o & 0xC7) === 0xC7) todo.push([o & 0x38, here]);
-    if (!(o === 0xC9 || o === 0xC3 || o === 0x18 || o === 0xE9 || (o === 0xED && (l.bytes[1] === 0x4D || l.bytes[1] === 0x45)) || ((o === 0xDD || o === 0xFD) && l.bytes[1] === 0xE9))) todo.push([a + l.bytes.length, here]);
-  }
-  // step 3: bank H's code (the float core, format, float fn and array service moved there) enters bank 3 through the gate at one place only, the array service's name compare
+  const walked = slot0Closure(homeLines, homeSym, roots, 'bank 3', (x) => ENTRIES.some((_, k) => SLOT(k) === x), bad);
+  // bank H's code (float core, array service, and from P4.4-2 the shell) enters bank 3 through the gate only at the listed entries
   let gated = 0;
   for (let i = 0; i < homeLines.length; i++) {
     const l = homeLines[i];
-    if (!(l.isInstr && l.mnemonic === 'CALL' && l.operand.trim() === 'FARCALL')) continue;
+    if (!isFarSite(l)) continue;
     const db = homeLines.slice(i + 1).filter((x) => x.bytes.length);
     if (db[0]?.bytes[0] !== BANK_COMPILE) continue;
     gated++;
-    if (word(db[1], 0) !== SLOT(ENTRIES.indexOf('NAME_CMP_FOLD'))) bad.push(`HOME line ${l.line}: a gate call into the compile bank other than NAME_CMP_FOLD (${hex(word(db[1], 0))})`);
+    if (!HOME_GATE_ENTRIES.some((n) => word(db[1], 0) === SLOT(ENTRIES.indexOf(n)))) bad.push(`HOME line ${l.line}: a gate call into the compile bank at an entry HOME may not use (${hex(word(db[1], 0))})`);
   }
-  return result('compile fence', bad, `bank 3 closure leaves it only by slot 0 (${seen.size} instructions walked) and the gate; ${gated} HOME gate site(s) into it (NAME_CMP_FOLD)`);
+  return result('compile fence', bad, `bank 3 closure leaves it only by slot 0 (${walked} instructions walked) and the gate; ${gated} HOME gate site(s) into it (the shell's entries and NAME_CMP_FOLD)`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {   // the build's files read directly: importing build.mjs would build
   const rd = (p) => readFileSync(new URL(`../out/build/${p}`, import.meta.url), 'utf8');
   const banks = readFileSync(new URL('../out/build/leapnext-banks.bin', import.meta.url)), idx = [...Array(banks.length / 8192).keys()];
-  const b = { banks, homeLst: rd('home.lst'), homeSym: rd('home.sym'), bank3Inc: rd('v2_bank3.inc'), bankLsts: idx.map((i) => rd(`banks/${i}/bank.lst`)), bankSyms: idx.map((i) => rd(`banks/${i}/bank.sym`)) };
+  const b = { banks, homeLst: rd('home.lst'), homeSym: rd('home.sym'), exromLst: rd('exrom.lst'), exromSym: rd('exrom.sym'), bank3Inc: rd('v2_bank3.inc'), bankLsts: idx.map((i) => rd(`banks/${i}/bank.lst`)), bankSyms: idx.map((i) => rd(`banks/${i}/bank.sym`)) };
   let fail = 0;
-  for (const r of [checkCompileBank(b), checkCompileFence(b)]) { console.log(`${r.status} ${r.name}: ${r.detail}`); if (r.status === 'FAIL') fail++; }
+  for (const r of [checkCompileBank(b), checkCompileFence(b), checkEditorFence(b), checkNoExrom(b)]) { console.log(`${r.status} ${r.name}: ${r.detail}`); if (r.status === 'FAIL') fail++; }
   process.exit(fail ? 1 : 0);
 }

@@ -248,7 +248,7 @@ ARR_FIND:
     push ix
     pop de
     push bc
-    call FARCALL             ; P4.4: the compiler is bank 3
+    rst $30                  ; P4.4: the compiler is bank 3
     DB BANK_COMPILE
     DW B3_E_NAME_CMP_FOLD
     pop bc
