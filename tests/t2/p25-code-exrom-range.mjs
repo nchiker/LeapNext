@@ -3,7 +3,7 @@
 // Typed SAVE CODE over $C000, $DFFF, $BFFF+2, $DFFF+2, $B000+$2000, $C000+$2000 -> SYNTAX ERROR and no file; LOAD and VERIFY of host-made files whose header start or whose typed start touches the range -> BAD FILE (no data read into it);
 // the edges are accepted: $9FFF (1 byte), $9FF0+16, $F180 (1 byte), $F4F0+16, $FFFF (1 byte); [P4.2 H1: $E000 is moved fixed RAM, refused] save and (where RAM is free) load. Handle 3 closed after every command.
 import { pathToFileURL } from 'node:url';
-import { fileKit, diskHost, partHandle, poke, peek } from '../../tools/machine.mjs';
+import { fileKit, diskHost, partHandle, stockPoke as poke, stockPeek as peek } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 function tap(name, start, data) {

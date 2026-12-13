@@ -12,3 +12,6 @@ approved:** nothing is built until the owner picks it.
 | 2026-12-13 | Raise the compiler's nesting guard (error 66 stops at 64 bracket levels, about 97 operand entries, though the operand stack now holds 340) | deeper expressions, PLAN 3.3's "about 300" | compile-stack room in the pool; size not estimated | P6.2 | offered |
 | 2026-12-13 | A speed reference per part (take one after each part) so a later part is not charged an earlier one's change | honest shares (P4.4b review L6) | tool only, small | P4.5 | offered |
 | 2026-12-13 | `t2:p44-exrom-retired` should not POKE into the live operand stack ($DFFE) | a less fragile unit | test only | P4.6 | offered |
+| 2026-12-13 | Boot takes 13.2% longer than Leap (two window clears and the hidden-stock fill): clear with a faster fill or fewer bytes | quicker start | slot-0 bytes; not estimated | P4.6 | offered |
+| 2026-12-13 | Extend the `OUT` guard to `$F4`/`$FF` after finding out what they do with the windows mapped (not verified) | fewer ways to crash from BASIC | about 6 B | P4.6 | offered |
+| 2026-12-13 | `t2:p43-win-writers`: the first session types lines into an `INPUT`, so not every typed line runs; make its program session explicit | a less loose unit | test only | P4.6 | offered |

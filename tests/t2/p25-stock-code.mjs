@@ -6,7 +6,7 @@
 //      stock's VERIFY fails (the control: the "0 OK" above is not a screen that always says OK). Both on c: and on m:.
 // A second, independent JS reader of the framing (header flag/type/length/parity, data flag/length/parity) also checks both files; what stock puts in parameter 2 is recorded.
 import { pathToFileURL } from 'node:url';
-import { fileKit, diskHost, partHandle, poke, peek, stockMachine, stockEnter, partFormat, partGet, partPut } from '../../tools/machine.mjs';
+import { fileKit, diskHost, partHandle, stockPoke as poke, stockPeek as peek, stockMachine, stockEnter, partFormat, partGet, partPut } from '../../tools/machine.mjs';
 
 import { standalone } from '../lib/standalone.mjs';
 

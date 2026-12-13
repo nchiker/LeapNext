@@ -2,7 +2,7 @@
 // the bytes, their parity) for 10 (start, n) ranges; and LOAD / VERIFY of hand-built bad files each give 12: flag, type 0 / 1 / 2, header length, header parity, data-block length, data flag, data parity, and files cut at
 // 6 points. DFLAG2 (review L1, mutant noDflag): a data flag of 0 whose parity is the one a $FF flag would give, so only the flag check can refuse it (DFLAG's parity is made from its own flag, which the parity check catches first). A bad data parity leaves the bytes already loaded where they are (Leap's rule); handle 3 is closed after every one. [The stock side of the round trip is t2:p25-stock-code.]
 import { pathToFileURL } from 'node:url';
-import { storageKit, diskHost, partHandle, poke, peek } from '../../tools/machine.mjs';
+import { storageKit, diskHost, partHandle, stockPoke as poke, stockPeek as peek } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const FS_E_FILE = 0x202E;

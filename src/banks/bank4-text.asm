@@ -1159,6 +1159,105 @@ KTAB_GFX_CELL_DEFAULT EQU GFX_CELL_DEFAULT
     INCLUDE "include/ln_kwcells.inc"
     INCLUDE "banks/ln_kwspans.inc"
 ; The editor's entry slots. A slot is any $2010+3k; these sit at the end of the bank so that the text and pixel code keep their places (B4_INIT stays at $2040, t1:p34-entries).
+; P4.5: the 512K refusal screen (PLAN 1.9; docs/parts/P4.5.md 1.3). In: A = banks fitted (below 64). The chip is still in mode 0 from reset: this draws on the stock display with the slot-0 font, and returns (WIN_HALT halts).
+B4_REFUSE:
+    push af
+    ld   hl, $4000
+    ld   de, $4001
+    ld   bc, $17FF
+    ld   (hl), 0
+    ldir                             ; the bitmap
+    inc  hl
+    inc  de
+    ld   (hl), $38                   ; black on white
+    ld   bc, $02FF
+    ldir
+    ld   a, 7
+    out  ($FE), a                    ; white border
+    ld   hl, B4_REF_TEXT
+    ld   de, $4040                   ; row 2
+    call B4_REF_LINE                 ; HL moves on to the next string each time
+    ld   de, $4080                   ; row 4
+    call B4_REF_LINE
+    pop  af
+    push hl                          ; the next string
+    push de                          ; the number's place
+    ld   l, a
+    ld   h, 0
+    add  hl, hl
+    add  hl, hl
+    add  hl, hl                      ; banks x 8 = K of added RAM (at most 504)
+    ld   de, -100
+    call B4_REF_DIGIT
+    ld   b, a                        ; hundreds
+    ld   de, -10
+    call B4_REF_DIGIT
+    ld   c, a                        ; tens
+    ld   a, l
+    add  a, "0"
+    ld   l, a                        ; ones
+    pop  de
+    ld   a, b
+    cp   "0"
+    jr   z, .tens
+    call B4_REF_CHAR
+    jr   .t2
+.tens:
+    ld   a, c
+    cp   "0"
+    jr   z, .ones
+.t2: ld  a, c
+    call B4_REF_CHAR
+.ones:
+    ld   a, l
+    call B4_REF_CHAR
+    pop  hl
+    call B4_REF_LINE                 ; "K of"
+    ld   de, $40A0                   ; row 5
+    call B4_REF_LINE
+    ld   de, $40E0                   ; row 7
+    jp   B4_REF_LINE
+; HL = a number, DE = minus the place value: A = the digit's character, HL = what is left.
+B4_REF_DIGIT:
+    ld   a, "0" - 1
+.n: inc  a
+    add  hl, de
+    jr   c, .n
+    sbc  hl, de                      ; carry is clear here: undo the last step
+    ret
+; HL = a 0-terminated string, DE = the screen address of its first cell. Out: HL = after the 0, DE = the next cell.
+B4_REF_LINE:
+    ld   a, (hl)
+    inc  hl
+    or   a
+    ret  z
+    call B4_REF_CHAR
+    jr   B4_REF_LINE
+; A = a character, DE = its cell (first third of the screen). Keeps BC, HL; DE = the next cell.
+B4_REF_CHAR:
+    push bc
+    push hl
+    push de
+    call GFX_CHAR_TO_FONT_OFFSET     ; HL = its 8 rows
+    pop  de
+    push de
+    ld   b, 8
+.r: ld   a, (hl)
+    ld   (de), a
+    inc  hl
+    inc  d
+    djnz .r
+    pop  de
+    inc  e
+    pop  hl
+    pop  bc
+    ret
+B4_REF_TEXT:
+    DB "LeapNext needs 512K of RAM.", 0
+    DB "This machine has ", 0
+    DB "K of", 0
+    DB "added RAM.", 0
+    DB "Stopped.", 0
     ASSERT $ <= B4_E_ED_INIT
     DS B4_E_ED_INIT - $, $FF
     JP EDITOR_INIT                    ; B4_E_ED_INIT
@@ -1174,6 +1273,8 @@ KTAB_GFX_CELL_DEFAULT EQU GFX_CELL_DEFAULT
     JP EDITOR_WRAP_CALC_LEN
     ASSERT $ == B4_E_ED_SPANS
     JP V2_KW_DETECT_SPANS
+    ASSERT $ == B4_E_REFUSE
+    JP B4_REFUSE                      ; P4.5
     ASSERT $ <= $4000
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

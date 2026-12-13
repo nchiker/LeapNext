@@ -93,6 +93,8 @@ NAMES = (
     "MAP_S3",
     "MAP_P2",
     "MAP_P3",
+    "MAP_STOCK3",               # P4.5: bank 6 ... CODE: the address view
+    "VIEW_RESHOW",
     "GFX_SCROLL_OUTPUT_UP",      # P3.3: bank 5's wide print scrolls through this slot-0 stub
     "TXT_GLYPH",
     # 5.9: the float built-ins in the EXROM (rom/exrom_v2_float_fn.asm)

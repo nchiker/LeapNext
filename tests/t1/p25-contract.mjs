@@ -2,7 +2,7 @@
 // are equal before and after, the stack is balanced (SP as the stub left it), outputs as the table (NC and A = the word, or carry and A = a status); then the status mapping through FS_FILE: the driver's 1-11 come
 // back as 21-31 (media off 21, not found 22, bad name 23, read-only 25, failed host call 26), the private 12 (bad file), 13 (verify failed), 14 (syntax) and 66 (BREAK) come back unchanged; handle 3 is closed after every one.
 import { pathToFileURL } from 'node:url';
-import { storageKit, diskHost, doorCounts, partHandle, poke, peek } from '../../tools/machine.mjs';
+import { storageKit, diskHost, doorCounts, partHandle, stockPoke as poke, stockPeek as peek } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const FS_E_FILE = 0x202E, FS_E_PARSE = 0x2031;

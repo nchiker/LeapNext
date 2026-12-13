@@ -102,6 +102,9 @@ WIN_BOOT:
     ld   a, $FF
     ld   (WIN_CODE), a               ; 4a: the bytecode area is still stock RAM
     ENDIF
+    ld   hl, $5B00
+    ld   bc, $A000 - $5B00
+    call MEM_FILL_ZERO               ; P4.5: the stock RAM under the windows (PEEK sees it): zero, not power-on noise (the slots are still stock here). Not the stock screen $4000-$5AFF, which the ROM never writes on a supported machine (P3.6)
     ld   a, $FE
     ld   (WIN_SH), a
     ld   (WIN_SH + 1), a
@@ -130,6 +133,9 @@ WIN_BOOT:
     IF WIN_LIVE
 WIN_HALT:
     di
-    halt                             ; fewer than 64 banks fitted: unsupported (OD19); P4.5 draws the refusal screen
-    jr   WIN_HALT
+    rst  $30                         ; fewer than 64 banks fitted: unsupported (OD19). P4.5: bank 4 draws the refusal screen (the gate keeps A = banks fitted; interrupts stay off)
+    DB   4
+    DW   B4_E_REFUSE
+    halt
+    jr   $ - 1                   ; stay halted
     ENDIF

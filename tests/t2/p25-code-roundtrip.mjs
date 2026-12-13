@@ -2,9 +2,10 @@
 // (`CODE`); a typed length equal to the file's or larger loads, a smaller one -> BAD FILE; `VERIFY` equal -> VERIFIED, one byte changed -> VERIFY FAILED; refused with SYNTAX ERROR, no file made and handle 3 closed: start under 16,384,
 // past 65,536, length 0, length 65,534, a SAVE CODE with no start. The default extension is .TAP; on m: too. [n = 65,533 of the note is not reachable: from $4000 only 49,152 bytes exist and $A000-$DFFF is refused, see t2:p25-code-exrom-range. P4.4b: the other-start load is to 38,000; it was 40,000, whose 1,007 B ran past $9FFF.]
 import { pathToFileURL } from 'node:url';
-import { fileKit, diskHost, part, runFrames, partHandle, poke, peek } from '../../tools/machine.mjs';
+import { fileKit, diskHost, part, runFrames, partHandle, stockPoke as poke, stockPeek as peek } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
+// P4.5: CODE reads and writes stock RAM under the windows, so this unit's poke/peek are the stock ones.
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 export default async function run(ctx) {

@@ -44,7 +44,10 @@ FS_FILE:
         call FP_SAVE_CODE
         jr .fin
 .lcode: call FP_LOAD_CODE
-.fin:   jr nc,.ok
+.fin:   push af
+        call VIEW_RESHOW                     ; P4.5: after a CODE transfer the windows come back, before any cleanup (FP_RESET writes into them)
+        pop af
+        jr nc,.ok
         push af                              ; the exit rules (docs/parts/P2.5.md "BREAK, handle cleanup"): whatever failed, handle 3 is closed
         ld a,(FS_OWN)                        ; and a LOAD that started storing leaves the empty program
         and 1 << FH
@@ -286,10 +289,9 @@ FP_RANGE:
         cp HIGH LN_RUN_BASE                  ; $A0
         ccf
         ret c                                ; ends at $A000 or above and starts below $E000: it touches the run region $A000-$DFFF
-        or a
-        ret
+.ok:    jp MAP_STOCK3                        ; P4.5: accepted: slots 2-4 show stock RAM for the transfer (NC, DE kept); FS_FILE's .fin puts them back
 .hi:    cp $FF
-        ret z                                ; starts in $FF00-$FFFF: fine (NC)
+        jr z,.ok                             ; starts in $FF00-$FFFF: fine
         cp HIGH LN_UDG_TABLE                 ; $F1
         jr c,.bad                            ; starts below the user characters
         jr nz,.s2
@@ -298,9 +300,7 @@ FP_RANGE:
         jr c,.bad
 .s2:    ld a,h
         cp HIGH LN_UDG_RESERVED_END          ; $F5: the last byte must be below $F500
-        jr nc,.bad
-        or a
-        ret
+        jr c,.ok
 .bad:   scf                                  ; it touches $E000-$F17F or $F500-$FEFF
         ret
         ASSERT LN_SYSVARS_BASE == $E000 && LOW LN_SYSVARS_BASE == 0   ; P4.2 code review L1: the low bound is the sysvars' base
@@ -317,7 +317,7 @@ FP_OPEN: ld hl,LN_DETOK_BUF                  ; D = mode (1 read, 2 write)
         ld a,d
         jp FS_OPEN
 
-        DS 8                                 ; pad (unreachable: FP_OPEN ends in a jp): keeps every instruction off the watched fetch addresses $25C8 and (since P4.2, FP_RANGE grew) $25D4 (t1:p25-bank6-watched); DS 8 puts FP_SAVE_BAS at $25CC
+        DS 3                                 ; pad (unreachable: FP_OPEN ends in a jp): keeps every instruction off the watched fetch addresses $25C8 and $25D4 (t1:p25-bank6-watched); DS 3 (P4.5: was 8) keeps FP_SAVE_BAS at $25CC
 ; SAVE: each record's text and its CR, one FS_WRITE a line (the record is 2 bytes of length, then the length's worth of bytes).
 FP_SAVE_BAS:
         ld d,2

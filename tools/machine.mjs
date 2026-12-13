@@ -109,6 +109,9 @@ export function peek(m, addr, n = 1) {
   return out;
 }
 export function w16(m, addr) { const b = peek(m, addr, 2); return b[0] | (b[1] << 8); }
+// P4.5: stock RAM whatever the windows show: what PEEK, POKE, USR and ... CODE use at $4000-$9FFF (PLAN 1.7).
+export function stockPeek(m, addr, n = 1) { stockRange(addr, n); return m.memory.ram.slice(addr, addr + n); }
+export function stockPoke(m, addr, bytes) { bytes = Uint8Array.from(bytes); stockRange(addr, bytes.length); m.memory.ram.set(bytes, addr); }
 
 // P4.3: show a bank in a slot as the mapper's own register write does (slot register $10+n; $FF = stock). For tests that need a window without running the ROM.
 export function showSlot(m, slot, bank) { m.added.memory.write(0x10 + slot, bank); }
@@ -595,6 +598,18 @@ export function stockTrace(m) {   // P3.6: with the watch off there is no follow
   const w0 = raw.write;
   raw.write = function (addr, value) { ev.push({ pc: ring.pcs[(ring.n - 1) & (RING - 1)], addr, held: (m.added.video.link & 8) !== 0 }); return w0.call(this, addr, value); };
   return { ev, stop() { raw.write = w0; } };
+}
+
+// ---- P4.5: the address view ----
+// '' when slots 2-4 show the three window banks of the cells and the shadows agree; else what differs.
+export function windowsBack(m, S) {
+  const sl = slotState(m).slots.slice(2, 5), cells = [S('WIN_POOL_LO'), S('WIN_POOL_HI'), S('WIN_CODE')].map((a) => m.memory.ram[a]), sh = [0, 1, 2].map((k) => m.memory.ram[S('WIN_SH') + k]);
+  return sl.join() === cells.join() && sh.join() === cells.join() && cells.every((b) => b !== 0xFF) ? '' : `slots ${sl.join(',')}, shadows ${sh.join(',')}, cells ${cells.join(',')}`;
+}
+// R8 for the window slot registers only (other traffic is earlier parts' and has its own units): every write to $12-$14 follows a status poll of $52 since the last command.
+export function slotPolls(ev) {
+  const writes = ev.filter((e) => e.w && e.sel >= 0x12 && e.sel <= 0x14).length;
+  return { writes, bad: pollCheck(ev).bad.filter((t) => /to \$1[234] /.test(t)) };
 }
 
 // ---- P3.2: native keys ($20-$23 of the SCLD 2 keyboard part) ----

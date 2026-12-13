@@ -3974,11 +3974,9 @@ OP_POKE:
         rst $18                 ; HL = value (FLOAT truncated)
         push hl
         call VM_POP_ADDR        ; HL = address (QUAL Q-32)
-        pop de                    ; DE = value (restored)
-        ld a,e                    ; low byte of value — matches V1's own
-                                    ; BASIC_STMT_POKE (`ld a,e / ld (hl),a`)
-        ld (hl),a
-        jp (iy)
+        pop de                    ; DE = value (restored); E = its low byte, as V1's BASIC_STMT_POKE
+        jp OP_POKE_V            ; P4.5: the write goes through the address view (kernel/graphics/ln_view.asm)
+        DB $FF                  ; pad: OP_POKE stays 10 B (OP_PAUSE is pinned)
 
 ; OP_PAUSE — pops n. n=0 waits for a keypress (IO_READ_KEY); n>0 waits
 ; exactly n display-frame ticks (INT_GET_FRAMES) — the identical
@@ -4623,12 +4621,7 @@ BUILTIN_FN_ATTR:
 ; side effect of merely checking syntax. That hazard does not exist
 ; here: V2 compiles ahead of time and never evaluates an expression
 ; during compilation, so no equivalent guard is needed.
-BUILTIN_FN_PEEK:
-        call VM_POP_ADDR        ; HL = address (QUAL Q-32)
-        ld a,(hl)
-        ld l,a
-        ld h,0
-        jp VM_PUSH_INT          ; RC shrink: TAG_INT + VM_PUSH
+; P4.5: PEEK and USR are in slot 0 (kernel/graphics/ln_view.asm).
 
 ; USR(addr) -- confirmed via basic.asm's own .call_usr/BASIC_CALL_USR:
 ; tail-jumps into the caller-supplied machine code address via `jp
@@ -4639,13 +4632,6 @@ BUILTIN_FN_PEEK:
 ; program checker evaluating "X=USR(0)" without truly running it would
 ; otherwise jump to this ROM's own RST_00 reset vector). That hazard
 ; does not exist here for the same reason PEEK's header above gives.
-BUILTIN_FN_USR:
-        call VM_POP_ADDR        ; HL = address (QUAL Q-32)
-        call VM_CALL_USR_TRAMPOLINE
-        bit 7,h
-        jp nz,VM_PUSH_U16        ; QUAL (L-C): BC is unsigned, 0..65535
-        jp VM_PUSH_INT          ; RC shrink: TAG_INT + VM_PUSH
-
 ; STUDY: IN(port) -- the FULL 16-bit port address goes to BC (`in a,(c)` drives A15-A8 from B), so
 ; IN(65278) reads keyboard half-row 0 ($FEFE) and IN(63486) half-row 1 ($F7FE), unlike a low-byte-only IN.
 BUILTIN_FN_IN:
@@ -4702,6 +4688,10 @@ OP_OUT:
         rst $18                 ; HL = value
         push hl
         call VM_POP_ADDR        ; HL = port (QUAL Q-32)
+        ld a,l                  ; P4.5 (PLAN 1.7): the register pair's ports ($27 and $2F by the low byte, as the machine decodes them) are an error
+        or 8
+        cp $2F
+        jp z,VM_ERR_RANGE
         ld b,h
         ld c,l
         pop hl
