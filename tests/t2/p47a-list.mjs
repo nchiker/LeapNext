@@ -18,7 +18,8 @@ export default async function run(ctx) {
   if (p1[22] === '' || p1[23] !== '') bad.push(`page 1 is not rows 0-22: ${JSON.stringify(p1.slice(21))}`);
   keys([13]);
   const p2 = editorText(m);
-  if (p2[0] === p1[0] || !p2[0].startsWith('PRINT "line ')) bad.push(`page 2 row 0: ${JSON.stringify(p2[0])}`);
+  // page 1 holds lines 10-20 on rows 0-21 and the first row of line 21 on row 22; page 2 starts at line 22 (line 21's second row is not shown: IMPROVEMENTS.md)
+  if (p2[0] !== 'PRINT "line 22" : PRINT' || p2[1] !== `"${'q'.repeat(50)}"`) bad.push(`page 2 rows 0, 1: ${JSON.stringify(p2.slice(0, 2))}`);
   keys([S('KEY_BREAK')]);
   const after = editorText(m);
   if (!/^LINE \d+\/40/.test(after[23])) bad.push(`after BREAK row 23 reads ${JSON.stringify(after[23])} (the editor is back)`);

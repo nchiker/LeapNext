@@ -1,12 +1,43 @@
 // P3.2 t4:p32-sel-isr (R1, G1, PLAN 1.8; the method of t4:p31-sel-isr): the REAL frame interrupt (m.cpu.irq(), now with the native-key sampling that selects $20-$23 and puts $27 back), a native key held so the
-// sampling runs, is injected at instruction boundaries of a scrolling 31-character PRINT, an INVERT and a CLS: the picture, the cell records and $27 equal the run without interrupts. Injected at EVERY
+// sampling runs, is injected at instruction boundaries of a scrolling 31-character PRINT, an INVERT and a CLS (and, P4.7a, the editor's mode-4 paths): the picture, the cell records and $27 equal the run without interrupts. Injected at EVERY
 // boundary whose next instruction is a select or an access of the pair (in/out ($2F), out ($27), outi/inir/otir) and every boundary inside the gate (GATE_START-GATE_END), and at every floor(N/400)th other
 // boundary. G1: no instruction run by the interrupt is in the gate. Control: a MUTANT ISR (NK_SAMPLE's restore `ld a,b / out ($27),a` replaced by three NOPs, patched in the HOME bytes) leaves $27 = $23, and
 // at the boundaries between a select and its access the driver must then go wrong: the end state must DIFFER at some of them (else the method proves nothing).
 // The gate and storage proofs with the real interrupt are t4:p22-gate-irq and t4:p24-sel-isr (they rerun in the same suite run, the harness having changed).
 import { pathToFileURL } from 'node:url';
-import { textKit, chipPicture, chipRecord, selected, nativeKey } from '../../tools/machine.mjs';
+import { textKit, chipPicture, chipRecord, selected, nativeKey, poke, chipState, chipWide } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
+
+// P4.7a code review M2: the editor's mode-4 drawing paths. They run on the editor's own screen (after boot, no progScreen), at columns 32-63 where a column matters.
+// Signed with the whole 512 x 192 picture and the 64 x 24 cell records (chipPicture is strict in mode 4: it has no 32-column reading of this screen).
+const STUB = 0xF980;                                                        // rst $30 / DB 4 / DW B4_E_ED_ROW ($3FF9) / ret
+const text = (K, m, s) => { poke(m, K.STR, [...Buffer.from(s, 'latin1'), 0]); return { h: K.STR >> 8, l: K.STR & 255 }; };
+const edRow = (K, m, s, row, o) => K.call(STUB, { ...text(K, m, s), b: row, c: s.length, d: 0, e: 0 }, o);
+// the screen the cases start from: text at columns 32-63 of rows 5 and 6, the cursor at 5,41
+function wideSetup(K, m) {
+  if (chipState(m).mode !== 4) throw new Error(`wideSetup: chip mode ${chipState(m).mode}, not the editor's 4`);
+  poke(m, STUB, [0xF7, 4, 0xF9, 0x3F, 0xC9]);
+  const half = ' '.repeat(32) + 'abcdefghijklmnopqrstuvwxyz012345';
+  edRow(K, m, half, 5); edRow(K, m, half, 6);
+  K.call('GFX_INVERT_ATTR', { b: 5, c: 41 });
+}
+// [name, op(K, m), stride]; op's calls go through the unit's wrapped K (interrupts on, a hook before every instruction)
+const WIDE_OPS = [
+  ['mode 4 INVERT', (K) => { K.call('GFX_INVERT_ATTR', { b: 5, c: 40 }, { iff: 1 }); }, 1],
+  ['mode 4 CELL_DEFAULT', (K) => { K.call('GFX_CELL_DEFAULT', { b: 5, c: 41 }, { iff: 1 }); }, 1],
+  ['mode 4 CLEAR_ROW', (K) => { K.call('GFX_CLEAR_ROW', { b: 6 }, { iff: 1 }); }, 1],
+  ['mode 4 STATUS_BAR', (K, m) => { K.call('GFX_STATUS_BAR', text(K, m, 'LINE 12/34'), { iff: 1 }); }, 1],
+  ['mode 4 ED_ROW at columns 32-63', (K, m) => { edRow(K, m, ' '.repeat(32) + 'QRSTUVWXYZ0123456789+-*/=<>;:,.?', 7, { iff: 1 }); }, 1],
+];
+function wideSig(m) {
+  chipWide(m);                                                          // draws the pending marks
+  const v = m.added.video;
+  const base = v.drawn * 196608; let h = 0;
+  for (let i = 0; i < 512 * 192; i++) h = (h * 31 + v.ram[base + i]) >>> 0;
+  let a = 0;
+  for (let i = 0; i < 64 * 24; i++) { const r = v.record(i); a = (((a * 31 + r.ink) * 31 + r.paper) * 31 + r.flags) >>> 0; }
+  return `${v.mode}:${h}:${a}:$27=${selected(m)}`;
+}
 
 export default async function run(ctx) {
   const bad = [], notes = [], S = (n) => ctx.sym('build-home', n);
@@ -22,18 +53,18 @@ export default async function run(ctx) {
     ['INVERT', (K) => { K.call('GFX_INVERT_ATTR', { b: 4, c: 4 }, { iff: 1 }); }, 1],
     ['CLS', (K) => { K.call('GFX_CLS_ATTR', { a: 0x2D }, { iff: 1 }); }, 23],
   ];
-  const fresh = (leave) => {
+  const fresh = (leave, wide) => {
     const m = leave ? ctx.machine('full', { images: 'build', home: mutant, invariant: { off: 'the control runs a mutant ISR (the HOME bytes are patched) that leaves $27 changed on purpose: the driver then writes the wrong register, which may show a command bank' } }) : ctx.machine('full', { images: 'build' });
-    const K = textKit(m, S); K.boot(); K.progScreen(); K.put('BEFORE', 5, 5, 0x38); nativeKey(m, 3, true); return { m, K };
+    const K = textKit(m, S); K.boot(); if (wide) wideSetup(K, m); else { K.progScreen(); K.put('BEFORE', 5, 5, 0x38); } nativeKey(m, 3, true); return { m, K };
   };
   const sig = (m) => { const img = chipPicture(m); let h = 0; for (let i = 0; i < img.length; i++) h = (h * 31 + img[i]) >>> 0; const r = []; for (let c = 0; c < 32; c++) r.push(chipRecord(m, 23, c).paper); return `${h}:${img.purity}:${r.join('')}:$27=${selected(m)}`; };
   const isPair = (b0, b1) => (b0 === 0xDB && b1 === 0x2F) || (b0 === 0xD3 && (b1 === 0x2F || b1 === 0x27)) || (b0 === 0xED && (b1 === 0xA3 || b1 === 0xB2 || b1 === 0xB3 || b1 === 0xA2 || b1 === 0xB0));
   const byteAt = (pc) => (pc < 0x2000 ? home[pc] : bank[pc - 0x2000]);
   let gateRun = 0;
-  for (const [name, op, stride] of OPS) {
+  for (const [name, op, stride, wide] of [...OPS, ...WIDE_OPS.map((o) => [...o, true])]) {
     const sites = [];
     const pass = (at, leave) => {
-      const { m, K } = fresh(leave); let k = 0, injected = false;
+      const { m, K } = fresh(leave, wide); let k = 0, injected = false;
       const st = m.cpu.state;
       const each = (n, pc) => {
         if (pc >= 0x4000) return;
@@ -45,8 +76,8 @@ export default async function run(ctx) {
         do { if (st.pc >= GS && st.pc < GE) gateRun++; m.stepInstruction(); if (++guard > 20000) throw new Error('the ISR did not return'); } while (st.sp < sp0);
       };
       const K2 = { ...K, call: (e, r, o = {}) => K.call(e, r, { ...o, iff: 1, each }), put: (t, row, col, a, ov) => K.put(t, row, col, a, ov, { iff: 1, each }) };
-      op(K2);
-      const s = sig(m); ctx.release(m);   // the machine is done: checked and freed, so the hundreds of passes do not pile up
+      op(K2, m);
+      const s = wide ? wideSig(m) : sig(m); ctx.release(m);   // the machine is done: checked and freed, so the hundreds of passes do not pile up
       return { s, injected };
     };
     const base = pass(-1, false), N = sites.length;

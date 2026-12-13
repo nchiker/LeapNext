@@ -660,7 +660,7 @@ EDITOR_REDRAW_SCREEN:
                                   ; real cursor row once multi-line
                                   ; scrolling exists
     ld   c, l                      ; EDIT_BUF_OFFSET fits in one byte
-                                  ; (max 127, column is 0-31 anyway)
+                                  ; (max 127, this non-bank build is 32 wide)
     jp KTAB_GFX_INVERT_ATTR
 
 .use_hook:
@@ -874,7 +874,7 @@ EDITOR_WRAP_TABLE_ADDR:
 ; it's read from.
 ; In:  none (reads EDIT_BUF_OFFSET directly — low byte only, offset
 ;      never exceeds 127)
-; Out: B = row index (0-based), C = column within that row (0-32)
+; Out: B = row index (0-based), C = column within that row (0-64)
 ; Destroys: AF, DE, HL
 ; ============================================================================
 EDITOR_WRAP_OFFSET_TO_ROWCOL:

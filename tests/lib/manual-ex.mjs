@@ -4,8 +4,9 @@
 // (`leapScreenBold` for keys, `leapScreen` for sessions, exactly as Leap's runner chooses them). It reads no files: the caller gives env = { newMachine(), sym(name), glyphs }.
 // Key delivery: the key code is written to KBD_LASTK/KBD_KEYHIT at IO_READ_KEY (as Leap's runner does). `typedNative` (a LeapNext unit only) instead delivers arrows and DEL
 // as REAL native key presses through the frame interrupt.
-import { editorText, chipWide, atHome, runUntil, poke, peek, w16, callRoutine, pressKeys, nativeKey, runFrames } from '../../tools/machine.mjs';
+import { ROMS, editorText, chipWide, atHome, runUntil, poke, peek, w16, callRoutine, pressKeys, nativeKey, runFrames } from '../../tools/machine.mjs';
 import { createHash } from 'node:crypto';
+import { LEAP_FONT, LEAP_ORDER } from '../../vendor/hw-core/tests/lib.mjs';
 import { boot, putStore, snapScreen, screenFields, leapScreen, leapScreenBold, rowsText, makeEnv, glyphPath, classify } from './t3.mjs';
 
 export const SPECIAL_KEYS = { ENTER: 0x0D, LEFT: 0x01, DOWN: 0x02, UP: 0x03, RIGHT: 0x04, DEL: 0x08, INSLINE: 0x0B, DELLINE: 0x0F, BREAK: 0x10, ANY: 0x20 };
@@ -183,7 +184,8 @@ export const caseLines = (ex) => (ex.kind === 'session' ? [...(ex.lines ?? []), 
 
 // P4.7a: a case whose screen has a line of more than 32 characters cannot equal the 32-column oracle: the editor runs in 64 columns. Its expected screen is pinned here by hand-checked text in the
 // unit: rows (all 24, 64 columns), the cursor cell ('row,col' or ''), every other cell of rows 0-22 ink 0 on paper 7, and row 23's text equal to the oracle's row 23.
-export function wideUnit(ctx, set, id, { rows, cursor = '' }) {
+// Pixels of rows 0-22: every cell's pattern is Leap's glyph of the pinned character, widened (row | row >> 1) in the spans `bold` ([row, column, length]: the keywords) and plain elsewhere.
+export function wideUnit(ctx, set, id, { rows, cursor = '', bold = [] }) {
   const file = recordedExamples(ctx), want = file[set][id];
   if (!want) throw new Error(`${set}/${id} is not in examples.json`);
   const env = lnEnv(ctx), make = env.newMachine;
@@ -192,9 +194,10 @@ export function wideUnit(ctx, set, id, { rows, cursor = '' }) {
   const bad = [], got = editorText(m), w = chipWide(m), all = Array.from({ length: 24 }, (_, i) => rows[i] ?? '');
   all[23] = want.rows[23];
   got.forEach((t, i) => { if (t !== all[i]) bad.push(`rows[${i}]: want ${JSON.stringify(all[i])} got ${JSON.stringify(t)}`); });
-  const at = [];
+  const at = [], glyph = (ch) => { const i = LEAP_ORDER.indexOf(ch); return Array.from(ROMS.leap.home.subarray(LEAP_FONT + i * 8, LEAP_FONT + (i + 1) * 8)); };
   for (let r = 0; r < 23; r++) for (let c = 0; c < 64; c++) {
-    const x = w.cell(r, c);
+    const x = w.cell(r, c), wide = bold.some(([br, bc, n]) => br === r && c >= bc && c < bc + n), px = glyph(all[r][c] ?? ' ').map((v) => (wide ? v | (v >> 1) : v));
+    if (Array.from(x.bytes).join() !== px.join()) bad.push(`cell ${r},${c}: pattern ${Array.from(x.bytes).join()}, want the ${wide ? 'bold' : 'plain'} glyph ${px.join()}`);
     if (x.flags === 8 && x.ink === 7 && x.paper === 0) at.push(`${r},${c}`); else if (x.ink !== 0 || x.paper !== 7 || x.flags !== 0) bad.push(`cell ${r},${c}: ink ${x.ink} paper ${x.paper} flags ${x.flags}`);
   }
   if (at.join(' ') !== cursor) bad.push(`cursor at "${at.join(' ')}", want "${cursor}"`);

@@ -62,14 +62,14 @@ B4_INIT:
     out (CH_DAT),a
     xor a
     ld (TXT_PALDIRTY),a
-    call B4_CELLS                           ; TXT_MODE 2, TXT_COLS 32, TXT_ROWS 24 and the colour cells
+    call B4_CELLS                           ; TXT_MODE 2, TXT_COLS 32, TXT_ROWS 24 and the colour cells (the caller sets the final mode)
     SELR CR_LINK
     xor a
     out (CH_DAT),a                          ; P3.6: $45 = 0, the watch off, explicitly (reset gives 0, but this runs when the chip was only not started)
     ret
 
 ; P3.3: the colour cells and the print path at their defaults: INK 0, PAPER 7 (as V2_RESET_DISPLAY's CURRENT_* cells), the narrow path in TXT_PVEC, and the mode cells at mode 2 / 32 x 24
-; (code review L7: the editor return does not trust the RAM cells at $41 = 2; a switch to another mode sets them again). Destroys AF, HL.
+; (code review L7: the editor return does not trust the RAM cells; P4.7a: B4_MODE or B4_SETMODE's fast path then sets the editor's mode 4 / 64 columns). Destroys AF, HL.
 B4_CELLS:
     ld a,2
     ld (TXT_MODE),a
