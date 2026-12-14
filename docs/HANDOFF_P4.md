@@ -8,8 +8,8 @@ For a new session. Read order: `CLAUDE.md`, this file, `docs/STATUS.md` (newest 
 - Done: P4.1 to P4.6, P4.7a (64-column editor), P4.7b (new keys, key ring; `033bd1e`, build `a5c588ca7b70`,
   speed reference `ref-p47b`), P5.1.
 - The message follow-up to P4.7b (step A, point 1) is committed: build `5530fb21fca2`.
-- Hardware-IDE (`~/Projects/2068-Hardware-IDE`, branch `dma`, local commit `61bb7a9`) holds the older build
-  `85a25c15122a` (P4.7a). Not pushed.
+- Hardware-IDE (`~/Projects/2068-Hardware-IDE`, branch `dma`, local commit `81ffdfe`) holds build
+  `5530fb21fca2` (P4.7b with the message follow-up). Not pushed.
 - The dev card holds the P3.7 ROM. Nothing after P3.7 has run on a Pi 400.
 - `examples/SPIN.BAS` is not committed.
 
@@ -34,7 +34,7 @@ Design note (`docs/parts/Pn.m.md`) → plan check (level F: Opus; level C: a fre
 `node tests/speed.mjs --make-ref Pn.m` → commit `tests/t5` → push → `docs/STATUS.md` and `docs/PROJECT_PLAN.md`.
 A full run has taken 15 to 22 minutes.
 
-## 5. Step A: message follow-up and Hardware-IDE copy
+## 5. Step A: message follow-up and Hardware-IDE copy (DONE 2026-12-13; point 2 is the recipe for later copies)
 Owner: "make the messages wait, copy the build into the hardware IDE, run its LeapNext test and if it passes commit".
 1. Every message that waits for a key waits for a new one. New unit `tests/t2/p47b-message.mjs`; source change in
    `src/rom/exrom_v2_shell.asm`. Full run, speed check against `ref-p47b`, commit, push. Record it in
