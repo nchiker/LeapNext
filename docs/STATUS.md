@@ -2,6 +2,8 @@
 
 ## State
 
+- **START HERE (2026-12-14, for a new session): `docs/HANDOFF_P5.md`.** P4 is closed; next is P5.2, after the owner rules on the P5 speed shares. Older "START HERE" lines below are stale.
+
 - **2026-12-14, P4 CLOSED (owner: "lets complete P4").** P4.1-P4.12 built; last build `49bba4a186ac`, last reference `ref-p412`. T6 counted done on 2026-12-13 (owner); the Pi 400 run was done on `1c3e2d45a0d9`. **The Pi is now visited only when the owner asks or a phase ends** (owner 2026-12-14: it slows progress). Hardware-IDE and the Pi card stay on P4.10 until then; P4.11 and P4.12 not tried on a Pi 400. Next: P5.2, after the owner sets the P5 speed shares.
 
 - **2026-12-14, P4.11 (`LINE n` on run-time errors) and P4.12 (auto-indent): done** (build `49bba4a186ac`; Opus review, fixes in; full run 0 fail; speed 13/13, +0 against P4.10). Owner approved the two indented Leap screens (`tests/t2/p412-screens.json`).
