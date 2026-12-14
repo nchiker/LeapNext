@@ -92,7 +92,7 @@ export function checkNoExrom(b) {
 
 // P4.4-2: the editor runs in bank 4 (HOME chunk 1 is hidden while it does). Nothing in bank 4 names $2000-$3FFF outside the bank (instruction operands and DW words; the far-call records are judged by their bank byte), its gate calls into HOME are the key wait, the shell's two hooks and (P4.7b) the three shell routines paging uses, and the slot-0 code it calls reaches no chunk 1.
 export const BANK_EDITOR = 4;
-export const EDITOR_HOME_TARGETS = ['IO_READ_KEY', 'V2_REDRAW', 'V2_NAV', 'V2_NAV_COMMIT', 'V2_COUNT_LINES', 'V2_SET_EDIT_FROM_INDEX'];
+export const EDITOR_HOME_TARGETS = ['IO_READ_KEY', 'V2_FIND_INDEX', 'V2_STATUS_NUM', 'V2_VER_SCOPE', 'V2_VER_STATUS', 'V2_NAV', 'V2_NAV_COMMIT', 'V2_COUNT_LINES', 'V2_SET_EDIT_FROM_INDEX'];
 export function checkEditorFence(b) {
   const bad = [];
   const bankLines = parseListing(b.bankLsts?.[BANK_EDITOR] ?? ''), homeLines = parseListing(b.homeLst ?? ''), homeSym = symMap(b.homeSym ?? '');

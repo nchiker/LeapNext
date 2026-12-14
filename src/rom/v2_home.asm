@@ -3,10 +3,6 @@
     INCLUDE "include/ln_ram.inc"         ; P4.2: where every fixed RAM cell group lives
     DEFINE V2_COMPACT_SYSVARS   ; R10.7 P5: drop V1-only sysvars (see include/sysvars.inc)
     DEFINE V2_FAST_REDRAW       ; STUDY: selective redraw of the active line while typing (P4.4: the shell is HOME code)
-V2_RD_WRAPS     EQU RAM_SHELL + $51       ; STUDY: wrap-row count of the active line at the last full/selective redraw
-V2_RD_INDEX     EQU RAM_SHELL + $52       ; STUDY: CUR_EDIT_INDEX at the last redraw (2 bytes)
-V2_RD_NEWROW    EQU RAM_SHELL + $54       ; STUDY: scratch of the two-line path
-V2_RD_NEWH      EQU RAM_SHELL + $55
     INCLUDE "include/sysvars.inc"
     INCLUDE "include/v2_layout.inc"
     INCLUDE "include/ln_names.inc"

@@ -219,6 +219,10 @@ EDITOR_LOOP:
     ld   hl, V2_REDRAW_SCOPE
     ld   (hl), b                   ; STUDY: UP/DOWN -> the redraw hook may take the cursor-only /
     ENDIF                          ; two-line path (it verifies the geometry itself)
+    IFDEF LN_EDITOR_BANK
+    call B4_WRAPPED_MOVE           ; P4.7c: between rows of one wrapped line
+    jr   c, .hook_returned
+    ENDIF
     IFDEF V2_PRODUCTION
 .do_nav_only:                     ; production: every hook key (UP, DOWN, delete and insert
                                   ; line) shares this dispatch; A = its EDIR_* code
@@ -646,10 +650,7 @@ EDITOR_BLOCK_DELETE:
 ; ============================================================================
 EDITOR_REDRAW_SCREEN:
     IFDEF LN_EDITOR_BANK
-    call FARCALL                    ; P4.4-2: the only hook is the shell's V2_REDRAW, in bank H
-    DB $FF
-    DW V2_REDRAW
-    ret
+    jp   V2_REDRAW                  ; P4.7c: in this bank (banks/ln_edview.inc)
     ELSE
     ld   hl, (EDITOR_REDRAW_HOOK)
     IFNDEF V2_PRODUCTION            ; (production: the hook is always set)

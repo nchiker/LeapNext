@@ -47,6 +47,9 @@ B4_E_POINT      EQU $2037    ; HL x, DE y (clamped) -> A = 1 if the pixel is not
 B4_E_ATTR       EQU $203A    ; B row, C col -> A = the stock-layout attribute of the cell (0 outside TXT_ROWS x TXT_COLS)
 ; P4.7b: the key poll (keeps AF BC DE HL), the command recorder (keeps all) and the cold-start init of the ring and the history.
 B4_E_KQINIT     EQU $3FD8
+; P4.7c: the status row and LIST (banks/ln_edview.inc).
+B4_E_EDSTAT     EQU $3FD2
+B4_E_EDLIST       EQU $3FD5
 B4_E_HIST       EQU $3FDB
 B4_E_KEYPOLL    EQU $3FDE
 ; P4.4-2: the editor's entries (rom/exrom_editor.asm in bank 4), far-called by the shell.

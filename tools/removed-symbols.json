@@ -440,6 +440,8 @@
   }
  ],
  "locals": [
+  "V2_NAV.wrap_down",
+  "V2_NAV.wrap_up",
   "V2_DRAW_TEXT.char",
   "V2_DRAW_TEXT.char_done",
   "V2_DRAW_TEXT.have_flag",

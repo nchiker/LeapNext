@@ -150,6 +150,20 @@ STRARRSYM_COUNT: equ SYM_COUNTS + SYM_K_SARR
 
 
 ; Editor cells HOME's boot version (rom/v2_version.asm) shares with the EXROM shell (rom/exrom_v2_shell.asm).
+; P4.7c: the redraw cells, shared by HOME and bank 4 (from the heads of the shell and v2_home.asm)
+V2_DRAW_PTR EQU RAM_SHELL + $04
+V2_DRAW_ROW EQU RAM_SHELL + $06
+V2_DRAW_SUBROW EQU RAM_SHELL + $07
+V2_DRAW_LEN EQU RAM_SHELL + $08
+V2_DRAW_COL EQU RAM_SHELL + $09
+V2_CMD_PTR EQU RAM_SHELL + $0A
+V2_ACTIVE_ROW EQU BASIC_ACTIVE_ROW
+V2_DRAW_BOLD_ENABLE EQU RAM_SHELL + $19
+V2_LINE_COUNT EQU RAM_SHELL + $36
+V2_RD_WRAPS     EQU RAM_SHELL + $51       ; STUDY: wrap-row count of the active line at the last full/selective redraw
+V2_RD_INDEX     EQU RAM_SHELL + $52       ; STUDY: CUR_EDIT_INDEX at the last redraw (2 bytes)
+V2_RD_NEWROW    EQU RAM_SHELL + $54       ; STUDY: scratch of the two-line path
+V2_RD_NEWH      EQU RAM_SHELL + $55
 V2_STATUS_BUF   EQU RAM_SHELL + $38     ; R10: the status row's text, 20 bytes
 V2_REDRAW_SCOPE EQU RAM_SHELL + $50     ; STUDY: 1 = only the active line changed (set by EDITOR_LOOP, cleared by V2_REDRAW)
 V2_VER_FLAG     EQU RAM_SHELL + $56     ; VER: redraws left before the status row stops showing the version (2 at power-on)

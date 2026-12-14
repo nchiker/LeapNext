@@ -131,7 +131,8 @@ NAMES = (
     "FS_CLEN",
     "FS_TOUCH",
     # P4.4-2: bank 4's editor: the key wait and the shell's two hooks, reached through the gate
-    "V2_REDRAW",
+    "V2_FIND_INDEX",             # P4.7c: the view code in bank 4 walks and formats through the shell
+    "V2_STATUS_NUM",
     "V2_NAV",
     # P4.7b: bank 4's editor pages through the shell's own routines, and its key poll reads the repeat period
     "V2_NAV_COMMIT",
