@@ -48,6 +48,7 @@ B4_E_ATTR       EQU $203A    ; B row, C col -> A = the stock-layout attribute of
 ; P4.7b: the key poll (keeps AF BC DE HL), the command recorder (keeps all) and the cold-start init of the ring and the history.
 B4_E_KQINIT     EQU $3FD8
 ; P4.7c: the status row and LIST (banks/ln_edview.inc).
+B4_E_UNDOSAVE   EQU $3FCF
 B4_E_EDSTAT     EQU $3FD2
 B4_E_EDLIST       EQU $3FD5
 B4_E_HIST       EQU $3FDB
@@ -146,3 +147,16 @@ S5_BR       EQU $F5BB
 S5_K        EQU $F5BC
 F5_STK      EQU $4000        ; slot 2 (the stack bank): the seed stack grows up from here to $6000 (4 bytes a seed)
 F5_TCH      EQU $F5C0        ; fixed RAM: the touched-cell bits, one per cell (up to 3,072 cells = 384 bytes, to $F73F)
+; P4.7d: while the editor is up FILL is not running, so its bitmap holds the undo copy of the last deleted line and the
+; definition search's cells. FILL clears all 384 bytes before use; UNDO_OK is zeroed after every command and at cold start.
+UNDO_OK     EQU F5_TCH + 0   ; UNDO_ON = a copy is held
+UNDO_INDEX  EQU F5_TCH + 1   ; its line index
+UNDO_REC    EQU F5_TCH + 3   ; the record: [length:2][text][CR]
+UNDO_MAX    EQU 130
+UNDO_ON     EQU $A5
+DEF_INDEX   EQU F5_TCH + 136
+DEF_NAME    EQU F5_TCH + 138
+DEF_LEN     EQU F5_TCH + 140
+    ASSERT F5_TCH >= $E000   ; fixed RAM: chunk 1 and bank 4 both use these cells
+    ASSERT UNDO_REC + UNDO_MAX <= DEF_INDEX && DEF_LEN < F5_TCH + 384
+EDIR_UNDO   EQU 12

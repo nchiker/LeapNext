@@ -155,7 +155,7 @@ NK_KDEC:                               ; IO_DECODE_KEY; B >= 8 = a native key ->
 NK_PLAIN:   DB KEY_CURSOR_LEFT, KEY_CURSOR_RIGHT, KEY_CURSOR_UP, KEY_CURSOR_DOWN, KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_EDIT, KEY_DELETE
             DB 0, 0, 0, 0, 0, 0, 0
             DB "-", "=", "[", "]", $5C, ";", "'", ",", ".", "/"
-NK_SHIFTED: DB KEY_HOME, KEY_END, KEY_PAGE_UP, KEY_PAGE_DOWN, KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_EDIT, KEY_DELETE_FWD
+NK_SHIFTED: DB KEY_HOME, KEY_END, KEY_PAGE_UP, KEY_PAGE_DOWN, KEY_DEF, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_UNDO, KEY_DELETE_FWD
             DB 0, 0, 0, 0, 0, 0, 0
             DB "_", "+", "[", "]", $5C, ":", 34, "<", ">", "?"
 

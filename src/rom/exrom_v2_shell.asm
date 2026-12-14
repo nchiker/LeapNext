@@ -89,6 +89,7 @@ V2_COMMAND_LOOP:
     ld (KQ_R),a
     xor a
     ld (V2_SCR_OK),a             ; P4.7c: a command: the next redraw draws everything
+    ld (UNDO_OK),a               ; P4.7d: and the deleted-line copy is gone (FILL may have used its bytes)
     jr .loop
 .store:
     call V2_STORE_EDIT           ; STUDY: the store sequence is now shared with V2_NAV_COMMIT
@@ -499,6 +500,8 @@ V2_NAV:
     jr z,.delete
     cp EDIR_INSERT_LINE
     jp z,.insert
+    cp EDIR_UNDO
+    jp z,V2_NAV_UNDO
     cp EDIR_UP                   ; P4.7c: a move between rows of one wrapped line is done in the editor (bank 4, B4_WRAPPED_MOVE)
     jp z,.up
     cp EDIR_DOWN
@@ -529,6 +532,9 @@ V2_NAV:
 .delete:
     call V2_POS_IS_APPEND
     ret z
+    rst $30                      ; P4.7d: keep a copy of the record (keeps HL)
+    DB 4
+    DW B4_E_UNDOSAVE
     ld d,h
     ld e,l
     call KTAB_MEM_LINE_DELETE_RANGE
@@ -551,6 +557,31 @@ V2_NAV:
     ret c
     jp V2_LOAD_EDIT
 V2_BLANK_RECORD: DB 1,0,$0D
+; P4.7d: the deleted line goes back at its index (B4_ED_UNDO has seen that a copy is held). An uncommitted edit is kept first.
+V2_NAV_UNDO:
+    call V2_NAV_COMMIT
+    ret c
+    call V2_CLEAR_ARRAYS         ; as V2_STORE_EDIT: before the fit check, and after the insert
+    ld de,(UNDO_INDEX)
+    ld (CUR_EDIT_INDEX),de
+    call V2_FIND_INDEX
+    ld a,h
+    or l
+    jr nz,.have
+    ld hl,(PROG_END)             ; the deleted line was the last one
+.have:
+    ld de,UNDO_REC
+    call KTAB_MEM_LINE_INSERT
+    jr c,V2_NAV_UNDO_FULL
+    call V2_CLEAR_ARRAYS
+    xor a
+    ld (UNDO_OK),a
+    call V2_POLL
+    jp V2_SET_EDIT_FROM_INDEX
+V2_NAV_UNDO_FULL:
+    call V2_SET_EDIT_FROM_INDEX
+    ld hl,V2_MSG_FULL
+    jp V2_SHOW_MESSAGE
 
 ; STUDY (D9a): leaving a line with UP/DOWN/insert must not discard what was typed.  If the buffer is
 ; non-empty and differs from the stored record (or there is no record: the append line), store it first

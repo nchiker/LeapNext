@@ -77,6 +77,7 @@ B4_KQ_INIT:
     ld   (HIST_LEN), a
     ld   (V2_SCR_OK), a
     ld   (V2_SCR_D), a
+    ld   (UNDO_OK), a
     dec  a
     ld   (HIST_POS), a
     ret
@@ -183,7 +184,7 @@ B4_HIST_REC:
 B4_ED_CTRL:                          ; A = a code below $20 that EDITOR_LOOP has no handler for
     sub  KEY_F1
     jp   c, EDITOR_LOOP
-    cp   KEY_DELETE_FWD - KEY_F1 + 1
+    cp   KEY_DEF - KEY_F1 + 1
     jp   nc, EDITOR_LOOP
     add  a, a
     ld   hl, B4_ED_ACTIONS
@@ -196,7 +197,8 @@ B4_ED_CTRL:                          ; A = a code below $20 that EDITOR_LOOP has
 B4_ED_ACTIONS:
     DW B4_ED_RUN, B4_ED_LIST, B4_ED_SAVE, B4_ED_LOAD, B4_ED_CLEAR, B4_ED_RECALL
     DW B4_ED_HOME, B4_ED_END, B4_ED_PGUP, B4_ED_PGDN, B4_ED_DELFWD
-    ASSERT ($ - B4_ED_ACTIONS) / 2 == KEY_DELETE_FWD - KEY_F1 + 1
+    DW B4_ED_UNDO, B4_ED_DEF
+    ASSERT ($ - B4_ED_ACTIONS) / 2 == KEY_DEF - KEY_F1 + 1
 
 ; F1, F2: on an empty line only: the word, then out of the editor as ENTER does (V2_DISPATCH runs it; no line is stored).
 B4_ED_RUN:
@@ -358,6 +360,229 @@ B4_ED_PAGE:
     call EDITOR_REDRAW_SCREEN
     jp   EDITOR_LOOP
 
+; ---- P4.7d (docs/parts/P4.7d.md) ----
+; Shift+EDIT: put the last deleted line back. Nothing held: nothing happens (and nothing is committed).
+B4_ED_UNDO:
+    ld   a, (UNDO_OK)
+    cp   UNDO_ON
+    jp   nz, EDITOR_LOOP
+    xor  a
+    ld   (V2_REDRAW_SCOPE), a
+    ld   a, EDIR_UNDO
+    jp   EDITOR_LOOP.do_nav_only     ; V2_NAV .undo
+
+; HL = the record about to be deleted (V2_NAV .delete). Keeps every register and the flags.
+B4_UNDO_SAVE:
+    push af
+    push bc
+    push de
+    push hl
+    xor  a
+    ld   (UNDO_OK), a
+    ld   c, (hl)
+    inc  hl
+    ld   b, (hl)
+    dec  hl
+    inc  bc
+    inc  bc                          ; BC = the whole record
+    ld   a, b
+    or   a
+    jr   nz, .out                    ; too long to keep (the record's own length is what the insert reads)
+    ld   a, c
+    cp   UNDO_MAX + 1
+    jr   nc, .out
+    ld   de, UNDO_REC
+    ldir
+    ld   hl, (CUR_EDIT_INDEX)
+    ld   (UNDO_INDEX), hl
+    ld   a, UNDO_ON
+    ld   (UNDO_OK), a
+.out:
+    pop  hl
+    pop  de
+    pop  bc
+    pop  af
+    ret
+
+; Shift+F1: the line that defines the name under (or just before) the cursor: "PROC name" or "name:" at its start, case ignored.
+; No name: nothing happens. Else the edit is kept (V2_NAV_COMMIT, as paging) and the cursor goes to the line, or stays.
+B4_ED_DEF:
+    ld   hl, (EDIT_BUF_OFFSET)       ; L = the cursor (0-127)
+    ld   c, l
+    call B4_DEF_CHAR_AT              ; A = EDIT_LINE_BUF[C], carry = not a letter or digit
+    jr   nc, .in
+    ld   a, c
+    or   a
+    jp   z, EDITOR_LOOP
+    dec  c
+    call B4_DEF_CHAR_AT
+    jp   c, EDITOR_LOOP
+.in:
+    ld   a, c                        ; back to the word's first character
+    or   a
+    jr   z, .start
+    dec  c
+    call B4_DEF_CHAR_AT
+    jr   nc, .in
+    inc  c
+.start:
+    call B4_DEF_CHAR_AT              ; a name cannot start with a digit
+    jp   c, EDITOR_LOOP
+    cp   "9" + 1
+    jr   nc, .named
+    inc  c
+    jr   .start
+.named:
+    ld   a, c
+    ld   (DEF_NAME), a
+    ld   b, 0
+.len:
+    inc  b
+    inc  c
+    call B4_DEF_CHAR_AT
+    jr   nc, .len
+    ld   a, b
+    ld   (DEF_LEN), a
+    call FARCALL
+    DB $FF
+    DW V2_NAV_COMMIT
+    jp   c, B4_ED_PAGE.full          ; PROGRAM FULL: the message was shown
+    ld   hl, 0
+    ld   (DEF_INDEX), hl
+    ld   hl, PROG_AREA_START
+.line:
+    ld   de, (PROG_END)
+    or   a
+    sbc  hl, de
+    add  hl, de
+    jr   nc, .stay                   ; no line defines it
+    call B4_KEYPOLL
+    push hl
+    inc  hl
+    inc  hl
+    call B4_DEF_MATCH                ; carry = this line defines the name
+    pop  hl
+    jr   c, .found
+    ld   e, (hl)
+    inc  hl
+    ld   d, (hl)
+    inc  hl
+    add  hl, de
+    ld   de, (DEF_INDEX)
+    inc  de
+    ld   (DEF_INDEX), de
+    jr   .line
+.found:
+    ld   hl, (DEF_INDEX)
+    jp   B4_ED_PAGE.set
+.stay:
+    ld   hl, (CUR_EDIT_INDEX)        ; reloaded: after a commit on the append line the buffer must not stay
+    jp   B4_ED_PAGE.set
+
+; C = an offset into EDIT_LINE_BUF -> A = the character; carry set = not a letter or digit. Keeps BC, DE, HL.
+B4_DEF_CHAR_AT:
+    push hl
+    ld   hl, EDIT_LINE_BUF
+    ld   a, l
+    add  a, c
+    ld   l, a
+    adc  a, h
+    sub  l
+    ld   h, a
+    ld   a, (hl)
+    pop  hl
+; A -> carry set = not a letter or digit. Keeps A.
+B4_DEF_ALNUM:
+    cp   "0"
+    ret  c
+    cp   "9" + 1
+    ccf
+    ret  nc
+    push af
+    and  $DF
+    cp   "A"
+    jr   c, .no
+    cp   "Z" + 1
+    jr   nc, .no
+    pop  af
+    or   a
+    ret
+.no:
+    pop  af
+    scf
+    ret
+
+; HL = a record's text (ends at CR). Carry set = it starts, after spaces, with "PROC name" or "name:". Destroys AF, BC, DE, HL.
+B4_DEF_MATCH:
+    call B4_DEF_SPACES
+    push hl
+    ld   de, B4_ED_S_PROC
+    ld   b, 4
+.proc:
+    ld   a, (de)
+    xor  (hl)
+    and  $DF
+    jr   nz, .label
+    inc  de
+    inc  hl
+    djnz .proc
+    ld   a, (hl)
+    cp   " "
+    jr   nz, .label
+    call B4_DEF_SPACES
+    call B4_DEF_NAMECMP              ; carry = the name, ending there
+    jr   nc, .label
+    pop  hl
+    ret
+.label:
+    pop  hl
+    call B4_DEF_NAMECMP
+    ret  nc
+    call B4_DEF_SPACES
+    ld   a, (hl)
+    cp   ":"
+    scf
+    ret  z
+    ccf
+    ret
+
+B4_DEF_SPACES:
+    ld   a, (hl)
+    cp   " "
+    ret  nz
+    inc  hl
+    jr   B4_DEF_SPACES
+
+; HL = text. Carry set = the name at DEF_NAME / DEF_LEN is here and no letter or digit follows; HL is then past it. Destroys AF, BC, DE.
+B4_DEF_NAMECMP:
+    ld   a, (DEF_NAME)
+    ld   c, a
+    ld   a, (DEF_LEN)
+    ld   b, a
+.ch:
+    call B4_DEF_CHAR_AT              ; a letter or digit of the name
+    ld   d, a
+    ld   a, (hl)
+    cp   d
+    jr   z, .same
+    xor  d
+    cp   $20
+    jr   nz, .no                     ; (bit 5 alone differs: the same letter in the other case)
+    ld   a, d
+    cp   "A"
+    jr   c, .no
+.same:
+    inc  hl
+    inc  c
+    djnz .ch
+    ld   a, (hl)
+    call B4_DEF_ALNUM
+    ret
+.no:
+    or   a
+    ret
+
+B4_ED_S_PROC: DB "PROC"
 B4_ED_S_RUN:  DB "RUN", 0
 B4_ED_S_LIST: DB "LIST", 0
 B4_ED_S_SAVE: DB "SAVE ", 0

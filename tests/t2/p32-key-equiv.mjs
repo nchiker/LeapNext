@@ -2,7 +2,7 @@
 // stock matrix gives for the same character, or the editor's own code. Shift two ways (finding 13): CAPS SHIFT in the matrix (what the FPGA keyboard does) and the simulator's quietShift (what the HW page
 // does while the keys are quiet); both must give the shifted character. Right Ctrl (key 17, SYMBOL SHIFT right) with a letter gives the SYMBOL SHIFT code of the matrix (plan review finding 1). The
 // unmapped keys (CAPS LOCK, the video keys, EXTEND, SYMBOL SHIFT right alone) latch nothing.
-// P4.7b (docs/parts/P4.7b.md 2): F1-F5 and EDIT latch $11-$16 with or without Shift, Shift+arrows and Shift+DELETE their own codes $17-$1B, keys 20-22 give [ ] \ (the matrix: SYMBOL SHIFT+Y, U, D).
+// P4.7b (docs/parts/P4.7b.md 2): F1-F5 and EDIT latch $11-$16 with or without Shift (P4.7d: Shift+F1 is $1D, Shift+EDIT $1C), Shift+arrows and Shift+DELETE their own codes $17-$1B, keys 20-22 give [ ] \ (the matrix: SYMBOL SHIFT+Y, U, D).
 import { pathToFileURL } from 'node:url';
 import { fileKit, runFrames, poke, peek, pressKeys, nativeKey, spinLoop } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -12,7 +12,7 @@ const SS = [7, 1], CS = [0, 0];
 const M = { '-': [SS, [6, 3]], '=': [SS, [6, 1]], ';': [SS, [5, 1]], "'": [SS, [4, 3]], ',': [SS, [7, 3]], '.': [SS, [7, 2]], '/': [SS, [0, 4]],
   '[': [SS, [5, 4]], ']': [SS, [5, 3]], '\\': [SS, [1, 2]],
   _: [SS, [4, 0]], '+': [SS, [6, 2]], ':': [SS, [0, 1]], '"': [SS, [5, 0]], '<': [SS, [2, 3]], '>': [SS, [2, 4]], '?': [SS, [0, 3]] };
-const NATIVE = [['LEFT', 0, 1, 0x17], ['RIGHT', 1, 4, 0x18], ['UP', 2, 3, 0x19], ['DOWN', 3, 2, 0x1A], ['DELETE', 10, 8, 0x1B], ['F1', 4, 0x11], ['F2', 5, 0x12], ['F3', 6, 0x13], ['F4', 7, 0x14], ['F5', 8, 0x15], ['EDIT', 9, 0x16], ['[', 20, '[', '['], [']', 21, ']', ']'], ['\\', 22, '\\', '\\'], ['-', 18, '-', '_'], ['=', 19, '=', '+'], [';', 23, ';', ':'], ["'", 24, "'", '"'], [',', 25, ',', '<'], ['.', 26, '.', '>'], ['/', 27, '/', '?']];
+const NATIVE = [['LEFT', 0, 1, 0x17], ['RIGHT', 1, 4, 0x18], ['UP', 2, 3, 0x19], ['DOWN', 3, 2, 0x1A], ['DELETE', 10, 8, 0x1B], ['F1', 4, 0x11, 0x1D], ['F2', 5, 0x12], ['F3', 6, 0x13], ['F4', 7, 0x14], ['F5', 8, 0x15], ['EDIT', 9, 0x16, 0x1C], ['[', 20, '[', '['], [']', 21, ']', ']'], ['\\', 22, '\\', '\\'], ['-', 18, '-', '_'], ['=', 19, '=', '+'], [';', 23, ';', ':'], ["'", 24, "'", '"'], [',', 25, ',', '<'], ['.', 26, '.', '>'], ['/', 27, '/', '?']];
 
 export default async function run(ctx) {
   const SY = ctx.syms('build-exrom', 'build-home'), bad = [], notes = [];

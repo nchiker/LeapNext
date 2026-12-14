@@ -59,7 +59,7 @@ export default async function run(ctx) {
   e.keys([32]); want('F1: back in the editor', e.m.added.video.mode, 4); want('F1: no line stored', e.prog(), rec('PRINT "hi"'));
   e.press({ native: [5] }); want('F2 on an empty line: the listing', e.rows()[0], 'PRINT "hi"'); want('F2: no status row (LIST)', (e.rows()[23] ?? '').startsWith('LINE '), false);
   e.keys([32]); want('F2: no line stored', e.prog(), rec('PRINT "hi"')); want('F2: the editor again', e.buf(), '');
-  e.press(shift(4)); want('Shift+F1 is F1', e.rows()[0], 'hi');
+  e.press(shift(4)); want('Shift+F1 (P4.7d: go to definition) with no word: nothing runs', e.m.added.video.mode, 4); want('Shift+F1: the buffer stays empty', e.buf(), '');
 
   // [ ] \ : SYMBOL SHIFT+Y, U, D, the new keys, the new keys with Shift
   e = session();

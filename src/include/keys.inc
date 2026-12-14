@@ -93,5 +93,7 @@ KEY_END           EQU $18   ; CAPS SHIFT + native RIGHT
 KEY_PAGE_UP       EQU $19   ; CAPS SHIFT + native UP
 KEY_PAGE_DOWN     EQU $1A   ; CAPS SHIFT + native DOWN
 KEY_DELETE_FWD    EQU $1B   ; CAPS SHIFT + native DELETE (delete under the cursor)
+KEY_UNDO          EQU $1C   ; CAPS SHIFT + EDIT (P4.7d: undo the last line delete)
+KEY_DEF           EQU $1D   ; CAPS SHIFT + F1 (P4.7d: go to definition)
 
     ENDIF
