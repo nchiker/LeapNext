@@ -82,9 +82,12 @@ V2_COMMAND_LOOP:
     rst $30
     DB 4
     DW B4_E_ED_ENTER
+    call V2_EDIT_IS_BLANK        ; P4.12: an untouched indent is an empty line
+    jr z,.loop
+    call V2_INDENT_OFF           ; P4.12: `  run` is RUN
     ld a,(EDIT_LINE_BUF)
     or a
-    jr z,.loop
+    jr z,.store                  ; only spaces, on a line with text
     call V2_DISPATCH             ; ED3: a command runs on any line, not only the last; the line's record
     jr c,.store                  ; is not touched (.loop reloads its text)
     ld a,(KQ_W)                  ; P4.7b: keys typed ahead behind a command are dropped (LIST, NEW, a RUN that ends without a message)
@@ -94,6 +97,7 @@ V2_COMMAND_LOOP:
     ld (UNDO_OK),a               ; P4.7d: and the deleted-line copy is gone (FILL may have used its bytes)
     jr .loop
 .store:
+    call V2_INDENT_ON            ; P4.12: not a command: the line keeps its indent
     call V2_STORE_EDIT           ; STUDY: the store sequence is now shared with V2_NAV_COMMIT
     jr c,.no_space
     call V2_POS_IS_APPEND
@@ -474,7 +478,20 @@ V2_LOAD_EDIT:
     jr nz,.existing
     xor a
     ld (EDIT_LINE_BUF),a
-    jr .reset
+    call KTAB_MEM_LINE_FIRST     ; P4.12: a new line at the end copies the indent of the line above (one walk to the last record)
+    ld a,h
+    or l
+    jr z,.reset
+.last:
+    push hl
+    call KTAB_MEM_LINE_NEXT
+    pop de
+    ld a,h
+    or l
+    jr nz,.last
+    call V2_POLL                 ; keeps DE
+    ex de,hl
+    jr .indent
 .existing:
     inc hl
     inc hl
@@ -491,6 +508,37 @@ V2_LOAD_EDIT:
 .terminate:
     xor a
     ld (de),a
+    ld a,(EDIT_LINE_BUF)         ; P4.12: a blank line (an inserted one) shows the indent of the line below
+    or a
+    jr nz,.reset
+    ld hl,(CUR_EDIT_POS)
+    call KTAB_MEM_LINE_NEXT
+    ld a,h
+    or l
+    jr z,.reset
+.indent:                         ; HL = the record to copy from: its leading spaces, the cursor after them
+    inc hl
+    inc hl
+    ld de,EDIT_LINE_BUF
+    ld b,0
+.sp:
+    ld a,(hl)
+    cp ' '
+    jr nz,.done
+    ld (de),a
+    inc hl
+    inc de
+    inc b
+    ld a,b
+    cp 63                        ; at most 63: 64 would start the line on a second row
+    jr c,.sp
+.done:
+    xor a
+    ld (de),a
+    ld (EDIT_BUF_OFFSET+1),a
+    ld a,b
+    ld (EDIT_BUF_OFFSET),a
+    ret
 .reset:
     ld hl,0
     ld (EDIT_BUF_OFFSET),hl
@@ -569,6 +617,8 @@ V2_ERR_CURSOR:
     DB BANK_COMPILE
     DW B3_E_ERRLINE
     ret c
+    ld a,2                       ; P4.11: the message is followed by " LINE n"
+    ld (V2_MSG_LINE),a
     ld (CUR_EDIT_INDEX),hl
     jp V2_SET_EDIT_FROM_INDEX
 ; P4.7d: the deleted line goes back at its index (B4_ED_UNDO has seen that a copy is held). An uncommitted edit is kept first.
@@ -597,15 +647,92 @@ V2_NAV_UNDO_FULL:
     ld hl,V2_MSG_FULL
     jp V2_SHOW_MESSAGE
 
+; P4.12: Z (and carry clear) = EDIT_LINE_BUF is empty, or holds only spaces on the append line or on a blank line. Destroys AF, HL.
+V2_EDIT_IS_BLANK:
+    ld hl,EDIT_LINE_BUF
+    ld a,(hl)
+    or a
+    ret z
+.sp:
+    ld a,(hl)
+    inc hl
+    cp ' '
+    jr z,.sp
+    or a
+    ret nz
+    call V2_POS_IS_APPEND
+    ret z
+    inc hl
+    inc hl
+    ld a,(hl)
+    cp $0D
+    ret
+
+; P4.12: the leading spaces off EDIT_LINE_BUF (V2_INDENT_N of them), and back on. Destroy AF, BC, DE, HL.
+V2_INDENT_OFF:
+    ld hl,EDIT_LINE_BUF
+    ld b,0
+.lead:
+    ld a,(hl)
+    cp ' '
+    jr nz,.led
+    inc hl
+    inc b
+    jr .lead
+.led:
+    ld a,b
+    ld (V2_INDENT_N),a
+    or a
+    ret z
+    ld de,EDIT_LINE_BUF
+.down:
+    ld a,(hl)
+    ld (de),a
+    inc hl
+    inc de
+    or a
+    jr nz,.down
+    ret
+V2_INDENT_ON:
+    ld a,(V2_INDENT_N)
+    or a
+    ret z
+    ld c,a
+    ld b,0
+    ld hl,EDIT_LINE_BUF
+    ld de,1                      ; bytes to move: the text and its null
+.len:
+    ld a,(hl)
+    or a
+    jr z,.got
+    inc hl
+    inc de
+    jr .len
+.got:
+    push hl
+    add hl,bc
+    ex de,hl                     ; DE = the new end, HL = the count
+    ld b,h
+    ld c,l
+    pop hl
+    lddr
+    ld a,(V2_INDENT_N)
+    ld b,a
+    ld hl,EDIT_LINE_BUF
+.fill:
+    ld (hl),' '
+    inc hl
+    djnz .fill
+    ret
+
 ; STUDY (D9a): leaving a line with UP/DOWN/insert must not discard what was typed.  If the buffer is
 ; non-empty and differs from the stored record (or there is no record: the append line), store it first
 ; -- exactly what ENTER would store, minus command dispatch.  Out: carry set = PROGRAM FULL (message
 ; shown; the caller must not move, so the buffer and the cursor are kept).  After an append the index is
 ; that of the new append line, so UP then lands on the line just stored.
 V2_NAV_COMMIT:
-    ld a,(EDIT_LINE_BUF)
-    or a
-    ret z                        ; empty: ENTER ignores it too (carry clear)
+    call V2_EDIT_IS_BLANK
+    ret z                        ; empty, or an untouched indent: ENTER ignores it too (carry clear)
     call V2_POS_IS_APPEND
     jr z,.differs                ; append line with text
     inc hl
@@ -1075,9 +1202,7 @@ V2_SHOW_MESSAGE:
     pop hl
 .draw:
     call KTAB_GFX_STATUS_BAR         ; P3.1: HL = the message; the driver clears row 23, draws it and sets the bar colours
-    ld hl,V2_MSG_LINE                ; P4.10: a compile error's line number
-    ld a,(hl)
-    ld (hl),0
+    ld a,(V2_MSG_LINE)               ; P4.10, P4.11: an error's line number (bank 4 clears the flag)
     or a
     jr z,.wait
     rst $30

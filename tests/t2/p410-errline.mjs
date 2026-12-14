@@ -1,5 +1,5 @@
 // P4.10 t2:p410-errline: a compile error in the stored program shows the failing line at once, with "LINE n" at column 51 of the status row; the next key is not typed.
-// A typed statement's own error and a run-time error show no "LINE n".
+// A typed statement's own error shows no "LINE n"; a run-time error shows it after the message (P4.11).
 import { pathToFileURL } from 'node:url';
 import { editorText, fileKit, peek, typeKeys, runUntil } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -43,7 +43,7 @@ export default async function run(ctx) {
   type('run');
   if (peek(m, S('V2_MSG_LINE'), 1)[0] !== 0) bad.push('run-time error: the line flag is set');
   const rt = fileKit(m, SY).row23();
-  if (!rt.trim() || /LINE \d/.test(rt)) bad.push(`run-time error: row 23 "${rt}"`);
+  if (rt.trimEnd() !== 'RUNTIME ERROR 5 LINE 1') bad.push(`run-time error: row 23 "${rt}"`);   // P4.11
   notes.push(`run-time: "${rt.trim()}"`);
   // F1 runs the stored program through the same path as the typed word
   fresh(['b = 1', 'c = )', ...filler]);

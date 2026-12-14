@@ -207,8 +207,7 @@ B4_ED_RUN:
 B4_ED_LIST:
     ld   hl, B4_ED_S_LIST
 B4_ED_CMD:
-    ld   a, (EDIT_LINE_BUF)
-    or   a
+    call B4_ED_EMPTY                 ; P4.12: an indent alone is an empty line
     jp   nz, EDITOR_LOOP
     ld   de, EDIT_LINE_BUF
 .copy:
@@ -262,13 +261,25 @@ B4_ED_END:
     ld   a, EDIR_END
     jp   EDITOR_LOOP.do_move
 
+; P4.12: Z = EDIT_LINE_BUF holds nothing but spaces. Keeps BC, DE, HL.
+B4_ED_EMPTY:
+    push hl
+    ld   hl, EDIT_LINE_BUF
+.n:
+    ld   a, (hl)
+    inc  hl
+    cp   ' '
+    jr   z, .n
+    or   a
+    pop  hl
+    ret
+
 ; EDIT: on an empty line the newest command; again, with no other key between, the next older; after the oldest it stays.
 B4_ED_RECALL:
     ld   a, (HIST_POS)
     cp   $FF
     jr   nz, .older
-    ld   a, (EDIT_LINE_BUF)
-    or   a
+    call B4_ED_EMPTY                 ; P4.12: an indent alone is an empty line
     jp   nz, EDITOR_LOOP
     ld   a, (HIST_LEN)
     or   a

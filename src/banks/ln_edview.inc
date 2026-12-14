@@ -881,17 +881,33 @@ B4_SCROLL_KEEP:
 V2_STATUS_PREFIX: DB "LINE ",0
 
 ; ---- P4.10: compile errors (docs/parts/P4.10.md) ----
-; The editor's view at the failing line (CUR_EDIT_INDEX/POS and EDIT_LINE_BUF set by the shell), the cursor at column 1, all rows drawn.
+; The editor's view at the failing line (CUR_EDIT_INDEX/POS and EDIT_LINE_BUF set by the shell), the cursor where V2_LOAD_EDIT left it (column 1; P4.12: after the indent on a new line), all rows drawn.
 B4_ERRVIEW:
-    ld hl,0
-    ld (EDIT_BUF_OFFSET),hl
     xor a
     ld (V2_REDRAW_SCOPE),a
     ld (V2_SCR_OK),a
     jp V2_REDRAW
 
-; "LINE n" from column 51 of the status row, after a message (V2_STATUS_BUF is free again by then).
+; "LINE n" on the last row: V2_MSG_LINE 1 (a compile error, the editor's 64 columns) from column 51; 2 (P4.11, a run-time error on the program's screen, any mode) one
+; space after the message, which V2_STATUS_BUF still holds. Clears the flag.
 B4_ERRLINE:
+    ld a,(V2_MSG_LINE)
+    ld c,51
+    cp 2
+    jr nz,.build
+    ld hl,V2_STATUS_BUF
+    ld c,1
+.len:
+    ld a,(hl)
+    or a
+    jr z,.build
+    inc hl
+    inc c
+    jr .len
+.build:
+    xor a
+    ld (V2_MSG_LINE),a
+    push bc
     ld hl,V2_STATUS_BUF
     ld (hl),'L'
     inc hl
@@ -909,14 +925,38 @@ B4_ERRLINE:
     call FARCALL
     DB $FF
     DW V2_STATUS_NUM
+    pop bc
     ld hl,V2_STATUS_BUF
-    ld c,51
 .next:
     ld a,(hl)
     or a
     ret z
     push hl
-    call B4_COL_CHR
+    call B4_MSG_CHR
     pop hl
     inc hl
     jr .next
+
+; A = a character, C = the column of the last row, on the mode in use. Out: C + 1.
+B4_MSG_CHR:
+    push bc
+    call TXT_GLYPH
+    pop bc
+    ld a,(TXT_MODE)
+    cp 3
+    jr nc,.wide
+    ld b,23
+    push bc
+    xor a                     ; plain
+    call TXT_CELL_B           ; the attribute is the bar's, already in the shadow
+    pop bc
+    inc c
+    ret
+.wide:
+    ld a,(TXT_ROWS)
+    dec a
+    ld b,a
+    call B4_STCOL
+    call B4_WCELL
+    inc c
+    ret
