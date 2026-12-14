@@ -15,11 +15,11 @@ export default async function run(ctx) {
   const whole = `PRINT "line 10" : PRINT "${'q'.repeat(50)}"`;             // 75 characters: a word break would be at the space before the last string
   if (chipState(m).mode !== 4) bad.push(`LIST is in mode ${chipState(m).mode}`);
   if (p1[0] !== whole.slice(0, whole.lastIndexOf(' ')) || p1[1] !== whole.slice(whole.lastIndexOf(' ') + 1)) bad.push(`page 1 rows 0, 1: ${JSON.stringify(p1.slice(0, 2))}`);
-  if (p1[22] === '' || p1[23] !== '') bad.push(`page 1 is not rows 0-22: ${JSON.stringify(p1.slice(21))}`);
+  if (p1[21] === '' || p1[22] !== '' || p1[23] !== '') bad.push(`page 1 is not lines 10-20 on rows 0-21 (P4.7c: a line that would cross row 23 moves whole): ${JSON.stringify(p1.slice(21))}`);
   keys([13]);
   const p2 = editorText(m);
-  // page 1 holds lines 10-20 on rows 0-21 and the first row of line 21 on row 22; page 2 starts at line 22 (line 21's second row is not shown: IMPROVEMENTS.md)
-  if (p2[0] !== 'PRINT "line 22" : PRINT' || p2[1] !== `"${'q'.repeat(50)}"`) bad.push(`page 2 rows 0, 1: ${JSON.stringify(p2.slice(0, 2))}`);
+  // P4.7c: line 21 does not fit on row 22, so page 2 starts with it
+  if (p2[0] !== 'PRINT "line 21" : PRINT' || p2[1] !== `"${'q'.repeat(50)}"` || p2[2] !== 'PRINT "line 22" : PRINT') bad.push(`page 2 rows 0-2: ${JSON.stringify(p2.slice(0, 3))}`);
   keys([S('KEY_BREAK')]);
   const after = editorText(m);
   if (!/^LINE \d+\/40/.test(after[23])) bad.push(`after BREAK row 23 reads ${JSON.stringify(after[23])} (the editor is back)`);

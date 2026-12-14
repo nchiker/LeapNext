@@ -567,16 +567,32 @@ B4_STATUS:
 ; STATUS_BAR in modes 3-6 (P3.3, plan review finding 8): the last row (TXT_ROWS-1) across TXT_COLS cells, the last three cells in the swatch colours, drawn by command 10 with explicit
 ; colours (these modes keep no shadow). HL text. In modes 1-2 B4_STATUS is unchanged.
 B4_STATUS_W:
-    push hl
-    ld a,TXT_ATTR_BAR
-    call B4_WINCOL
     ld a,(TXT_ROWS)
     dec a
     ld b,a
-    call B4_BOXW                            ; the bar
+    ld c,0
+.text:
     ld a,(TXT_COLS)
     sub 3
-    ld c,a
+    cp c
+    jr z,.swatch                            ; P4.7c: every cell is written in place, so the row never blanks
+    ld a,(hl)
+    or a
+    jr z,.pad
+    inc hl
+    jr .draw
+.pad:
+    ld a,' '
+.draw:
+    push hl
+    push bc
+    call TXT_GLYPH
+    pop bc
+    call B4_STCOL
+    call B4_WCELL
+    pop hl
+    inc c
+    jr .text
 .swatch:
     call B4_STCOL
     ld hl,LN_FONT_TABLE
@@ -585,28 +601,145 @@ B4_STATUS_W:
     ld a,(TXT_COLS)
     cp c
     jr nz,.swatch
-    pop hl
-    ld c,0
-.text:
-    ld a,(TXT_COLS)
-    cp c
-    ret z
-    ld a,(hl)
+    ret
+
+; P4.7c: "COL n" at columns 53-60 of the status row (n = the cursor's place in the line, 1-128), not while the version is up. Keeps every register and the flags.
+B4_DRAW_COL:
+    push af
+    ld a,(V2_VER_FLAG)
     or a
-    ret z
+    jr nz,.none
+    push bc
+    push de
     push hl
+    ld c,53
+    ld a,'C'
+    call B4_COL_CHR
+    ld a,'O'
+    call B4_COL_CHR
+    ld a,'L'
+    call B4_COL_CHR
+    ld a,' '
+    call B4_COL_CHR
+    ld a,(EDIT_BUF_OFFSET)
+    inc a
+    ld e,0                                  ; E = 1 once a digit is out
+    ld d,100
+    call B4_COL_DIGIT
+    ld d,10
+    call B4_COL_DIGIT
+    add a,'0'
+    call B4_COL_CHR
+.pad:
+    ld a,c
+    cp 61
+    jr nc,.done
+    ld a,' '
+    call B4_COL_CHR
+    jr .pad
+.done:
+    pop hl
+    pop de
+    pop bc
+.none:
+    pop af
+    ret
+; A = what is left, D = the place value: draws the digit (no leading zero). A = the rest.
+B4_COL_DIGIT:
+    ld b,'0'-1
+.n: inc b
+    sub d
+    jr nc,.n
+    add a,d
+    ld d,a
+    ld a,b
+    cp '0'
+    jr nz,.out
+    ld a,e
+    or a
+    ld a,d
+    ret z
+    ld a,b
+.out:
+    ld e,1
+    call B4_COL_CHR
+    ld a,d
+    ret
+; A = a character, C = the column: drawn on row 23 in the bar's colours; C moves on. Keeps DE.
+B4_COL_CHR:
+    push de
     push bc
     call TXT_GLYPH
     pop bc
+    ld b,23
     call B4_STCOL
     call B4_WCELL
-    pop hl
-    inc hl
+    pop de
     inc c
-    jr .text
+    ret
+
+; P4.7c: rows 0-22 black on white, the status row kept. Keeps HL.
+B4_CLEAR_VIEW:
+    push hl
+    ld a,TXT_ATTR_DEFAULT
+    call B4_WINCOL
+    ld b,0
+    ld c,23*8
+    call B4_BOXH
+    pop hl
+    ret
+
+; P4.7c: command 5: rows B.. to rows D.., C rows of the whole width, inside window 0 (overlaps come out right; the cell records go along). Keeps BC, DE.
+B4_COPY_ROWS:
+    IDLE
+    SELR CR_PIDX
+    xor a
+    out (CH_DAT),a
+    SELR CR_PDAT
+    xor a
+    out (CH_DAT),a
+    out (CH_DAT),a                          ; 0-1: x = 0
+    ld a,b
+    call B4_PIXELS                          ; 2-3: y
+    xor a
+    out (CH_DAT),a
+    ld a,2
+    out (CH_DAT),a                          ; 4-5: width 512
+    ld a,c
+    call B4_PIXELS                          ; 6-7: height
+    xor a
+    out (CH_DAT),a
+    out (CH_DAT),a                          ; 8-9: to x = 0
+    ld a,d
+    call B4_PIXELS                          ; 10-11: to y
+    SELR CR_PIDX
+    ld a,14
+    out (CH_DAT),a
+    SELR CR_PDAT
+    xor a
+    out (CH_DAT),a                          ; 14: copy from the drawn picture
+    SELR CR_CMD
+    ld a,5
+    out (CH_DAT),a
+    ret
+; A = rows (0-24) -> the word A * 8 to the parameter port. Destroys AF, HL.
+B4_PIXELS:
+    ld l,a
+    ld h,0
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    ld a,l
+    out (CH_DAT),a
+    ld a,h
+    out (CH_DAT),a
+    ret
 
 ; B = a row (0-47): a filled box over it across TXT_COLS cells in window 0's paper (command 4). Destroys AF, HL. Polls first.
 B4_BOXW:
+    ld c,8
+; The same, C pixel lines high.
+B4_BOXH:
     IDLE
     SELR CR_PIDX
     xor a
@@ -634,10 +767,10 @@ B4_BOXW:
     out (CH_DAT),a
     ld a,h
     out (CH_DAT),a                          ; 4-5: width = cols * 8
-    ld a,8
+    ld a,c
     out (CH_DAT),a
     xor a
-    out (CH_DAT),a                          ; 6-7: height 8
+    out (CH_DAT),a                          ; 6-7: height
     SELR CR_PIDX
     ld a,15
     out (CH_DAT),a
@@ -704,7 +837,7 @@ B4_WCELLP:
 ; Two colour sources: the narrow path (TXT_X = 0: the 3-bit attribute, Leap's attribute clash emulated by PX_SYNC / PX_WALK) and the chip's own point rule (TXT_X set: mode 2 with an
 ; 8-bit INK or PAPER, and every pixel of modes 3-6: TXT_INK8, no recolour of the cell).
 ; ============================================================================
-P36_PAD EQU 7                               ; P3.6: pad before the pixel code (retuned so no instruction starts at a fetch-watched address; t1:p33-banks-watched)
+P36_PAD EQU 53                              ; P4.7c: 7 -> 53; P3.6: pad before the pixel code (retuned so no instruction starts at a fetch-watched address; t1:p33-banks-watched)
     IF P36_PAD > 0
     DS P36_PAD, $FF
     ENDIF
@@ -1208,10 +1341,14 @@ B4_ED_ROW:
     ld   e, c                        ; E = the characters left
     ld   c, 0                        ; C = the column
     push af                          ; the bold flag
+    or   a
+    call nz, B4_QUOTE_STATE          ; P4.7c: a wrapped row can begin inside a string
 .char:
     ld   a, (hl)
     cp   ' '
     jr   z, .next
+    xor  a
+    ld   (V2_ED_INK), a              ; P4.7c: ink 0; keywords 1, strings 2, REM text 3
     pop  af
     push af
     or   a                           ; carry clear
@@ -1219,9 +1356,36 @@ B4_ED_ROW:
     push hl
     push bc
     ld   a, d
-    call V2_KW_OFFSET_BOLD           ; carry = inside a keyword span
+    call V2_KW_OFFSET_BOLD           ; carry = inside a span; A = 0 a keyword, $80 the text after REM
     pop  bc
     pop  hl
+    jr   nc, .code
+    or   a
+    ld   a, 1
+    jr   z, .keyword
+    ld   a, 3
+    ld   (V2_ED_INK), a
+    or   a
+    jr   .kind
+.keyword:
+    ld   (V2_ED_INK), a
+    scf
+    jr   .kind
+.code:
+    ld   a, (hl)
+    cp   '"'
+    jr   nz, .state
+    ld   a, (V2_ED_QUOTE)            ; the opening and the closing mark are red too
+    xor  1
+    ld   (V2_ED_QUOTE), a
+    ld   a, 1
+    jr   .red
+.state:
+    ld   a, (V2_ED_QUOTE)
+.red:
+    add  a, a
+    ld   (V2_ED_INK), a              ; 0 or 2
+    or   a
 .kind:
     ld   a, (hl)
     push hl
@@ -1249,7 +1413,9 @@ B4_ED_ROW:
     pop  de
     pop  bc
     push de
-    ld   de, $0700                   ; ink 0, paper 7
+    ld   a, (V2_ED_INK)
+    ld   e, a
+    ld   d, 7                        ; paper 7
     call B4_WCELL
     pop  de
     pop  hl
@@ -1260,6 +1426,32 @@ B4_ED_ROW:
     dec  e
     jr   nz, .char
     pop  af
+    ret
+
+; P4.7c: V2_ED_QUOTE = the parity of the quote marks before the row (HL = its text, D = its offset in the line). Keeps BC, DE, HL; destroys AF.
+B4_QUOTE_STATE:
+    push bc
+    push hl
+    ld   c, 0
+    ld   a, d
+    or   a
+    jr   z, .done
+    ld   b, a
+.back:
+    dec  hl
+    ld   a, (hl)
+    cp   '"'
+    jr   nz, .next
+    ld   a, c
+    xor  1
+    ld   c, a
+.next:
+    djnz .back
+.done:
+    ld   a, c
+    ld   (V2_ED_QUOTE), a
+    pop  hl
+    pop  bc
     ret
 
 ; A = a character's offset in the line KW_DETECT_SPANS last scanned. Carry set if it is inside a recorded [start, start+len) span. Destroys AF, BC, HL.
@@ -1287,6 +1479,8 @@ V2_KW_OFFSET_BOLD:
     or   a
     ret
 .hit:
+    ld   a, (hl)
+    and  $80                         ; P4.7c: the span's kind
     scf
     ret
 

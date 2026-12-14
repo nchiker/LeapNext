@@ -164,6 +164,15 @@ V2_RD_WRAPS     EQU RAM_SHELL + $51       ; STUDY: wrap-row count of the active 
 V2_RD_INDEX     EQU RAM_SHELL + $52       ; STUDY: CUR_EDIT_INDEX at the last redraw (2 bytes)
 V2_RD_NEWROW    EQU RAM_SHELL + $54       ; STUDY: scratch of the two-line path
 V2_RD_NEWH      EQU RAM_SHELL + $55
+; P4.7c: colouring and scroll cells, in the spare bytes of the shell's cluster.
+V2_ED_QUOTE     EQU RAM_SHELL + $57       ; bank 4's row drawer: inside a string
+V2_SCR_OK       EQU RAM_SHELL + $58       ; rows 0-22 hold the last editor redraw of this line list
+V2_SCR_TOP      EQU RAM_SHELL + $59       ; 2: the view's top before this redraw
+V2_SCR_ROW      EQU RAM_SHELL + $5B       ; the active line's row before this redraw
+V2_SCR_D        EQU RAM_SHELL + $5C       ; an UP scroll: the new rows at the top (0: draw every line)
+V2_SCR_NEXT     EQU RAM_SHELL + $5D       ; an UP scroll: the next line is the old active line
+V2_SCR_WAS      EQU RAM_SHELL + $5E       ; V2_SCR_OK as this redraw found it
+V2_ED_INK       EQU RAM_SHELL + $5F       ; the ink of the character being drawn
 V2_STATUS_BUF   EQU RAM_SHELL + $38     ; R10: the status row's text, 20 bytes
 V2_REDRAW_SCOPE EQU RAM_SHELL + $50     ; STUDY: 1 = only the active line changed (set by EDITOR_LOOP, cleared by V2_REDRAW)
 V2_VER_FLAG     EQU RAM_SHELL + $56     ; VER: redraws left before the status row stops showing the version (2 at power-on)

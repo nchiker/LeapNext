@@ -87,6 +87,8 @@ V2_COMMAND_LOOP:
     jr c,.store                  ; is not touched (.loop reloads its text)
     ld a,(KQ_W)                  ; P4.7b: keys typed ahead behind a command are dropped (LIST, NEW, a RUN that ends without a message)
     ld (KQ_R),a
+    xor a
+    ld (V2_SCR_OK),a             ; P4.7c: a command: the next redraw draws everything
     jr .loop
 .store:
     call V2_STORE_EDIT           ; STUDY: the store sequence is now shared with V2_NAV_COMMIT

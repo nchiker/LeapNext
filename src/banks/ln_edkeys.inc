@@ -75,6 +75,8 @@ B4_KQ_INIT:
     ld   (KQ_R), a
     ld   (KQ_W), a
     ld   (HIST_LEN), a
+    ld   (V2_SCR_OK), a
+    ld   (V2_SCR_D), a
     dec  a
     ld   (HIST_POS), a
     ret

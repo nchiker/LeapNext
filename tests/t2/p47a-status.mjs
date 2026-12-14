@@ -17,8 +17,8 @@ export default async function run(ctx) {
     const cols = peek(m, S('TXT_COLS'), 1)[0]; if (cols !== 64) bad.push(`${what}: TXT_COLS ${cols}`);
   };
   row('boot', '2068 LEAP V2.1.2');
-  type('a = 1'); row('after the first Enter', 'LINE 2/1');
-  type('b = 2'); row('after the second Enter', 'LINE 3/2');
+  type('a = 1'); row('after the first Enter', 'LINE 2/1'.padEnd(53) + 'COL 1');
+  type('b = 2'); row('after the second Enter', 'LINE 3/2'.padEnd(53) + 'COL 1');
   if (editorText(m).slice(0, 2).join('|') !== 'a = 1|b = 2') bad.push(`rows 0, 1: ${JSON.stringify(editorText(m).slice(0, 2))}`);
   type(':PRINT )');
   if (!/^SYNTAX ERROR \d+$/.test(editorText(m)[23])) bad.push(`message: "${editorText(m)[23]}"`); else row('message', editorText(m)[23]);

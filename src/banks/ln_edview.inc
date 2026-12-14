@@ -58,6 +58,25 @@ V2_LIST:
     call V2_COPY_RECORD
     ld hl,DETOK_BUF
     call V2_KW_DETECT_SPANS
+    ld a,(V2_DRAW_ROW)           ; P4.7c: a line that would cross row 23 starts the next page
+    or a
+    jr z,.fits
+    ld hl,DETOK_BUF
+    call V2_WRAP
+    ld a,(V2_DRAW_ROW)
+    ld hl,EDIT_WRAP_COUNT
+    add a,(hl)
+    cp 24
+    jr c,.fits
+    call FARCALL
+    DB $FF
+    DW IO_READ_KEY
+    cp KEY_BREAK
+    ret z
+    call KTAB_GFX_CLS
+    xor a
+    ld (V2_DRAW_ROW),a
+.fits:
     ld a,1
     ld (V2_DRAW_BOLD_ENABLE),a
     ld hl,DETOK_BUF
@@ -226,7 +245,17 @@ V2_REDRAW:
     call V2_REDRAW_NAV
     ret nc
 .full:
-    call KTAB_GFX_CLS
+    ld hl,V2_SCR_OK               ; P4.7c: what the screen holds now, for the scroll
+    ld a,(hl)
+    ld (hl),0
+    ld (V2_SCR_WAS),a
+    xor a
+    ld (V2_SCR_D),a
+    ld (V2_SCR_NEXT),a
+    ld hl,(VIEW_TOP_INDEX)
+    ld (V2_SCR_TOP),hl
+    ld a,(V2_ACTIVE_ROW)
+    ld (V2_SCR_ROW),a
     ld a,22
     ld (V2_ACTIVE_ROW),a         ; (a guard only: with V2_VIEW the loop always reaches the active line)
     call FARCALL
@@ -237,13 +266,24 @@ V2_REDRAW:
                               ; V2_DRAW_STATUS below, no extra traversal
     call V2_VIEW                 ; VIEW_TOP_INDEX; HL = its record
     call B4_KEYPOLL                 ; P4.7b: keeps HL
+    call B4_SCROLL_VIEW           ; P4.7c: carry = the rows are moved; HL = the record to go on from, A = its row
+    jr c,.start
+    call B4_CLEAR_VIEW            ; rows 0-22 (keeps HL): the status row stays
     xor a
+.start:
     ld (V2_DRAW_ROW),a
 .record:
     ld a,h
     or l
     jr z,.sentinel
     ld (V2_CMD_PTR),hl
+    ld a,(V2_SCR_D)
+    or a
+    jr z,.this
+    call B4_SCROLL_KEEP           ; P4.7c: carry = the line is on screen already (V2_DRAW_ROW moved past it)
+    jr c,.next_record
+    ld hl,(V2_CMD_PTR)
+.this:
     ld de,(CUR_EDIT_POS)
     or a
     sbc hl,de
@@ -270,6 +310,7 @@ V2_REDRAW:
     ld b,a
     call V2_DRAW_TEXT
     call B4_KEYPOLL                 ; P4.7b: after each line (not in V2_DRAW_TEXT: LIST shares it)
+.next_record:
     ld hl,(V2_CMD_PTR)
     call KTAB_MEM_LINE_NEXT
     ld a,(V2_DRAW_ROW)
@@ -277,6 +318,13 @@ V2_REDRAW:
     jr c,.record
     jr .cursor
 .sentinel:
+    ld a,(V2_SCR_D)               ; P4.7c: after an UP scroll, what is below the last line is cleared
+    or a
+    jr z,.tail
+    ld a,(V2_DRAW_ROW)
+    ld c,23
+    call V2_RD_CLEAR_ROWS
+.tail:
     call V2_POS_IS_APPEND
     jr nz,.cursor
     ld a,(V2_DRAW_ROW)
@@ -292,6 +340,10 @@ V2_REDRAW:
                                ; row 23 -- runs on every redraw,
                                ; regardless of which exit path below
                                ; this block takes
+    xor a
+    ld (V2_SCR_D),a                  ; P4.7c review H1: the scroll state ends with this redraw (a later .below must draw every line)
+    inc a
+    ld (V2_SCR_OK),a              ; P4.7c
     call V2_WRAP_EDIT
     ld a,(EDIT_WRAP_COUNT)       ; STUDY: remembered for the selective paths' geometry checks
     ld (V2_RD_WRAPS),a
@@ -339,6 +391,7 @@ V2_RD_DRAW_ACTIVE:
     ld hl,(CUR_EDIT_INDEX)
     ld (V2_RD_INDEX),hl
     call V2_RD_CURSOR
+    call B4_DRAW_COL              ; P4.7c
     or a
     ret
 
@@ -600,6 +653,229 @@ V2_DRAW_STATUS:
     DW V2_STATUS_NUM
 .show:
     ld hl,V2_STATUS_BUF
-    jp KTAB_GFX_STATUS_BAR         ; P3.1: row 23 cleared, the text drawn, the bar colours and the swatches set, by the driver in one call
+    call KTAB_GFX_STATUS_BAR
+    jp B4_DRAW_COL                 ; P4.7c
+
+; ---- P4.7c: scrolling by the chip's copy (docs/parts/P4.7c.md sections 3 and 11) ----
+; Insert line and delete line change the line list: the screen is not reused. A = the editor's nav code. Keeps A.
+B4_SCR_INVAL:
+    cp EDIR_UP
+    ret z
+    cp EDIR_DOWN
+    ret z
+    push af
+    xor a
+    ld (V2_SCR_OK),a
+    pop af
+    ret
+
+; HL = a record. Out: A = its rows, HL = the record. Keeps BC, DE.
+B4_ROWS:
+    push bc
+    push de
+    push hl
+    call V2_MEASURE
+    pop hl
+    pop de
+    pop bc
+    ret
+
+; HL = a record. B = how many records, from it, to add up. Out: carry set = more than 22 rows, or the store ended with B left.
+; Carry clear: C = their rows, HL = the record after them (0: the end).
+B4_SUM_ROWS:
+    ld c,0
+.loop:
+    ld a,b
+    or a
+    ret z                          ; (or a: carry clear)
+    ld a,h
+    or l
+    scf
+    ret z
+    call B4_ROWS
+    add a,c
+    ld c,a
+    cp 23
+    ccf
+    ret c
+    push bc
+    call KTAB_MEM_LINE_NEXT
+    pop bc
+    dec b
+    jr .loop
+
+; HL = the new view's top record (V2_VIEW). Out: carry set = rows 0-22 were moved by the chip; HL = the record to draw from, A = its row. Carry clear: draw everything, HL kept.
+B4_SCROLL_VIEW:
+    ld a,(V2_SCR_WAS)
+    or a
+    ret z
+    push hl
+    ld de,(VIEW_TOP_INDEX)
+    ld hl,(V2_SCR_TOP)
+    or a
+    sbc hl,de                      ; old top - new top
+    jp z,.no
+    jr nc,.up
+    ; DOWN: the view's top moved on. Lines before the old active line keep their places relative to each other.
+    ld hl,(CUR_EDIT_INDEX)
+    ld de,(V2_RD_INDEX)
+    or a
+    sbc hl,de
+    jp c,.no
+    ld hl,(V2_RD_INDEX)
+    ld de,(VIEW_TOP_INDEX)
+    or a
+    sbc hl,de                      ; the lines from the new top to the old active line
+    jp c,.no
+    jp z,.no
+    ld a,h
+    or a
+    jp nz,.no
+    ld a,l
+    cp 23
+    jp nc,.no
+    ld b,a
+    pop hl
+    push hl
+    call B4_SUM_ROWS               ; C = their rows, HL = the old active line's record
+    jp c,.no
+    ld a,(V2_SCR_ROW)
+    sub c                          ; d = its old row - its new row
+    jp c,.no
+    jp z,.no
+    push hl
+    ld b,a                         ; from row d
+    ld d,0                         ; to row 0, C rows
+    call B4_COPY_ROWS
+    ld a,c
+    ld c,23
+    push af
+    call V2_RD_CLEAR_ROWS
+    pop af
+    pop hl
+    pop de
+    scf
+    ret
+.up:
+    ; UP: only a step of one line from the old active line; neither active line may change height.
+    ld a,h
+    or a
+    jr nz,.no
+    ld a,l
+    cp 23
+    jr nc,.no
+    ld b,a                         ; the new lines at the top
+    ld hl,(CUR_EDIT_INDEX)
+    inc hl
+    ld de,(V2_RD_INDEX)
+    or a
+    sbc hl,de
+    jr nz,.no
+    push bc
+    call V2_WRAP_EDIT              ; Z: the buffer takes one row more as the active line than as a record
+    pop bc
+    jr z,.no
+    pop hl
+    push hl
+    call B4_SUM_ROWS               ; C = d
+    jr c,.no
+    ld a,c
+    or a
+    jr z,.no
+    ld (V2_SCR_D),a
+    pop hl
+    push hl
+    ld de,(VIEW_TOP_INDEX)
+    push hl
+    ld hl,(V2_RD_INDEX)
+    or a
+    sbc hl,de                      ; records from the new top to the old active line
+    ex de,hl
+    pop hl
+    ld a,d
+    or a
+    jr nz,.no_up
+.walk:
+    ld a,e
+    or a
+    jr z,.at_old
+    ld a,h
+    or l
+    jr z,.no_up
+    push de
+    call KTAB_MEM_LINE_NEXT
+    pop de
+    dec e
+    jr .walk
+.at_old:
+    ld a,h
+    or l
+    ld a,1                         ; past the last record: the old active line was the empty append line, one row
+    jr z,.height
+    call B4_ROWS
+.height:
+    ld hl,V2_RD_WRAPS
+    cp (hl)
+    jr nz,.no_up
+    ld a,(V2_SCR_D)
+    ld d,a                         ; to row d
+    ld b,0                         ; from row 0
+    ld a,23
+    sub d
+    ld c,a
+    call B4_COPY_ROWS
+    pop hl
+    xor a
+    scf
+    ret
+.no_up:
+    xor a
+    ld (V2_SCR_D),a
+.no:
+    pop hl
+    or a
+    ret
+
+; An UP scroll, at the record V2_CMD_PTR with V2_DRAW_ROW. Carry set: the line is on the screen already; V2_DRAW_ROW is moved past it (23 at most).
+; Carry clear: draw it (its rows are cleared): a new line at the top, the active line, or the line after it (the old active line).
+B4_SCROLL_KEEP:
+    ld hl,(V2_CMD_PTR)
+    ld de,(CUR_EDIT_POS)
+    or a
+    sbc hl,de
+    jr nz,.other
+    ld a,1
+    ld (V2_SCR_NEXT),a
+    jr .draw
+.other:
+    ld hl,V2_SCR_NEXT
+    ld a,(hl)
+    ld (hl),0
+    or a
+    jr nz,.draw
+    ld a,(V2_SCR_D)
+    ld b,a
+    ld a,(V2_DRAW_ROW)
+    cp b
+    jr c,.draw
+    ld hl,(V2_CMD_PTR)
+    call B4_ROWS
+    ld hl,V2_DRAW_ROW
+    add a,(hl)
+    cp 23
+    jr c,.set
+    ld a,23
+.set:
+    ld (hl),a
+    scf
+    ret
+.draw:
+    ld hl,(V2_CMD_PTR)
+    call B4_ROWS
+    ld c,a
+    ld a,(V2_DRAW_ROW)
+    call V2_RD_CLEAR_ROWS
+    or a
+    ret
 
 V2_STATUS_PREFIX: DB "LINE ",0

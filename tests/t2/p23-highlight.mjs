@@ -6,7 +6,7 @@ import { standalone } from '../lib/standalone.mjs';
 
 const CASES = [
   ['CIRCLE 1,2:PRINT ABS(3)', ['CIRCLE', 'PRINT']],          // reserved word marked; ABS is a function, not a keyword span
-  ['frame = 1 : REM CIRCLE here', ['frame', 'REM']],          // frame is reserved (OD17); the text after REM is not scanned
+  ['frame = 1 : REM CIRCLE here', ['frame', 'REM', ' CIRCLE here']],          // frame is reserved (OD17); the text after REM is not scanned: it is one span of its own (P4.7c: its colour)
   ['PRINT "CIRCLE" : GOTO 10', ['PRINT', 'GOTO']],            // a word in a string is not marked
   ['x = showx + count', []],                                  // a name that merely starts with a reserved word
   ['FOR i = 1 TO 3 : NEXT i', ['FOR', 'TO', 'NEXT']],

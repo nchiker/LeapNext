@@ -37,7 +37,7 @@ export default async function run(ctx) {
   e.keys([32]); want('keys behind RUN are dropped', e.buf(), ''); want('ring empty', e.empty(), true);
   // behind a RUN that ends with no wait, NEW
   e = session(); e.F.type('PRINT "hi"'); e.queue([...e.ch('EW'), 13, ...e.ch('xy')]); e.keys(e.ch('N'));
-  want('keys behind NEW are dropped', e.buf(), ''); want('NEW ran', e.row23(), 'LINE 1/0');
+  want('keys behind NEW are dropped', e.buf(), ''); want('NEW ran', e.row23(), 'LINE 1/0'.padEnd(53) + 'COL 1');
   // LIST
   e = session(); e.F.type('a = 1'); e.queue([...e.ch('IST'), 13, ...e.ch('xy')]); e.keys(e.ch('L')); e.keys([32]);
   want('keys behind LIST are dropped', e.buf(), '');

@@ -338,7 +338,7 @@ export const R3_ALLOW = [
   ...['B4_MODE', 'B4_PALRESET', 'B4_WINCOLW', 'B4_STATUS_W', 'B4_WCELL', 'B5_PALETTE', 'B5_CELL'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 and the palette $42/$43 (select $27, data $2F); the modes part', part: 'none (P3.3; P4.5 keeps the OUT guard)' })),
   // P4.7a: the 64-column editor's drawing (bank 4): the box, the two halves of the cell drawer, the cursor. No OUT (C) or block-out site (the pattern bytes go out by `ld a,(hl) / out`, the answer comes in by INIR).
-  ...['B4_BOXW', 'B4_WCELLP', 'B4_WCELLT', 'B4_CUR_W'].map((label) => ({
+  ...['B4_BOXW', 'B4_WCELLP', 'B4_WCELLT', 'B4_CUR_W', 'B4_BOXH', 'B4_COPY_ROWS', 'B4_PIXELS'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 (select $27, data $2F); the 64-column editor', part: 'none (P4.7a; P4.5 keeps the OUT guard)' })),
 ];
 const OUT_C = new Set([0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x71, 0x79]), OUT_BLK = new Set([0xA3, 0xB3, 0xAB, 0xBB]);

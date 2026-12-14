@@ -15,7 +15,7 @@ export default async function run(ctx) {
     poke(m, RUNSP, [RSP & 255, RSP >> 8]); poke(m, RSP, [END & 255, END >> 8]);
     Object.assign(st, { pc: STUB, sp: SP0, halted: 0, iff1: 1, iff2: 1 });
     let n = 0, gate = 0;
-    while (st.pc !== END) { if (st.pc >= GERR && st.pc < GEND) gate++; m.stepInstruction(); if (++n > 4_000_000) throw new Error('GATE_ERR did not return'); }
+    while (st.pc !== END) { const at = st.pc; m.stepInstruction(); if (at >= GERR && at < GEND && st.pc !== 0x38) gate++; /* P4.7c: a step that only accepts the frame interrupt is not an instruction of the gate (it runs again after it) */ if (++n > 4_000_000) throw new Error('GATE_ERR did not return'); }
     return { n, gate, code: peek(m, K.ERRC, 1)[0], halted: peek(m, K.HALT, 1)[0], sp: st.sp, shown: peek(m, SHOWN, 1)[0], cmd: doorCounts(m).command };
   };
   // (1) one owned handle

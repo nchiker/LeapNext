@@ -206,6 +206,9 @@ EDITOR_LOOP:
     add  a, b
     ld   b, a                           ; B=new physical row
     call KTAB_GFX_INVERT_ATTR
+    IFDEF LN_EDITOR_BANK
+    call B4_DRAW_COL               ; P4.7c
+    ENDIF
     jr   EDITOR_LOOP
 
 .move_up:
@@ -227,6 +230,7 @@ EDITOR_LOOP:
 .do_nav_only:                     ; production: every hook key (UP, DOWN, delete and insert
                                   ; line) shares this dispatch; A = its EDIR_* code
     IFDEF LN_EDITOR_BANK
+    call B4_SCR_INVAL              ; P4.7c: insert or delete line changes the line list (keeps A)
     call FARCALL                   ; P4.4-2: the only hook is the shell's V2_NAV, in bank H (a `jp (hl)` would land in this bank)
     DB $FF
     DW V2_NAV

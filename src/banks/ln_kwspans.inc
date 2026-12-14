@@ -94,7 +94,28 @@ V2_KW_DETECT_SPANS:
     ld (KW_SPAN_COUNT),a
     ld a,(V2_KW_TMP_OFFSET)
     cp TOK_KW_REM
-    ret z                                          ; comment text follows
+    jr nz,.word_done
+    ; P4.7c: the text after REM is one more span, length $80 (to the line's end, and the colouring's mark)
+    ld a,(KW_SPAN_COUNT)
+    cp KW_SPAN_MAX
+    ret nc
+    ld e,a
+    inc a
+    ld (KW_SPAN_COUNT),a
+    ld d,0
+    ld hl,KW_SPAN_TABLE
+    add hl,de
+    add hl,de
+    dec hl
+    dec hl                  ; REM's own entry
+    ld a,(hl)
+    inc hl
+    add a,(hl)
+    inc hl
+    ld (hl),a
+    inc hl
+    ld (hl),$80
+    ret
 .word_done:
     ld hl,(V2_KW_SCAN_RESUME)
     jp .scan
