@@ -258,19 +258,21 @@ KBD_ISR_TICK:
     jr   .done
 
 .already_accepted:
-    ld   a, (KBD_REPEAT)
-    dec  a
-    ld   (KBD_REPEAT), a
+    ld   hl, KBD_REPEAT
+    ld   a, (hl)
+    or   a                             ; P4.7b: 0 = a key held when a message appeared: no repeat until it is released
+    jr   z, .done                      ; (V2_SHOW_MESSAGE; an accepted key loads KBD_REPDEL again)
+    dec  (hl)
     jr   nz, .done
 
     ; repeat fires
+    ld   (hl), KBD_REPPER              ; before the call: the decoder does not keep HL
     call NK_KDEC                       ; P3.2: IO_DECODE_KEY, or a native key
     ld   (KBD_LASTK), a
     ld   a, $FF
     ld   (KBD_KEYHIT), a
-    ld   a, KBD_REPPER
-    ld   (KBD_REPEAT), a
     jr   .done
+    DS   2, $FF                        ; P4.7b: the repeat path is 2 B shorter; .new_key and .done keep their addresses
 
 .new_key:
     ld   a, b

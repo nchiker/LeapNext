@@ -206,12 +206,16 @@ export function wideUnit(ctx, set, id, { rows, cursor = '', bold = [] }) {
 
 // The body of every t2:p32-ex-*, p32-edit-* and p32-list-* unit: run the example on LeapNext and compare with the recorded oracle. `set` = 'examples' | 'cases'.
 // `pinned` = the number of excused fields the unit may have (default 0): a different count fails (the excusals are pinned by count, as t2:p31-excused-count pins T3's).
-export function exampleUnit(ctx, set, id, { pinned = 0, opts = {} } = {}) {
+// `expected` = single differences approved by the owner for this unit, outside any class: each names one field and both values, and must occur (else the unit fails).
+export function exampleUnit(ctx, set, id, { pinned = 0, opts = {}, expected = [] } = {}) {
   const file = recordedExamples(ctx), want = file[set][id];
   if (!want) throw new Error(`${set}/${id} is not in examples.json`);
   const ex = file.inputs[id], env = lnEnv(ctx), got = runExample(env, ex, opts);
-  const { diffs, excused } = compareRecords(want, got, { lines: caseLines(ex) });
+  const res = compareRecords(want, got, { lines: caseLines(ex) }), { excused } = res;
+  const is = (e) => (d) => d.field === e.field && d.want === e.want && d.got === e.got;
+  const diffs = res.diffs.filter((d) => !expected.some((e) => is(e)(d))), gone = expected.filter((e) => !res.diffs.some(is(e)));
   if (diffs.length) return { pass: false, detail: describeDiffs(diffs) };
+  if (gone.length) return { pass: false, detail: `expected difference not seen: ${gone.map((e) => `${e.field} ${e.want} -> ${e.got}`).join(', ')}` };
   if (excused.length !== pinned) return { pass: false, detail: `${excused.length} excused field(s), pinned at ${pinned}: ${excused.slice(0, 3).map((e) => `${e.field} [${e.id}]`).join(', ')}` };
-  return { pass: true, detail: `${id}: ${Object.keys(flatten(got)).length} fields equal the recorded oracle${excused.length ? `, ${excused.length} excused by class (pinned)` : ''}` };
+  return { pass: true, detail: `${id}: ${Object.keys(flatten(got)).length} fields equal the recorded oracle${excused.length ? `, ${excused.length} excused by class (pinned)` : ''}${expected.length ? `, except ${expected.map((e) => `${e.field} ${e.want} -> ${e.got} (${e.reason})`).join(', ')}` : ''}` };
 }

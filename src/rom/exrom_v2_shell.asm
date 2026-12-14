@@ -1605,7 +1605,10 @@ V2_SHOW_MESSAGE:
     pop hl
 .draw:
     call KTAB_GFX_STATUS_BAR         ; P3.1: HL = the message; the driver clears row 23, draws it and sets the bar colours
-    jp KTAB_IO_READ_KEY
+    xor a                            ; P4.7b follow-up (owner, 2026-12-13): only a press made after the message appears dismisses it
+    ld (KBD_REPEAT),a                ; first: a key held now does not repeat until released (kernel/interrupt/interrupt.asm)
+    ld (KBD_KEYHIT),a                ; then: a key typed before is forgotten
+    jp KTAB_IO_READ_KEY              ; a tail jump: the wait's return address is the message's caller
 
 ; P4.7b: a command is recorded for EDIT before it runs (a compile error reloads EDIT_LINE_BUF with the failing line). V2_HIST_REC keeps every register.
 V2_REC_RUN:

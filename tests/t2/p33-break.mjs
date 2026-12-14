@@ -16,6 +16,8 @@ export default async function run(ctx) {
   pressKeys(m, [[0, 0], [7, 0]], true); runFrames(m, 5);
   const r = runUntil(m, [iok], { maxInstr: 300_000_000 }); pressKeys(m, [[0, 0], [7, 0]], false);
   if (r.status !== 'HIT') bad.push('the run did not stop at BREAK');
+  // P4.7b follow-up (owner, 2026-12-13): the BREAK message waits for a fresh key (before, the BREAK press itself dismissed it at once)
+  typeKeys(m, SY, [32]); if (runUntil(m, [iok], { maxInstr: 300_000_000 }).status !== 'HIT') bad.push('no editor key wait after the BREAK message');
   // BREAK ends the run and the editor loop resets the display: the chip and the cells must be back in step in mode 4 (R6)
   const s = chipState(m);
   if (s.mode !== 4 || chipReg(m, 0x41) !== 4 || cell('TXT_MODE') !== 4 || cell('TXT_COLS') !== 64 || cell('TXT_ROWS') !== 24 || cell('TXT_X') !== 0) bad.push(`after BREAK: $41 ${s.mode}, TXT_MODE ${cell('TXT_MODE')}, cols ${cell('TXT_COLS')}, rows ${cell('TXT_ROWS')}, X ${cell('TXT_X')}`);

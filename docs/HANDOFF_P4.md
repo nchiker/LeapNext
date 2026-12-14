@@ -7,7 +7,7 @@ For a new session. Read order: `CLAUDE.md`, this file, `docs/STATUS.md` (newest 
 - `main` = `18dcd4c`, pushed to the private repository `nchiker/LeapNext` (remote `origin`).
 - Done: P4.1 to P4.6, P4.7a (64-column editor), P4.7b (new keys, key ring; `033bd1e`, build `a5c588ca7b70`,
   speed reference `ref-p47b`), P5.1.
-- In progress, not committed: the message follow-up to P4.7b (step A).
+- The message follow-up to P4.7b (step A, point 1) is committed: build `5530fb21fca2`.
 - Hardware-IDE (`~/Projects/2068-Hardware-IDE`, branch `dma`, local commit `61bb7a9`) holds the older build
   `85a25c15122a` (P4.7a). Not pushed.
 - The dev card holds the P3.7 ROM. Nothing after P3.7 has run on a Pi 400.

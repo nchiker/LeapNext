@@ -12,11 +12,13 @@ export default async function run(ctx) {
   const mid = chipText(m).slice(15, 23).filter((r) => r.startsWith('ABCDEFGH')).length; if (mid < 5) bad.push('the PRINT loop was not scrolling before BREAK');
   const before = chipState(m).seen.letters;
   pressKeys(m, [[0, 0], [7, 0]], true);
+  // P4.7b follow-up (owner, 2026-12-13): the BREAK message waits for a fresh key (before, the BREAK press itself dismissed it at once)
+  if (runUntil(m, [iok], { maxInstr: 200_000_000 }).status !== 'HIT') bad.push('the run did not stop at BREAK');
+  pressKeys(m, [[0, 0], [7, 0]], false); typeKeys(m, SY, [32]);
   // P4.7a: the program's screen (mode 2, with its attribute copy) is read as the editor return starts; the editor then takes mode 4
   if (runUntil(m, [S('V2_RESET_DISPLAY')], { maxInstr: 200_000_000, home: true }).status !== 'HIT') bad.push('the editor return was not reached after BREAK');
   if (chipState(m).mode !== 2 || K.i1()) bad.push(`after BREAK: mode ${chipState(m).mode}, I1 fails for ${K.i1()} cells`);
-  const r = runUntil(m, [iok], { maxInstr: 200_000_000 }); pressKeys(m, [[0, 0], [7, 0]], false);
-  if (r.status !== 'HIT') bad.push('the run did not stop at BREAK');
+  if (runUntil(m, [iok], { maxInstr: 200_000_000 }).status !== 'HIT') bad.push('no editor key wait after the BREAK message');
   const s = chipState(m); if (s.link !== LINK_NORMAL || s.regset !== 1 || s.mode !== 4) bad.push(`after BREAK: link ${s.link}, regset ${s.regset}, mode ${s.mode}`);
   // an error in the engine's busy time: a scroll command is in flight when CHIP_ERR_RESET runs (as VM_ERR_COMMON would call it), with $4A poked to 0 in between
   K.progScreen(); K.call('GFX_SCROLL_OUTPUT_UP'); chipPort(m, 0x4A, 0); K.call('CHIP_ERR_RESET');
