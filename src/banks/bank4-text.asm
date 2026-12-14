@@ -837,7 +837,7 @@ B4_WCELLP:
 ; Two colour sources: the narrow path (TXT_X = 0: the 3-bit attribute, Leap's attribute clash emulated by PX_SYNC / PX_WALK) and the chip's own point rule (TXT_X set: mode 2 with an
 ; 8-bit INK or PAPER, and every pixel of modes 3-6: TXT_INK8, no recolour of the cell).
 ; ============================================================================
-P36_PAD EQU 53                              ; P4.7c: 7 -> 53; P3.6: pad before the pixel code (retuned so no instruction starts at a fetch-watched address; t1:p33-banks-watched)
+P36_PAD EQU 57                              ; P4.9: 53 -> 57; P4.7c: 7 -> 53; P3.6: pad before the pixel code (retuned so no instruction starts at a fetch-watched address; t1:p33-banks-watched)
     IF P36_PAD > 0
     DS P36_PAD, $FF
     ENDIF
@@ -1243,72 +1243,369 @@ PX_WALK:
     call PX_PIXEL_AT
     pop  bc
     ld   c, a
-.draw:
+    bit  0, e
+    jr   nz, .ym
+    bit  1, e
+    jr   nz, .xl
+    bit  2, e
+    jp   nz, .o4
+    jp   .o0
+.xl: bit 2, e
+    jp   nz, .o6
+    jp   .o2
+.ym: bit 1, e
+    jr   nz, .yl
+    bit  2, e
+    jp   nz, .o5
+    jp   .o1
+.yl: bit 2, e
+    jp   nz, .o7
+    jp   .o3
+.o0:
     bit  4, e
     call nz, PX_CELL
     dec  b
     ret  z
-    bit  0, e
-    call z, PX_XSTEP
-    bit  0, e
-    call nz, PX_YSTEP
+    rrc  c
+    jr   c, .xc0a
+.xb0a:
     exx
-    add  hl, de
-    sbc  hl, bc
-    jr   nc, .minor
-    add  hl, bc
+    ld   a, l
+    add  a, e
+    jr   c, .m0
+    cp   c
+    jr   c, .n0
+.m0:
+    sub  c
+    ld   l, a
     exx
-    jr   .draw
-.minor:
-    exx
-    bit  0, e
-    call nz, PX_XSTEP
-    bit  0, e
-    call z, PX_YSTEP
-    jr   .draw
-
-PX_YSTEP:
-    bit  2, e
-    jr   nz, .up
     inc  h
     ld   a, h
     and  7
-    ret  nz
+    jr   z, .yc0b
+.yb0b:
+    jp   .o0
+.n0:
+    ld   l, a
+    exx
+    jp   .o0
+.xc0a:
+    inc  l
+    set  4, e
+    jp   .xb0a
+.yc0b:
     ld   a, l
     add  a, 32
     ld   l, a
-    jr   c, PX_PEND
+    jr   c, .yp0b
     ld   a, h
     sub  8
     ld   h, a
-    jr   PX_PEND
-.up:
+.yp0b:
+    set  4, e
+    jp   .yb0b
+.o1:
+    bit  4, e
+    call nz, PX_CELL
+    dec  b
+    ret  z
+    inc  h
+    ld   a, h
+    and  7
+    jr   z, .yc1a
+.yb1a:
+    exx
+    ld   a, l
+    add  a, e
+    jr   c, .m1
+    cp   c
+    jr   c, .n1
+.m1:
+    sub  c
+    ld   l, a
+    exx
+    rrc  c
+    jr   c, .xc1b
+.xb1b:
+    jp   .o1
+.n1:
+    ld   l, a
+    exx
+    jp   .o1
+.yc1a:
+    ld   a, l
+    add  a, 32
+    ld   l, a
+    jr   c, .yp1a
+    ld   a, h
+    sub  8
+    ld   h, a
+.yp1a:
+    set  4, e
+    jp   .yb1a
+.xc1b:
+    inc  l
+    set  4, e
+    jp   .xb1b
+.o2:
+    bit  4, e
+    call nz, PX_CELL
+    dec  b
+    ret  z
+    rlc  c
+    jr   c, .xc2a
+.xb2a:
+    exx
+    ld   a, l
+    add  a, e
+    jr   c, .m2
+    cp   c
+    jr   c, .n2
+.m2:
+    sub  c
+    ld   l, a
+    exx
+    inc  h
+    ld   a, h
+    and  7
+    jr   z, .yc2b
+.yb2b:
+    jp   .o2
+.n2:
+    ld   l, a
+    exx
+    jp   .o2
+.xc2a:
+    dec  l
+    set  4, e
+    jp   .xb2a
+.yc2b:
+    ld   a, l
+    add  a, 32
+    ld   l, a
+    jr   c, .yp2b
+    ld   a, h
+    sub  8
+    ld   h, a
+.yp2b:
+    set  4, e
+    jp   .yb2b
+.o3:
+    bit  4, e
+    call nz, PX_CELL
+    dec  b
+    ret  z
+    inc  h
+    ld   a, h
+    and  7
+    jr   z, .yc3a
+.yb3a:
+    exx
+    ld   a, l
+    add  a, e
+    jr   c, .m3
+    cp   c
+    jr   c, .n3
+.m3:
+    sub  c
+    ld   l, a
+    exx
+    rlc  c
+    jr   c, .xc3b
+.xb3b:
+    jp   .o3
+.n3:
+    ld   l, a
+    exx
+    jp   .o3
+.yc3a:
+    ld   a, l
+    add  a, 32
+    ld   l, a
+    jr   c, .yp3a
+    ld   a, h
+    sub  8
+    ld   h, a
+.yp3a:
+    set  4, e
+    jp   .yb3a
+.xc3b:
+    dec  l
+    set  4, e
+    jp   .xb3b
+.o4:
+    bit  4, e
+    call nz, PX_CELL
+    dec  b
+    ret  z
+    rrc  c
+    jr   c, .xc4a
+.xb4a:
+    exx
+    ld   a, l
+    add  a, e
+    jr   c, .m4
+    cp   c
+    jr   c, .n4
+.m4:
+    sub  c
+    ld   l, a
+    exx
     ld   a, h
     dec  h
     and  7
-    ret  nz
+    jr   z, .yc4b
+.yb4b:
+    jp   .o4
+.n4:
+    ld   l, a
+    exx
+    jp   .o4
+.xc4a:
+    inc  l
+    set  4, e
+    jp   .xb4a
+.yc4b:
     ld   a, l
     sub  32
     ld   l, a
-    jr   c, PX_PEND
+    jr   c, .yp4b
     ld   a, h
     add  a, 8
     ld   h, a
-    jr   PX_PEND
-PX_XSTEP:
-    bit  1, e
-    jr   nz, .left
-    rrc  c
-    ret  nc
-    inc  l
-    jr   PX_PEND
-.left:
-    rlc  c
-    ret  nc
-    dec  l
-PX_PEND:
+.yp4b:
     set  4, e
-    ret
+    jp   .yb4b
+.o5:
+    bit  4, e
+    call nz, PX_CELL
+    dec  b
+    ret  z
+    ld   a, h
+    dec  h
+    and  7
+    jr   z, .yc5a
+.yb5a:
+    exx
+    ld   a, l
+    add  a, e
+    jr   c, .m5
+    cp   c
+    jr   c, .n5
+.m5:
+    sub  c
+    ld   l, a
+    exx
+    rrc  c
+    jr   c, .xc5b
+.xb5b:
+    jp   .o5
+.n5:
+    ld   l, a
+    exx
+    jp   .o5
+.yc5a:
+    ld   a, l
+    sub  32
+    ld   l, a
+    jr   c, .yp5a
+    ld   a, h
+    add  a, 8
+    ld   h, a
+.yp5a:
+    set  4, e
+    jp   .yb5a
+.xc5b:
+    inc  l
+    set  4, e
+    jp   .xb5b
+.o6:
+    bit  4, e
+    call nz, PX_CELL
+    dec  b
+    ret  z
+    rlc  c
+    jr   c, .xc6a
+.xb6a:
+    exx
+    ld   a, l
+    add  a, e
+    jr   c, .m6
+    cp   c
+    jr   c, .n6
+.m6:
+    sub  c
+    ld   l, a
+    exx
+    ld   a, h
+    dec  h
+    and  7
+    jr   z, .yc6b
+.yb6b:
+    jp   .o6
+.n6:
+    ld   l, a
+    exx
+    jp   .o6
+.xc6a:
+    dec  l
+    set  4, e
+    jp   .xb6a
+.yc6b:
+    ld   a, l
+    sub  32
+    ld   l, a
+    jr   c, .yp6b
+    ld   a, h
+    add  a, 8
+    ld   h, a
+.yp6b:
+    set  4, e
+    jp   .yb6b
+.o7:
+    bit  4, e
+    call nz, PX_CELL
+    dec  b
+    ret  z
+    ld   a, h
+    dec  h
+    and  7
+    jr   z, .yc7a
+.yb7a:
+    exx
+    ld   a, l
+    add  a, e
+    jr   c, .m7
+    cp   c
+    jr   c, .n7
+.m7:
+    sub  c
+    ld   l, a
+    exx
+    rlc  c
+    jr   c, .xc7b
+.xb7b:
+    jp   .o7
+.n7:
+    ld   l, a
+    exx
+    jp   .o7
+.yc7a:
+    ld   a, l
+    sub  32
+    ld   l, a
+    jr   c, .yp7a
+    ld   a, h
+    add  a, 8
+    ld   h, a
+.yp7a:
+    set  4, e
+    jp   .yb7a
+.xc7b:
+    dec  l
+    set  4, e
+    jp   .xb7b
+
 PX_DELTA:
     sub  b
     ret  nc
@@ -1323,7 +1620,7 @@ KTAB_MEM_SHIFT_DOWN EQU MEM_SHIFT_DOWN
 KTAB_MEM_LINE_DELETE_RANGE EQU MEM_LINE_DELETE_RANGE
 KTAB_GFX_INVERT_ATTR EQU GFX_INVERT_ATTR
 KTAB_GFX_CELL_DEFAULT EQU GFX_CELL_DEFAULT
-    DS 13, $FF                     ; pad: no editor instruction on a watched address
+    ; pad removed (P4.9: 13 -> 0): no editor instruction on a watched address
     INCLUDE "rom/exrom_editor.asm"
     INCLUDE "include/ln_names.inc"          ; BANK_NAMES, NAME_KW_ADDR
     INCLUDE "include/ln_kwcells.inc"

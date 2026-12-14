@@ -92,7 +92,7 @@ exist only because of memory.
 | P4.6 | Speed check (then the first T6) | L | P4.5 | none | - | - | closed 2026-12-13: 13/13, +0 ticks against P4.5 (build `5bba6f62fd90`); ref-p45/p46 recorded |
 | P4.7 | 64-column editor (owner, 2026-12-12) | F | P4.6 | note | - | - | P4.7a, P4.7b built and reviewed; P4.7c (display: status row kept, scroll by copy, `COL`, colours, `LIST` page end) built 2026-12-14, build `96996ff36e24`, Opus code review APPROVE WITH CHANGES, fixes tested; P4.7d (Shift+EDIT undo of a line delete, Shift+F1 go to definition) built 2026-12-14, build `f1eb853f9515`, reviewed; auto-indent not built (owner decision) |
 | P4.8 | Run-time error cursor | F | P4.7 | - | - | - | built and reviewed 2026-12-14, build `50a5866b9646`: after a run-time error the cursor goes to the failing line |
-| P4.9 | Faster drawing in modes 1-2 (`LINE`, `FRAME`, `BLOCK`, `INVERT`) | C | P4.7 | bank 4 405 B, bank 5 103 B (prototype) | - | - | added to the plan 2026-12-13 (owner); prototyped in scratch, diffs in `docs/parts/`; not started |
+| P4.9 | Faster drawing in modes 1-2 (`LINE`, `FRAME`, `BLOCK`, `INVERT`) | C | P4.7 | bank 4 405 B, bank 5 103 B (prototype) | - | - | built and reviewed 2026-12-14: `LINE`, `FRAME`, `BLOCK`, `INVERT` faster in modes 1-2, same output (differential and suite) |
 | P5.1 | Allocator | F | P4.5 | bank 0 about 0.4K, slot 0 about 20 B | ok | - | built; code review APPROVE WITH CHANGES; low findings fixed (not committed) |
 | P5.2 | Arrays | F | P5.1 | 1.2K bank 0 | - | - | not started |
 | P5.3 | Elements and Array Store | F | P5.2 | 0.8K | - | - | not started |

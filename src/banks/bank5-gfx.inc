@@ -443,6 +443,34 @@ B5_CELLS:
     ld a,(S5_C0)
     ld (S5_C),a
 .col:
+    call B5_INNER
+    jr nc,.edge
+    ld a,(S5_FL)
+    and $80
+    jr z,.full
+    ld a,(S5_C1)                            ; outline: nothing inside, go on at the right edge
+    ld (S5_C),a
+    jr .col
+.full:
+    ld a,(TXT_X)
+    ld hl,PX_OV
+    or (hl)
+    jr nz,.ones
+    ld a,(S5_R)
+    ld b,a
+    ld a,(S5_C)
+    ld c,a
+    ld hl,B5_ONES
+    ld a,(PX_ATT)
+    call B5_PUT                             ; narrow, OVER 0: every pixel set, nothing to ask
+    jr .next
+.ones:
+    ld hl,B5_ONES
+    ld de,S5_MASK
+    ld bc,8
+    ldir
+    jr .draw
+.edge:
     call B5_MASK
     ld hl,S5_MASK
     xor a
@@ -451,6 +479,7 @@ B5_CELLS:
     inc hl
     EDUP
     jr z,.next                              ; no pixel of the shape in this cell: the cell is not touched (Leap writes pixels only)
+.draw:
     ld a,(S5_R)
     ld b,a
     ld a,(S5_C)
@@ -459,7 +488,7 @@ B5_CELLS:
     or a
     jr nz,.wide
     call B5_NCELL
-    jr .next
+    jp .next
 .wide:
     call B5_WXOR
 .next:
@@ -468,14 +497,37 @@ B5_CELLS:
     cp (hl)
     jr z,.nr
     inc (hl)
-    jr .col
+    jp .col
 .nr:
     ld a,(S5_R1)
     ld hl,S5_R
     cp (hl)
     ret z
     inc (hl)
-    jr .row
+    jp .row
+
+; carry = the cell (S5_R, S5_C) lies strictly inside the box's cell rectangle, so the box covers all of it. Destroys AF, HL.
+B5_INNER:
+    ld hl,S5_C
+    ld a,(S5_C0)
+    cp (hl)
+    ret nc
+    ld a,(S5_C1)
+    ld l,(hl)
+    cp l
+    jr z,.no
+    ld hl,S5_R
+    ld a,(S5_R0)
+    cp (hl)
+    ret nc
+    ld a,(hl)
+    ld hl,S5_R1
+    cp (hl)
+    ret
+.no:
+    or a
+    ret
+B5_ONES: DS 8,$FF
 
 ; HL >> 3 -> A (a pixel coordinate to its cell row or column). Destroys HL.
 B5_CELLN:
@@ -987,7 +1039,7 @@ B5_CIRCLE:
     jr .loop
 
 ; the eight points of (x, y)
-    DS 1, $FF   ; pad, as above (the loop above ends in jr .loop)
+    DS 2, $FF   ; pad, P4.9 (1 -> 2), as above (the loop above ends in jr .loop)
 B5_CGEN:
     ld hl,(C5_X)
     ld de,(C5_Y)
