@@ -2,6 +2,8 @@
 
 ## State
 
+- **2026-12-14, P4 CLOSED (owner: "lets complete P4").** P4.1-P4.12 built; last build `49bba4a186ac`, last reference `ref-p412`. T6 counted done on 2026-12-13 (owner); the Pi 400 run was done on `1c3e2d45a0d9`. **The Pi is now visited only when the owner asks or a phase ends** (owner 2026-12-14: it slows progress). Hardware-IDE and the Pi card stay on P4.10 until then; P4.11 and P4.12 not tried on a Pi 400. Next: P5.2, after the owner sets the P5 speed shares.
+
 - **2026-12-14, P4.11 (`LINE n` on run-time errors) and P4.12 (auto-indent): done** (build `49bba4a186ac`; Opus review, fixes in; full run 0 fail; speed 13/13, +0 against P4.10). Owner approved the two indented Leap screens (`tests/t2/p412-screens.json`).
 - **2026-12-14, Pi 400 checks on build `1c3e2d45a0d9` (P4.10), seen in screenshots:** compile error jumps to line 9 with `LINE 9`, a key leaves the cursor there; drawing in modes 1 and 2 runs, both 52 frames, same picture (not compared pixel for pixel with the simulator); `BREAK` during a full-screen `FILL` leaves a part fill and `BREAK` (the next `PRINT` ran first); run-time error, cursor on the line; `c:` save, load, verify, run. P4.11 and P4.12 not tried on a Pi 400. Left for P4: a HW ROM refresh and card write with `49bba4a186ac` (needs the owner's yes), then the owner's typed test.
 
