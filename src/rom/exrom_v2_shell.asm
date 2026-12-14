@@ -532,6 +532,8 @@ V2_NAV:
 .delete:
     call V2_POS_IS_APPEND
     ret z
+    xor a
+    ld (LM_OK),a                 ; P4.8: the lines move; the line map is stale
     rst $30                      ; P4.7d: keep a copy of the record (keeps HL)
     DB 4
     DW B4_E_UNDOSAVE
@@ -551,12 +553,22 @@ V2_NAV:
     ret z
     call V2_NAV_COMMIT
     ret c
+    xor a
+    ld (LM_OK),a                 ; P4.8
     ld hl,(CUR_EDIT_POS)
     ld de,V2_BLANK_RECORD
     call KTAB_MEM_LINE_INSERT
     ret c
     jp V2_LOAD_EDIT
 V2_BLANK_RECORD: DB 1,0,$0D
+; P4.8: the editor's cursor to the line that raised the run-time error, if the map knows it.
+V2_ERR_CURSOR:
+    rst $30
+    DB BANK_COMPILE
+    DW B3_E_ERRLINE
+    ret c
+    ld (CUR_EDIT_INDEX),hl
+    jp V2_SET_EDIT_FROM_INDEX
 ; P4.7d: the deleted line goes back at its index (B4_ED_UNDO has seen that a copy is held). An uncommitted edit is kept first.
 V2_NAV_UNDO:
     call V2_NAV_COMMIT
@@ -746,6 +758,9 @@ V2_COMPILE_RUN:
     ld a,(VM_ERROR_CODE)
     or a
     jr z,.finished
+    push af
+    call V2_ERR_CURSOR           ; P4.8 (B3_ERRLINE refuses a run that never started)
+    pop af
 .runtime_error:
     call V2_RUNTIME_MSG
     jp V2_SHOW_MESSAGE

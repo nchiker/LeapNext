@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { runUntil, poke, peek, callRoutine, typeKeys, doorCounts } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
-const ENTRIES = ['LEX_NEXT_TOKEN', 'EMIT_BYTE', 'COMPILE_1ARG_STMT', 'COMPILER_INIT', 'COMPILER_INIT_SESSION', 'COMPILE_PROGRAM', 'CHUNK_REFILL', 'SYM_RESET', 'NAME_CMP_FOLD'];
+const ENTRIES = ['LEX_NEXT_TOKEN', 'EMIT_BYTE', 'COMPILE_1ARG_STMT', 'COMPILER_INIT', 'COMPILER_INIT_SESSION', 'COMPILE_PROGRAM', 'CHUNK_REFILL', 'SYM_RESET', 'NAME_CMP_FOLD', 'B3_ERRLINE'];
 const OK = ['0.5', '100000', '65536', '3.14159265', '1000.25', '0.0001', '.5', '-3.5', '12345.678', '9999.5', '3276.7', '2.0', '40000', '99999', '-0.25', '123456789.125', '0.000001', '4294967295', '1.25abc', '000.75'];
 const OVF = ['1' + '0'.repeat(40), '9'.repeat(45), '1' + '0'.repeat(60) + '.5'];
 

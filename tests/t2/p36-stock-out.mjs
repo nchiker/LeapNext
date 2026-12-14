@@ -28,7 +28,7 @@ export default async function run(ctx) {
   const prog = (lines, then = []) => { type('NEW'); lines.forEach(type); type('RUN'); then.forEach(type); fin(); };
   // the editor's own paths (a line number and an unfinished statement are syntax errors in V2: the error report, the row clears of the redraw)
   for (const l of ['10 PRINT "HI"', '20 PRINT 1/0', 'LIST', 'RUN', 'CLS', 'PRINT 5 +', 'OVER 1', 'PRINT "X"', 'OVER 0']) type(l);
-  prog(['PRINT "HI"', 'PRINT 1/0', 'PRINT "A"']); type('LIST');   // a run-time error report, then LIST
+  prog(['PRINT "HI"', 'PRINT 1/0', 'PRINT "A"']); typeKeys(m, SY, [SY.get('KEY_PAGE_DOWN')], { maxInstr: 600_000_000 }); type('LIST');   // P4.8: back from the failing line   // a run-time error report, then LIST
   prog(['INPUT a', 'PRINT a*2'], ['12']);
   prog(['FOR i=1 TO 30', 'PRINT i', 'NEXT i']);   // a scroll
   prog(['MODE 5', 'PRINT "WIDE"', 'BLOCK 10,10,40,30', 'FILL 20,20', 'PLOT 5,5', 'MODE 2', 'CLS']);

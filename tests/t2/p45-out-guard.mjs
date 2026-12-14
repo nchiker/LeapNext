@@ -1,6 +1,6 @@
 // P4.5 t2:p45-out-guard (PLAN 1.7, Q4): OUT to a port whose low byte is $27 or $2F (39, 47, 65319, 65327) is error 15, in a program that was just compiled and typed after LIST; the machine goes on. OUT 254, 245, 246 as before.
 import { pathToFileURL } from 'node:url';
-import { fileKit, peek, windowsBack } from '../../tools/machine.mjs';
+import { typeKeys, fileKit, peek, windowsBack } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -11,6 +11,7 @@ export default async function run(ctx) {
       if (tag === 'after LIST') { F.type('LIST'); F.dismiss(); F.type(`:OUT ${port},0`); } else lines.forEach(F.type);
       if (err() !== want) bad.push(`OUT ${port} (${tag}): error ${err()}, wanted ${want} (${F.rows().filter(Boolean).slice(-2).join('|')})`);
       F.dismiss();
+      if (tag === 'RUN') typeKeys(m, SY, [SY.get('KEY_PAGE_DOWN')]);   // P4.8: from the failing line back to the new line
       const w = windowsBack(m, S); if (w) bad.push(`OUT ${port} (${tag}): ${w}`);
     }
   };

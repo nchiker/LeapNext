@@ -23,7 +23,7 @@ export default async function run(ctx) {
   const shown = F.rows().join('|');
   for (const [i] of addrs.entries()) if (!F.rows().some((r) => r === String(10 + i))) bad.push(`PEEK(${addrs[i]}) did not print the stock byte ${10 + i}: ${shown.slice(0, 120)}`);
   if (!F.rows().some((r) => r === String(100 + 105))) bad.push(`PEEK after POKE did not print ${100 + 105}: ${shown.slice(0, 160)}`);
-  addrs.forEach((a, i) => { if (stockPeek(m, a)[0] !== 100 + i) bad.push(`POKE ${a}: stock holds ${stockPeek(m, a)[0]}`); if (peek(m, a)[0] !== 200 + i) bad.push(`POKE ${a} reached the window: ${peek(m, a)[0]}`); });
+  addrs.forEach((a, i) => { if (stockPeek(m, a)[0] !== 100 + i) bad.push(`POKE ${a}: stock holds ${stockPeek(m, a)[0]}`); if (a === 0x9FFF ? peek(m, a)[0] === 100 + i : peek(m, a)[0] !== 200 + i) bad.push(`POKE ${a} reached the window: ${peek(m, a)[0]}`); /* P4.8: $9FFF is the line map's first byte, so the compile overwrites the plant */ });
   back('after the RUN');
   const p = slotPolls(tr.ev); if (p.writes < 2 * addrs.length * 2) bad.push(`only ${p.writes} slot-register writes seen`); if (p.bad.length) bad.push(`R8: ${p.bad[0]}`);
   F.dismiss(); F.dismiss();   // the PAUSE, then the key that leaves the run

@@ -11,6 +11,7 @@ B3_E_COMPILE_PROGRAM    EQU B3_E_BASE + 15    ; COMPILE_PROGRAM
 B3_E_CHUNK_REFILL       EQU B3_E_BASE + 18    ; CHUNK_REFILL
 B3_E_SYM_RESET          EQU B3_E_BASE + 21    ; SYM_RESET
 B3_E_NAME_CMP_FOLD      EQU B3_E_BASE + 24    ; NAME_CMP_FOLD (the array service's ARR_FIND)
-B3_E_END                EQU B3_E_BASE + 27
+B3_E_ERRLINE            EQU B3_E_BASE + 27     ; P4.8: B3_ERRLINE
+B3_E_END                EQU B3_E_BASE + 30
 B3_GATE_STACK           EQU 4                 ; bytes a CALL FARCALL into bank 3 leaves on the stack above a direct CALL (old bank word, FARCALL_BACK); COMPILE_STACK_CHECK adds them back
 B3_CODE                 EQU $2030             ; above the watched addresses $2000-$202D (header, table)

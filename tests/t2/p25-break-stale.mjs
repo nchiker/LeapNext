@@ -2,14 +2,14 @@
 // Three set-ups, each on a fresh machine: (a) after a RUN that ended with HALT, (b) after a RUN that ended with a run-time error (1/0), (c) after a BREAK held in the editor. Each is followed by a typed SAVE and a typed LOAD that must succeed;
 // and THE CONTROL: on a second machine in the same state the bank entry FS_FILE is called straight (a far-call stub, no zeroing): it returns 66.
 import { pathToFileURL } from 'node:url';
-import { fileKit, diskHost, storageKit, pressKeys, runFrames, peek, poke } from '../../tools/machine.mjs';
+import { typeKeys, fileKit, diskHost, storageKit, pressKeys, runFrames, peek, poke } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
   const SY = ctx.syms('build-exrom', 'build-home'), S = (n) => SY.get(n), bad = [], notes = [];
   const setups = {
     'after RUN ended by HALT': (F) => { F.type('NEW'); F.type('PRINT 5'); F.type('RUN'); F.dismiss(); },
-    'after RUN ended by a run-time error': (F) => { F.type('NEW'); F.type('PRINT 1/0'); F.type('RUN'); F.dismiss(); },
+    'after RUN ended by a run-time error': (F) => { F.type('NEW'); F.type('PRINT 1/0'); F.type('RUN'); F.dismiss(); typeKeys(F.m, SY, [S('KEY_PAGE_DOWN')]); runFrames(F.m, 6); },   // P4.8: the cursor went to the failing line; back to the new line
     'after BREAK held in the editor': (F) => { pressKeys(F.m, [[0, 0], [7, 0]], true); runFrames(F.m, 6); pressKeys(F.m, [[0, 0], [7, 0]], false); runFrames(F.m, 2); },
   };
   for (const [name, setup] of Object.entries(setups)) {

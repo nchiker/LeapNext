@@ -9,10 +9,10 @@ import { pathToFileURL } from 'node:url';
 import { parseListing } from './t0.mjs';
 
 export const BANK_COMPILE = 3;
-export const ENTRIES = ['LEX_NEXT_TOKEN', 'EMIT_BYTE', 'COMPILE_1ARG_STMT', 'COMPILER_INIT', 'COMPILER_INIT_SESSION', 'COMPILE_PROGRAM', 'CHUNK_REFILL', 'SYM_RESET', 'NAME_CMP_FOLD'];
+export const ENTRIES = ['LEX_NEXT_TOKEN', 'EMIT_BYTE', 'COMPILE_1ARG_STMT', 'COMPILER_INIT', 'COMPILER_INIT_SESSION', 'COMPILE_PROGRAM', 'CHUNK_REFILL', 'SYM_RESET', 'NAME_CMP_FOLD', 'B3_ERRLINE'];
 export const RST_ALLOW = { 0x08: 109, 0x20: 98 };
 // P4.4-2: the shell is HOME code, so HOME also gate-calls the shell's entries; the three slot-0 vector entries stay vector-only.
-export const HOME_GATE_ENTRIES = ['COMPILER_INIT', 'COMPILER_INIT_SESSION', 'COMPILE_PROGRAM', 'CHUNK_REFILL', 'SYM_RESET', 'NAME_CMP_FOLD'];
+export const HOME_GATE_ENTRIES = ['COMPILER_INIT', 'COMPILER_INIT_SESSION', 'COMPILE_PROGRAM', 'CHUNK_REFILL', 'SYM_RESET', 'NAME_CMP_FOLD', 'B3_ERRLINE'];
 const SLOT = (k) => 0x2010 + 3 * k;
 const symMap = (text) => new Map([...String(text).matchAll(/^(\S+?):* EQU 0x([0-9A-Fa-f]+)/gm)].map((m) => [m[1], parseInt(m[2], 16)]));
 const word = (l, i = 1) => l.bytes[i] | (l.bytes[i + 1] << 8);

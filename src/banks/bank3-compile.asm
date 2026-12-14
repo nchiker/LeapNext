@@ -30,6 +30,7 @@
     jp CHUNK_REFILL             ; B3_E_CHUNK_REFILL
     jp SYM_RESET                ; B3_E_SYM_RESET
     jp NAME_CMP_FOLD            ; B3_E_NAME_CMP_FOLD
+    jp B3_ERRLINE               ; B3_E_ERRLINE (P4.8)
     ASSERT $ == B3_E_END
     DS B3_CODE - $, $FF
     INCLUDE "rom/exrom_v2_compiler.asm"      ; includes rom/exrom_v2_symtab.asm

@@ -465,6 +465,12 @@ TOK_SEMI:           equ 66   ; STUDY: ';' (PRINT/INPUT separator)
 ; ---------------------------------------------------------------------------
 COMPILER_INIT:
         call SYM_RESET           ; R10.7 P2: empty tagged symbol table at PROG_END
+        ld hl,V2_CODE_LIMIT      ; P4.8: an empty line map (not in the session init: the stored program's map stays)
+        ld (LM_PTR),hl
+        ld hl,V2_CODE_BASE
+        ld (LM_START),hl
+        ld a,1
+        ld (LM_OK),a
         ld hl,V2_SOURCE_END
         jr COMPILER_INIT_BASE
 ; RC (session variables): an immediate statement in a session keeps the symbol table (so it sees the
@@ -588,6 +594,9 @@ LEX_NEXT_TOKEN_CORE:
         res LEX_NEWLINE_PENDING,h
         inc hl
         ld (LEX_LINE),hl
+        IFDEF V2_PRODUCTION
+        call LM_NOTE             ; P4.8: the line's bytecode is all emitted
+        ENDIF
 .no_pending:
         ld hl,(SRC_PTR)
         ld a,(hl)
@@ -1249,6 +1258,112 @@ CHK_ERR:
         inc sp                  ; drop our own return address (A and the flags survive)
         ret
 
+        DS 12,$FF            ; P4.8: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
+; P4.8 LM_NOTE: record the bytes emitted since the last line end: one byte, 255 meaning "255 more, the same line". A record
+; that would meet the code is compile error 55 and is not written. Destroys AF, DE, HL.
+        IFDEF V2_PRODUCTION
+LM_NOTE:
+        ld hl,(EMIT_PTR)
+        ld de,(LM_START)
+        ld (LM_START),hl
+        or a
+        sbc hl,de                ; HL = the line's bytes
+.more:
+        ld de,255
+        or a
+        sbc hl,de
+        jr c,.last
+        ld a,255
+        call .put
+        jr .more
+.last:
+        add hl,de
+        ld a,l
+.put:
+        push hl
+        push af
+        ld hl,(EMIT_PTR)
+        ld de,(LM_PTR)
+        or a
+        sbc hl,de
+        jr nc,.full              ; LM_PTR <= EMIT_PTR: no room
+        dec de
+        pop af
+        ld (de),a
+        ld (LM_PTR),de
+        pop hl
+        ret
+.full:
+        ld a,55
+        ld (COMPILE_ERROR_CODE),a
+        pop af
+        pop hl
+        ret
+        ENDIF
+
+; P4.8 B3_E_ERRLINE: after a run-time error. Out: carry clear, HL = the index of the stored line whose code holds VM_IP - 1;
+; carry set = leave the cursor (BREAK, no session, a stale map, or the code is not the stored program's). Destroys AF, BC, DE, HL.
+B3_ERRLINE:
+        ld a,(RAM_VM + $83)       ; VM_ERROR_CODE
+        cp 66                    ; BREAK is not an error
+        jr z,.none
+        ld a,(SESS_VALID)
+        or a
+        jr z,.none
+        ld a,(LM_OK)
+        or a
+        jr z,.none
+        ld hl,(RAM_VM)           ; VM_IP
+        dec hl
+        ld de,(SESS_CODE_END)
+        dec de                   ; the program's HALT: VM_IP just past it = an immediate statement that never ran (error 64)
+        or a
+        sbc hl,de
+        jr nc,.none
+        add hl,de
+        ld de,V2_CODE_BASE       ; (a RUN that never started has VM_IP = the base: refused here)
+        or a
+        sbc hl,de
+        jr c,.none
+        ex de,hl                 ; DE = the failing byte's offset
+        ld hl,V2_CODE_LIMIT
+        ld bc,0                  ; BC = the line
+.line:
+        ld a,(LM_PTR)
+        cp l
+        jr nz,.go
+        ld a,(LM_PTR+1)
+        cp h
+        jr z,.found              ; past the map: the last line
+.go:
+        dec hl
+        ld a,d
+        or a
+        jr nz,.sub
+        ld a,e
+        cp (hl)
+        jr c,.found              ; the offset is inside this line's bytes
+.sub:
+        ld a,e
+        sub (hl)
+        ld e,a
+        jr nc,.next
+        dec d
+.next:
+        ld a,(hl)
+        inc a
+        jr z,.line               ; 255: the same line goes on
+        inc bc
+        jr .line
+.found:
+        ld h,b
+        ld l,c
+        or a
+        ret
+.none:
+        scf
+        ret
+
 ; EMIT_BYTE (rst $20) -- In: A = the byte. Preserves A, BC and DE (destroys HL, F); the
 ; compiler keeps indexes and counts in B/C/D/E across emits on the strength of this.
 EMIT_BYTE:
@@ -1259,7 +1374,7 @@ EMIT_BYTE:
         push af
         push de
         ld hl,(EMIT_PTR)
-        ld de,V2_CODE_LIMIT
+        ld de,(LM_PTR)           ; P4.8: the line map's bottom (V2_CODE_LIMIT when empty)
         or a
         sbc hl,de
         jr c,.space
@@ -1434,7 +1549,7 @@ COMPILE_RELATIONAL:
         cp TOK_NE
         jr z,.do_ne
         ret
-        DS 1,$FF             ; P4.4: keeps a later instruction off a watched fetch address (T1 t1:p33-banks-watched)
+        DS 4,$FF             ; P4.4, P4.8 (1 -> 4): keeps a later instruction off a watched fetch address (T1 t1:p33-banks-watched)
 .do_lt:
         ld a,10                  ; CMP_LT
         jr .emit

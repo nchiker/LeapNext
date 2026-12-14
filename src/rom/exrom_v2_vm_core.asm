@@ -231,6 +231,7 @@ VM_STACK_FLOOR:     equ $DC00   ; the lowest entry's address (overflow below thi
 VM_TOS_TAG:         equ RAM_VM + $82   ; tag of the value last pushed: 0=INT, 1=FLOAT
 VM_ERROR_CODE:      equ RAM_VM + $83   ; 0 = no error; see header for nonzero codes
 VM_HALTED:          equ RAM_VM + $84   ; nonzero once HALT (or an error-halt) executes
+    ASSERT VM_IP == RAM_VM && VM_ERROR_CODE == RAM_VM + $83   ; P4.8: bank 3's B3_ERRLINE reads them by these addresses
                                 ; $B685-$B687: free (5.5: VM_PUSH needs no scratch)
 ; P4.4b: the page and low-byte forms VM_PUSH, VM_POP, VM_TEMP_PICK and the two temp allocators rely on.
     ASSERT VM_STACK_FLOOR == $DC00 && VM_STACK_TOP == $DFFF && LOW VM_STACK_TOP == $FF

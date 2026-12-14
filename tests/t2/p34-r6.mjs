@@ -15,6 +15,7 @@ export default async function run(ctx) {
     type('NEW'); for (const l of lines) type(l); type('RUN');
     const st = chipState(m);
     if (st.link !== LINK_NORMAL) bad.push(`${name}: $45 is ${st.link}`);
+    typeKeys(m, SY, [S('KEY_PAGE_DOWN')], { maxInstr: 300_000_000 });   // P4.8: from the failing line back to the new line (no effect after STOP)
     type('PRINT "OK"');   // typed straight after the error: the editor takes it
     if (!chipText(m).join('\n').includes('OK')) bad.push(`${name}: the editor does not print after the stop`);
     type('NEW'); type('CLS'); type('PLOT 3,3'); type('INPUT a$'); type('RUN');

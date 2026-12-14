@@ -22,8 +22,12 @@ MACHINE_STACK_FLOOR EQU $F800     ; the lowest address the machine stack may rea
 
 ; ---- the cluster bases (step 2 of the build order: today's values; the moves change these EQUs only) ----
 SYSVARS_BASE        EQU $E000     ; system variables, ISR state, float/string/array/session cells (602 B)
-RAM_VM              EQU $EC00     ; VM cells (238 B; on a page. The operand stack left it at P4.4b: +$04..+$07 are RT_BOT and RT_LIMIT, +$08..+$7F are free)
+RAM_VM              EQU $EC00     ; VM cells (238 B; on a page. The operand stack left it at P4.4b: +$04..+$07 are RT_BOT and RT_LIMIT, +$0D..+$7F are free)
 RAM_VM_SIZE         EQU 238
+; P4.8 (docs/parts/P4.8.md): the line map of the stored program's bytecode, one byte a line, growing down from V2_CODE_LIMIT.
+LM_PTR              EQU RAM_VM + $08     ; 2: the map's lowest byte = the bytecode's limit
+LM_START            EQU RAM_VM + $0A     ; 2: where the line being compiled starts
+LM_OK               EQU RAM_VM + $0C     ; 1: the map matches the stored program (cleared by delete line and insert line)
 ; P4.4b (docs/parts/P4.4b.md 1.2, 1.3): the run region. The run tables and the control stack grow down from RUN_TOP to the limit in RT_LIMIT (RUN_BASE); the
 ; paged operand stack is RUN_TOP..$DFFF. RT_BOT = the bottom of the tables (the empty control stack), in the room the old operand stack left in RAM_VM.
 RUN_BASE            EQU $A000     ; slots 5-6, stock RAM: straight after the bytecode
