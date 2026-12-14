@@ -174,6 +174,7 @@ V2_SCR_NEXT     EQU RAM_SHELL + $5D       ; an UP scroll: the next line is the o
 V2_SCR_WAS      EQU RAM_SHELL + $5E       ; V2_SCR_OK as this redraw found it
 V2_ED_INK       EQU RAM_SHELL + $5F       ; the ink of the character being drawn
 V2_STATUS_BUF   EQU RAM_SHELL + $38     ; R10: the status row's text, 20 bytes
+V2_MSG_LINE     EQU RAM_SHELL + $4C     ; P4.10: 1 = a RUN from the editor is compiling: an error redraws the view and its message shows "LINE n"
 V2_REDRAW_SCOPE EQU RAM_SHELL + $50     ; STUDY: 1 = only the active line changed (set by EDITOR_LOOP, cleared by V2_REDRAW)
 V2_VER_FLAG     EQU RAM_SHELL + $56     ; VER: redraws left before the status row stops showing the version (2 at power-on)
 

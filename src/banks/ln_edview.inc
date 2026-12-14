@@ -879,3 +879,44 @@ B4_SCROLL_KEEP:
     ret
 
 V2_STATUS_PREFIX: DB "LINE ",0
+
+; ---- P4.10: compile errors (docs/parts/P4.10.md) ----
+; The editor's view at the failing line (CUR_EDIT_INDEX/POS and EDIT_LINE_BUF set by the shell), the cursor at column 1, all rows drawn.
+B4_ERRVIEW:
+    ld hl,0
+    ld (EDIT_BUF_OFFSET),hl
+    xor a
+    ld (V2_REDRAW_SCOPE),a
+    ld (V2_SCR_OK),a
+    jp V2_REDRAW
+
+; "LINE n" from column 51 of the status row, after a message (V2_STATUS_BUF is free again by then).
+B4_ERRLINE:
+    ld hl,V2_STATUS_BUF
+    ld (hl),'L'
+    inc hl
+    ld (hl),'I'
+    inc hl
+    ld (hl),'N'
+    inc hl
+    ld (hl),'E'
+    inc hl
+    ld (hl),' '
+    inc hl
+    ex de,hl
+    ld hl,(CUR_EDIT_INDEX)
+    inc hl                    ; 1-based, as the status row counts
+    call FARCALL
+    DB $FF
+    DW V2_STATUS_NUM
+    ld hl,V2_STATUS_BUF
+    ld c,51
+.next:
+    ld a,(hl)
+    or a
+    ret z
+    push hl
+    call B4_COL_CHR
+    pop hl
+    inc hl
+    jr .next

@@ -43,7 +43,7 @@ V2_ERR_RUN_COUNT EQU RAM_SHELL + $17    ; V2_JUMP_TO_ERROR_LINE's own running
 ; ($BE84-$BED7) remain free after all three R10 editor additions)
 
 ; (P2.1: V2_NAME_*, V2_REQUEST_TYPE, V2_PACKAGE_LEN, V2_ARRAY_NAME_*, V2_ARRAY_IS_STR, V2_CODE_START/LEN, the SAVE/LOAD
-; parse cells at $BE7C-$BE7F, $BE81-$BE83, $BEBC-$BEBF, $BEC7-$BECA, are unused now and not reused.)
+; parse cells at $BE7C-$BE7F, $BE81-$BE83, $BEBC-$BEBF, $BEC7-$BECA, are unused now and not reused; P4.10 reuses $BEBC alone, V2_MSG_LINE.)
 
 V2_COMMAND_LOOP:
     call V2_RESET_DISPLAY        ; STUDY (U6): the same reset now also runs on every return to the editor
@@ -65,6 +65,8 @@ V2_COMMAND_LOOP:
                                   ; caller, confirmed via `grep -n
                                   ; V2_COMMAND_LOOP rom/*.asm`)
 .loop:
+    xor a
+    ld (V2_MSG_LINE),a           ; P4.10 (RAM holds noise on hardware)
     call MGR_STMT_DROP           ; P5.1: the catch-all: no statement claim survives a command (shell errors and BREAK pass no error path)
     call V2_RESET_DISPLAY        ; STUDY (U6): video mode 0, white border, default colour state
     rst $30
@@ -734,11 +736,19 @@ V2_COMPILE_RUN:
     or a
     jr z,.error
     call V2_JUMP_TO_ERROR_LINE
+    ld a,(V2_MSG_LINE)           ; P4.10: started from the editor (V2_REC_RUN): the failing line is on screen before the message
+    or a
+    jr z,.error
+    rst $30
+    DB 4
+    DW B4_E_ERRVIEW
 .error:
     ld a,(COMPILE_ERROR_CODE)
     call V2_COMPILE_MSG
     jp V2_SHOW_MESSAGE
 .compiled:
+    xor a                        ; P4.10: no compile error: a later message shows no line
+    ld (V2_MSG_LINE),a
     ld a,(V2_RUN_IS_STORED)
     or a
     jr z,.alone_init
@@ -1065,6 +1075,15 @@ V2_SHOW_MESSAGE:
     pop hl
 .draw:
     call KTAB_GFX_STATUS_BAR         ; P3.1: HL = the message; the driver clears row 23, draws it and sets the bar colours
+    ld hl,V2_MSG_LINE                ; P4.10: a compile error's line number
+    ld a,(hl)
+    ld (hl),0
+    or a
+    jr z,.wait
+    rst $30
+    DB 4
+    DW B4_E_ERRLINE
+.wait:
     xor a                            ; P4.7b follow-up (owner, 2026-12-13): only a press made after the message appears dismisses it
     ld (KBD_REPEAT),a                ; first: a key held now does not repeat until released (kernel/interrupt/interrupt.asm)
     ld (KBD_KEYHIT),a                ; then: a key typed before is forgotten
@@ -1073,6 +1092,8 @@ V2_SHOW_MESSAGE:
 ; P4.7b: a command is recorded for EDIT before it runs (a compile error reloads EDIT_LINE_BUF with the failing line). V2_HIST_REC keeps every register.
 V2_REC_RUN:
     call V2_HIST_REC
+    ld a,1
+    ld (V2_MSG_LINE),a           ; P4.10
     jp V2_RUN_STORED
 V2_REC_LIST:
     call V2_HIST_REC

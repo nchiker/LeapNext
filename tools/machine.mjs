@@ -211,8 +211,8 @@ function chipNarrow4(m, v, first = 0) {
   const blank = (row, col, ink, paper) => { const r = v.record(row * 64 + col); if ((ink !== null && r.ink !== ink) || r.paper !== paper || r.flags !== 0 || pattern(row, col, paper).some((b) => b)) throw new Error(`chipPicture: mode 4, row ${row} column ${col} is not blank: the screen has no 32-column reading (use chipWide)`); };
   for (let row = first; row < 24; row++) {
     if (row < 23) for (let col = 32; col < 64; col++) blank(row, col, null, 7);
-    // P4.7c (owner, 2026-12-13): the status row's columns 53-60 hold "COL n" (ink 7 on the bar); on a blank row 23 they are blank as before.
-    else { const bar = v.record(row * 64).paper === 0; for (let col = 29; col <= 60; col++) { if (bar && col >= 53) { const r = v.record(row * 64 + col); if (r.ink !== 7 || r.paper !== 0 || r.flags !== 0) throw new Error(`chipPicture: mode 4, row 23 column ${col} is not the bar`); } else blank(row, col, bar ? 7 : null, bar ? 0 : 7); } }
+    // P4.7c (owner, 2026-12-13): the status row's columns 53-60 hold "COL n", and from P4.10 (owner, 2026-12-14) columns 51-60 hold "LINE n" after a compile error (ink 7 on the bar); on a blank row 23 they are blank as before.
+    else { const bar = v.record(row * 64).paper === 0; for (let col = 29; col <= 60; col++) { if (bar && col >= 51) { const r = v.record(row * 64 + col); if (r.ink !== 7 || r.paper !== 0 || r.flags !== 0) throw new Error(`chipPicture: mode 4, row 23 column ${col} is not the bar`); } else blank(row, col, bar ? 7 : null, bar ? 0 : 7); } }
     for (let col = 0; col < 32; col++) {
       const at4 = row === 23 && col >= 29 ? col + 32 : col, r = v.record(row * 64 + at4), [ink, paper] = colours(r);
       // P4.7c (owner, 2026-12-13): the editor and LIST colour keywords, strings and REM text (inks 1-3 on white, rows 0-22); Leap shows them black, so their attribute reads as ink 0 here.

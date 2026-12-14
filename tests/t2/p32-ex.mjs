@@ -8,5 +8,8 @@ import { exampleIds, exampleUnit } from '../lib/manual-ex.mjs';
 const EXPECTED = { 'con.break.2': [{ field: 's1.status', want: 'OK', got: 'WAIT',
   reason: 'a message waits for a fresh key, so the BREAK press is no longer latched after its message; the record reads OK only because that latch was consumed by the next step\'s final key wait' }] };
 
+// P4.10 (owner, 2026-12-14): the screens after a compile error from RUN, approved as expected differences (p410-screens.json names each field and both values).
+const p410 = (ctx) => JSON.parse(Buffer.from(ctx.file('tests/t2/p410-screens.json')).toString('utf8'));
+
 export function cases() { return exampleIds().map((id) => `p32-ex-${id}`); }
-export async function run(ctx, id) { const ex = id.slice('p32-ex-'.length); return exampleUnit(ctx, 'examples', ex, { expected: EXPECTED[ex] ?? [] }); }
+export async function run(ctx, id) { const ex = id.slice('p32-ex-'.length); return exampleUnit(ctx, 'examples', ex, { expected: [...(EXPECTED[ex] ?? []), ...(p410(ctx)[ex] ?? [])] }); }

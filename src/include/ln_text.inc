@@ -47,6 +47,9 @@ B4_E_POINT      EQU $2037    ; HL x, DE y (clamped) -> A = 1 if the pixel is not
 B4_E_ATTR       EQU $203A    ; B row, C col -> A = the stock-layout attribute of the cell (0 outside TXT_ROWS x TXT_COLS)
 ; P4.7b: the key poll (keeps AF BC DE HL), the command recorder (keeps all) and the cold-start init of the ring and the history.
 B4_E_KQINIT     EQU $3FD8
+; P4.10: a compile error's view and line number (banks/ln_edview.inc).
+B4_E_ERRVIEW    EQU $3FC9
+B4_E_ERRLINE    EQU $3FCC
 ; P4.7c: the status row and LIST (banks/ln_edview.inc).
 B4_E_UNDOSAVE   EQU $3FCF
 B4_E_EDSTAT     EQU $3FD2

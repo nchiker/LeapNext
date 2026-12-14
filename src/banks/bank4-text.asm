@@ -1947,8 +1947,12 @@ B4_REF_TEXT:
     DB "added RAM.", 0
     DB "Stopped.", 0
     ASSERT $ <= B4_E_EDSTAT
-    ASSERT $ <= B4_E_UNDOSAVE
-    DS B4_E_UNDOSAVE - $, $FF
+    ASSERT $ <= B4_E_ERRVIEW
+    DS B4_E_ERRVIEW - $, $FF
+    JP B4_ERRVIEW                     ; B4_E_ERRVIEW (P4.10)
+    ASSERT $ == B4_E_ERRLINE
+    JP B4_ERRLINE                     ; B4_E_ERRLINE (P4.10)
+    ASSERT $ == B4_E_UNDOSAVE
     JP B4_UNDO_SAVE                   ; B4_E_UNDOSAVE (P4.7d)
     ASSERT $ == B4_E_EDSTAT
     JP V2_DRAW_STATUS                 ; B4_E_EDSTAT (P4.7c)
