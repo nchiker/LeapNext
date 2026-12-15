@@ -82,6 +82,17 @@ MGR_E_RELEASE       EQU $208B
 MGR_E_FREE          EQU $208E
 MGR_E_FILL          EQU $2091
 
+; ---- P5.4 (docs/parts/P5.4.md 1.1, 1.2): strings. RAM_STRTMP: the four string temporaries (4 x 256 B: [len][content], reserved since P4.2). RAM_HEAP: the string heap's cells (bank 0 and HOME): the bump pointer
+; (a data address, 0 = no page), the free list heads of the five classes (16, 32, 64, 128, 256 B; a data address each, 0 = empty) and STR_EMPTY, the one zero byte an empty string reads as. ARR_B_RESET zeroes them.
+RAM_STRTMP          EQU $E400             ; 1024 B: four 256 B string temporaries
+RAM_STRTMP_SIZE     EQU 1024
+RAM_HEAP            EQU $E296
+RAM_HEAP_SIZE       EQU 25
+HEAP_BUMP           EQU RAM_HEAP          ; 3
+HEAP_FREE           EQU RAM_HEAP + 3      ; 15: class 1 at +0, class 5 at +12
+STR_EMPTY           EQU RAM_HEAP + 18     ; 1: always 0
+; +19..+24: bank 0's scratch (HEAP_BLK, HEAP_PTR, HEAP_CLS: banks/ln_heap.inc)
+    ASSERT RAM_HEAP == RAM_MGR + RAM_MGR_SIZE && RAM_HEAP + RAM_HEAP_SIZE <= RAM_WIN && RAM_STRTMP + RAM_STRTMP_SIZE == ATTR_ADDR
 ; ---- P5.2 (docs/parts/P5.2.md 1.2-1.4): arrays in the data space. A locator is the 24-bit data address of an array's descriptor (0 = not DIM'd); L = address >> 13.
 ; The descriptor cache: 8 entries of 16 B. +0 id, +1 flags (bits 0-1 kind 2/3, bits 4-5 dimensions-1, bit 7 = data of at most 8,192 B; 0 = empty), +2 dim 0,
 ; +4 L of the data, +5 the data's window address ($4000 + (address & $1FFF); large arrays too), +7 element bytes, +8 dims 1-3.

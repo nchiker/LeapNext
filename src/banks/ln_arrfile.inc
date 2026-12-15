@@ -475,10 +475,7 @@ FA_CHECK:
         ret z
         scf
         ret
-.str:   ld a,(de)
-        cp STR_MAX_CONTENT+1
-        ccf
-        ret c
+.str:   ld a,(de)                          ; P5.4: STR_MAX_CONTENT is 255: any length byte passes that test (the width's is below)
         ld c,a
         ld a,(ARR_STRIDE)
         dec a

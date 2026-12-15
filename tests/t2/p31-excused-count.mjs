@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { classify, CLASSES } from '../lib/t3.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
-const PIN = { W: 0, P: 0, O: 0, I: 17, B: 59, F: 18, H: 4, E: 25, L: 3, R: 12, K: 86, D: 59, total: 640 };   // P5.3: class K +10 (arr.float_value, promoted_value, mem.float_store, app.verr.ve11 run now), total 630 -> 640   // P4.3: class L (changed memory sizes): the four manual FREE cases, 15 entries (rows[n] and pixels); total 480 -> 495   // P3.5: the seven words are built: the 18 oracle cases of ce 72 (package and keyword cases) now run, so their ~278 NOT YET and carried screen entries leave (758 -> 480); class B 22 -> 59 (the six words are keywords, also as a variable name, as `FOR frame`); class I 0 -> 17 (manual:pkg.shapes.1: nested CIRCLEs plotted in INK 7 = the paper, then FILL; the chip stores them as paper)
+const PIN = { W: 0, P: 0, O: 0, I: 17, B: 59, F: 18, H: 4, E: 25, L: 3, R: 12, K: 86, D: 59, S: 40, total: 677 };   // P5.3: class K +10 (arr.float_value, promoted_value, mem.float_store, app.verr.ve11 run now), total 630 -> 640   // P4.3: class L (changed memory sizes): the four manual FREE cases, 15 entries (rows[n] and pixels); total 480 -> 495   // P3.5: the seven words are built: the 18 oracle cases of ce 72 (package and keyword cases) now run, so their ~278 NOT YET and carried screen entries leave (758 -> 480); class B 22 -> 59 (the six words are keywords, also as a variable name, as `FOR frame`); class I 0 -> 17 (manual:pkg.shapes.1: nested CIRCLEs plotted in INK 7 = the paper, then FILL; the chip stores them as paper)
 // earlier:   // P3.4: classes W and P ended (their 16 class-P entries, all in manual:app.chars.3, vanish: the pixel family is the chip's; total 774 -> 758)   // P3.3 (code review M2, L2): W stays 0 (the 4 hi-colour MODE 1 entries are class H; class H is tried before W), B/F/H/E are the P3.3 classes (part P3.3); E: pkg.mode.bad ends in MODE 5, whose end screen T3 now marks as wide (no stale stock memory)
 
 export default async function run(ctx) {
@@ -23,6 +23,11 @@ export default async function run(ctx) {
   const got5 = { K: 0, D: 0 };
   for (const e of entries) if (e.part === 'P5.2') { if (!(e.class in got5)) bad.push(`${e.unit} ${e.field}: P5.2 class "${e.class}"`); else got5[e.class]++; }
   for (const c of ['K', 'D']) if (got5[c] !== PIN[c]) bad.push(`class ${c}: ${got5[c]} entries, pinned ${PIN[c]}`);
+  // P5.4 (plan review M5): class S (strings to 255 and INSTR), six cases, pinned apart from the total
+  const gotS = entries.filter((e) => e.part === 'P5.4');
+  if (gotS.length !== PIN.S || gotS.some((e) => e.class !== 'S')) bad.push(`class S: ${gotS.length} entries, pinned ${PIN.S}`);
+  { const ids = new Set(gotS.map((e) => e.unit.replace(/^t3[cr]:/, ''))); for (const id of ids) if (!['corpus:str.instr', 'corpus:lit.str.32', 'manual:app.cerr.ce70', 'corpus:str.concat_cap', 'corpus:print.wrap', 'manual:con.str.1'].includes(id)) bad.push(`class S excuses ${id}`); }
+  if (classify({ lines: ['a$ = "x"'] }, { rows: [], ce: 0 }, { field: 'rows[0]', want: '1', got: '2' }, 't3r', { id: 'corpus:arith.add' }) === 'S') bad.push('class S excuses a case outside its six');
   if (classify({ lines: ['PRINT FREE()'] }, { rows: [] }, { field: 'rows[0]', want: '1', got: '2' }) !== 'R') bad.push('FREE() with a row difference is not class R');
   if (classify({ lines: ['PRINT FREE(1)'] }, { rows: [] }, { field: 'rows[0]', want: '1', got: '2' }) !== 'L') bad.push('FREE(1) with a row difference is not class L');
   if (classify({ lines: ['PRINT FREE()'] }, { rows: [] }, { field: 'ce', want: 0, got: 1 }) !== null) bad.push('a ce difference of a FREE() case was classified');

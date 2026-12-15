@@ -109,7 +109,7 @@ FILL's touched-cell table (`F5_TCH`, 384 B) is in fixed RAM only because the wri
 - P4's mappers must save and restore the window shadows around FILL's slot use (a slot-0 mapper of 15 B is used from P3.5) [D P3.5.md:125].
 
 **Recursion depth: the one rule (Rev1-M3).**
-- Depth is **never below Leap's 739** [R LP 07_appendices.md:323]. P4.4b measured 1,267 frames (`CALL r(1266)`, `t2:p42-depth`).
+- Depth is **never below Leap's 739** [R LP 07_appendices.md:323]. P4.4b measured 1,267 frames (`CALL r(1266)`, `t2:p42-depth`); from P5.4 the 128 B of string temporaries leave the run tables and the measured maximum is 1,276 frames [M P5.4.md 13].
 - The control stack shares the 15K run-time region with the run tables. With an empty program it holds about **1,097** frames of 14 B (Leap's 12 B frame plus 3-byte code addresses from P6) [E, review H1]; every added name takes table room from it. The 739 rule above still holds. The 14 B figure is the P6 estimate; today's 12 B frames give the measured 1,267 above.
 - From P6.4, frames spill to banks and depth is limited only by memory.
 - Every other place in the LeapNext documents says "at least 739".
@@ -126,11 +126,11 @@ FILL's touched-cell table (`F5_TCH`, 384 B) is in fixed RAM only because the wri
 | Bytecode | code banks. A code address is the code-bank index (1 B) plus an offset (2 B); jumps and calls carry 3-byte targets; each bank ends with a far jump | from P6 |
 | Data space | logical banks mapped to physical ones by a 256-byte table. Element address = 24-bit base + index x size. Window A = L and B = L+1, so a record crossing an edge is contiguous | from P5 |
 | Array descriptors (Rev1-M4) | **a descriptor block in the data space**: 16 B each (kind and number of dims in one byte, 4 x dim, element size or width, 24-bit data address, 24-bit count; P5.2). The locator is the descriptor's data address. Slot 6 holds a 3-byte locator per array; slot 7 holds an **8-entry descriptor cache** (LRU by array id), so `a(i) = b(i) + c(i)` maps no descriptor bank inside the loop | P5 |
-| Scalar strings | 256-byte records (length + 255) in the data space, aligned on 256 bytes so they never cross a bank edge. A 3-byte locator in slot 6 | P5 |
+| Scalar strings | **a sub-bank heap in the data space (P5.4, design B)**: a 3-byte locator per variable in the run tables (offset low; class << 5 | offset high; logical bank); class 0 = no block (the empty string), classes 1-5 = a 16, 32, 64, 128 or 256 B block (content up to 15, 31, 63, 127, 255), aligned by size so a block never crosses a bank edge. Bank 0 allocates, frees (per-class free lists) and grows. A temporary is a 256 B record at `RAM_STRTMP` `$E400-$E7FF` (4 of them) | P5.4 |
 
 **Lifetimes and claims (OD19).** Every claim has an owner and a lifetime, as Leap has them [R LP v2_layout.inc:113-127, via review M3; not re-read]:
 - **statement**: FILL scratch, `LOAD` buffers; released on the statement's end, on an error and on `BREAK` (R6);
-- **program**: data-space arrays and session variables, until any edit, `LOAD` or `NEW`; the compile space (symbols, fix-ups) lives with the program text;
+- **program**: data-space arrays, string-heap pages (data-holder claims, released with the arrays by `ARR_B_RESET`: `RUN`, `CLEAR`, any edit, `LOAD`, `NEW`) and session variables, until any edit, `LOAD` or `NEW`; the compile space (symbols, fix-ups) lives with the program text;
 - **until `NEW`**: the Array Store (it survives `RUN` and edits), source blocks, code banks.
 The Array Store sits in its own logical range of the data space so it can grow without moving the run arrays [G]. A code-bank index is a physical bank number (banks never move).
 
@@ -330,7 +330,7 @@ Limit tests name their machine: 512K by default; 1,792K for maximums (Rev1-L8). 
 | Program text / line length | 8.9K / 127 characters | memory-limited, 65,535 lines / 255 characters |
 | Bytecode | 4,011 B | 8,192 B from P4.3 (one whole slot-4 bank; a lifted limit, no oracle case; compile error 55 above it); memory-limited from P6.3 |
 | Arrays | 1 dimension, integers, 16,383 (4,063 fit) | 4 dimensions, full numbers, 32,767 per dimension, memory-limited |
-| Strings | 31 | 255 |
+| Strings | 31 | 255 (P5.4); a string-array element holds width - 1, up to 254 in width 255 (owner's overnight order, 2026-12-14) |
 | Names | 251 / 251 / 255 | ids up to 4,095 per kind; the total is limited by the 15K run-time region it shares with the control stack (Leap's maximums all fit) |
 | Out of memory | error 64 for `DIM`, string growth, `LOAD`, source insert and `FILL`; error 6 `STACK` for runaway recursion; compile codes 5, 6, 55, 62 | kept as Leap's (OD19): the manager raises them where memory truly runs out; the floor keeps the editor able to delete a line |
 | Recursion | 739 | **at least 739** from P4 (1.4); memory-limited from P6.4 |
@@ -606,7 +606,7 @@ The native-key ISR costs +392 T (0.67%) a frame with the part present (+89 T whe
     echo the input. The editor and `LIST` get their own T2 cases in P3.2.
 - **`expected_diffs.json`:** each entry gives the unit (a `*` suffix is a prefix wildcard), the field, the values and
   the part or decision that explains it (B1-B3, a removed word, a reserved name, a lifted limit). Cases that give an error in Leap and stop at a named part (lifted limits, OD11): `manual:app.verr.ve6` at P6.4; `corpus:lit.str.32` and `manual:app.cerr.ce70` at P5.4; `manual:app.cerr.ce1` and `manual:app.cerr.ce39` at P6.2; the 11 error-64 run cases (`arr.dim_huge`, `dim.big.*`, `dim.bigstr.*`, `manual:app.verr.ve64`) at P5.2 and P5.4 [G: which part each leaves at is my reading of the names; P5.2/P5.4 confirm; all fit in 512K, review H3 [E]]. Cases that must keep their error: `corpus:proc.runaway` (error 6, in bounded time), `manual:app.cerr.ce61`, `corpus:lex.ident.32`, `manual:app.cerr.ce60`. The first matching
-  entry wins; `"*"` for a value matches any value; an entry that matches no unit is reported as a warning. From P2.1 the file is written only by `tools/gen-expected-diffs.mjs`, which refuses any difference that no class explains (classes in `tests/lib/classes.mjs`: B, F, H, E, W, P, O, I, and from P4.3 **L**, changed memory sizes: the four manual `FREE` cases and `t2:p42-maxima`; P2.3 pins are generated from `tools/p23-reserved-cases.json`). Entries are exact (one per field, want/got) [D P3.1.md:179, P2.3.md:341, P3.5.md:150].
+  entry wins; `"*"` for a value matches any value; an entry that matches no unit is reported as a warning. From P2.1 the file is written only by `tools/gen-expected-diffs.mjs`, which refuses any difference that no class explains (classes in `tests/lib/classes.mjs`: B, F, H, E, W, P, O, I, and from P4.3 **L**, changed memory sizes: the four manual `FREE` cases and `t2:p42-maxima`; from P5.4 **S**, strings to 255 and `INSTR`: six cases, 40 entries (`corpus:str.instr`, `corpus:lit.str.32`, `manual:app.cerr.ce70`, `corpus:str.concat_cap`, `corpus:print.wrap`, `manual:con.str.1`), each with its own field list; P2.3 pins are generated from `tools/p23-reserved-cases.json`). Entries are exact (one per field, want/got) [D P3.1.md:179, P2.3.md:341, P3.5.md:150].
 
 ### 7.3 Skip rule: the byte footprint (Rev1-H4)
 **What is recorded.** While a unit passes, the harness records every byte it **fetched or read** from a ROM image, as

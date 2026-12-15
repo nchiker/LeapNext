@@ -25,6 +25,8 @@ E_ARR_COMMIT:     JP ARR_B_COMMIT
 E_ARR_CHECK:      JP ARR_B_BIND.check  ; P5.3: carry = a shape differs, nothing written
 E_FMT:            JP B0_FLOAT_TO_STRING ; P5.3b: the float formatter
 E_CHIME:          JP B0_CHIME           ; P5.3b: the boot chime
+E_STR_GROW:       JP B0_STR_GROW        ; P5.4: a string variable's block grows (banks/ln_heap.inc)
+E_STR_INSTR:      JP B0_STR_INSTR       ; P5.4: INSTR
     ASSERT E_FMT == FMT_E_FLOAT && E_CHIME == CHIME_E
     ASSERT E_MGR_CLAIM_CSP == MGR_E_CLAIM_CSP && E_MGR_RELEASE == MGR_E_RELEASE && E_MGR_FREE == MGR_E_FREE && E_MGR_FILL == MGR_E_FILL
 

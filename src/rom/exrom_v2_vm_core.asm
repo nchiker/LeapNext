@@ -372,7 +372,7 @@ VM_STRARR_VALUE_IDX_TMP: equ RAM_VM + $EC ; OP_STRARR_STORE only: the popped
                                    ; saved across the second VM_POP (the
                                    ; array index) that follows it (1 byte)
 
-STR_REC_LEN:        equ 32
+    ASSERT STR_MAX_CONTENT == 255   ; P5.4: strings hold 0-255 characters (a record is [len][content], 256 B at most)
 STRTAB_TEMP_COUNT:  equ 4       ; concatenation-result temp slots (indices
                                  ; 8-9 now, were 4-5), round-robin — no
                                  ; allocator, matching this
@@ -443,6 +443,8 @@ FLOATTAB_TEMP_COUNT: equ 4      ; arithmetic-result temp slots, indices
                                   ; STRTAB's own temps: a temp is only
                                   ; ever live long enough to be
                                   ; immediately stored or compared
+    ASSERT FLOATTAB_TEMP_COUNT > 0   ; P5.4 (plan review L9): VM_CARVE_TABLES' "never 0" rests on the float temporaries alone (MEM_FILL_ZERO with BC = 0 clears 64K)
+    ASSERT 255 - STRTAB_TEMP_COUNT == 251   ; P5.4 (L9): 251 string names, so the temporaries' indexes M..M+3 fit one byte
 VM_FLOAT_TEMP_NEXT: equ RAM_VM + $AE   ; round-robin index into the temp slots (1B)
 VM_FLOAT_TEMPIDX_TMP: equ RAM_VM + $AF ; VM_FLOAT_STORE_RESULT scratch (1 byte)
 VM_FLOAT_A_TAG:     equ RAM_VM + $B0   ; OP_ADD/SUB/MUL/DIV scratch (1 byte each):
@@ -744,7 +746,7 @@ VM_INIT_SESSION:
 ;   table               bytes                              pointer
 ;   SYMTAB              3 * N                              RT_SYMTAB_PTR
 ;   FLOATTAB            5 * (N + FLOATTAB_TEMP_COUNT)      RT_FLOATTAB_PTR
-;   STRTAB              32 * (M + STRTAB_TEMP_COUNT)       RT_STRTAB_PTR
+;   STRTAB              3 * M (a locator each; P5.4: temporaries are at RAM_STRTMP)       RT_STRTAB_PTR
 ;   array locators      3 * A                              RT_ARRPTR_PTR
 ;   string-arr locators 3 * SA                             RT_STRARRPTR_PTR
 ;   (N numeric, M string, A array, SA string-array symbols)
@@ -835,7 +837,7 @@ VM_CARVE_DESC:
         db 0, 3
         dw RT_ARRPTR_PTR
         dw STRSYM_COUNT
-        db STRTAB_TEMP_COUNT, 32
+        db 0, 3                 ; P5.4: a string variable's slot is a 3-byte locator (the heap, banks/ln_heap.inc); the four temporaries are RAM_STRTMP (no slot)
         dw RT_STRTAB_PTR
         dw CSYM_COUNT
         db FLOATTAB_TEMP_COUNT, 5
@@ -1028,27 +1030,23 @@ VM_OP_TABLE:
 ; the project's standing "identifiers resolve to compact slot references
 ; at compile time, runtime access stays O(1)" property is unchanged.
 ; ---------------------------------------------------------------------------
+; P5.4: A = a string's index -> HL = its record [len][content]. A variable (index below RT_STR_COUNT) is in the heap: STR_VAR (chunk 1) maps its bank into slot 2 only; a temporary (the
+; four from RT_STR_COUNT up) is RAM_STRTMP + 256 x its number: nothing is mapped. Keeps A and BC; destroys DE, HL, F. The pointer is good until the next map (PLAN 1.8 R4).
 VM_STR_ADDR:
-        ld l,a
-        ld h,0                  ; HL = index
-        add hl,hl               ; *2
-        add hl,hl               ; *4
-        add hl,hl               ; *8
-        add hl,hl               ; *16
-        add hl,hl               ; *32
-        ld de,(RT_STRTAB_PTR)   ; R10.7 P3: flat table sized by the compiler's
-        add hl,de               ; counts (no tier); A is preserved
+        ld hl,RT_STR_COUNT
+        cp (hl)
+        jp c,STR_VAR
+        ld d,a
+        sub (hl)
+        add a,HIGH RAM_STRTMP
+        ld h,a
+        ld l,0
+        ld a,d
         ret
-
-VM_STR_COPY:
-        ld b,32
-.loop:
-        ld a,(hl)
-        ld (de),a
-        inc hl
-        inc de
-        djnz .loop
-        ret
+        ASSERT $ <= $1216
+        IF $ < $1216
+        DS $1216 - $, $FF
+        ENDIF
 
 ; ---------------------------------------------------------------------------
 ; Symbol access: index (A) -> HL = record address. R10.7 item 7: two-tier
@@ -1697,37 +1695,12 @@ ARR_STOREI:                     ; HL = the element (mapped), VM_ARR_VALUE_TMP = 
         IF $ < $1526
         DS $1526 - $, $FF
         ENDIF
-OP_STRARR_STORE:
-        rst $10                 ; QUAL (Q-02): the value is a string index (TAG_STR for a temp)
-        ld a,l
-        ld (VM_STRARR_VALUE_IDX_TMP),a
-        rst $10
-        or a
-        jp nz,VM_ERR_ARRAY_TYPE
-        ex de,hl
-        ARR_OPERAND
-        call ARR_SELEM
-        push hl
-        ld a,(VM_STRARR_VALUE_IDX_TMP)
-        call VM_STR_ADDR        ; HL -> the source record
-        ld c,(hl)
-        inc hl
-        ld a,(VM_STRARR_WIDTH_TMP)
-        dec a                   ; the most content bytes
-        cp c
-        jr nc,.len_ok
-        ld c,a                  ; cut to the element's width
-.len_ok:
-        pop de
-        ld a,c
-        ld (de),a
-        inc de
-        or a
-        jr z,.done
-        ld b,0
-        ldir
-.done:
-        jp (iy)
+OP_STRARR_STORE:                ; P5.4: the body is in chunk 1 (rom/ln_str.asm): a variable source is first copied to a temporary
+        jp STRARR_STORE_V
+        ASSERT $ <= $155A
+        IF $ < $155A
+        DS $155A - $, $FF
+        ENDIF
 
 ; ARR_SELEM: a string element. In: C = id, DE = index. Out: HL = its window address, mapped; VM_STRARR_WIDTH_TMP = the width. Destroys AF, BC, DE.
 ARR_SELEM:
@@ -1935,7 +1908,7 @@ OP_INPUT_STR:
         ld (VM_INPUT_TARGET_TMP),a
         inc hl
         ld (VM_IP),hl
-        call VM_STR_ADDR           ; HL -> record [len][content..]
+        call VM_STR_ALLOC_TEMP      ; P5.4: typed into a temporary (INPUT_STR_DONE derives its index; STR_STORE writes the variable at ENTER): HL -> its record
         inc hl                      ; HL -> content start
         ld (VM_INPUT_STR_PTR),hl
         xor a
@@ -1951,7 +1924,7 @@ OP_INPUT_STR:
         ld c,a                          ; save char -- across the bounds
                                           ; check below, not across a call
         ld a,(VM_INPUT_COUNT)
-        cp 31
+        cp 255
         jr nc,.loop                      ; full -- silently drop (matches
                                            ; rom/exrom_input.asm's own
                                            ; real ".string_full" behavior)
@@ -1983,10 +1956,8 @@ OP_INPUT_STR:
         ld (VM_OUTPUT_COL),a
         jr .loop
 .done:
-        ld a,(VM_INPUT_TARGET_TMP)
-        call VM_STR_ADDR
-        ld a,(VM_INPUT_COUNT)
-        ld (hl),a
+        jp INPUT_STR_DONE       ; P5.4 (rom/ln_str.asm): the length byte, then STR_STORE
+        ds 7,$FF                ; keeps .end at Leap's address
 .end:
         call VM_ADVANCE_OUTPUT_ROW
         jp VM_RUN.loop          ; 5.2: a wait polls BREAK (pressed during INPUT: stops after ENTER)
@@ -2772,7 +2743,7 @@ OP_RET:
 
 OP_PUSH_STR_LIT:
         ld hl,(VM_IP)
-        ld a,(hl)               ; length byte (<=31, compiler-guaranteed)
+        ld a,(hl)               ; length byte (<=255, bounded by the line and TOK_LEN)
         inc hl
         ld (VM_IP),hl           ; VM_IP -> content start (for now)
         ld (VM_STR_LIT_LEN_TMP),a
@@ -2819,24 +2790,21 @@ OP_PUSH_STR_LIT:
         ld h,0
         jp PUSH_STR_CONTINUE
 
-OP_STORE_STR_VAR:
+OP_STORE_STR_VAR:               ; P5.4: STR_STORE (rom/ln_str.asm) copies the source's own length into the variable's heap block
         ld hl,(VM_IP)
         ld a,(hl)               ; target string-var index
         inc hl
         ld (VM_IP),hl
-        ld (VM_STR_TARGET_TMP),a
-        rst $10                 ; HL = source index, A = tag (ignored --
-                                 ; this opcode set is string-only end to
-                                 ; end for R5's scope)
-        ld a,l
-        call VM_STR_ADDR        ; HL -> source record
-        ld (VM_STR_SRC_ADDR_TMP),hl
-        ld a,(VM_STR_TARGET_TMP)
-        call VM_STR_ADDR        ; HL -> target record
-        ex de,hl                ; DE = target record address
-        ld hl,(VM_STR_SRC_ADDR_TMP)
-        call VM_STR_COPY        ; copies HL(src) -> DE(dst), 32 bytes
+        push af
+        rst $10                 ; HL = source index
+        ld b,l
+        pop af
+        call STR_STORE
         jp (iy)
+        ASSERT $ <= $1B6E
+        IF $ < $1B6E
+        DS $1B6E - $, $FF
+        ENDIF
 
 OP_STR_CONCAT:
         call VM_STR_ALLOC_TEMP  ; QUAL (Q-02): destination picked while both operands are still on
@@ -2880,8 +2848,8 @@ OP_STR_CONCAT:
         jr z,.b_copy_done
 .b_copy_loop:
         ld a,c
-        cp 31
-        jr nc,.b_copy_done      ; already at the 31-byte cap: stop, truncate
+        cp 255
+        jr nc,.b_copy_done      ; already at the 255-byte cap (P5.4; was 31): stop, truncate
         ld a,(hl)
         ld (de),a
         inc hl
@@ -2920,15 +2888,20 @@ VM_STR_BOOL:
 .f:
         jp PUSH_INT_CONTINUE
 ; VM_STR_POP_COMPARE -- pops b then a (string indexes): A = 0 / 1 / $FF for a = / > / < b.
-VM_STR_POP_COMPARE:
+VM_STR_POP_COMPARE:             ; P5.4: a in slot 2 (VM_STR_ADDR), then b in slot 3 only (VM_STR_ADDR_B): both records stay good
         rst $10                 ; HL = b's index
-        ld a,l
-        call VM_STR_ADDR        ; HL -> b's record
-        ld (VM_STR_RUNNING_DST_TMP),hl
+        push hl
         rst $10                 ; HL = a's index
         ld a,l
         call VM_STR_ADDR        ; HL -> a's record
-        ld de,(VM_STR_RUNNING_DST_TMP)
+        pop de                  ; E = b's index
+        push hl
+        ld a,e
+        call VM_STR_ADDR_B      ; HL -> b's record
+        ex de,hl                ; DE = b's record
+        pop hl                  ; HL = a's record
+        nop                     ; (two bytes of the pinned span: VM_STR_COMPARE follows at $1BF0)
+        nop
         ; RC shrink: falls through to VM_STR_COMPARE (was jp)
 
 ; VM_STR_COMPARE — input: HL = a's record address, DE = b's record address.
@@ -4055,19 +4028,20 @@ OP_PRINT_NUM:
 OP_PRINT_STR:
         rst $10                     ; HL = STRTAB index, A = tag
         ld a,l
-        call VM_STR_ADDR             ; HL -> record
-        ld c,(hl)                    ; QUAL (Q-27/Q-28): print exactly `length` characters.
-        ld b,0                       ; LEFT$/RIGHT$/MID$/CHR$/STR$/string-array reads never wrote a
-        inc hl                       ; NUL, so PRINT showed the stale tail of an earlier string in the
-        ld de,PRINT_BUF              ; temp slot (a$="abcdefgh": PRINT LEFT$("q",1) -> "qbcdefgh");
-        push de                      ; the writers that did write one could put it past the record.
+        call STR_TO_TEMP            ; P5.4: HL -> a temporary's record (a variable's value copied: the text driver remaps the windows, a temporary is in slot 7)
+        ld d,h
+        ld e,l
+        ld c,(hl)                   ; QUAL (Q-27/Q-28): print exactly `length` characters: the content moves down one byte over the length byte
+        ld b,0                      ; and a NUL ends it (the record is 256 B: 255 characters and the NUL fit)
+        inc hl
+        push de
         ld a,c
         or a
-        jr z,.empty                  ; (LDIR with BC = 0 would copy 64K)
+        jr z,.empty                 ; (LDIR with BC = 0 would copy 64K)
         ldir
 .empty:
         xor a
-        ld (de),a                    ; PRINT_BUF is 64 B; a string is at most 31
+        ld (de),a
         pop hl
         jr VM_PRINT_COMMON
 
@@ -4211,6 +4185,7 @@ BUILTIN_FN_JUMP_TABLE:
         dw BUILTIN_FN_IN        ; fn_index 30 (STUDY)
         dw BUILTIN_FN_STICK     ; fn_index 31 (STUDY)
         dw BUILTIN_FN_PIXEL     ; fn_index 32 (P3.4)
+        dw BUILTIN_FN_INSTR     ; fn_index 33 (P5.4)
 
 ; BUILTIN_FN_ABS — ABS(x). Pops one value (either tag), pushes its
 ; magnitude. Int path: plain two's-complement negate (always safe, the
@@ -4605,7 +4580,7 @@ VM_CALL_USR_TRAMPOLINE:
 ; see that table's own header). A string "value" on the operand stack
 ; is a plain STRTAB index (TAG_INT), same as everywhere else in this
 ; VM -- VM_STR_ADDR turns it into a real record address ([len:1]
-; [content:31]).
+; [content:255]; P5.4: a variable's record is a heap block, a temporary is at RAM_STRTMP).
 
 ; LEN(a$) -- the record's own length byte, directly.
 BUILTIN_FN_LEN:
@@ -4780,12 +4755,7 @@ BUILTIN_FN_STR:
         ld a,(hl)
         or a
         jr z,.str_done
-        ld a,b
-        cp 31
-        jr nc,.str_done               ; clamp to the record's own 31-
-                                          ; byte cap (never actually
-                                          ; reached by any real decimal/
-                                          ; float rendering)
+                                      ; (P5.4: the 31-byte clamp is gone: the text is at most 64 B, a record holds 255)
         ld a,(hl)
         ld (de),a
         inc hl
@@ -4947,6 +4917,13 @@ BUILTIN_FN_MID:
         inc a                        ; start<=0 clamps to 1
 .mid_start_ok:
         dec a                        ; convert to a 0-based offset
+        inc h
+        dec h
+        jr z,.mid_start_set          ; P5.4: a positive start above 255 is past the end of any string (offset 255); 255 itself is the last of 255 characters
+        bit 7,h
+        jr nz,.mid_start_set
+        ld a,255
+.mid_start_set:
         ld (BFN_MID_START_TMP),a
         rst $10                      ; HL = string index (s)
         ld a,l

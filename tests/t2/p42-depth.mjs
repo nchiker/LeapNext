@@ -1,7 +1,7 @@
 // P4.2 t2:p42-depth (docs/parts/P4.2.md 8.1): the run-time recursion maximum on LeapNext equals Leap's. `CALL r(n)` with an empty program (r(n) calls r(n-1) down to 0, so n + 1 frames) returns normally for n up to the
 // maximum and ends in the same error above it; the maximum is found by a bisect on LeapNext and compared with the one tools/oracle-p42.mjs recorded from Leap's release ROM (out/baseline/p42.json, p42.lock.json: the unit never
 // runs Leap); the records at the maximum and one above equal Leap's field by field (status, ce, ve, msg, line, rows 0-22, attrs, pixels). PLAN 5.1: "recursion depth 739 passes" = n 738, 739 frames of 12 B in the carve.
-// P4.4b: the control stack left the pool (n = 1266 on LeapNext); this unit takes the place of the note's t2:p44b-depth.
+// P4.4b: the control stack left the pool (n = 1266 on LeapNext at P4.4b, 1276 from P5.4: the string table rows are 3 B); this unit takes the place of the note's t2:p44b-depth.
 // The lowest machine-stack SP over the maximum run and the stack headroom to $F800 are RECORDED (not budgets). Part A moves no carve, so the figure is the reference of Part B (P4.4b).
 // Control: the same comparison, of the failing run against itself with the error code changed, must FAIL on that field (a unit that cannot fail proves nothing).
 import { createHash } from 'node:crypto';
@@ -23,7 +23,7 @@ export default async function run(ctx) {
   const max = depthMax((n) => go(n), 600, 1600);
   // P4.3 plan review M4: the pool is 9,216 B (Leap's 9,211 B + 5): the maximum must be at least Leap's and is recorded; a higher one (class L) is compared at Leap's own maximum and one above that
   if (max < rec.depth.max) bad.push(`the recursion maximum is n=${max}, below Leap's n=${rec.depth.max}`);
-  if (max !== 1266) bad.push(`the recursion maximum is n=${max}, P4.4b measured n=1266 (15,360 B of region less the tables, 12 B a frame)`);
+  if (max !== 1276) bad.push(`the recursion maximum is n=${max}, P5.4 measures n=1276 (P4.4b: 1266; the string tables now carry 3-byte locators, not 32-byte records) (15,360 B of region less the tables, 12 B a frame)`);
   const cmpMax = Math.min(max, rec.depth.max);
   const at = go(cmpMax, true), above = go(cmpMax + 1);
   for (const [tag, want, got, n] of [['at the maximum', rec.depth.at, at, cmpMax], ['one above', rec.depth.above, above, cmpMax + 1]]) {

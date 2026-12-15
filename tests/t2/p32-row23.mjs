@@ -50,11 +50,11 @@ export default async function run(ctx) {
     if (f23(got) !== want) bad.push(`(b) ${id}: row 23 ${f23(got).slice(0, 100)} wanted ${want.slice(0, 100)}`);
   }
   // code review L6: the skipped set is exactly the class-B cases (word now built): an expected ce entry whose case now compiles must be a class-B entry, so an unexpected compile is not hidden
-  for (const id of compiled) if (!ctx.expected(`t3r:${id}`).some((e) => e.field === 'ce' && (e.class === 'B' || e.class === 'K'))) bad.push(`(b) ${id}: compiles now (ce 0) but its expected ce entry is not class B or K`);
+  for (const id of compiled) if (!ctx.expected(`t3r:${id}`).some((e) => e.field === 'ce' && (e.class === 'B' || e.class === 'K' || e.class === 'S'))) bad.push(`(b) ${id}: compiles now (ce 0) but its expected ce entry is not class B, K or S`);
   // P5.2: class K (a limit lifted) compiles too; both are counted
   const ofClass = (c) => pins.filter((id) => ctx.expected(`t3r:${id}`).some((e) => e.field === 'ce' && e.class === c && e.got === 0)).length;
-  const nB = ofClass('B'), nK = ofClass('K');
-  if (nB + nK !== compiled.length) bad.push(`(b) ${nB} class-B and ${nK} class-K ce entries (got 0) but ${compiled.length} pinned cases compiled`);
+  const nB = ofClass('B'), nK = ofClass('K'), nS = ofClass('S');   // P5.4: class S (lit.str.32, app.cerr.ce70 and str.instr compile now)
+  if (nB + nK + nS !== compiled.length) bad.push(`(b) ${nB} class-B, ${nK} class-K and ${nS} class-S ce entries (got 0) but ${compiled.length} pinned cases compiled`);
   notes.push(`(b) ALL ${plain} unpinned T3r cases run, each compared with its own oracle triple (${groups.size} distinct triples; ${skipped} BREAK cases not run), equal; ${wideEnd.length} cases end in a wide mode (class E, not compared); ${compiled.length} pinned cases compile now and are exactly the ${nB} class-B and ${nK} class-K ones; ${pinned} pinned cases (ce excused by expected_diffs) show the oracle's banner triple`);
   if (groups.size < 7) bad.push(`(b) only ${groups.size} distinct row-23 triples among the unpinned cases (the baseline had 7)`);
   if (pinned < 42) bad.push(`(b) ${pinned} pinned cases, expected at least 42 (P3.5: the CIRCLE...CPLOT cases of P2.1's 57 now run and are classes B/I)`);

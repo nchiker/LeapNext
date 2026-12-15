@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 
 // A reserved word that its part has built (ny false in tools/names.json). Each part adds its own words here, in its own note. P3.3: MODE and PALETTE.
-const BUILT_LATER = new Set(['MODE:P3.3', 'PALETTE:P3.3', 'PIXEL:P3.4', ...['CIRCLE', 'FILL', 'BLOCK', 'FRAME', 'INVERT', 'CPLOT', 'COPY'].map((w) => `${w}:P3.5`)]);   // P3.4: PIXEL (fn_index 32, its jump-table entry and its decompiler row)
+const BUILT_LATER = new Set(['MODE:P3.3', 'PALETTE:P3.3', 'PIXEL:P3.4', 'INSTR:P5.4', ...['CIRCLE', 'FILL', 'BLOCK', 'FRAME', 'INVERT', 'CPLOT', 'COPY'].map((w) => `${w}:P3.5`)]);   // P3.4: PIXEL (fn_index 32, its jump-table entry and its decompiler row)
 
 export default async function run(ctx) {
   const txt = (p) => Buffer.from(ctx.file(p)).toString('utf8'), problems = [];

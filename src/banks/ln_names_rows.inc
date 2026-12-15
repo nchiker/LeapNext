@@ -80,7 +80,7 @@ G_I:
     DB 5|$20, "INKEY", 0, 19, $80   ; built
     DB 2|$20, "IN", 1, 30, $00   ; built
     DB 6|$00, "INVERT", 74   ; P3.5
-    DB 5|$30, "INSTR", 2, 33, $03   ; P5.4
+    DB 5|$20, "INSTR", 2, 33, $03   ; P5.4
     DB 0
 G_J:
     DB 0

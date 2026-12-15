@@ -12,8 +12,8 @@ export default async function run(ctx) {
     'G.ARR': good, 'MAGIC.ARR': patch(3, 50), 'KIND.ARR': lna(3, [3], 5, [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]), 'SHORT.ARR': good.slice(0, good.length - 1), 'LONG.ARR': Uint8Array.from([...good, 0]),
     'DIMS.ARR': patch(5, 5), 'ZERO.ARR': patch(6, 0), 'WIDTH.ARR': patch(8, 4),
     'E1.ARR': elem([0, 0, 0, 0x80, 0]), 'E2.ARR': elem([0, 0xFF, 1, 0, 0]), 'E3.ARR': elem([0, 0xFF, 0, 0, 1]), 'E4.ARR': elem([0, 7, 1, 0, 0]),
-    // string elements (load as s$): len = width, and len over the 31 a string holds
-    'LEN.ARR': lna(3, [2], 8, [[8, ...Buffer.from('abcdefg')], str('a', 8)]), 'LONGSTR.ARR': lna(3, [2], 40, [[32, ...new Array(39).fill(65)], str('a', 40)]),
+    // string elements (load as s$): len = width, and (P5.4: a string holds 255, so a record of 32 in width 40 loads; t2:p54-strarr-width) a length over the width
+    'LEN.ARR': lna(3, [2], 8, [[8, ...Buffer.from('abcdefg')], str('a', 8)]), 'LONGSTR.ARR': lna(3, [2], 40, [[255, ...new Array(39).fill(65)], str('a', 40)]),
     'HUGE.ARR': lna(2, [32767, 3], 5, []), 'SLOW.ARR': lna(2, [8000], 5, Array.from({ length: 8000 }, () => int(4))),
   };
   const s = session(ctx, { files, memory: 'plus-512k' });

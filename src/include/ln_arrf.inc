@@ -2,7 +2,7 @@
 ; rom/ln_arr.asm ASSERTs them against the layout's names.
     IFNDEF LN_ARRF_INC
     DEFINE LN_ARRF_INC
-STR_MAX_CONTENT     EQU 31              ; a string value's most content bytes (the one limit; P5.4 changes it here)
+STR_MAX_CONTENT     EQU 255             ; a string value's most content bytes (the one limit; P5.4: 255, was 31)
 MGR_ST_N            EQU $E265           ; RAM_MGR + 11: the Array Store's banks, logical 0 .. MGR_ST_N-1 (0 = empty)
 ST_NEXT             EQU $EC40           ; 3: the store's end (valid when MGR_ST_N is not 0)
 ARR_NAME            EQU $EC43           ; 31: an array's name (bind, SAVE, LOAD)
@@ -33,5 +33,7 @@ ARR_E_COMMIT        EQU $20B2
 ARR_E_CHECK         EQU $20B5
 FMT_E_FLOAT         EQU $20B8           ; P5.3b: the float formatter (banks/ln_fmt.inc)
 CHIME_E             EQU $20BB           ; P5.3b: the boot chime (banks/ln_chime.inc)
+STR_E_GROW          EQU $20BE           ; P5.4: a string variable's block grows (banks/ln_heap.inc)
+STR_E_INSTR         EQU $20C1           ; P5.4: INSTR (banks/ln_heap.inc)
 AS_CHECK            EQU $EC71           ; 1 = the bind walk only checks
     ENDIF

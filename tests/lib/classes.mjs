@@ -8,6 +8,8 @@ const K_CASES = new Set(['corpus:arr.dim_var', 'corpus:arr.dim_2d', 'corpus:arr.
   ...['1000x32', '3000x32', '2100x32', '300x255'].map((s) => `corpus:dim.bigstr.${s}`), 'manual:app.cerr.ce34', 'manual:app.verr.ve64']);
 // P5.3: arrays hold full numbers: these four stopped with error 11 in Leap (a float stored in, or read into, an array) and now run
 const K_FLOAT = new Set(['corpus:arr.float_value', 'corpus:arr.promoted_value', 'corpus:mem.float_store', 'manual:app.verr.ve11']);
+// P5.4: class S is these cases only
+const S_CASES = new Set(['corpus:str.instr', 'corpus:lit.str.32', 'manual:app.cerr.ce70', 'corpus:str.concat_cap', 'corpus:print.wrap', 'manual:con.str.1']);
 const strip = (lines) => lines.join('\n').replace(/"[^"]*"/g, '""');
 const word = (text, names) => new RegExp(`(?<![A-Za-z0-9_])(${names})(?![A-Za-z0-9_$])`, 'i').test(text);
 const shows = (base) => (base.rows ?? []).slice(0, 23).some((r) => String(r).trim() !== '');   // the oracle's screen has text in rows 0-22
@@ -73,6 +75,23 @@ export const CLASSES = [
   { id: 'K', name: 'array limits lifted', ends: 'permanent', tiers: ['t3r'], reason: null,
     detect: (text, base, witness) => K_FLOAT.has(witness?.id) && word(text, 'DIM') && base?.ve === 11,
     fields: (f) => ['ve', 'msg', 'pixels'].includes(f) || /^rows\[\d+\]$/.test(f) },
+  // P5.4 (plan review M5): class S is these six cases only, each with its own outcome condition on the oracle
+  { id: 'S', name: 'strings to 255 and INSTR', ends: 'permanent', tiers: ['t3c', 't3r'],
+    reason: 'class S (strings and INSTR, P5.4): a string holds 255 characters (Leap 31), a literal of 32 or more is no longer compile error 70, and INSTR is a built function (Leap: compile error 64), so the six cases that touch those limits differ: corpus:str.instr, corpus:lit.str.32, manual:app.cerr.ce70, corpus:str.concat_cap, corpus:print.wrap, manual:con.str.1',
+    detect: (text, base, witness) => {
+      const id = witness?.id;
+      if (!S_CASES.has(id)) return false;
+      if (id === 'corpus:str.instr') return base?.ce === 64 && word(text, 'INSTR');
+      if (id === 'corpus:lit.str.32' || id === 'manual:app.cerr.ce70') return base?.ce === 70;
+      return base?.ce === 0 && (base?.ve ?? 0) === 0;
+    },
+    // review L4: a field list per case (the union of that case's entries); `ce`, `bytecode` and `ve` are never excused for the three cases that compile and run on both sides
+    fields: (f, base, witness) => {
+      const id = witness?.id, rows = /^rows\[\d+\]$/.test(f);
+      if (id === 'corpus:str.instr' || id === 'corpus:lit.str.32' || id === 'manual:app.cerr.ce70') return ['ce', 'stop', 'line', 'bytecode', 'msg', 'attrs', 'pixels'].includes(f) || rows;
+      if (id === 'corpus:str.concat_cap' || id === 'corpus:print.wrap' || id === 'manual:con.str.1') return f === 'pixels' || rows;
+      return false;
+    } },
   { id: 'D', name: 'array bytecode format', ends: 'permanent', tiers: ['t3c'],
     reason: 'class D (array bytecode format, P5.2, owner ruling Q4): DIM emits its sizes as expressions and the operand of an array opcode is the array index alone, so the bytecode of a program with DIM or DIMN differs; T3r checks its behaviour',
     detect: (text, base) => word(text, 'DIM|DIMN') && base?.ce === 0,
@@ -100,7 +119,7 @@ const FOUR_ARGS = /(?<![A-Za-z0-9_])PALETTE\s+[^:,]+(,[^:,]+){3}(\s*:|$)/i;
 // -> the class id that explains the difference, or null (REFUSE). k = the case ({ lines }), base = the oracle's t3r record, d = { field, want, got }, tier = 't3c' or 't3r' (default), witness = { clash } of the LeapNext run (P3.4).
 export function classify(k, base, d, tier = 't3r', witness = null) {
   const text = strip(k.lines ?? []);
-  for (const c of CLASSES) if ((c.tiers ?? ['t3r']).includes(tier) && c.fields(d.field, base) && c.detect(text, base, witness)) return c.id;
+  for (const c of CLASSES) if ((c.tiers ?? ['t3r']).includes(tier) && c.fields(d.field, base, witness) && c.detect(text, base, witness)) return c.id;
   return null;
 }
 export const classReason = (id) => CLASSES.find((c) => c.id === id).reason;

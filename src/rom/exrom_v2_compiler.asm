@@ -2693,11 +2693,7 @@ COMPILE_STR_FACTOR:
         ld a,3                   ; unexpected character (factor could not
         jp COMPILE_RAISE_ERROR
 .literal:
-        ld a,(TOK_LEN)
-        cp 32
-        jr c,.lit_len_ok
-        ld a,70                  ; RC (L3): longer than 31 characters: a compile error (was cut silently)
-        jp COMPILE_RAISE_ERROR
+        ld a,(TOK_LEN)           ; P5.4: no length limit but the line's (127 until P6): a literal of any length is a string of that many characters (error 70 can no longer occur)
                                    ; (old: clamp to the runtime record's real cap —
                                    ; the VM's own OP_PUSH_STR_LIT assumes
                                    ; this invariant already holds, per its

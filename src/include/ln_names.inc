@@ -32,7 +32,6 @@ TOK_KW_SELECT EQU 97   ; P12.2
 TOK_KW_WHEN EQU 98   ; P12.3
 TOK_KW_PLAY EQU 99   ; P12.4
 ; new built-in function indices (NY until the part builds the word; the jump table is the part's)
-FNI_INSTR EQU 33   ; P5.4
 FNI_EXP EQU 34   ; P5.5
 FNI_LN EQU 35   ; P5.5
 FNI_ASN EQU 36   ; P5.5

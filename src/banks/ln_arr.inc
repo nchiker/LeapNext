@@ -514,6 +514,11 @@ ARR_B_LOAD:
 ARR_B_RESET:
     ld a,MGR_H_DATA
     call MGR_RELEASE            ; (a count of 0 does nothing)
+    ld hl,RAM_HEAP              ; P5.4: the string heap's pages went with the data banks: no page, empty lists
+    ld de,RAM_HEAP + 1
+    ld bc,RAM_HEAP_SIZE - 1
+    ld (hl),0
+    ldir
     ld a,(MGR_ST_N)
     ld (MGR_DATA_BASE),a
     ld e,a
