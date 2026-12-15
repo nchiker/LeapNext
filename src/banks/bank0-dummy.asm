@@ -14,6 +14,8 @@ OTHER EQU 1                                              ; the other test bank (
     INCLUDE "banks/ln_t4.inc"                            ; P2.2: 8-entry test table and routines ($2010-$207B)
     INCLUDE "banks/ln_mgr.inc"                           ; P5.1: the memory manager (entry table at $207F)
     INCLUDE "banks/ln_arr.inc"                           ; P5.2: DIM's commit and the descriptor cache load
+    INCLUDE "banks/ln_fmt.inc"                           ; P5.3b: the float formatter (moved from HOME)
+    INCLUDE "banks/ln_chime.inc"                         ; P5.3b: the boot chime (moved from HOME)
     DS $4000 - $, $FF                                    ; the rest of the 8K bank is $FF
     ASSERT $ <= $4000                                    ; code past $3FFF would be cut off by SAVEBIN if the trailing DS were dropped (bank template rule)
     SAVEBIN "bank.bin", $2000, $2000

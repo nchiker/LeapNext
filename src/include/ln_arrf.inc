@@ -31,5 +31,7 @@ ARR_E_COUNT         EQU $20AC
 ARR_E_STAGE         EQU $20AF
 ARR_E_COMMIT        EQU $20B2
 ARR_E_CHECK         EQU $20B5
+FMT_E_FLOAT         EQU $20B8           ; P5.3b: the float formatter (banks/ln_fmt.inc)
+CHIME_E             EQU $20BB           ; P5.3b: the boot chime (banks/ln_chime.inc)
 AS_CHECK            EQU $EC71           ; 1 = the bind walk only checks
     ENDIF

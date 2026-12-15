@@ -1,8 +1,8 @@
 ; LeapNext boot shim (PLAN 1.3, part P1.1). Reached by the JP at $0001. Interrupts are off (the DI at $0000). No stack use. P2.2: also writes the three gate bytes GATE_SHOWN and GATE_JP.
 ; Exits: only the final JP (T0 shim containment and shim wiring). SHIM_START, SHIM_HALT, SHIM_COPY_START/END, SHIM_GO and SHIM_END are read by
 ; T0 and the tests. Order (P1.1 plan review, finding 3): $19 is written before $10, so slot 0 is never writable RAM.
-    ASSERT $ <= $3EF2           ; P2.1: HOME now ends short of $3EF2; the shim stays where P1.1 put it (PLAN 1.1)
-    DS $3EF2 - $, $FF           ; the free run P2.1 made, below the shim
+    ASSERT $ <= $4000 - SHIM_LEN           ; P2.1: HOME now ends short of $3EF2; the shim stays where P1.1 put it (PLAN 1.1)
+    DS $4000 - SHIM_LEN - $, $FF           ; the free run P2.1 made, below the shim
 SHIM_START:
     xor a
     out ($27),a              ; select register 0: the only write before the check (HARDWARE_CONTROL.md:41)
@@ -82,3 +82,4 @@ SHIM_GO:
     out ($27),a              ; leave register 0 selected, as Reset does (review finding 9)
     jp V2_COLD_START
 SHIM_END EQU $ - 1
+SHIM_LEN EQU SHIM_END + 1 - SHIM_START

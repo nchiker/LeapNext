@@ -1,4 +1,4 @@
-// P4.4 T1 t1:p44-calc-direct: the calculator boundary routines and the number-to-text routines, called by symbol (EXROM up to the P4.4-1 step 2 build, bank H from step 3).
+// P4.4 T1 t1:p44-calc-direct: the calculator boundary routines and the number-to-text routines, called by symbol (EXROM up to the P4.4-1 step 2 build, bank H from step 3; P5.3b: the float formatter by a far call to bank 0).
 // The golden values were recorded from build e4ef5f60fa04 (P4.3, before any P4.4 change): `P44_RECORD=1 node tests/t1/p44-calc-direct.mjs` prints them.
 import { pathToFileURL } from 'node:url';
 import { runUntil, poke, peek, callRoutine } from '../../tools/machine.mjs';
@@ -23,6 +23,13 @@ export default async function run(ctx) {
   const top = () => { const n = peek(m, CSP, 1)[0]; return { sp: n, top: n ? Array.from(peek(m, CST + 5 * (n - 1), 5)) : [] }; };
   const reset = () => poke(m, CSP, [0]);
   const text = (a) => { const out = []; for (let i = 0; i < 48; i++) { const c = peek(m, a + i, 1)[0]; if (!c) break; out.push(c); } return Buffer.from(out).toString('latin1'); };
+  // P5.3b (size review H2): the formatter is bank 0 code now. It is called through the far-call record (CALL FARCALL / DB 0 / DW FMT_E_FLOAT), so bank 0 is shown while it runs; the golden values are unchanged.
+  const STUB = 0xF700, FC = S('FARCALL'), FE = S('FMT_E_FLOAT');
+  const farFloatText = () => {
+    poke(m, STUB, [0xCD, FC & 255, FC >> 8, 0, FE & 255, FE >> 8, 0x18, 0xFE]);
+    st.sp = 0xFF00; st.pc = STUB; st.halted = 0;
+    if (runUntil(m, [STUB + 6], { maxInstr: 2_000_000 }).status !== 'HIT') throw new Error('the far call to the float formatter did not return');
+  };
   const got = {};
   got.intToFp = INTS.map((v) => { reset(); call('CALC_INT_TO_FP', hl(v & 0xFFFF)); return { ...top(), c: st.f & 1 }; });
   got.fpToInt = [...INTS.map((v) => ['CALC_INT_TO_FP', hl(v & 0xFFFF)]), ...FLOATS.map((f) => ['raw', f])].map(([how, arg]) => {
@@ -35,7 +42,7 @@ export default async function run(ctx) {
   got.pushRaw = FLOATS.map((f) => { reset(); poke(m, BUF, f); call('CALC_PUSH_FP_RAW', hl(BUF)); return top(); });
   got.spToPtr = [0, 1, 3, 7].map((n) => { poke(m, CSP, [n]); call('CALC_SP_TO_NEXT_FREE_PTR'); return ((st.d << 8) | st.e) - CST; });
   got.numText = INTS.map((v) => { call('BASIC_NUM_TO_STRING_EXROM', de(v & 0xFFFF)); return text((st.h << 8) | st.l); });
-  got.floatText = FLOATS.filter((f) => !(f[1] & 0x80)).map((f) => { reset(); poke(m, BUF, f); call('CALC_PUSH_FP_RAW', hl(BUF)); call('BASIC_FLOAT_TO_STRING_EXROM'); return text((st.h << 8) | st.l); });
+  got.floatText = FLOATS.filter((f) => !(f[1] & 0x80)).map((f) => { reset(); poke(m, BUF, f); call('CALC_PUSH_FP_RAW', hl(BUF)); farFloatText(); return text((st.h << 8) | st.l); });
   reset();
   if (process.env.P44_RECORD) console.log('GOLDEN ' + JSON.stringify(got));
   const bad = [];

@@ -99,6 +99,7 @@ exist only because of memory.
 | P5.1 | Allocator | F | P4.5 | bank 0 about 0.4K, slot 0 about 20 B | ok | - | built; code review APPROVE WITH CHANGES; low findings fixed (not committed) |
 | P5.2 | Arrays | F | P5.1 | bank 0 6,947 B free after, chunk 1 net -8 B | ok | ok | done; committed; not tried on a Pi 400 |
 | P5.3 | Elements and Array Store | F | P5.2 | about 2.1K (HOME 189, bank 0 1,137, bank 6 820; owner to accept) | ok | ok | done 2026-12-15, build `a6114b78d84e`; Opus code review answered; committed; not tried on a Pi 400 |
+| P5.3b | HOME room (size review H1-H3: shim to `$3FFF`, formatter and chime to bank 0) | L | P5.3 | +461 B HOME | ok | ok | done 2026-12-15, build `3913fa3426f5`; not tried on a Pi 400 |
 | P5.4 | Strings, `INSTR` | F | P5.3 | 1K bank 0 | - | - | not started |
 | P5.5 | Numbers | F | P5.4 | 1K bank 1 | - | - | not started |
 | P5.6 | Speed check | L | P5.5 | none | - | - | not started |

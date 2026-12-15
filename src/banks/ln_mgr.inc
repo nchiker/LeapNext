@@ -23,6 +23,9 @@ E_ARR_COUNT:      JP ARR_B_COUNT
 E_ARR_STAGE:      JP ARR_B_STAGE
 E_ARR_COMMIT:     JP ARR_B_COMMIT
 E_ARR_CHECK:      JP ARR_B_BIND.check  ; P5.3: carry = a shape differs, nothing written
+E_FMT:            JP B0_FLOAT_TO_STRING ; P5.3b: the float formatter
+E_CHIME:          JP B0_CHIME           ; P5.3b: the boot chime
+    ASSERT E_FMT == FMT_E_FLOAT && E_CHIME == CHIME_E
     ASSERT E_MGR_CLAIM_CSP == MGR_E_CLAIM_CSP && E_MGR_RELEASE == MGR_E_RELEASE && E_MGR_FREE == MGR_E_FREE && E_MGR_FILL == MGR_E_FILL
 
 ; MGR_FILL: FILL with its scratch claimed for the statement (P5.1 step b; plan review M2). In: B5_E_FILL's (A = the print attribute, S5_A0.. the values). Out: carry set = refused (the claim: OP_FILL raises error 64), nothing drawn.

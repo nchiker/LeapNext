@@ -4033,7 +4033,9 @@ VM_NUM_TO_TEXT:
         ld (VM_FLOAT_OPERAND_VAL),hl
         call VM_FLOAT_PUSH_OPERAND
 .to_string:
-        call BASIC_FLOAT_TO_STRING_EXROM  ; HL = text (PRINT_BUF, no sign)
+        rst $30
+        DB 0
+        DW FMT_E_FLOAT  ; HL = text (PRINT_BUF, no sign)
         ld a,(VM_PRINT_SIGN_TMP)
         or a
         ret z
