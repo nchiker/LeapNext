@@ -102,7 +102,7 @@ exist only because of memory.
 | P5.3b | HOME room (size review H1-H3: shim to `$3FFF`, formatter and chime to bank 0) | L | P5.3 | +461 B HOME | ok | ok | done 2026-12-15, build `3913fa3426f5`; committed; not tried on a Pi 400 |
 | P5.4 | Strings, `INSTR` | F | P5.3 | bank 0 3,233 B; HOME 339 B of 400 | ok | ok | done 2026-12-15, build `c4b0f4739bb9`; Opus plan and code reviews answered; committed; not tried on a Pi 400 |
 | P5.5 | Numbers | F | P5.4 | 1.4K bank 1 (owner D1; 1,369 B built) | build `f49b69681e3f` | 2,192 pass, 0 fail | **done 2026-12-15**: Opus code review applied (exhaustive accuracy proof of the hot binades: worst `ASN` 9.536e-10, `LN` 9.199e-10, limit 1e-9); `docs/parts/P5.5.md` 17 |
-| P5.6 | Speed check | L | P5.5 | none | build `f49b69681e3f` | speed 13/13 PASS | **done 2026-12-15**: all rows inside PLAN 6.1 P5-P6 limits; `docs/parts/P5.6.md` |
+| P5.6 | Speed check | L | P5.5 | none | build `f49b69681e3f` | speed 13/13 PASS | **done 2026-12-15**: all rows inside PLAN 6.1 P5-P6 limits; `docs/parts/P5.6.md`. Phase 5 end: Pi 400 checks 7 of 7 passed and the owner's typed test (T6) done on `f49b69681e3f` (2026-12-15); phase 6 runbook `docs/RUNBOOK_P6.md` |
 | P6.0 | Window spike | L | P5.6 | none | - | - | not started |
 | P6.1 | Source blocks | F | P6.0 | 1K bank 4 | - | - | not started |
 | P6.2 | Compile space | F | P6.1, P6.0 go | 1.5K banks 2-3 | - | - | not started |
