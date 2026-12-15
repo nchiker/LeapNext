@@ -1,5 +1,5 @@
-// P4.4b T2 t2:p44b-free (docs/parts/P4.4b.md 1.2, owner ruling Q1): FREE() is the free pool, V2_SOURCE_END - ARRAYS_END: at top level and inside a recursion 200 deep (the control stack is outside the pool),
-// and an array that leaves 1 or 2 bytes at the pool top stays in the pool while the next goes to segment 2.
+// P4.4b T2 t2:p44b-free (docs/parts/P4.4b.md 1.2, owner ruling Q1), as changed by P5.2 (docs/parts/P5.2.md 1.8, owner ruling Q1): FREE() is the free data space capped at 32,767, at top level and inside a
+// recursion 200 deep, and an array takes nothing from the program pool (the pool and symbol cells do not move, FREE(1) stays 7,168).
 import { pathToFileURL } from 'node:url';
 import { ctxEnv, runCase } from '../lib/t3.mjs';
 import { w16 } from '../../tools/machine.mjs';
@@ -11,19 +11,16 @@ export default async function run(ctx) {
     let m = null;
     const r = runCase(env, { set: 'p44b', id, lines, keys: [], maxi: 400_000_000, packages: [], tags: [] }, 'run', { onRunMachine: (mm) => { m = mm; } }).t3r;
     if (r.ce !== 0 || r.ve !== 0) bad.push(`${id}: ce ${r.ce} ve ${r.ve}`);
-    return { rows: r.rows.map((x) => x.trim()), arraysEnd: w16(m, SY.get('ARRAYS_END')) };
+    return { rows: r.rows.map((x) => x.trim()), cells: ['PROG_END', 'VARS_START', 'SYM_END_V', 'RT_BOT'].map((n) => w16(m, SY.get(n))) };
   };
   const rec = go('recursion', ['PRINT FREE()', 'CALL r(200)', 'END', 'PROC r(n):', 'IF n > 0 THEN', 'CALL r(n - 1)', 'ENDIF', 'IF n = 0 THEN', 'PRINT FREE()', 'ENDIF', 'ENDP']);
-  const free = SY.get('V2_SOURCE_END') - rec.arraysEnd;
-  if (rec.rows[0] !== String(free) || rec.rows[1] !== String(free)) bad.push(`FREE() at top level "${rec.rows[0]}", 200 deep "${rec.rows[1]}", want ${free}`);
-  // the array that ends at the pool top: a numeric array of N elements takes 3 + 2 N bytes; the fit is strict (needed < free)
-  const prog = (n) => [`DIM a(${n})`, 'PRINT FREE(); " "; FREE(1)', 'DIM b(1)', 'PRINT FREE(); " "; FREE(1)'];
-  const probe = go('probe', prog(1000)), had = SY.get('V2_SOURCE_END') - probe.arraysEnd + 2003 + 5;   // free before the two DIMs (b went to the pool too)
-  const n = Math.floor((had - 4) / 2), left = had - (3 + 2 * n), top = go('top', prog(n));
-  if (String(n).length !== 4) bad.push(`the probe's array length ${n} changes the program's length`);
-  if (left < 1 || left > 2) bad.push(`the set-up leaves ${left} B`);
-  if (top.rows[0] !== `${left} 7168` || top.rows[1] !== `${left} ${7168 - 5}`) bad.push(`the array at the pool top: "${top.rows[0]}" / "${top.rows[1]}", want "${left} 7168" / "${left} 7163"`);
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `FREE() ${free} at top level and 200 calls deep; DIM a(${n}) leaves ${left} B in the pool, the next array goes to segment 2` };
+  if (rec.rows[0] !== '32767' || rec.rows[1] !== '32767') bad.push(`FREE() at top level "${rec.rows[0]}", 200 deep "${rec.rows[1]}", want 32767`);
+  // two programs of the same length and symbols, with 2 and with 20,000 B of array data: the pool is the same
+  const none = go('small arrays', ['DIM a(00001)', 'PRINT FREE(); " "; FREE(1)', 'DIM b(1)', 'PRINT FREE(); " "; FREE(1)']);
+  const two = go('two arrays', ['DIM a(10000)', 'PRINT FREE(); " "; FREE(1)', 'DIM b(1)', 'PRINT FREE(); " "; FREE(1)']);
+  if (two.rows[0] !== '32767 7168' || two.rows[1] !== '32767 7168') bad.push(`with arrays: "${two.rows[0]}" / "${two.rows[1]}", want "32767 7168" twice`);
+  if (JSON.stringify(none.cells) !== JSON.stringify(two.cells)) bad.push(`the arrays took pool: PROG_END, VARS_START, SYM_END_V, RT_BOT ${JSON.stringify(two.cells)}, with small ones ${JSON.stringify(none.cells)}`);
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `FREE() 32767 at top level and 200 calls deep; DIM a(10000) leaves the pool and symbol cells and segment 2 alone` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p44b-free');

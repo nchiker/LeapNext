@@ -1,6 +1,6 @@
 {
  "note": "P2.3 registry data (docs/parts/P2.3.md). Read by tools/make-names.mjs (writes src/include/ln_names.inc and src/banks/ln_names_rows.inc) and tests/t2/p23-registry.mjs. Rows 'built' are Leap's own (checked by make-names against the build's compiler source); a row with ny:true is reserved, not built: its owning part clears ny, adds its handler and its opcode, and re-runs make-names. argc/argtype of NY function rows are provisional (the owning part may change them); name and index never change.",
- "opcode_pool_first": 106,
+ "opcode_pool_first": 109,
  "opcodes": [
   {
    "name": "MODE",
@@ -142,6 +142,24 @@
    "name": "MEMCOPY",
    "op": 105,
    "part": "P10.3"
+  },
+  {
+   "name": "ARR_LOADN",
+   "op": 106,
+   "part": "P5.2",
+   "row": "DIM"
+  },
+  {
+   "name": "ARR_STOREN",
+   "op": 107,
+   "part": "P5.2",
+   "row": "DIM"
+  },
+  {
+   "name": "DIMN",
+   "op": 108,
+   "part": "P5.2",
+   "row": "DIM"
   }
  ],
  "rows": [

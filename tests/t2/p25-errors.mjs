@@ -1,8 +1,8 @@
 // P2.5 T2 t2:p25-errors: typed commands each followed by: the row-23 text, FS_OWN = 0, the part showing handle 3 closed, and the file state. Media off (RUNTIME ERROR 21), file not found (22), bad name (23), DISK FULL ON SAVE OVER AN EXISTING FILE (24; the old
 // file intact; the flush recorder empty), read-only (25), a failed host call (26), m: not formatted (21), m: full (24), a hung host (31 within 400 frames), no storage part (21); and P2.5's own 12-15: BAD FILE (a $00 byte), VERIFY FAILED,
-// SYNTAX ERROR, PROGRAM FULL. LOAD of a missing name leaves the program, the variable session and the Array Store untouched.
+// SYNTAX ERROR, PROGRAM FULL. LOAD of a missing name leaves the program, the variable session and the arrays untouched.
 import { pathToFileURL } from 'node:url';
-import { fileKit, diskHost, part, runFrames, partHandle, w16 } from '../../tools/machine.mjs';
+import { fileKit, diskHost, part, runFrames, partHandle, peek, w16 } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -26,12 +26,14 @@ export default async function run(ctx) {
     chk(E, 'LOAD "Z"', 'BAD FILE'); E.F.setProgram(['PRINT 1']); chk(E, 'VERIFY "H"', 'VERIFY FAILED'); chk(E, 'SAVE "x" ALL', 'SYNTAX ERROR'); chk(E, 'SAVE "x', 'SYNTAX ERROR'); notes.push('12 BAD FILE, 13 VERIFY FAILED, 14 SYNTAX ERROR'); }
   { const E = mk({ files: { 'HUGE.BAS': Uint8Array.from(Buffer.from(bigLines.concat(bigLines).map((l) => l + '\r').join(''))) } }); chk(E, 'LOAD "HUGE"', 'PROGRAM FULL'); if (E.F.end() !== E.F.START) bad.push('PROGRAM FULL left a program'); notes.push('15 PROGRAM FULL (empty program)'); }
   // a missing file leaves the program, the session and the Array Store alone
-  { const E = mk(); const F = E.F; F.type('NEW'); F.type('A = 5'); F.type('PRINT A'); F.type('RUN'); F.dismiss();
-    const cells = ['SESS_VALID', 'PAS_END', 'ARRAYS_END', 'VARS_START', 'PROG_END'].map((n) => F.w16(SY.get(n))), store = Buffer.from(F.prog());
+  { const E = mk(); const F = E.F; F.type('NEW'); F.type('A = 5'); F.type('DIM z(100)'); F.type('PRINT A'); F.type('RUN'); F.dismiss();
+    const held = () => [...['SESS_VALID', 'VARS_START', 'PROG_END'].map((n) => F.w16(SY.get(n))), ...Array.from(peek(E.m, SY.get('DS_NEXT'), 3)), ...Array.from(peek(E.m, SY.get('MGR_DATA_N'), 1)), ...Array.from(peek(E.m, SY.get('MGR_BITMAP'), SY.get('MGR_BITMAP_SIZE')))];
+    const cells = held(), store = Buffer.from(F.prog());
+    if (peek(E.m, SY.get('MGR_DATA_N'), 1)[0] === 0) bad.push('set-up: the RUN left no data bank for the array');
     chk(E, 'LOAD "NONE"', 'RUNTIME ERROR 22');
-    const after = ['SESS_VALID', 'PAS_END', 'ARRAYS_END', 'VARS_START', 'PROG_END'].map((n) => F.w16(SY.get(n)));
-    if (JSON.stringify(cells) !== JSON.stringify(after) || !store.equals(Buffer.from(F.prog()))) bad.push(`a missing file changed the program or the session: ${JSON.stringify(cells)} -> ${JSON.stringify(after)}`);
-    notes.push('LOAD of a missing name leaves the program, the session and the Array Store untouched'); void w16; }
+    const after = held();
+    if (JSON.stringify(cells) !== JSON.stringify(after) || !store.equals(Buffer.from(F.prog()))) bad.push(`a missing file changed the program, the session or the arrays: ${JSON.stringify(cells)} -> ${JSON.stringify(after)}`);
+    notes.push('LOAD of a missing name leaves the program, the session and the arrays (data space, banks, bitmap) untouched'); void w16; }
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') + (bad.length > 4 ? ` (+${bad.length - 4})` : '') : notes.join('; ') };
 }
 

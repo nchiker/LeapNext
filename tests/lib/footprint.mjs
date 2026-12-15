@@ -126,6 +126,17 @@ export function installHooks(rec, m, imgs, opts = {}) {
   // fetch wrapper above is not touched.
   if (m.added?.doors) bus.watchFetches([0x0055], () => { counts.f55++; });
   rec.machines.push({ id: rec.made++, m, f, r, counts, inv: opts.invariant === true, gate: opts.gate ?? null, win: opts.win ?? null });
+  // P5.2 (note section 8): the pool-shown invariant. An array access leaves a data pair in slots 2-3; whatever reads the program or the symbol table must see the pool pair.
+  // At each fetch of the listed pool readers (address, the command bank that must be shown for an address above slot 0) the two slots equal WIN_POOL_LO/HI, once the windows are up (WIN_FIT != 0).
+  const pool = opts.pool ?? null;
+  if (pool && mem) {
+    let hits = 0;
+    for (const [name, addr, command] of pool.at) bus.watchFetches([addr], () => {
+      if ((addr >= 0x2000 && mem.command !== command) || m.memory.ram[pool.fit] === 0) return;
+      const lo = m.memory.ram[pool.lo], hi = m.memory.ram[pool.hi];
+      if ((mem.slots[2] !== lo || mem.slots[3] !== hi) && hits++ < 4) rec.errors.push(`pool-shown invariant: at ${name} slots 2,3 show ${mem.slots[2]},${mem.slots[3]}, the pool pair is ${lo},${hi}`);
+    });
+  }
   // bankDump(m, copyBank) reads the added RAM directly [R tools/machine.mjs bankDump]: with the copy rules on, that is a look at all of HOME chunk 0 [F5b].
   m.onBankDump = (bank) => { if (copyRules && bank === copyBank && homeFp) homeFp.fill(1, 0, CHUNK); };
 

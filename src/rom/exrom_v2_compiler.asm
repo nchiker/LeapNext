@@ -1941,43 +1941,58 @@ COMPILE_ARR_READ_COMMON:
         ld a,40
         jp COMPILE_RAISE_ERROR
 .have_lparen:
-        rst $08                      ; consume '('
+        call COMPILE_SUBSCRIPTS
+        call CHK_ERR           ; RC shrink: return if a compile error is pending
+        rst $08                       ; consume ')'
+        dec c
+        jr z,.emit_str
+        dec e
+        ld a,48        ; QUAL shrink: inlined EMIT_OP_ARR_LOAD
+        jr z,EMIT_ARR_OPERAND
+        ld a,106                      ; P5.2: 2-4 dimensions
+        jr EMIT_ARRN_OPERAND
+.emit_str:
+        ld a,65        ; QUAL shrink: inlined EMIT_OP_STRARR_LOAD
+; EMIT_ARR_OPERAND -- P5.2: A = the opcode (48/49/65/66), B = the array index.
+EMIT_ARR_OPERAND:
+        rst $20
+        ld a,b
+        rst $20
+        ret
+; EMIT_ARRN_OPERAND -- A = 106/107, B = the array index, E = dimensions - 1.
+EMIT_ARRN_OPERAND:
+        rst $20
+        ld a,b
+        rst $20
+        ld a,e
+        inc a
+        rst $20
+        ret
+
+; COMPILE_SUBSCRIPTS -- P5.2: TOK is '(' and E = the array's declared dimensions: compiles exactly that many subscripts, TOK left at ')'; else error 41.
+; Keeps BC and E (the recursion through COMPILE_EXPR rides the stack). Destroys AF, D, HL.
+COMPILE_SUBSCRIPTS:
+        ld d,e
+.next:
+        rst $08                     ; consume '(' or ','
         push bc
         push de
         call COMPILE_EXPR
         pop de
         pop bc
-        call CHK_ERR           ; RC shrink: return if a compile error is pending
+        call CHK_ERR
         ld a,(TOK_TYPE)
-        cp TOK_RPAREN
-        jr z,.have_rparen
+        dec d
+        jr z,.last
+        cp TOK_COMMA
+        jr z,.next
+.bad:
         ld a,41
         jp COMPILE_RAISE_ERROR
-.have_rparen:
-        rst $08                       ; consume ')'
-        dec c
-        jr z,.emit_str
-        ld a,48        ; QUAL shrink: inlined EMIT_OP_ARR_LOAD
-        rst $20
-        jr EMIT_ARR_OPERAND
-.emit_str:
-        ld a,65        ; QUAL shrink: inlined EMIT_OP_STRARR_LOAD
-        rst $20
-        jr EMIT_ARR_OPERAND
-
-; EMIT_ARR_OPERAND — shared [index:1][count:2] bytecode-operand emit,
-; the common tail of both COMPILE_ARR_READ_COMMON and COMPILE_ARR_
-; ASSIGN_COMMON (same three bytes, same order, after either an ARR_LOAD/
-; STORE or STRARR_LOAD/STORE opcode byte has already been emitted by the
-; caller). Input: B = array index, D/E = declared count, high/low.
-EMIT_ARR_OPERAND:
-        ld a,b
-        rst $20
-        ld a,e
-        rst $20
-        ld a,d
-        rst $20
-        ret                      ; RC shrink: tail call through the RST (was jp EMIT_BYTE)
+.last:
+        cp TOK_RPAREN
+        jr nz,.bad
+        ret
 
 ; ===========================================================================
 ; VARIABLE-STRIDE table (bounded ROM consolidation pass, same technique
@@ -2232,52 +2247,77 @@ COMPILE_DIM:
         ld a,33
         jp COMPILE_RAISE_ERROR
 .have_lparen:
-        rst $08                   ; consume '(', fetch the size literal
+        rst $08                   ; consume '('
+        ; P5.2: 1-4 sizes, each an expression, pushed in order; OP_DIM pops them last first
+        ld b,0                    ; dimensions compiled so far
+.size:
+        push bc
+        call COMPILE_DIM_SIZE
+        pop bc
+        call CHK_ERR
+        inc b
         ld a,(TOK_TYPE)
-        cp TOK_NUMBER
-        jr z,.have_size
-        jp ERR_DIM_EXPECTED_NUMBER
-.have_size:
-        ; R10.7 dynamic-array redesign: size is now a full 16-bit value
-        ; (TOK_VAL, both bytes) -- no more fixed ARRAY_MAX_ELEMS ceiling
-        ; (arena-allocated now, not a fixed pool; real capacity is
-        ; whatever OP_DIM's own runtime arena-exhaustion check allows).
-        ld hl,(TOK_VAL)
-        ld a,h
-        or l
-        jr nz,.size_nonzero
-        ld a,35
-        jp COMPILE_RAISE_ERROR
-.size_nonzero:
-        ld (ARR_SIZE_TMP),hl
-        rst $08                   ; consume the size literal, fetch next
-        ld a,(TOK_TYPE)
+        cp TOK_COMMA
+        jr nz,.close
+        ld a,b
+        cp 4
+        jr nc,ERR_DIM_SEP_FAR
+        push bc
+        rst $08                   ; consume ','
+        pop bc
+        jr .size
+.close:
         cp TOK_RPAREN
-        jr z,.have_rparen
-        jp ERR_DIM_EXPECTED_SEP
-.have_rparen:
+        jr nz,ERR_DIM_SEP_FAR
+        push bc
         rst $08                   ; consume ')'
+        pop bc
+        ld a,b                    ; the symbol's extra bytes: [dimensions][0]
+        ld (ARR_SIZE_TMP),a
+        xor a
+        ld (ARR_SIZE_TMP+1),a
+        push bc
         ld hl,(STMT_IDENT_NAME_PTR)   ; the safe copy (see .have_ident)
         ld a,(STMT_IDENT_NAME_LEN)
         ld b,a
-        call ARRSYM_FIND_OR_CREATE
-        ; R10.7: DIM now emits real bytecode (OP_DIM), unlike the old
-        ; fixed-pool design where DIM did zero runtime work. A holds
-        ; the new array's own index (ARRSYM_FIND_OR_CREATE's own
-        ; return contract, updated above) -- parked in C BEFORE the
-        ; COMPILE_ERROR_CODE check below (real bug caught here: an
-        ; earlier version read COMPILE_ERROR_CODE into A first, silently
-        ; clobbering the real index with 0 before it was ever saved --
-        ; every array after the first one then compiled with index 0).
-        ; DE = the size, also from ARRSYM_FIND_OR_CREATE (DE, not HL --
-        ; EMIT_BYTE destroys HL: an earlier version used HL and emitted
-        ; EMIT_PTR's own just-advanced high byte instead of the size's).
+        call ARRSYM_FIND_OR_CREATE    ; A = the new index; redeclared 38, table full 39
+        pop bc
         ld c,a
-        call CHK_ERR              ; already DIM'd / table full -- no bytecode
+        call CHK_ERR
         ld a,63        ; QUAL shrink: inlined EMIT_OP_DIM
         rst $20
         ld a,c
-        jp EMIT_IDX_COUNT         ; array index + count, low/high byte
+        rst $20
+        ld a,b
+        rst $20
+        ret
+ERR_DIM_SEP_FAR:
+        jp ERR_DIM_EXPECTED_SEP
+
+; COMPILE_DIM_SIZE -- one size expression (the stashed array name is kept across it: a "FN x(" in the size would reuse the buffer). A size written as the literal 0 is error 35.
+COMPILE_DIM_SIZE:
+        ld hl,(EMIT_PTR)
+        push hl
+        call COMPILE_EXPR_KEEPNAME
+        pop de                    ; where its code starts
+        ld hl,(EMIT_PTR)
+        or a
+        sbc hl,de
+        ld a,h
+        or a
+        ret nz
+        ld a,l
+        cp 2
+        ret nz
+        ld a,(de)
+        dec a                     ; OP_PUSH_I8
+        ret nz
+        inc de
+        ld a,(de)
+        or a
+        ret nz
+        ld a,35
+        jp COMPILE_RAISE_ERROR
 
 ; COMPILE_DIM_STR -- DIM A$(n[,w]). Mirrors COMPILE_DIM exactly, plus an
 ; optional comma-width argument -- real, stock Sinclair BASIC syntax
@@ -2305,23 +2345,11 @@ COMPILE_DIM_STR:
         ld a,33
         jp COMPILE_RAISE_ERROR
 .have_lparen:
-        rst $08                   ; consume '(', fetch the size literal
-        ld a,(TOK_TYPE)
-        cp TOK_NUMBER
-        jr z,.have_size
-        jr ERR_DIM_EXPECTED_NUMBER
-.have_size:
-        ld hl,(TOK_VAL)
-        ld a,h
-        or l
-        jr nz,.size_nonzero
-        ld a,35
-        jp COMPILE_RAISE_ERROR
-.size_nonzero:
-        ld (STRARR_SIZE_TMP),hl
+        rst $08                   ; consume '('
+        call COMPILE_DIM_SIZE     ; P5.2: the count is an expression
+        call CHK_ERR
         ld a,STRARR_DEFAULT_WIDTH
         ld (STRARR_WIDTH_TMP),a
-        rst $08                   ; consume the size literal, fetch next
         ld a,(TOK_TYPE)
         cp TOK_COMMA
         jr z,.have_comma
@@ -2354,33 +2382,20 @@ COMPILE_DIM_STR:
         jr ERR_DIM_EXPECTED_SEP
 .have_rparen:
         rst $08                    ; consume ')'
+        ld hl,1                    ; the symbol's extra bytes: [1][0][width]
+        ld (STRARR_SIZE_TMP),hl
         ld hl,(STMT_IDENT_NAME_PTR)   ; the safe copy (see this routine's
         ld a,(STMT_IDENT_NAME_LEN)    ; own top-of-routine comment)
         ld b,a
         call STRARRSYM_FIND_OR_CREATE
-        ; A holds the new array's own index, DE its size (same "park the
-        ; index in C before the COMPILE_ERROR_CODE check" fix COMPILE_DIM
-        ; documents the real bug for)
-        ld c,a
+        ld c,a                     ; the index, before the COMPILE_ERROR_CODE check
         call CHK_ERR
         ld a,64        ; QUAL shrink: inlined EMIT_OP_DIM_STR
         rst $20
         ld a,c
-        call EMIT_IDX_COUNT       ; array index + count, low/high byte
+        rst $20
         ld a,(STRARR_WIDTH_TMP)
         rst $20          ; width
-        ret                      ; RC shrink: tail call through the RST (was jp EMIT_BYTE)
-
-; EMIT_IDX_COUNT — shared [index:1][count_lo:1][count_hi:1] bytecode-
-; operand emit, the common tail of both COMPILE_DIM's and COMPILE_DIM_
-; STR's own .dim_emit (COMPILE_DIM_STR emits one further width byte of
-; its own afterward). Input: A = array index, DE = declared count.
-EMIT_IDX_COUNT:
-        rst $20
-        ld a,e
-        rst $20
-        ld a,d
-        rst $20
         ret                      ; RC shrink: tail call through the RST (was jp EMIT_BYTE)
 
 ; Shared one-error-code stubs -- each of these exact "ld a,N / jp
@@ -2444,19 +2459,11 @@ COMPILE_ARRAY_ASSIGN:
 ; recursion is directly visible at the call site.
 COMPILE_ARR_ASSIGN_COMMON:
         push bc                    ; B = array index (C unused/don't-care)
-        push de                    ; D/E = declared size, low/high
-        rst $08                    ; consume '(', fetch the index expr's
-                                     ; first token
-        call COMPILE_EXPR
+        push de                    ; E = declared dimensions
+        call COMPILE_SUBSCRIPTS    ; consumes '('; error 41 on the wrong count
         ld a,(COMPILE_ERROR_CODE)
         or a
         jr nz,.err_pop
-        ld a,(TOK_TYPE)
-        cp TOK_RPAREN
-        jr z,.have_rparen
-        ld a,41
-        jr .raise_err
-.have_rparen:
         rst $08                     ; consume ')'
         ld a,(TOK_TYPE)
         cp TOK_ASSIGN
@@ -2481,12 +2488,13 @@ COMPILE_ARR_ASSIGN_COMMON:
         ld a,(COMPILE_ARR_ASSIGN_IS_STR)
         or a
         jr nz,.emit_str
+        dec e
         ld a,49        ; QUAL shrink: inlined EMIT_OP_ARR_STORE
-        rst $20
-        jp EMIT_ARR_OPERAND
+        jp z,EMIT_ARR_OPERAND
+        ld a,107
+        jp EMIT_ARRN_OPERAND
 .emit_str:
         ld a,66        ; QUAL shrink: inlined EMIT_OP_STRARR_STORE
-        rst $20
         jp EMIT_ARR_OPERAND
 .raise_err:
         ld (COMPILE_ERROR_CODE),a
@@ -2532,7 +2540,8 @@ COMPILE_DIMN:
         jr nc,.have_size
         ld a,47                     ; not a DIM'd array (same code --
         jp COMPILE_RAISE_ERROR                      ; same real failure either way)
-.have_size:                         ; DE = the size (ARRSYM_LOOKUP), kept
+.have_size:
+        ld b,a                      ; the array index (ARRSYM_LOOKUP)
         rst $08                     ; consume the array name
         ld a,(TOK_TYPE)
         cp TOK_RPAREN
@@ -2541,19 +2550,8 @@ COMPILE_DIMN:
         jp COMPILE_RAISE_ERROR
 .have_rparen:
         rst $08                       ; consume ')'
-        ; R10.7: always PUSH_I16, not PUSH_I8 -- a DIM'd size of 128+
-        ; (routine, now that the old 16-element ceiling is gone) would
-        ; sign-extend through PUSH_I8 (OP_PUSH_I8's own real behavior,
-        ; confirmed via a real ZEsarUX run: DIMN(A) after DIM A(200)
-        ; came back as -56, not 200) -- same fix COMPILE_FACTOR's own
-        ; numeric-literal path already applies for values 128-255.
-        ld a,2        ; QUAL shrink: inlined EMIT_BYTE_OP_PUSH_I16
-        rst $20
-        ld a,e
-        rst $20
-        ld a,d
-        rst $20
-        ret                      ; RC shrink: tail call through the RST (was jp EMIT_BYTE)
+        ld a,108                      ; P5.2: the first dimension's size is a run-time value
+        jp EMIT_ARR_OPERAND
 
 DIMN_KEYWORD_TEXT: db "DIMN"
 

@@ -144,6 +144,7 @@
   ]
  },
  "also_lost": [
+  {"reason": "P5.2: arrays are in the data space (docs/parts/P5.2.md): the pool Array Store (rom/exrom_v2_arrstore.asm), its shell half, the two arenas and the descriptor walks of the old handlers are gone", "names": ["ARENA_ALLOC_NUMERIC", "ARENA_ALLOC_STRING", "ARRSVC_TABLE", "ARR_AT_END", "ARR_FIND", "ARR_NEXT", "ARR_RUN_BIND", "ARR_RUN_CHECK", "ARR_RUN_INIT", "ARR_SLOT", "VM_ARR_ADDR", "VM_STRARR_ADDR", "VM_ARENA_DONE", "VM_ARENA_FIT", "VM_ARENA_SWAP", "VM_ARR_VALIDATE_INDEX"]},
   {"reason": "P4.4 step 3: the calculator, number text, float built-ins and array service are HOME (chunk 1) code and the fuse is in the compile bank: their EXROM entry slots and the calculator's page-out trampoline are gone (only the MEM_CLEAR_V2 slot is left, until P4.4-2)", "names": ["CALC_EXIT_TRAMPOLINE", "KTAB_CALC_EXIT_TRAMPOLINE", "V2_EXROM_ARRSVC_ADDR", "V2_EXROM_ARR_DIM_ADDR", "V2_EXROM_ARR_DIM_STR_ADDR", "V2_EXROM_CALCULATE_ADDR", "V2_EXROM_FLOAT_TO_STRING_ADDR", "V2_EXROM_FN_COS_ADDR", "V2_EXROM_FN_SIN_ADDR", "V2_EXROM_FN_TAN_ADDR", "V2_EXROM_FP_TO_INT_ADDR", "V2_EXROM_FUSE_ADD_ADDR", "V2_EXROM_FUSE_CMP_ADDR", "V2_EXROM_FUSE_GOTO_ADDR", "V2_EXROM_INT_TO_FP_ADDR", "V2_EXROM_NUM_TO_STRING_ADDR", "V2_EXROM_PUSH_FP_RAW_ADDR", "V2_EXROM_PUSH_PI_ADDR", "V2_EXROM_SLOTS_END", "V2_EXROM_SP_TO_PTR_ADDR"]},
   {
    "reason": "tape: constants and cells of storage.asm, tapeblock.asm and v2_saveall.asm that the census does not name",
@@ -439,7 +440,7 @@
    ]
   }
  ],
- "locals": [
+ "locals": ["COMPILE_ARR_ASSIGN_COMMON.have_rparen", "BUILTIN_FN_LOWER.lower_copy", "BUILTIN_FN_LOWER.lower_done", "BUILTIN_FN_LOWER.lower_loop", "BUILTIN_FN_UPPER.upper_copy", "BUILTIN_FN_UPPER.upper_done", "BUILTIN_FN_UPPER.upper_loop", "COMPILE_ARR_READ_COMMON.have_rparen", "COMPILE_DIM.have_rparen", "COMPILE_DIM.have_size", "COMPILE_DIM.size_nonzero", "COMPILE_DIM_STR.have_size", "COMPILE_DIM_STR.size_nonzero", "EMIT_IDX_COUNT", "ARR_DIM.alloc", "ARR_DIM.fill", "ARR_DIM.nw", "ARR_DIM.str", "V2_RUN_IMMEDIATE.mismatch", "OP_STRARR_LOAD.load_copy", "OP_STRARR_LOAD.load_done", "OP_STRARR_STORE.store_copy", "OP_STRARR_STORE.store_done", "OP_STRARR_STORE.store_len_ok", 
   "V2_NAV.wrap_down",
   "V2_NAV.wrap_up",
   "V2_DRAW_TEXT.char",

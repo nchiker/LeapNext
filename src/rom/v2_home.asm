@@ -99,7 +99,7 @@ KTAB_MEM_FILL_ZERO  EQU MEM_FILL_ZERO
     INCLUDE "rom/exrom_calc.asm"
     INCLUDE "rom/exrom_format.asm"
     INCLUDE "rom/exrom_v2_float_fn.asm"    ; 5.9: the float built-ins
-    INCLUDE "rom/exrom_v2_arrstore.asm"
+    INCLUDE "rom/ln_arr.asm"                 ; P5.2: arrays in the data space (the chunk 1 half; the 1-D paths are in the VM core)
 ; P4.4 step 4: the shell and the typed file commands (were the EXROM). The KTAB_ names are these files' own, as above.
 KTAB_MEM_LINE_DELETE_RANGE EQU MEM_LINE_DELETE_RANGE
 KTAB_MEM_LINE_FIRST  EQU MEM_LINE_FIRST
@@ -134,8 +134,7 @@ MGR_STMT_DROP:
     ret
 ; the cold start's end (was the EXROM's entry)
 V2_SHELL_ENTRY:
-    ld hl,ARR2_BASE
-    ld (PAS_END),hl              ; cold start: the Array Store is empty
+    call ARR_RESET               ; P5.2: the data space and the descriptor cache (RAM holds noise on hardware)
     jp V2_COMMAND_LOOP
     INCLUDE "rom/exrom_v2_shell.asm"
     INCLUDE "rom/exrom_files.asm"            ; P2.5: SAVE / LOAD / VERIFY

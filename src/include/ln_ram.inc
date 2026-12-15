@@ -82,6 +82,28 @@ MGR_E_RELEASE       EQU $208B
 MGR_E_FREE          EQU $208E
 MGR_E_FILL          EQU $2091
 
+; ---- P5.2 (docs/parts/P5.2.md 1.2-1.4): arrays in the data space. A locator is the 24-bit data address of an array's descriptor (0 = not DIM'd); L = address >> 13.
+; The descriptor cache: 8 entries of 16 B. +0 id, +1 flags (bits 0-1 kind 2/3, bits 4-5 dimensions-1, bit 7 = data of at most 8,192 B; 0 = empty), +2 dim 0,
+; +4 L of the data, +5 the data's window address ($4000 + (address & $1FFF); large arrays too), +7 element bytes, +8 dims 1-3.
+RAM_ACACHE          EQU $EB00             ; 128: the 8 entries
+RAM_ACACHE_SIZE     EQU 128
+ACACHE_NUM1         EQU $82               ; flags: numeric, 1-D, small (the slot-0 hit)
+ACACHE_STR1         EQU $83               ; flags: string, small
+DS_NEXT             EQU RAM_VM + $10      ; 3: the data space's bump pointer (16-aligned; starts at 16, so address 0 = "not DIM'd")
+ACACHE_ORDER        EQU RAM_VM + $13      ; 8: the entries' low bytes, most recently used first
+ARR_DESC            EQU RAM_VM + $20      ; 16: the descriptor DIM is building: +0 kind|dims-1<<4, +1 dims (4 x 2), +9 element bytes, +10 data address (3), +13 count (3)
+ARR_BYTES           EQU RAM_VM + $30      ; 3: its data bytes
+ARR_ID              EQU RAM_VM + $33      ; 1
+ARR_LIN             EQU RAM_VM + $34      ; 3: linear element index
+ARR_STRIDE          EQU RAM_VM + $37      ; 3
+ARR_MA              EQU RAM_VM + $3A      ; 3: the multiplicand of ARR_MUL / ARR_B_MUL
+ARR_ENT             EQU RAM_VM + $3D      ; 2: the cache entry of a multi-dimension access
+ARR_N               EQU RAM_VM + $3F      ; 1: subscripts left
+; bank 0's three array entries (src/banks/ln_arr.inc)
+ARR_E_DIM           EQU $2094
+ARR_E_LOAD          EQU $2097
+ARR_E_FREE          EQU $209A
+
 ; ---- the whole-block checks (the names below are all this file defines) ----
 ; ---- P4.3: the window cells (docs/parts/P4.3.md 1.3, plan review H1): a NAMED block, so the canary's CLUSTERS (tests/lib/t3.mjs) and the layout unit know it ----
 ; WIN_SH = what slots 2, 3, 4 show ($FE = unknown, never a bank number: $E6-$FE read $FF); WIN_POOL_LO/HI/CODE = the fixed banks F-6, F-7, F-8 ($FF = stock RAM, while WIN_LIVE is 0); WIN_FIT = banks fitted (P5.1 reads it).
@@ -129,7 +151,8 @@ WIN_LIVE            EQU 1             ; 0 = P4.3a (dormant: the windows stay sto
     ASSERT RAM_CMP + RAM_CMP_SIZE <= RAM_DEC
     ASSERT RAM_DEC + RAM_DEC_SIZE <= $F100
     ASSERT (RAM_VM & $FF) == 0
-    ASSERT RAM_FN >= $EB80          ; the descriptor cache $EB00-$EB7F and everything below is reserved
+    ASSERT RAM_FN >= RAM_ACACHE + RAM_ACACHE_SIZE && (RAM_ACACHE & $FF) == 0   ; the descriptor cache $EB00-$EB7F
+    ASSERT ARR_N < RAM_VM + $80 && (ACACHE_ORDER & $FF) + 8 <= $100
     ASSERT $F100 < UDG_TABLE        ; the label table sits below the user characters
     ASSERT ATTR_ADDR == $E800 && (ATTR_ADDR & $3FF) == 0   ; P3.6: the 768 B attribute copy, 1K-aligned (hardware.inc has the same check)
     ASSERT UDG_RUN_END == UDG_TABLE + UDG_COUNT * 8

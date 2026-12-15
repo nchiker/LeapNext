@@ -11,6 +11,9 @@ E_MGR_RELEASE:    JP MGR_RELEASE
 E_MGR_FREE:       JP MGR_FREE
     ASSERT E_MGR_INIT == MGR_E_INIT && E_MGR_CLAIM_STMT == MGR_E_CLAIM_STMT && E_MGR_CLAIM_DATA == MGR_E_CLAIM_DATA
 E_MGR_FILL:       JP MGR_FILL
+E_ARR_DIM:        JP ARR_B_DIM         ; P5.2 (banks/ln_arr.inc)
+E_ARR_LOAD:       JP ARR_B_LOAD
+E_ARR_FREE:       JP ARR_B_FREE
     ASSERT E_MGR_CLAIM_CSP == MGR_E_CLAIM_CSP && E_MGR_RELEASE == MGR_E_RELEASE && E_MGR_FREE == MGR_E_FREE && E_MGR_FILL == MGR_E_FILL
 
 ; MGR_FILL: FILL with its scratch claimed for the statement (P5.1 step b; plan review M2). In: B5_E_FILL's (A = the print attribute, S5_A0.. the values). Out: carry set = refused (the claim: OP_FILL raises error 64), nothing drawn.
@@ -321,3 +324,5 @@ MGR_FREE:
     ret nc
     xor a
     ret
+
+    ASSERT E_ARR_DIM == ARR_E_DIM && E_ARR_LOAD == ARR_E_LOAD && E_ARR_FREE == ARR_E_FREE

@@ -827,24 +827,16 @@ V2_RUN_IMMEDIATE:
     cp (hl)
     ld a,71
     jr nz,.undo
-    call ARR_RUN_CHECK           ; a new array name whose declared size differs from the stored
-    jr c,.mismatch               ; array: refused before any table moves (error 65)
     call VM_INIT_SESSION
     ld a,(VM_HALTED)
     or a                         ; no room to carve the new variables' slots (error 64):
     call nz,V2_SESSION_UNDO      ; the session keeps its old tables, VM_RUN stops at once
-    call z,ARR_RUN_BIND          ; stored arrays for any new array names (segment 2 kept)
     ld hl,(SESS_CODE_END)
     jr V2_COMPILE_RUN.go
 .undo:
     ld (COMPILE_ERROR_CODE),a
     call V2_SESSION_UNDO
     jr V2_COMPILE_RUN.error
-.mismatch:
-    call V2_SESSION_UNDO
-    ld a,65
-    ld (VM_ERROR_CODE),a
-    jr V2_COMPILE_RUN.runtime_error
 .alone:
     ld hl,EDIT_LINE_BUF+1
 V2_COMPILE_RUN:
@@ -882,8 +874,8 @@ V2_COMPILE_RUN:
     call V2_SESSION_START        ; RC: a RUN starts a new session
     jr .base
 .alone_init:
+    call ARR_RESET               ; P5.2: a RUN starts with no arrays
     call KTAB_VM_INIT
-    call ARR_RUN_INIT            ; R10.9 2B: Array Store bind (EXROM)
 .base:
     ld hl,VM_CODE_BASE
 .go:
@@ -892,6 +884,8 @@ V2_COMPILE_RUN:
     DB 4
     DW B4_E_ED_LEAVE
     call KTAB_VM_RUN
+    call CHIP_IDLE               ; P5.2 (note 1.4): an array access leaves a data pair in slots 2-3; the editor needs the pool pair
+    call MAP_POOL
     ld a,(VM_ERROR_CODE)
     or a
     jr z,.finished
@@ -947,9 +941,9 @@ V2_SESSION_START:
     ld (SESS_CODE_END),hl
     ld a,1
     ld (SESS_VALID),a
+    call ARR_RESET
     call KTAB_VM_INIT
-    call ARR_RUN_INIT            ; a CALL at the same stack level as VM_INIT's: an error raised while
-    ret                          ; binding unwinds (VM_RUN_SP) to this return address, not a tail jp's
+    ret
 
 V2_COMPILE_MSG:
     ld hl,V2_MSG_NAMELEN
@@ -1029,8 +1023,6 @@ V2_DISPATCH:
     ld de,V2_KW_NEW
     call V2_MATCH_EXACT
     jr c,.not_new
-    ld hl,ARR2_BASE
-    ld (PAS_END),hl              ; NEW (only) clears the Array Store
     call V2_REC_NEW
     rst $30                      ; P2.4: NEW closes every storage handle (PLAN 1.9; bank 6 FS_RESET, entry $2025)
     DB 6
@@ -1043,7 +1035,6 @@ V2_DISPATCH:
 .unknown:
     scf
     ret
-    DS 9, $FF                    ; the rest of the old 14-byte tail: nothing after V2_DISPATCH moves (P2.5 "The shell side")
 
 ; EXROM can reset the generic line store without reaching the V1 ABI.
 ; V2_CLEAR_ARRAYS -- R10.7 P0/P3. Discards every DIM'd array and the compile
@@ -1053,18 +1044,19 @@ V2_DISPATCH:
 ; a later array save/load (P5.3) can never read stale ones. The two tables are
 ; contiguous (ASSERTed). (P2.1: SAVE/LOAD ... ARRAY are gone.)
 V2_CLEAR_ARRAYS:
+    push af                      ; P5.2: the data banks, the data space and the descriptor cache (all registers kept for the callers)
+    push bc
+    push de
+    call ARR_RESET
+    pop de
+    pop bc
+    pop af
     rst $30                      ; P4.4: bank 3. The compile symbol table lives at PROG_END and
     DB BANK_COMPILE
     DW B3_E_SYM_RESET
                                    ; is invalidated by the same events
-    ld hl,(SYM_END_V)
-    inc hl                       ; first byte after the (empty) table
-    ld (ARRAYS_END),hl
     ld hl,V2_SOURCE_END          ; P4.4b: a RUN carves its run-time tables in the run region
     ld (VARS_START),hl           ; at $A000, not from the pool: VARS_START stays at the pool top; any edit
-    ld hl,(PAS_END)              ; R10.7 P5.4: segment 2 (always-visible RAM at
-    ld (ARR2_END),hl             ; $5B00, v2.1.2) is emptied with the main pool, but the
-                                   ; Array Store below PAS_END survives
     ret                          ; discards them, so the source may grow again
 
 MEM_INIT_V2:
@@ -1078,13 +1070,11 @@ MEM_INIT_V2:
 ; MEM_CLEAR_V2 -- CLEAR statement, run-scoped (R10.9 Phase 2C, D8). Called by HOME's
 ; OP_CLEAR (EXROM is mapped during ordinary VM execution). It resets what the running
 ; program owns and nothing else: the carved run tables (scalars, floats, strings,
-; array pointers) are zeroed in place, the ordinary-array arena restarts exactly as
-; VM_INIT leaves it, and the persistent Array Store is rebound. It does NOT touch the
+; array locators) are zeroed in place and every DIM'd array is discarded (ARR_RESET,
+; rom/ln_arr.asm). It does NOT touch the
 ; compile symbol table or RT_BOT (the tables stay valid), the control stack,
 ; the program, or loaded packages.
 MEM_CLEAR_V2:
-    ld hl,(SESS_ARENA_BASE)
-    ld (ARRAYS_END),hl           ; as VM_INIT: the arena starts SESS_GAP past the symbol table
     ld hl,RUN_TOP
     ld de,(RT_BOT)
     or a
@@ -1093,7 +1083,7 @@ MEM_CLEAR_V2:
     ld c,l                       ; BC = carved block length
     ex de,hl                     ; HL = block start
     call KTAB_MEM_FILL_ZERO
-    jp ARR_RUN_INIT              ; ARR2_END = PAS_END, rebind the stored arrays
+    jp ARR_RESET                 ; P5.2: no array survives CLEAR
 
 V2_MATCH_EXACT:
     call V2_MATCH_PREFIX

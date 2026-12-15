@@ -7,10 +7,8 @@ from pathlib import Path
 
 
 NAMES = (
-    "ARR_RUN_CHECK",             # P4.4 step 3: moved from the EXROM into HOME
-    "ARR_RUN_BIND",             # P4.4 step 3: moved from the EXROM into HOME
+    "MAP_DATA",            # P5.2: bank 0 (banks/ln_arr.inc), slot 0
     "BASIC_NUM_TO_STRING_EXROM",             # P4.4 step 3: moved from the EXROM into HOME
-    "ARR_RUN_INIT",             # P4.4 step 3: moved from the EXROM into HOME
     "FARCALL",
     "GATE_ERR",
     "GATE_SHOWN",
@@ -42,10 +40,6 @@ NAMES = (
     # shared header comment in rom/exrom_v2_vm_core.asm); VM_ARR_ADDR/
     # VM_STRARR_ADDR resolve an already-allocated element's own address
     # the same way OP_ARR_LOAD/STORE do.
-    "ARENA_ALLOC_NUMERIC",
-    "ARENA_ALLOC_STRING",
-    "VM_ARR_ADDR",
-    "VM_STRARR_ADDR",
     "VM_ARR_INDEX_TMP",
     "VM_ARR_ELEM_TMP",
     "VM_STRARR_INDEX_TMP",

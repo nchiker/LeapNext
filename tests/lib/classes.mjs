@@ -3,6 +3,9 @@
 // t2:p31-excused-count calls the same function with a planted difference that it must refuse. Each class has a detector on the case text or on the oracle's data and the
 // fields it may excuse. Nothing here is a wildcard: the generator writes one exact entry per (unit, field).
 const SCREEN_FIELDS = (f) => /^rows\[\d+\]$/.test(f) || f === 'pixels' || f === 'attrs' || f === 'attrs2' || f === 'purity';
+// P5.2: class K is these cases only
+const K_CASES = new Set(['corpus:arr.dim_var', 'corpus:arr.dim_2d', 'corpus:arr.dim_huge', ...[8000, 16000, 16500, 20000, 32767].map((n) => `corpus:dim.big.${n}`),
+  ...['1000x32', '3000x32', '2100x32', '300x255'].map((s) => `corpus:dim.bigstr.${s}`), 'manual:app.cerr.ce34', 'manual:app.verr.ve64']);
 const strip = (lines) => lines.join('\n').replace(/"[^"]*"/g, '""');
 const word = (text, names) => new RegExp(`(?<![A-Za-z0-9_])(${names})(?![A-Za-z0-9_$])`, 'i').test(text);
 const shows = (base) => (base.rows ?? []).slice(0, 23).some((r) => String(r).trim() !== '');   // the oracle's screen has text in rows 0-22
@@ -59,8 +62,17 @@ export const CLASSES = [
   // ---- P4.3 (docs/parts/P4.3.md 5.2; plan review M4): segment 2 and the Array Store are 7,168 B (was 7,424) and the pool is 9,216 B (was 9,211): FREE(1) prints 7,168 and FREE() prints 5 more. The detector keys on the case text
   // (FREE called with a bracket); the printed digits change, so the text rows and the screen hash differ (attrs do not). Cases that print FREE in the oracle: manual:kw.free.1, manual:mem.free.1, manual:mem.free.2 (the corpus fn.free* cases only compare FREE() > 1000).
   // ---- P4.4b (docs/parts/P4.4b.md 5; owner ruling Q1): FREE() is the free pool, $8000 - ARRAYS_END: the run tables and the control stack left the pool. Before class L, so a case that calls FREE() is R; FREE(1) alone stays L.
+  // ---- P5.2 (docs/parts/P5.2.md 6): arrays in the data space. K before D: a case whose outcome changed is K; only a changed bytecode of a case that compiles is D.
+  { id: 'K', name: 'array limits lifted', ends: 'permanent', tiers: ['t3c', 't3r'],
+    reason: 'class K (lifted array limits, P5.2): arrays are in the data space, DIM takes expressions and up to four dimensions, so a case where Leap stopped at compile error 34 or 37 in a DIM, or at run-time error 64 (OUT OF MEMORY) for an array, now runs or ends in another error; permanent',
+    detect: (text, base, witness) => K_CASES.has(witness?.id) && word(text, 'DIM') && (base?.ce === 34 || base?.ce === 37 || base?.ve === 64),
+    fields: (f) => ['ce', 'stop', 'line', 'bytecode', 've', 'msg', 'attrs', 'pixels'].includes(f) || /^rows\[\d+\]$/.test(f) },
+  { id: 'D', name: 'array bytecode format', ends: 'permanent', tiers: ['t3c'],
+    reason: 'class D (array bytecode format, P5.2, owner ruling Q4): DIM emits its sizes as expressions and the operand of an array opcode is the array index alone, so the bytecode of a program with DIM or DIMN differs; T3r checks its behaviour',
+    detect: (text, base) => word(text, 'DIM|DIMN') && base?.ce === 0,
+    fields: (f) => f === 'bytecode' },
   { id: 'R', name: 'run tables outside the pool', ends: 'permanent', tiers: ['t3r'],
-    reason: 'class R (run region, P4.4b): FREE() is the free pool ($8000 - ARRAYS_END); the run tables (148 B on an empty machine, more with symbols) and the control stack are at $A000-$DBFF now, so FREE() is larger than Leap\'s by them (and by class L\'s 5 B) and no longer falls with recursion depth; PLAN 1.4',
+    reason: 'class R (run region, P4.4b; since P5.2 FREE() is the free data space capped at 32,767): at P4.4b FREE() was the free pool ($8000 - ARRAYS_END); the run tables (148 B on an empty machine, more with symbols) and the control stack are at $A000-$DBFF now, so FREE() is larger than Leap\'s by them (and by class L\'s 5 B) and no longer falls with recursion depth; PLAN 1.4',
     detect: (text) => /(?<![A-Za-z0-9_$])FREE\s*\(\s*\)/i.test(text),
     fields: (f) => /^rows\[\d+\]$/.test(f) || f === 'pixels' },
   { id: 'L', name: 'changed memory sizes', ends: 'permanent', tiers: ['t3r'],

@@ -6,7 +6,7 @@ NAME_FN_ADDR EQU $2013
 NOT_YET_CODE EQU 72
 TOK_NEW_FIRST EQU 68
 BANKS_NEEDED EQU 7
-OPC_POOL_FIRST EQU 106   ; helper opcodes of P4-P6 and the opcodes of P12 come from here in build order (allocation rule b/c/g)
+OPC_POOL_FIRST EQU 109   ; helper opcodes of P4-P6 and the opcodes of P12 come from here in build order (allocation rule b/c/g)
 ; new keyword tokens (reserved; NY until the part named builds the word)
 TOK_KW_ELSEIF EQU 77   ; P6.5
 TOK_KW_PICTURE EQU 78   ; P7.1
@@ -77,3 +77,6 @@ OPC_SPEED EQU 102   ; P10.2
 OPC_CBEEP EQU 103   ; P10.2
 OPC_REG EQU 104   ; P10.3
 OPC_MEMCOPY EQU 105   ; P10.3
+OPC_ARR_LOADN EQU 106   ; P5.2
+OPC_ARR_STOREN EQU 107   ; P5.2
+OPC_DIMN EQU 108   ; P5.2

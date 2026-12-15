@@ -59,7 +59,11 @@ export function makeCtx(unitId, { list = false } = {}) {
       // P4.3 (plan review L5): the three window shadows join the invariant once WIN_BOOT has run (WIN_FIT != 0): each must equal the slot register (or $FE, unknown, only if the unit ended inside a mapper: never).
       const win = armed && off === null && readSym('build-home', 'WIN_SH') !== null && readSym('build-home', 'WIN_FIT') !== null
         ? { sh: ctx.sym('build-home', 'WIN_SH'), fit: ctx.sym('build-home', 'WIN_FIT') } : null;
-      installHooks(rec, m, imgs, { copyLoop: loop, forceCopyBank, invariant: armed && off === null, gate, win, fence: unfenced === null });
+      // P5.2: the pool readers (footprint.mjs, the pool-shown invariant), when the build has arrays in the data space.
+      const readers = [['MEM_LINE_FIRST', 'build-home', null], ['V2_ERR_CURSOR', 'build-home', null], ['SYM_FIND', 'build-bank3', 3], ['B3_E_CHUNK_REFILL', 'build-bank3', 3], ['B3_E_ERRLINE', 'build-bank3', 3]];
+      const pool = armed && off === null && readSym('build-home', 'ARR_RESET') !== null
+        ? { fit: ctx.sym('build-home', 'WIN_FIT'), lo: ctx.sym('build-home', 'WIN_POOL_LO'), hi: ctx.sym('build-home', 'WIN_POOL_HI'), at: readers.map(([n, set, cmd]) => [n, ctx.sym(set, n), cmd]) } : null;
+      installHooks(rec, m, imgs, { copyLoop: loop, forceCopyBank, invariant: armed && off === null, gate, win, pool, fence: unfenced === null });
       return m;
     },
     // Ends the unit's use of a machine: its end-of-unit checks run now and it is freed. For a unit that builds hundreds of machines.

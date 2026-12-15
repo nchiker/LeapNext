@@ -52,7 +52,7 @@ MAP_P4:
     ld   a, (WIN_CODE)
     ld   e, a
     jr   MAP_S4
-; WIN_RESHOW: the error path (PLAN 1.8 R6 step 3; BREAK does not pass here: it halts at an opcode boundary where the windows are right), jumped to from CHIP_ERR_RESET AFTER the engine wait (R8: every slot write follows a not-busy poll). The shadows are marked unknown first, then the three
+; WIN_RESHOW: the error path (PLAN 1.8 R6 step 3; BREAK does not pass here: it halts at an opcode boundary, where slots 2-3 may still show a data pair (P5.2) until the VM exit restores them), jumped to from CHIP_ERR_RESET AFTER the engine wait (R8: every slot write follows a not-busy poll). The shadows are marked unknown first, then the three
 ; windows are put back from the cells. Keeps every register but AF. Does nothing until WIN_BOOT has run (WIN_FIT = 0: a unit that never booted).
 WIN_RESHOW:
     ld   a, (WIN_FIT)
@@ -68,8 +68,8 @@ WIN_RESHOW:
     call MAP_P4
     pop  de
     ret
-; MAP_DATA (P5.1, PLAN 1.6): E = a logical bank L -> slot 2 shows map[L], slot 3 map[L+1] (L = 255 takes map[0] as the second). A borrow of the window pair: MAP_POOL before anything reads the pool or the Array Store,
-; and always before the next opcode boundary (BREAK halts there). One not-busy poll first (R8; CHIP_IDLE), hit or miss. Destroys AF, E, HL.
+; MAP_DATA (P5.1, PLAN 1.6): E = a logical bank L -> slot 2 shows map[L], slot 3 map[L+1] (L = 255 takes map[0] as the second). A borrow of the window pair: MAP_POOL before anything reads the pool or the Array Store.
+; P5.2 (lazy restore): an array opcode leaves its data pair mapped, across opcode boundaries too (WIN_SH says what is shown); the VM exit does CHIP_IDLE, MAP_POOL. One not-busy poll first (R8; CHIP_IDLE), hit or miss. Destroys AF, E, HL.
 MAP_DATA:
     call CHIP_IDLE
     ld   h, HIGH RAM_MAP

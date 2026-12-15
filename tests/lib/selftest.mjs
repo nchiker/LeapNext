@@ -513,6 +513,16 @@ export default async function (ctx) {
     const leapImg = (() => { const c = makeCtx('selftest:invleap'); c.ctx.machine('full', { images: 'leap', banks: c.ctx.file('out/build/leapnext-banks.bin') }); return c.rec.machines[0].inv; })();
     const plainImg = (() => { const c = makeCtx('selftest:invplain'); c.ctx.machine('plain', { images: 'build' }); return c.rec.machines[0].inv; })();
     check(11, 'Leap\'s HOME on the full machine and LeapNext\'s HOME on the plain machine have no invariant', leapImg === false && plainImg === false, `${leapImg} ${plainImg}`);
+    // P5.2: the pool-shown invariant. A fetch at a pool reader with slots 2,3 showing the pool pair passes; with another bank in slot 3 it fails.
+    const poolFetch = (skew) => {
+      const b = bootedBuild(), r = b.m.memory.ram, S = (n) => b.ctx.sym('build-home', n), mem = b.m.added.memory;
+      r[S('WIN_FIT')] = 64; r[S('WIN_POOL_LO')] = mem.slots[2]; r[S('WIN_POOL_HI')] = mem.slots[3] ^ skew;
+      b.m.cpu.state.pc = S('MEM_LINE_FIRST'); b.m.stepInstruction();
+      return ctxProblems(b.rec).filter((x) => /pool-shown invariant/.test(x));
+    };
+    const poolOk = poolFetch(0), poolBad = poolFetch(1);
+    check(11, 'pool-shown invariant: a pool reader with the pool pair shown passes (control)', poolOk.length === 0, poolOk.join(' / '));
+    check(11, 'pool-shown invariant planted fault: another bank in slot 3 at MEM_LINE_FIRST fails', poolBad.length === 1 && /at MEM_LINE_FIRST/.test(poolBad[0]), poolBad.join(' / '));
 
     // (a2) ctx.release: a released machine is checked at its release, exactly as at the end of the unit, and the recorder drops it.
     {

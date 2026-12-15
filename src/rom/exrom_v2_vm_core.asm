@@ -332,30 +332,10 @@ TAG_STR:            equ 2   ; QUAL (Q-02): a string TEMP index on the operand st
 ; statically sized (compile-time-constant DIM), flat 2-bytes/element
 ; storage -- no allocator, no per-element tag byte (a real, deliberate
 ; RAM saving over the scalar SYMTAB's own [tag][lo][hi] shape: an array
-; R10.7 dynamic-array redesign: the old fixed 4x16 ARRTAB pool (128
-; bytes, always fully reserved regardless of real DIM'd size) is
-; removed. Arrays now live in a sequential arena growing from ARRAYS_
-; END up to VARS_START (include/sysvars.inc) -- real, already-existing,
-; already-correctly-reset-by-NEW/CLEAR/cold-boot sysvars that nothing
-; previously advanced past PROG_END. See docs/R10_7_ARRAY_
-; ARCHITECTURE_AUDIT.md Part 2 for the full design.
-;
-; ARR_PTR_TABLE: one 2-byte runtime arena-address slot per possible
-; compile-time array index (0 = not yet DIM'd this run). This is now
-; the ONLY fixed-size runtime cost -- the array's own data is arena-
-; allocated, not pre-reserved here. Placed a little past the old freed
-; ARRTAB_BASE ($B460) rather than reusing it exactly, leaving a clean
-; margin before STRTAB_BASE ($B500).
-; STRARR_PTR_TABLE -- same idea, for string arrays (item 3), placed
-; right after ARR_PTR_TABLE (16*2=32 bytes, $B4B0-$B4CF).
+; P5.2: arrays live in the data space (the manager's data banks), not in the pool. ARR_PTR_TABLE / STRARR_PTR_TABLE hold one 3-byte locator per compile-time array
+; index: the data address of the array's descriptor, 0 = not DIM'd. The layout is in include/ln_ram.inc and docs/parts/P5.2.md 1.2. The four offsets below are the
+; old pool descriptor's.
 
-; Arena descriptor shapes (in ARRAYS_END..VARS_START):
-;   numeric: [dim_count:1][count:2][data: count*2 bytes]
-;   string:  [dim_count:1][count:2][width:1][data: count*width bytes],
-;            each element [len:1][content:width-1]
-; dim_count is always 1 today -- reserved so a future 2-D DIM needs no
-; format migration for existing 1-D arrays (R10_7_ARRAY_ARCHITECTURE_
-; AUDIT.md Part 2 item 3).
 ARR_DESC_COUNT_OFF:  equ 1        ; offset of the 2-byte element count
 ARR_DESC_DATA_OFF:   equ 3        ; offset of the data (numeric)
 STRARR_DESC_WIDTH_OFF: equ 3      ; offset of the 1-byte element width
@@ -375,8 +355,8 @@ VM_STRARR_COUNT_TMP: equ RAM_VM + $E5  ; OP_STRARR_LOAD/STORE: the operand-baked
                                    ; with the numeric array opcodes, see
                                    ; VM_ARR_VALIDATE_INDEX's own header)
 VM_STRARR_WIDTH_TMP: equ RAM_VM + $E9  ; VM_STRARR_ADDR's own resolved per-
-                                   ; element width, read from the arena
-                                   ; descriptor (1 byte) -- saved to memory
+                                   ; element width, from the array's
+                                   ; cache entry (1 byte) -- saved to memory
                                    ; because the immediately-following
                                    ; MATH_MULTIPLY16 call destroys A
 VM_STRARR_ADDR_TMP:  equ RAM_VM + $EA  ; VM_STRARR_ADDR's own data-base address,
@@ -664,7 +644,7 @@ VM_INIT_REGS:
         ld (VM_HALTED),a
         ld (VM_OUTPUT_ROW),a    ; R8.5 -- PRINT/LPRINT's own output cursor;
         ld (VM_OUTPUT_COL),a
-        ld (ARR2_SWAPPED),a
+        ld (ARR2_SWAPPED),a     ; dead since P5.2 (no reader); kept: pinned routine
         ret
 
 ; RC (session variables): VM_INIT_SESSION -- an immediate statement in a session. The arena, segment 2
@@ -765,8 +745,8 @@ VM_INIT_SESSION:
 ;   SYMTAB              3 * N                              RT_SYMTAB_PTR
 ;   FLOATTAB            5 * (N + FLOATTAB_TEMP_COUNT)      RT_FLOATTAB_PTR
 ;   STRTAB              32 * (M + STRTAB_TEMP_COUNT)       RT_STRTAB_PTR
-;   array pointers      2 * A                              RT_ARRPTR_PTR
-;   string-arr pointers 2 * SA                             RT_STRARRPTR_PTR
+;   array locators      3 * A                              RT_ARRPTR_PTR
+;   string-arr locators 3 * SA                             RT_STRARRPTR_PTR
 ;   (N numeric, M string, A array, SA string-array symbols)
 ;
 ; Variable access stays direct and indexed (base pointer in RAM; the old tier
@@ -849,10 +829,10 @@ VM_CARVE_PTRS:
         ret
 VM_CARVE_DESC:
         dw STRARRSYM_COUNT
-        db 0, 2
+        db 0, 3                 ; P5.2: an array's slot is a 24-bit locator
         dw RT_STRARRPTR_PTR
         dw ARRSYM_COUNT
-        db 0, 2
+        db 0, 3
         dw RT_ARRPTR_PTR
         dw STRSYM_COUNT
         db STRTAB_TEMP_COUNT, 32
@@ -1496,447 +1476,331 @@ OP_PARAM_UNBIND:
         jp (iy)
 
 ; ---------------------------------------------------------------------------
-; R10.7 dynamic-array redesign (R8.5 Group 4's own opcodes, rewired) --
-; array element access. Both opcodes carry a 3-byte operand baked in at
-; compile time: [array_index:1][declared_size:2] -- the declared size
-; still travels WITH every access for the bounds check (now 16-bit, no
-; longer capped at 255), but the array's own DATA now lives in the
-; arena (ARRAYS_END..VARS_START), reached via one extra indirection
-; through ARR_PTR_TABLE[array_index] -- see docs/R10_7_
-; ARRAY_ARCHITECTURE_AUDIT.md Part 2 for the full design.
+; Array element access (R8.5 Group 4's opcodes). P5.2: the operand is [array_index]; the size is the descriptor's.
 ; ---------------------------------------------------------------------------
 
-; VM_ARR_ADDR — input: VM_ARR_INDEX_TMP (array slot 0..ARRAY_MAX_COUNT-1),
-; VM_ARR_ELEM_TMP (element index, already bounds-checked by the caller).
-; Output: HL = (this array's own arena descriptor address) + ARR_DESC_
-; DATA_OFF + elem_index*2; carry set if the array was never DIM'd this
-; run (ARR_PTR_TABLE slot still 0) -- a real, distinct error, not a
-; silent wrap into address 0.
-; Destroys: AF, DE, HL.
-VM_ARR_ADDR:
-        ld a,(VM_ARR_INDEX_TMP)
+;
+; LeapNext P5.2 (docs/parts/P5.2.md): arrays live in the data space. The one-dimension handlers are here, between the pinned entry points (OP_ARR_LOAD $1400,
+; OP_ARR_STORE $142D, OP_STRARR_LOAD $14DA, OP_STRARR_STORE $1526, ARR2_TOP $15FD); DIM, 2-4 dimensions and the general element address are HOME chunk 1 (rom/ln_arr.asm);
+; the array reset, DIMN, the cache scan and the general path's stubs fill this span's holes.
+; The operand of 48/49/65/66 is [id]: the size is the descriptor's, read through the 8-entry cache.
+
+; The cache test on the most recent entry. In: C = id, DE = index. Falls through on a hit with HL -> entry+3 and the index in range; another entry, kind or a large
+; array goes to `general`. An index of $8000 or more (negative) is above every dimension, so one unsigned compare does both bounds.
+        MACRO ARR_HIT pFlags, pGen
+        ld a,(ACACHE_ORDER)
         ld l,a
-        ld h,0
-        add hl,hl                ; *2 -- ARR_PTR_TABLE index -> byte offset
-        ld de,(RT_ARRPTR_PTR)
-        add hl,de
-        ld e,(hl)
-        inc hl
-        ld d,(hl)                ; DE = this array's arena descriptor addr
+        ld h,HIGH RAM_ACACHE
+        ld a,(hl)
+        cp c
+        jp nz,pGen
+        inc l
+        ld a,(hl)
+        cp pFlags
+        jp nz,pGen
+        inc l
+        ld a,e
+        sub (hl)
+        inc l
         ld a,d
-        or e
-        scf
-        ret z                     ; never DIM'd this run
-        ex de,hl                  ; HL = descriptor addr
-        ld de,ARR_DESC_DATA_OFF
-        add hl,de                 ; HL -> data[0]
-        ld de,(VM_ARR_ELEM_TMP)
-        add hl,de
-        add hl,de                 ; + elem_index*2
-        or a                      ; carry clear -- success
-        ret
-
-; VM_ARR_VALIDATE_INDEX — shared numeric/string array-index bounds check,
-; used by OP_ARR_LOAD/STORE and OP_STRARR_LOAD/STORE alike (identical
-; logic previously duplicated across all four -- factored out during the
-; Dynamic Data Phase 2 HOME-budget shrink pass; no behavior change, same
-; two error exits). Input: HL = popped index value (already TAG_INT-
-; checked by the caller), DE = this access's own declared element count.
-; Output: HL = the same index value, confirmed 0 <= HL < DE; jumps
-; directly to VM_ERR_ARRAY_BOUNDS on failure (never returns on failure).
-; Destroys: AF, DE.
-VM_ARR_VALIDATE_INDEX:
-        ld a,h
-        bit 7,a
-        jp nz,VM_ERR_ARRAY_BOUNDS   ; negative index
-        or a
-        sbc hl,de
-        jp nc,VM_ERR_ARRAY_BOUNDS    ; index >= declared count
-        add hl,de                    ; HL = index again
-        ret
-
-OP_ARR_LOAD:
-        ld hl,(VM_IP)
-        ld a,(hl)
-        ld (VM_ARR_INDEX_TMP),a
-        inc hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        ld (VM_ARR_SIZE_TMP),de
-        inc hl
-        ld (VM_IP),hl
-        call VM_POP_CHECK_INT
-        ld de,(VM_ARR_SIZE_TMP)
-        call VM_ARR_VALIDATE_INDEX
-        ld (VM_ARR_ELEM_TMP),hl
-        call VM_ARR_ADDR
-        jp c,VM_ERR_ARRAY_BOUNDS  ; never DIM'd
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
+        sbc a,(hl)
+        jp nc,VM_ERR_ARRAY_BOUNDS
+        ENDM
+; The map check (lazy restore, note 1.4): In: C = L, HL = the element's window address. Out: HL the same, slots 2-3 showing map[L], map[L+1] (WIN_SH is the only truth).
+; Destroys AF, BC, DE.
+        MACRO ARR_MAPPED
         ex de,hl
-        jp PUSH_INT_CONTINUE
-
-OP_ARR_STORE:
+        ld a,c                  ; A = L
+        ld l,c
+        ld h,HIGH RAM_MAP
+        ld c,(hl)
+        inc l
+        ld b,(hl)               ; BC = the two banks the pair should show
+        ld hl,(WIN_SH)
+        or a
+        sbc hl,bc
+        call nz,ARR_REMAP_A
+        ex de,hl
+        ENDM
+; The operand [id] into C. Destroys HL.
+        MACRO ARR_OPERAND
         ld hl,(VM_IP)
-        ld a,(hl)
-        ld (VM_ARR_INDEX_TMP),a
-        inc hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        ld (VM_ARR_SIZE_TMP),de
+        ld c,(hl)
         inc hl
         ld (VM_IP),hl
-        call VM_POP_CHECK_INT
+        ENDM
+
+; ---- the array reset (note 1.7): the data banks released, the data space and the cache empty. Destroys AF, BC, DE, HL. ----
+ARR_RESET:
+    ld a,(MGR_DATA_N)
+    or a
+    jr z,.cells                 ; (only the far call is skipped)
+    ld a,MGR_H_DATA
+    rst $30
+    DB 0
+    DW MGR_E_RELEASE
+.cells:
+    ld hl,16
+    ld (DS_NEXT),hl
+    xor a
+    ld (DS_NEXT+2),a
+    ld hl,ACACHE_ORDER
+    ld b,8
+.order:
+    ld (hl),a
+    inc hl
+    add a,16
+    djnz .order
+    ld hl,RAM_ACACHE + 1
+    ld de,16
+    ld b,8
+.empty:
+    ld (hl),d
+    add hl,de
+    djnz .empty
+    ret
+
+        ASSERT $ <= $1400
+        IF $ < $1400
+        DS $1400 - $, $FF
+        ENDIF
+OP_ARR_LOAD:
+        rst $10                 ; HL = index, A = tag
+        or a
+        jp nz,VM_ERR_ARRAY_TYPE
+        ex de,hl                ; DE = index
+        ARR_OPERAND
+        jp ARR_LOAD1
+; ---- opcode 108: DIMN(a), [id] ----
+ARR_OP_DIMN:
+    ld hl,(VM_IP)
+    ld c,(hl)
+    inc hl
+    ld (VM_IP),hl
+    ld b,2
+    call ACACHE_GET
+    inc l
+    inc l
+    ld a,(hl)
+    inc l
+    ld h,(hl)
+    ld l,a
+    jp PUSH_INT_CONTINUE
+
+        ASSERT $ <= $142D
+        IF $ < $142D
+        DS $142D - $, $FF
+        ENDIF
+OP_ARR_STORE:
+        rst $10                 ; the value
+        or a
+        jp nz,VM_ERR_ARRAY_TYPE
         ld (VM_ARR_VALUE_TMP),hl
-        call VM_POP_CHECK_INT
-        ld de,(VM_ARR_SIZE_TMP)
-        call VM_ARR_VALIDATE_INDEX
-        ld (VM_ARR_ELEM_TMP),hl
-        call VM_ARR_ADDR
-        jp c,VM_ERR_ARRAY_BOUNDS
+        rst $10                 ; the index
+        or a
+        jp nz,VM_ERR_ARRAY_TYPE
+        ex de,hl
+        ARR_OPERAND
+        ARR_HIT ACACHE_NUM1, ARR_GEN_STORE
+        inc l
+        ld c,(hl)               ; L
+        inc l
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a                  ; HL = data
+        add hl,de
+        add hl,de
+        ARR_MAPPED
+.mapped:
         ld de,(VM_ARR_VALUE_TMP)
         ld (hl),e
         inc hl
         ld (hl),d
         jp (iy)
 
-; OP_DIM — R10.7, real runtime allocation (DIM used to do zero runtime
-; work; the size was purely a compile-time bound). Operand: [array_
-; index:1][count:2]. Writes a [dim_count:1][count:2][data...] descriptor
-; at the current ARRAYS_END, bumps ARRAYS_END past it, and records the
-; new descriptor's address in ARR_PTR_TABLE[array_index]. Sequential/
-; arena-only: no free(), matching this milestone's own "no fragmentation-
-; prone heap" requirement.
-; ARENA_ALLOC_NUMERIC -- shared numeric-array arena allocation core,
-; factored out of OP_DIM below so Dynamic Data Phase 2's array LOAD
-; (rom/exrom_v2_shell.asm, reached via the build/v2_crossbank.inc
-; cross-bank binding, the same mechanism MEM_CLEAR_V2 already uses) can
-; reuse the EXACT allocation logic OP_DIM itself uses, instead of a
-; second, parallel copy of it. Input: A = array index, DE = requested
-; element count. Output: on success, returns normally (ARR_PTR_TABLE
-; [array_index] already updated, ARRAYS_END already bumped) -- the
-; caller re-derives the new descriptor's data address via VM_ARR_ADDR
-; (element index 0) rather than this routine returning it directly, the
-; same lookup LOAD needs again anyway for every subsequent element. On
-; exhaustion, tail-jumps to VM_ERR_ARRAY_SPACE -- which itself ends in a
-; plain RET (VM_ERR_COMMON), so this ALSO returns normally to the
-; caller either way; an EXROM caller (LOAD) distinguishes the two by
-; checking VM_ERROR_CODE/VM_HALTED afterward instead of a carry flag
-; (cheaper here than threading a carry-based contract through, and
-; VM_INIT already clears both on the next real RUN regardless).
-; Destroys: AF, BC, DE, HL.
-ARENA_ALLOC_NUMERIC:
-        ld (VM_ARR_INDEX_TMP),a
-        ld (VM_DIM_COUNT_TMP),de  ; DE = requested element count
-        ; needed = 3 (header) + count*2
-        ld h,d
-        ld l,e
-        add hl,hl                 ; count*2
-        ld de,ARR_DESC_DATA_OFF
-        add hl,de                 ; + header -- HL = needed byte total
-        call VM_ARENA_FIT         ; main pool, else segment 2 (swapped in)
-        jp nc,VM_ERR_ARRAY_SPACE  ; fits neither
-        ; write the descriptor at the OLD ARRAYS_END
-        ld hl,(ARRAYS_END)
-        ld (hl),1                 ; dim_count=1 (R10.7 item 3: reserved
-                                     ; for a future 2-D DIM; every 1-D
-                                     ; array's own byte layout is
-                                     ; unaffected if that ever lands)
-        inc hl
-        ld de,(VM_DIM_COUNT_TMP)
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        ; record this array's own descriptor address (the OLD ARRAYS_
-        ; END) in ARR_PTR_TABLE[array_index]
-        ld de,(ARRAYS_END)
-        ld a,(VM_ARR_INDEX_TMP)
-        ld l,a
-        ld h,0
-        add hl,hl
-        ld bc,(RT_ARRPTR_PTR)
-        add hl,bc
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        ; bump ARRAYS_END past the whole descriptor
-        ld hl,(ARRAYS_END)
-        ld de,ARR_DESC_DATA_OFF
-        add hl,de
-        ld de,(VM_DIM_COUNT_TMP)
-        add hl,de
-        add hl,de                  ; + count*2
-        ld (ARRAYS_END),hl
-        jp VM_ARENA_DONE
-
-; ---------------------------------------------------------------------------
-; R10.7 Dynamic Data Phase 2 -- string arrays, DIM A$(n[,w]). Same arena/
-; pointer-table/OP_DIM machinery as the numeric arrays above (docs/
-; R10_7_ARRAY_ARCHITECTURE_AUDIT.md Part 2 item 2), reusing STRARR_PTR_
-; TABLE/STRARRAY_MAX_COUNT already reserved there. A string array element
-; is a fixed-width, length-prefixed [len:1][content:width-1] record --
-; the same shape STRTAB already uses, just at a caller-chosen width
-; instead of STRTAB's fixed 32 bytes. A string VALUE on the VM's own
-; operand stack is always a STRTAB index (see the R5 header note above),
-; so array LOAD copies the element's own content into a fresh STRTAB
-; temp slot and pushes that temp's index (the same "produce an ordinary
-; string value" contract every BUILTIN_FN_* string function already
-; follows, e.g. UPPER$/LOWER$'s own copy-skeleton below); array STORE
-; does the reverse, copying an already-resolved STRTAB record's content
-; into the arena, truncated to the array's own declared width.
-; ---------------------------------------------------------------------------
-
-; VM_STRARR_ADDR — input: VM_STRARR_INDEX_TMP (array slot), VM_STRARR_
-; ELEM_TMP (element index, already bounds-checked by the caller). Output:
-; HL = this element's own [len][content] record address; VM_STRARR_
-; WIDTH_TMP = this array's own per-element width (saved to memory, not
-; A, since the multiply below destroys A); carry set if the array was
-; never DIM'd this run. Destroys: AF, BC, DE, HL.
-VM_STRARR_ADDR:
-        ld a,(VM_STRARR_INDEX_TMP)
-        ld l,a
-        ld h,0
-        add hl,hl                ; *2 -- STRARR_PTR_TABLE index -> byte offset
-        ld de,(RT_STRARRPTR_PTR)
-        add hl,de
-        ld e,(hl)
-        inc hl
-        ld d,(hl)                ; DE = this array's arena descriptor addr
-        ld a,d
-        or e
-        scf
-        ret z                     ; never DIM'd this run
-        ex de,hl                  ; HL = descriptor addr
-        ld de,STRARR_DESC_WIDTH_OFF
-        add hl,de                 ; HL -> width byte
-        ld a,(hl)                 ; A = this array's own per-element width
-        ld (VM_STRARR_WIDTH_TMP),a
-        inc hl                    ; HL -> data[0] (WIDTH_OFF+1 == DATA_OFF)
-        ld (VM_STRARR_ADDR_TMP),hl ; park data-base across MATH_MULTIPLY16
-        ld h,0
-        ld l,a                    ; HL = width (zero-extended)
-        ld de,(VM_ARR_ELEM_TMP)
-        call MATH_MULTIPLY16       ; HL = elem_index * width
-        ld de,(VM_STRARR_ADDR_TMP)
-        add hl,de                  ; HL = data-base + elem_index*width
-        or a                       ; carry clear -- success
-        ret
-
-OP_STRARR_LOAD:
-        ld hl,(VM_IP)
+ARR_LOAD1:                      ; OP_ARR_LOAD: C = id, DE = index
+        ARR_HIT ACACHE_NUM1, ARR_GEN_LOAD
+        inc l
+        ld c,(hl)               ; L
+        inc l
         ld a,(hl)
-        ld (VM_STRARR_INDEX_TMP),a
-        inc hl
+        inc l
+        ld h,(hl)
+        ld l,a
+        add hl,de
+        add hl,de
+        ARR_MAPPED
+.mapped:
         ld e,(hl)
         inc hl
         ld d,(hl)
-        ld (VM_STRARR_COUNT_TMP),de
-        inc hl
-        ld (VM_IP),hl
-        call VM_POP_CHECK_INT
-        ld de,(VM_STRARR_COUNT_TMP)
-        call VM_ARR_VALIDATE_INDEX
-        ld (VM_ARR_ELEM_TMP),hl
-        call VM_STRARR_ADDR
-        jp c,VM_ERR_ARRAY_BOUNDS  ; never DIM'd
-        ; copy the element's own [len][content] record into a fresh
-        ; STRTAB temp, same copy-skeleton as BUILTIN_FN_UPPER/LOWER below
-        ld (VM_STR_SRC_ADDR_TMP),hl
-        call VM_STR_ALLOC_TEMP      ; HL -> dest record, A = new temp index
-        ld (VM_STR_DST_ADDR_TMP),hl
-        push af
-        ld hl,(VM_STR_SRC_ADDR_TMP)
-        ld a,(hl)                   ; source (element) length byte
-        inc hl
-        ld de,(VM_STR_DST_ADDR_TMP)
-        ld (de),a
-        inc de
-        ld b,a
+        ex de,hl
+        jp PUSH_INT_CONTINUE
+
+; ARR_REMAP_A: A = L, DE = the element's window address -> the pair mapped, DE kept. Destroys AF, HL.
+ARR_REMAP_A:
+        push de
+        ld e,a
+        call MAP_DATA
+        pop de
+        ret
+
+        ASSERT $ <= $14DA
+        IF $ < $14DA
+        DS $14DA - $, $FF
+        ENDIF
+; A string VALUE on the operand stack is a STRTAB index, so a load copies the element's [len][content] into a fresh temp (the run region, outside the windows).
+OP_STRARR_LOAD:
+        rst $10
         or a
-        jr z,.load_done
-.load_copy:
-        ld a,(hl)
-        ld (de),a
-        inc hl
-        inc de
-        djnz .load_copy
-.load_done:
-        pop af                   ; NOTE: must stay a plain pop+VM_PUSH here,
-                                  ; NOT "call VM_PUSH_STR_RESULT" -- this site
-                                  ; falls through to "jp VM_RUN.loop" rather
-                                  ; than returning, so a `call` would push a
-                                  ; return address on top of this af first and
-                                  ; VM_PUSH_STR_RESULT's own `pop af` would
-                                  ; grab that return address instead (found by
-                                  ; regression: string_arrays FAIL, HOME-
-                                  ; budget shrink pass).
+        jp nz,VM_ERR_ARRAY_TYPE
+        ex de,hl
+        ARR_OPERAND
+        call ARR_SELEM
+        push hl
+        call VM_STR_ALLOC_TEMP  ; HL -> the temp's record, A = its index
+        pop de
+        push af
+        ld a,(de)
+        ld c,a
+        ld b,0
+        inc bc
+        ex de,hl
+        ldir                    ; length byte and content
+        pop af
         ld l,a
         ld h,0
         jp PUSH_STR_CONTINUE   ; QUAL (Q-02)
 
+        ASSERT $ <= $1526
+        IF $ < $1526
+        DS $1526 - $, $FF
+        ENDIF
 OP_STRARR_STORE:
-        ld hl,(VM_IP)
-        ld a,(hl)
-        ld (VM_STRARR_INDEX_TMP),a
-        inc hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        ld (VM_STRARR_COUNT_TMP),de
-        inc hl
-        ld (VM_IP),hl
         rst $10                 ; QUAL (Q-02): the value is a string index (TAG_STR for a temp)
         ld a,l
-        ld (VM_STRARR_VALUE_IDX_TMP),a  ; STRTAB indices are always small
-        call VM_POP_CHECK_INT
-        ld de,(VM_STRARR_COUNT_TMP)
-        call VM_ARR_VALIDATE_INDEX
-        ld (VM_ARR_ELEM_TMP),hl
-        call VM_STRARR_ADDR
-        jp c,VM_ERR_ARRAY_BOUNDS
-        ld (VM_STRARR_ADDR_TMP),hl      ; dest element address, parked
-                                           ; across the VM_STR_ADDR call
-                                           ; below (VM_STRARR_ADDR's own
-                                           ; use of this cell has already
-                                           ; finished by this point)
-        ld a,(VM_STRARR_VALUE_IDX_TMP)
-        call VM_STR_ADDR          ; HL -> source STRTAB record
-        ld a,(hl)                 ; source length
-        inc hl                    ; HL -> source content
-        ld c,a                    ; C = source length, clamped next
-        ld a,(VM_STRARR_WIDTH_TMP)
-        dec a                     ; A = max content bytes (width-1)
-        cp c
-        jr nc,.store_len_ok
-        ld c,a                    ; clamp to this array's own element width
-.store_len_ok:
-        ld de,(VM_STRARR_ADDR_TMP)
-        ld a,c
-        ld (de),a                 ; dest length byte = clamped length
-        inc de
-        ld b,c
-        ld a,b
+        ld (VM_STRARR_VALUE_IDX_TMP),a
+        rst $10
         or a
-        jr z,.store_done
-.store_copy:
-        ld a,(hl)
-        ld (de),a
+        jp nz,VM_ERR_ARRAY_TYPE
+        ex de,hl
+        ARR_OPERAND
+        call ARR_SELEM
+        push hl
+        ld a,(VM_STRARR_VALUE_IDX_TMP)
+        call VM_STR_ADDR        ; HL -> the source record
+        ld c,(hl)
         inc hl
+        ld a,(VM_STRARR_WIDTH_TMP)
+        dec a                   ; the most content bytes
+        cp c
+        jr nc,.len_ok
+        ld c,a                  ; cut to the element's width
+.len_ok:
+        pop de
+        ld a,c
+        ld (de),a
         inc de
-        djnz .store_copy
-.store_done:
+        or a
+        jr z,.done
+        ld b,0
+        ldir
+.done:
         jp (iy)
 
-; OP_DIM_STR -- DIM A$(n,w)'s own runtime allocation, mirroring OP_DIM
-; exactly (same arena/exhaustion-check/pointer-table shape) with one
-; extra operand byte (the per-element width) and a 1-byte-wider header
-; ([dim_count:1][count:2][width:1][data...], STRARR_DESC_DATA_OFF=4
-; instead of ARR_DESC_DATA_OFF=3). Operand: [array_index:1][count:2]
-; [width:1].
-; ARENA_ALLOC_STRING -- shared string-array arena allocation core,
-; factored out of OP_DIM_STR below for the same reason ARENA_ALLOC_
-; NUMERIC was (Dynamic Data Phase 2 array SAVE/LOAD reuses it via
-; cross-bank binding). Input: A = array index, DE = requested element
-; count, C = per-element width. Output/error-handling: same "tail-jumps
-; to VM_ERR_ARRAY_SPACE, which itself returns normally either way"
-; contract ARENA_ALLOC_NUMERIC's own header explains in full. Destroys:
-; AF, BC, DE, HL.
-ARENA_ALLOC_STRING:
-        ld (VM_STRARR_INDEX_TMP),a
-        ld (VM_STRARR_COUNT_TMP),de  ; DE = requested element count
-        ld a,c
-        ld (VM_STRARR_WIDTH_TMP),a    ; A = requested per-element width
-                                        ; (kept in memory, not on the Z80
-                                        ; stack, across the space-check
-                                        ; exit below -- a stack push left
-                                        ; unbalanced on the exhaustion
-                                        ; exit path would be a real bug,
-                                        ; same "balance every exit path"
-                                        ; discipline this codebase
-                                        ; already applies elsewhere)
-        ; needed = 4 (header) + count*width -- count*width computed ONCE
-        ; here and cached in VM_STRARR_ADDR_TMP (free at this point; its
-        ; own use by VM_STRARR_ADDR/OP_STRARR_STORE happens on a later,
-        ; separate opcode dispatch), reused below for the arena bump
-        ; instead of calling MATH_MULTIPLY16 a second time.
-        ld h,0
-        ld l,a                        ; HL = width
-        ld de,(VM_STRARR_COUNT_TMP)
-        call VM_MUL_CHECKED            ; QUAL (Q-04): count*width overflow -> OUT OF MEMORY
-        jp c,VM_ERR_ARRAY_SPACE         ; (MATH_MULTIPLY16 truncated: a small block for a big array)            ; HL = count*width
-        ld (VM_STRARR_ADDR_TMP),hl
-        ld de,STRARR_DESC_DATA_OFF
-        add hl,de                       ; + header -- HL = needed byte total
-        call VM_ARENA_FIT                ; main pool, else segment 2 (swapped in)
-        jp nc,VM_ERR_ARRAY_SPACE           ; fits neither
-        ; write the descriptor at the OLD ARRAYS_END
-        ld hl,(ARRAYS_END)
-        ld (hl),1                         ; dim_count=1 (reserved, same as
-                                             ; numeric OP_DIM)
-        inc hl
-        ld de,(VM_STRARR_COUNT_TMP)
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        inc hl
-        ld a,(VM_STRARR_WIDTH_TMP)
-        ld (hl),a
-        ; record this array's own descriptor address (the OLD ARRAYS_
-        ; END) in STRARR_PTR_TABLE[array_index]
-        ld de,(ARRAYS_END)
-        ld a,(VM_STRARR_INDEX_TMP)
+; ARR_SELEM: a string element. In: C = id, DE = index. Out: HL = its window address, mapped; VM_STRARR_WIDTH_TMP = the width. Destroys AF, BC, DE.
+ARR_SELEM:
+        ARR_HIT ACACHE_STR1, ARR_GEN_STR
+        inc l                   ; +4
+        push hl
+        ld a,l
+        add a,3
+        ld l,a                  ; +7
+        ld a,(hl)
+        ld (VM_STRARR_WIDTH_TMP),a
         ld l,a
         ld h,0
-        add hl,hl
-        ld bc,(RT_STRARRPTR_PTR)
-        add hl,bc
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        ; bump ARRAYS_END past the whole descriptor
-        ld hl,(ARRAYS_END)
-        ld de,STRARR_DESC_DATA_OFF
-        add hl,de
-        ld de,(VM_STRARR_ADDR_TMP)        ; count*width, cached above
-        add hl,de
-        ld (ARRAYS_END),hl
-        jr VM_ARENA_DONE
-
-; VM_ARENA_FIT -- R10.7 P5.4. HL = bytes needed. Carry SET if they fit: first in
-; the main pool (ARRAYS_END + needed < VARS_START = the pool top), else in segment 2, in which case
-; ARRAYS_END and ARR2_END are exchanged so the allocator's unchanged code
-; allocates there; VM_ARENA_DONE exchanges them back. Carry clear: fits neither.
-VM_ARENA_FIT:
-        push hl
-        ld de,(ARRAYS_END)
-        add hl,de
-        ccf                     ; QUAL (Q-04): a 16-bit overflow means "does not fit"
-        jr nc,.main_done        ; (it used to wrap and look like room)
-        ld de,(VARS_START)      ; P4.4b: the pool top (the control stack left the pool); 4 B as before, so nothing moves
-        or a
-        sbc hl,de
-.main_done:
+        call MATH_MULTIPLY16    ; HL = index * width (a small array: under 8,192)
+        ex de,hl
         pop hl
-        ret c
-        ld de,(ARR2_END)
+        ld c,(hl)               ; L
+        inc l
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
         add hl,de
-        ccf                     ; QUAL (Q-04): a request that wraps past $FFFF does not fit (a string
-        ret nc                  ; array of over ~40 KB from $5B00; it used to be zero-filled over the stack)
-        call ARR2_TOP           ; DE = the segment's top ($6000 in MODE 1), CF clear
-        sbc hl,de               ; (end of segment is exclusive: equal is full)
-        ret nc
-        ld a,1
-        ld (ARR2_SWAPPED),a
-        call VM_ARENA_SWAP
-        scf
+        ARR_MAPPED
         ret
 
+; ACACHE_GET: C = id, B = kind (2/3) -> HL = the entry, now first in ACACHE_ORDER; loaded from bank 0 if it was not cached. Not DIM'd: error 10. Keeps BC, DE.
+ACACHE_GET:
+    push de
+    ld hl,ACACHE_ORDER
+    ld d,8
+.scan:
+    ld a,(hl)
+    push hl
+    ld l,a
+    ld h,HIGH RAM_ACACHE
+    ld a,(hl)
+    cp c
+    jr nz,.other
+    inc l
+    ld a,(hl)
+    and 3
+    cp b
+    jr z,.hit
+.other:
+    pop hl
+    inc hl
+    dec d
+    jr nz,.scan
+    dec hl                      ; the oldest
+    call ACACHE_FRONT
+    push hl                     ; (bank 0 does not keep HL)
+    rst $30
+    DB 0
+    DW ARR_E_LOAD               ; C = id, B = kind, L = the entry: carry = not DIM'd
+    pop hl
+    jp c,VM_ERR_ARRAY_BOUNDS
+    jr .out
+.hit:
+    pop hl                      ; its place in the order
+    call ACACHE_FRONT
+.out:                           ; L = the entry
+    ld h,HIGH RAM_ACACHE
+    pop de
+    ret
+; ACACHE_FRONT: HL -> a byte of ACACHE_ORDER: moves it to the front, the ones before it one place down. Out: L = that byte. Keeps BC. Destroys AF, DE, H.
+ACACHE_FRONT:
+    ld a,(hl)
+    push af
+    ld a,l
+    sub LOW ACACHE_ORDER
+    jr z,.done
+    push bc
+    ld c,a
+    ld b,0
+    ld d,h
+    ld e,l
+    dec hl
+    lddr
+    pop bc
+.done:
+    pop af
+    ld (ACACHE_ORDER),a
+    ld l,a
+    ret
+
+        ASSERT $ <= $15FD
+        IF $ < $15FD
+        DS $15FD - $, $FF
+        ENDIF
 ; ARR2_TOP -- v2.1.2: DE = the effective top of segment 2: ARR2_LIMIT, or SECOND_DISPLAY_ADDR ($6000)
 ; while MODE 1 shows its attribute file there (GFX_MODE: 0 at cold start, 1 only after GFX_SET_MODE
-; let MODE 1 in). CF clear. Destroys A.
+; let MODE 1 in). CF clear. Destroys A. (FREE(1); the array arenas left at P5.2.)
 ARR2_TOP:
         ld de,ARR2_LIMIT
         ld a,(GFX_MODE)
@@ -1946,18 +1810,22 @@ ARR2_TOP:
         ret
         ASSERT (ARR2_LIMIT & $FF) == 0 && SECOND_DISPLAY_ADDR >= ARR2_LIMIT   ; the top never rises above the limit
 
-VM_ARENA_DONE:
-        ld a,(ARR2_SWAPPED)
-        or a
-        ret z
-        xor a
-        ld (ARR2_SWAPPED),a
-VM_ARENA_SWAP:
-        ld hl,(ARRAYS_END)
-        ld de,(ARR2_END)
-        ld (ARRAYS_END),de
-        ld (ARR2_END),hl
-        ret
+; The general one-dimension path (another entry, a miss, a large array): ARR_GEN1 is in chunk 1 (rom/ln_arr.asm).
+ARR_GEN_LOAD:                   ; C = id, DE = index
+        ld b,2
+        call ARR_GEN1
+        jp ARR_LOAD1.mapped
+ARR_GEN_STORE:                  ; C = id, DE = index, the value in VM_ARR_VALUE_TMP
+        ld b,2
+        call ARR_GEN1
+        jp OP_ARR_STORE.mapped
+ARR_GEN_STR:                    ; C = id, DE = index: returns to ARR_SELEM's caller
+        ld b,3
+        jp ARR_GEN1
+        ASSERT $ <= $1620
+        IF $ < $1620
+        DS $1620 - $, $FF
+        ENDIF
 
 ; ---------------------------------------------------------------------------
 ; R8.5 Group 2 (closed out late) -- INPUT. Both opcodes carry a 1-byte
@@ -4907,14 +4775,20 @@ BUILTIN_FN_STR:
         ld (hl),b
         jp VM_PUSH_STR_RESULT
 
-; UPPER$(s) -- case-convert, byte for byte. Result length always equals
-; the source length.
+; UPPER$(s) / LOWER$(s) -- case-convert, byte for byte. Result length always equals the source length. P5.2: one loop; C = the first letter folded.
 BUILTIN_FN_UPPER:
+        ld c,'a'
+        jr BUILTIN_FN_CASE
+BUILTIN_FN_LOWER:
+        ld c,'A'
+BUILTIN_FN_CASE:
         rst $10                     ; HL = string index
         ld a,l
+        push bc
         call VM_STR_ADDR            ; HL -> src record
         ld (VM_STR_SRC_ADDR_TMP),hl
         call VM_STR_ALLOC_TEMP       ; HL -> dest record, A = new index
+        pop bc
         ld (VM_STR_DST_ADDR_TMP),hl
         push af
         ld hl,(VM_STR_SRC_ADDR_TMP)
@@ -4925,54 +4799,20 @@ BUILTIN_FN_UPPER:
         inc de
         ld b,a
         or a
-        jr z,.upper_done
-.upper_loop:
+        jr z,.done
+.loop:
         ld a,(hl)
-        cp 'a'
-        jr c,.upper_copy
-        cp 'z'+1
-        jr nc,.upper_copy
-        sub 32
-.upper_copy:
+        sub c
+        cp 26                        ; a letter of the folded case
+        ld a,(hl)
+        jr nc,.copy
+        xor $20
+.copy:
         ld (de),a
         inc hl
         inc de
-        djnz .upper_loop
-.upper_done:
-        jp VM_PUSH_STR_RESULT
-
-; LOWER$(s) -- case-convert, byte for byte. Mirrors UPPER$ exactly with
-; the fold direction reversed.
-BUILTIN_FN_LOWER:
-        rst $10
-        ld a,l
-        call VM_STR_ADDR
-        ld (VM_STR_SRC_ADDR_TMP),hl
-        call VM_STR_ALLOC_TEMP
-        ld (VM_STR_DST_ADDR_TMP),hl
-        push af
-        ld hl,(VM_STR_SRC_ADDR_TMP)
-        ld a,(hl)
-        inc hl
-        ld de,(VM_STR_DST_ADDR_TMP)
-        ld (de),a
-        inc de
-        ld b,a
-        or a
-        jr z,.lower_done
-.lower_loop:
-        ld a,(hl)
-        cp 'A'
-        jr c,.lower_copy
-        cp 'Z'+1
-        jr nc,.lower_copy
-        add a,32
-.lower_copy:
-        ld (de),a
-        inc hl
-        inc de
-        djnz .lower_loop
-.lower_done:
+        djnz .loop
+.done:
         jp VM_PUSH_STR_RESULT
 
 ; LEFT$(s,n) -- the first n characters of s (clamped to the real source
@@ -5270,15 +5110,9 @@ BUILTIN_FN_RAD:
     INCLUDE "rom/exrom_v2_float_fn.asm"   ; 5.9: SIN, COS, TAN (production: in the EXROM)
     ENDIF
 
-; FREE() -- 0 args, always a real int. R10.25 class B item: a thin
-; wrapper over kernel/memory/memory.asm's own MEM_FREE_BYTES, which
-; already computes and is already labeled "Backs BASIC's FREE()".
+; FREE() -- 0 args, always a real int: the free data space, capped at 32,767 (P5.2, owner ruling Q1; P5.5 owns the real figure).
 BUILTIN_FN_FREE:
-        ld hl,V2_SOURCE_END      ; P4.4b (owner ruling Q1): the free pool, what a DIM
-        ld de,(ARRAYS_END)       ; can use; the run tables and control stack are outside it
-        or a
-        sbc hl,de
-        jp VM_PUSH_INT          ; RC shrink: TAG_INT + VM_PUSH
+        jp ARR_FREE             ; P5.2: the memory manager's figure (rom/ln_arr.asm)
 
 ; FREE(n) -- R10.7 P5.5. FREE(1) = bytes free in array segment 2 ($5B00-$77FF; v2.1.2: up to $6000
 ; while MODE 1 is on, ARR2_TOP); any other argument behaves as FREE() (the main pool).
@@ -5289,7 +5123,7 @@ BUILTIN_FN_FREE_N:
         or l
         jr nz,BUILTIN_FN_FREE
         call ARR2_TOP            ; DE = the top, CF clear
-        ld hl,(ARR2_END)
+        ld hl,ARR2_BASE          ; P5.2: segment 2 is never filled
         ex de,hl
         sbc hl,de
         jp VM_PUSH_INT          ; RC shrink: TAG_INT + VM_PUSH
@@ -5346,10 +5180,8 @@ VM_ERR_ARRAY_TYPE:
         ld a,11
         jr VM_ERR_COMMON
 
-; VM_ERR_ARRAY_SPACE -- R10.7 dynamic-array redesign: OP_DIM's own
-; arena-exhaustion guard (ARRAYS_END+needed would reach/exceed VARS_
-; START). The clean, caught error the fixed-pool design never needed
-; ("memory exhaustion produces a clean error" requirement).
+; VM_ERR_ARRAY_SPACE -- DIM refused: the array does not fit the data
+; space (P5.2; before it, the pool arena).
 VM_ERR_ARRAY_SPACE:
         ld a,64                 ; R10.7 P0: was 16, which collided with the
         jr VM_ERR_COMMON        ; SPRITE package's own range error (16)

@@ -1,4 +1,4 @@
-// P2.5 T2 t2:p25-new-interplay: `NEW` then `SAVE` writes a 0-byte file and `LOAD` of it gives an empty program; `LOAD` replaces a non-empty program, ends the variable session (SESS_VALID 0 after a RUN had made one), leaves PAS_END (the Array Store) alone,
+// P2.5 T2 t2:p25-new-interplay: `NEW` then `SAVE` writes a 0-byte file and `LOAD` of it gives an empty program; `LOAD` replaces a non-empty program, ends the variable session (SESS_VALID 0 after a RUN had made one), releases the arrays (P5.2: no data bank held, the data space empty, the bank bitmap as after boot),
 // sets CUR_EDIT_INDEX to the line count, and the status row equals the one the same program typed in gives (it reads LINE n+1/n at the append position); editing after LOAD stores a line; a typed `NEW` after an owned handle was left open (forced
 // through FS_OWN and the part) closes it (P2.4's hook).
 import { pathToFileURL } from 'node:url';
@@ -8,6 +8,7 @@ import { standalone } from '../lib/standalone.mjs';
 export default async function run(ctx) {
   const SY = ctx.syms('build-exrom', 'build-home'), bad = [], notes = [], d = diskHost(), m = ctx.machine('full', { images: 'build', disk: d.host }), F = fileKit(m, SY);
   F.boot();
+  const arrays = () => JSON.stringify([...Array.from(peek(m, SY.get('MGR_DATA_N'), 1)), ...Array.from(peek(m, SY.get('DS_NEXT'), 3)), ...Array.from(peek(m, SY.get('MGR_BITMAP'), SY.get('MGR_BITMAP_SIZE')))]), noArrays = arrays();
   const b = (n) => peek(m, SY.get(n), 1)[0], status = () => F.rows().filter((r) => /^LINE \d+\/\d+/.test(r.trim())).pop();
   F.type('NEW'); let t = F.cmd('SAVE "E"'); if (t !== 'SAVED' || d.get('E.BAS')?.length !== 0) bad.push(`NEW, SAVE: "${t}", E.BAS ${d.get('E.BAS')?.length} B`);
   F.type('PRINT 1'); t = F.cmd('LOAD "E"'); if (t !== 'LOADED' || F.end() !== F.START) bad.push(`LOAD of the 0-byte file: "${t}", PROG_END $${F.end().toString(16)}`);
@@ -15,17 +16,18 @@ export default async function run(ctx) {
   // a program, a RUN (makes the session), the same program typed in for the reference status row
   F.type('NEW'); F.type('A = 5'); F.type('PRINT A'); F.type('PRINT A + 1'); const refStatus = status(); F.type('RUN'); F.dismiss();
   if (b('SESS_VALID') !== 1) bad.push(`set-up: SESS_VALID ${b('SESS_VALID')} after a RUN`);
-  F.cmd('SAVE "S"'); const pas = F.w16(SY.get('PAS_END')), store = Buffer.from(F.prog());
-  F.type('NEW'); F.type('PRINT 99'); F.type('RUN'); F.dismiss();   // a different program and a new session
+  F.cmd('SAVE "S"'); const store = Buffer.from(F.prog());
+  F.type('NEW'); F.type('PRINT 99'); F.type('DIM z(100)'); F.type('RUN'); F.dismiss();   // a different program, a new session and an array
+  if (b('MGR_DATA_N') !== 1) bad.push(`set-up: ${b('MGR_DATA_N')} data banks after DIM z(100)`);
   t = F.cmd('LOAD "S"'); if (t !== 'LOADED') bad.push(`LOAD "S": "${t}"`);
   if (!store.equals(Buffer.from(F.prog()))) bad.push('LOAD "S": the store differs');
   if (b('SESS_VALID') !== 0) bad.push(`LOAD left SESS_VALID ${b('SESS_VALID')}`);
-  if (F.w16(SY.get('PAS_END')) !== pas) bad.push('LOAD changed PAS_END');
+  if (arrays() !== noArrays) bad.push(`LOAD did not release the arrays: ${arrays().slice(0, 60)}, want ${noArrays.slice(0, 60)}`);
   if (F.w16(SY.get('CUR_EDIT_INDEX')) !== 3) bad.push(`CUR_EDIT_INDEX ${F.w16(SY.get('CUR_EDIT_INDEX'))}, wanted 3`);
   if (status() !== refStatus) bad.push(`status row "${status()}", the typed program shows "${refStatus}"`);
   F.type('PRINT 5'); if (F.end() !== F.START + store.length + 10) bad.push(`editing after LOAD: PROG_END $${F.end().toString(16)}, a line was not stored`);
   F.type('RUN'); F.dismiss();
-  notes.push(`LOAD replaces the program, ends the session, keeps PAS_END, CUR_EDIT_INDEX 3, status row "${refStatus}"; a line typed after it is stored and the program runs`);
+  notes.push(`LOAD replaces the program, ends the session, releases the arrays, CUR_EDIT_INDEX 3, status row "${refStatus}"; a line typed after it is stored and the program runs`);
   // NEW closes a handle a command left open (forced)
   part(m, 0xC4, 3); for (const c of Buffer.from('E.BAS')) part(m, 0xC7, c); part(m, 0xC7, 0); part(m, 0xC2, 1); runFrames(m, 6);
   poke(m, SY.get('FS_OWN'), [8]);

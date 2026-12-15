@@ -33,16 +33,7 @@ export default async function run(ctx) {
   F.type('NEW'); rest('NEW');
   if (F.cmd('LOAD "c:P"') !== 'LOADED') bad.push('LOAD failed'); rest('LOAD');
   compiles('RUN after LOAD', () => { F.type('RUN'); if (cerr() !== 0) bad.push('RUN after LOAD: compile error'); F.dismiss(); });
-  // the array service (bank H) asks bank 3 to compare a name through the gate. Nothing fills the Array Store any more (the tape array loader is gone), so an entry is planted: `a`, numeric, with a count
-  // that does not match DIM a(3): error 65 shows the name was found through the gate; a planted `b` is not found and the program runs.
-  const plant = (name) => { const e = [12, 0, 2, 1, name.charCodeAt(0), 1, 99, 0, 0, 0, 0, 0]; poke(m, 0x4000, e); poke(m, SY.get('PAS_END'), [e.length, 0x40]); };
-  F.type('NEW'); F.setProgram(['DIM a(3)', 'PRINT 8']);
-  for (const [name, want] of [['b', 0], ['a', 65]]) {
-    const before = count[8]; plant(name);
-    compiles(`RUN with ${name} in the Array Store`, () => { F.type('RUN'); if (err() !== want) bad.push(`planted ${name}: run-time error ${err()}, want ${want}`); F.dismiss(); });
-    if (count[8] === before) bad.push(`planted ${name}: NAME_CMP_FOLD was not entered in bank 3`);
-  }
-  poke(m, SY.get('PAS_END'), [0, 0x40]);
+  // P5.2: the planted Array Store entry and its NAME_CMP_FOLD count are dropped (the store's bind left with the pool arrays; no HOME caller of that entry remains until P5.3).
   session();
   F.type('NEW'); F.setProgram(['FOR i = 1 TO 100000', 'x = i', 'NEXT i']);
   compiles('BREAK', () => {

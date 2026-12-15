@@ -4,7 +4,7 @@
 //      the P12 words and every other new word are NY at P2.3 (the "built" list is the 76 rows of Leap).
 //  (2) src/include/ln_names.inc agrees (the NY rows only; a built word's TOK_KW_ EQU is in the compiler source): every EQU TOK_KW_*/FNI_*/OPC_* of a new word has the value of its row or opcode; the fixed constants are as the note says; OPC_POOL_FIRST is above every opcode.
 //  (3) the built bank 2 (out/build/banks/2): its rows, decoded through NAME_INDEX, are exactly the 125 rows of names.json (byte0 flags, text, payload).
-//  (4) VM_OP_TABLE has 78 slots (Leap's, pinned) and VM_OP_TABLE2 (P3.3) the built opcodes from 78; together contiguous, length = the highest built opcode + 1, and that is the lowest opcode not built yet (P3.3: MODE 78, PALETTE 79; the next part adds its `dw` and raises VM_OP_EXT_COUNT).
+//  (4) VM_OP_TABLE has 78 slots (Leap's, pinned) and VM_OP_TABLE2 (P3.3) the opcodes from 78 up to the highest built one (P5.2: a number not built below it is the illegal-opcode stub; a part that builds one puts its handler there, or adds its `dw` and raises VM_OP_EXT_COUNT).
 //  (5) no instruction of bank 2 starts at, or has a prefix byte fetched at, a watched fetch address in $2000-$3FFF (tools/watched-addresses.json).
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
@@ -65,24 +65,24 @@ export default async function run(ctx) {
   // P3.3 (plan review H2): the opcode table is VM_OP_TABLE (78 slots, the pinned Leap table in exrom_v2_vm_core.asm) followed by VM_OP_TABLE2 (rom/ln_modes.asm, reached from VM_RUN's illegal-opcode jump).
   // The rule: the two tables together are contiguous, and their length is the highest built opcode + 1; the lowest opcode not built yet is that length.
   const homeSym = txt('out/build/home.sym');
-  const count = (file, label) => {
-    let n = 0, inTable = false;
+  const count = (file, label) => {   // the table's entries, one per `dw` operand
+    const out = []; let inTable = false;
     for (const line of txt(file).split('\n')) {
       const t = line.replace(/;.*$/, '').trim();
       if (!inTable) { if (t === `${label}:`) inTable = true; continue; }
       if (t === '') continue;
       const m = /^dw\s+(.+)$/i.exec(t);
       if (!m) break;
-      n += m[1].split(',').length;
+      out.push(...m[1].split(',').map((x) => x.trim()));
     }
-    return n;
+    return out;
   };
-  const slots1 = count('src/rom/exrom_v2_vm_core.asm', 'VM_OP_TABLE'), slots2 = count('src/rom/ln_modes.asm', 'VM_OP_TABLE2'), slots = slots1 + slots2;
+  const slots1 = count('src/rom/exrom_v2_vm_core.asm', 'VM_OP_TABLE').length, table2 = count('src/rom/ln_modes.asm', 'VM_OP_TABLE2'), slots2 = table2.length;
   if (slots1 !== 78) bad(`(4) VM_OP_TABLE counted ${slots1} slots from the source (Leap's table has 78 and is pinned)`);
+  // P5.2: the helper opcodes 106-108 are built above reserved numbers: VM_OP_TABLE2 reaches the highest built opcode, and every number below it that no part has built is the illegal opcode.
   const builtOps = d.opcodes.filter((o) => rows.some((r) => r.name === (o.row ?? o.name) && !r.ny)).map((o) => o.op).sort((a, b) => a - b);
-  if (builtOps.length !== slots2 || builtOps.some((o, i) => o !== 78 + i)) bad(`(4) the built opcodes ${builtOps.join(',')} are not contiguous from 78 or do not match the ${slots2} slots of VM_OP_TABLE2`);
-  const lowest = Math.min(...d.opcodes.filter((o) => !builtOps.includes(o.op)).map((o) => o.op));
-  if (lowest !== slots) bad(`(4) the lowest opcode not built yet is ${lowest}, the two tables have ${slots} slots`);
+  if (slots2 !== builtOps[builtOps.length - 1] - 77) bad(`(4) VM_OP_TABLE2 has ${slots2} slots, the highest built opcode is ${builtOps[builtOps.length - 1]}`);
+  table2.forEach((target, i) => { const built = builtOps.includes(78 + i); if (built === (target === 'VM_ERR_ILLEGAL_OPCODE')) bad(`(4) opcode ${78 + i} is ${built ? 'built but points at the illegal opcode' : `not built but points at ${target}`}`); });
   const ext = /^VM_OP_EXT_COUNT EQU (\d+)/m.exec(txt('src/rom/ln_modes.asm'));
   if (!ext || Number(ext[1]) !== slots2) bad(`(4) VM_OP_EXT_COUNT is ${ext?.[1]}, VM_OP_TABLE2 has ${slots2} slots`);
   if (!/^VM_OP_TABLE: EQU /m.test(homeSym) || !/^VM_OP_TABLE2: EQU /m.test(homeSym)) bad('(4) VM_OP_TABLE or VM_OP_TABLE2 not in home.sym');
@@ -103,7 +103,7 @@ export default async function run(ctx) {
   }
   if (hits.length) bad(`(5) a bank-2 instruction fetches a watched address: $${hits.join(', $')}`);
   if (instr < 20) bad(`(5) only ${instr} instructions found in the bank-2 listing`);
-  return { pass: problems.length === 0, detail: problems.length ? problems.slice(0, 3).join('; ') + (problems.length > 3 ? ` (+${problems.length - 3} more)` : '') : `${slots1}+${slots2} opcode slots (VM_OP_TABLE + VM_OP_TABLE2), the lowest opcode not built is ${lowest}; ${rows.length} rows (76 built = 44 keywords + 32 functions, ${rows.filter((r) => r.ny).length} reserved NY: tokens 68-99, fn_index 32-48), ${d.opcodes.length} opcodes 78-${d.opcode_pool_first - 1} (pool from ${d.opcode_pool_first}), ${nEq} registry EQUs agree; the built bank 2 decodes to the same ${dec.length} rows; ${instr} bank-2 instructions, none at a watched fetch address` };
+  return { pass: problems.length === 0, detail: problems.length ? problems.slice(0, 3).join('; ') + (problems.length > 3 ? ` (+${problems.length - 3} more)` : '') : `${slots1}+${slots2} opcode slots (VM_OP_TABLE + VM_OP_TABLE2), ${slots2 - builtOps.length} of them illegal-opcode stubs; ${rows.length} rows (76 built = 44 keywords + 32 functions, ${rows.filter((r) => r.ny).length} reserved NY: tokens 68-99, fn_index 32-48), ${d.opcodes.length} opcodes 78-${d.opcode_pool_first - 1} (pool from ${d.opcode_pool_first}), ${nEq} registry EQUs agree; the built bank 2 decodes to the same ${dec.length} rows; ${instr} bank-2 instructions, none at a watched fetch address` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p23-registry');
