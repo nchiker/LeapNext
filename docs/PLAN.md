@@ -539,7 +539,8 @@ The native-key ISR costs +392 T (0.67%) a frame with the part present (+89 T whe
   | P6.6 | - | 0.1 | 0 |
   | P6.7 | 0 | 0 | 0 |
 
-  While the 2.0 cap binds compile rows, the P5-P6 column's compile +25% cannot be reached; whether compile rows keep
+  **Owner ruling 2026-12-15 (Q4):** for P5-P6 the compile rows' cap against `ref-p37` is 5.0 points; run rows keep 2.0.
+  While the 2.0 cap binds compile rows, the P5-P6 column's compile +25% cannot be reached; (superseded by the ruling above; whether compile rows keep
   the 2.0 cap in P5-P6 is the open owner ruling above ("P4.4's gain is kept for P5-P6") (`P6_first_question.md` Q4).
 
 - **P4 overrun policy (owner, 2026-12-11).** On an overrun in P4.2-P4.6 the builder makes ONE attempt with levers that cost no slot-0 bytes and change no behaviour, then stops for the owner.
