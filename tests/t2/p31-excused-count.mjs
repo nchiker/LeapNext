@@ -4,7 +4,8 @@ import { pathToFileURL } from 'node:url';
 import { classify, CLASSES } from '../lib/t3.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
-const PIN = { W: 0, P: 0, O: 0, I: 17, B: 59, F: 18, H: 4, E: 25, L: 3, R: 12, K: 86, D: 59, S: 40, total: 677 };   // P5.3: class K +10 (arr.float_value, promoted_value, mem.float_store, app.verr.ve11 run now), total 630 -> 640   // P4.3: class L (changed memory sizes): the four manual FREE cases, 15 entries (rows[n] and pixels); total 480 -> 495   // P3.5: the seven words are built: the 18 oracle cases of ce 72 (package and keyword cases) now run, so their ~278 NOT YET and carried screen entries leave (758 -> 480); class B 22 -> 59 (the six words are keywords, also as a variable name, as `FOR frame`); class I 0 -> 17 (manual:pkg.shapes.1: nested CIRCLEs plotted in INK 7 = the paper, then FILL; the chip stores them as paper)
+const PIN = { W: 0, P: 0, O: 0, I: 17, B: 59, F: 18, H: 4, E: 25, L: 3, R: 12, K: 86, D: 59, S: 40, B55: 16, total: 687 };   // P5.5: EXP LN ASN ACS ATN BANKS are built: corpus:ns.atn and corpus:ns.exp (oracle ce 64) run now: class B, part P5.5, 16 entries; their 6 NOT YET entries (P2.3) leave; the 16 FREE() entries change their numbers only (total 677 -> 687)
+   // P5.4: class S +40; total 640 -> 677   // P5.3: class K +10 (arr.float_value, promoted_value, mem.float_store, app.verr.ve11 run now), total 630 -> 640   // P4.3: class L (changed memory sizes): the four manual FREE cases, 15 entries (rows[n] and pixels); total 480 -> 495   // P3.5: the seven words are built: the 18 oracle cases of ce 72 (package and keyword cases) now run, so their ~278 NOT YET and carried screen entries leave (758 -> 480); class B 22 -> 59 (the six words are keywords, also as a variable name, as `FOR frame`); class I 0 -> 17 (manual:pkg.shapes.1: nested CIRCLEs plotted in INK 7 = the paper, then FILL; the chip stores them as paper)
 // earlier:   // P3.4: classes W and P ended (their 16 class-P entries, all in manual:app.chars.3, vanish: the pixel family is the chip's; total 774 -> 758)   // P3.3 (code review M2, L2): W stays 0 (the 4 hi-colour MODE 1 entries are class H; class H is tried before W), B/F/H/E are the P3.3 classes (part P3.3); E: pkg.mode.bad ends in MODE 5, whose end screen T3 now marks as wide (no stale stock memory)
 
 export default async function run(ctx) {
@@ -23,6 +24,13 @@ export default async function run(ctx) {
   const got5 = { K: 0, D: 0 };
   for (const e of entries) if (e.part === 'P5.2') { if (!(e.class in got5)) bad.push(`${e.unit} ${e.field}: P5.2 class "${e.class}"`); else got5[e.class]++; }
   for (const c of ['K', 'D']) if (got5[c] !== PIN[c]) bad.push(`class ${c}: ${got5[c]} entries, pinned ${PIN[c]}`);
+  // P5.5 (plan review M5): class B again, for the words built by P5.5 (the oracle stopped at compile error 64), part P5.5, pinned apart from the total
+  const got55 = entries.filter((e) => e.part === 'P5.5');
+  if (got55.length !== PIN.B55 || got55.some((e) => e.class !== 'B')) bad.push(`P5.5 class B: ${got55.length} entries, pinned ${PIN.B55}`);
+  { const ids = new Set(got55.map((e) => e.unit.replace(/^t3[cr]:/, ''))); for (const id of ids) if (!['corpus:ns.atn', 'corpus:ns.exp'].includes(id)) bad.push(`P5.5 class B excuses ${id}`); }
+  if (classify({ lines: ['x = ATN(1)'] }, { rows: [], ce: 64 }, { field: 'ce', want: 64, got: 0 }, 't3c') !== 'B') bad.push('x = ATN(1) (oracle ce 64) is not class B');
+  if (classify({ lines: ['x = ATN(1)'] }, { rows: [], ce: 0 }, { field: 'ce', want: 0, got: 1 }, 't3c') === 'B') bad.push('class B excuses a built word where the oracle compiled');
+  if (classify({ lines: ['x = FOO(1)'] }, { rows: [], ce: 64 }, { field: 'ce', want: 64, got: 0 }, 't3c') === 'B') bad.push('class B excuses a word that is not one of the six');
   // P5.4 (plan review M5): class S (strings to 255 and INSTR), six cases, pinned apart from the total
   const gotS = entries.filter((e) => e.part === 'P5.4');
   if (gotS.length !== PIN.S || gotS.some((e) => e.class !== 'S')) bad.push(`class S: ${gotS.length} entries, pinned ${PIN.S}`);

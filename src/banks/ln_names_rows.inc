@@ -7,16 +7,16 @@ G_A:
     DB 2|$00, "AT", 62   ; built
     DB 3|$20, "ABS", 1, 0, $00   ; built
     DB 4|$20, "ATTR", 2, 6, $00   ; built
-    DB 3|$30, "ASN", 1, 36, $00   ; P5.5
-    DB 3|$30, "ACS", 1, 37, $00   ; P5.5
-    DB 3|$30, "ATN", 1, 38, $00   ; P5.5
+    DB 3|$20, "ASN", 1, 36, $00   ; P5.5
+    DB 3|$20, "ACS", 1, 37, $00   ; P5.5
+    DB 3|$20, "ATN", 1, 38, $00   ; P5.5
     DB 0
 G_B:
     DB 6|$00, "BORDER", 28   ; built
     DB 4|$00, "BEEP", 33   ; built
     DB 6|$00, "BRIGHT", 59   ; built
     DB 5|$00, "BLOCK", 72   ; P3.5
-    DB 5|$30, "BANKS", 0, 39, $00   ; P5.5
+    DB 5|$20, "BANKS", 0, 39, $00   ; P5.5
     DB 0
 G_C:
     DB 4|$00, "CALL", 22   ; built
@@ -46,7 +46,7 @@ G_E:
     DB 5|$00, "ENDIF", 51   ; built
     DB 4|$00, "EXIT", 55   ; built
     DB 6|$10, "ELSEIF", 77   ; P6.5
-    DB 3|$30, "EXP", 1, 34, $00   ; P5.5
+    DB 3|$20, "EXP", 1, 34, $00   ; P5.5
     DB 0
 G_F:
     DB 3|$00, "FOR", 16   ; built
@@ -93,7 +93,7 @@ G_L:
     DB 3|$20, "LEN", 1, 10, $01   ; built
     DB 5|$20, "LOWER", 1, 16, $81   ; built
     DB 4|$20, "LEFT", 2, 17, $81   ; built
-    DB 2|$30, "LN", 1, 35, $00   ; P5.5
+    DB 2|$20, "LN", 1, 35, $00   ; P5.5
     DB 0
 G_M:
     DB 3|$20, "MOD", 2, 2, $00   ; built

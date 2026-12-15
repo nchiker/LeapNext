@@ -3876,6 +3876,18 @@ STR_PIXEL_FN:  db "PIXEL"
 STR_PIXEL_FN_LEN: equ $-STR_PIXEL_FN
 STR_INSTR_FN:  db "INSTR"
 STR_INSTR_FN_LEN: equ $-STR_INSTR_FN
+STR_EXP_FN:    db "EXP"                  ; P5.5
+STR_EXP_FN_LEN: equ $-STR_EXP_FN
+STR_LN_FN:     db "LN"
+STR_LN_FN_LEN: equ $-STR_LN_FN
+STR_ASN_FN:    db "ASN"
+STR_ASN_FN_LEN: equ $-STR_ASN_FN
+STR_ACS_FN:    db "ACS"
+STR_ACS_FN_LEN: equ $-STR_ACS_FN
+STR_ATN_FN:    db "ATN"
+STR_ATN_FN_LEN: equ $-STR_ATN_FN
+STR_BANKS_FN:  db "BANKS"
+STR_BANKS_FN_LEN: equ $-STR_BANKS_FN
 STR_MID_FN:    db "MID$"
 STR_MID_FN_LEN: equ $-STR_MID_FN
 
@@ -3965,6 +3977,18 @@ DECOMP_BUILTIN_FN_TABLE:
         db STR_PIXEL_FN_LEN, 2, 0
         dw STR_INSTR_FN             ; 33 INSTR(a$,b$)  (P5.4)
         db STR_INSTR_FN_LEN, 2, 3
+        dw STR_EXP_FN               ; 34 EXP(x)  (P5.5)
+        db STR_EXP_FN_LEN, 1, 0
+        dw STR_LN_FN                ; 35
+        db STR_LN_FN_LEN, 1, 0
+        dw STR_ASN_FN               ; 36
+        db STR_ASN_FN_LEN, 1, 0
+        dw STR_ACS_FN               ; 37
+        db STR_ACS_FN_LEN, 1, 0
+        dw STR_ATN_FN               ; 38
+        db STR_ATN_FN_LEN, 1, 0
+        dw STR_BANKS_FN             ; 39 BANKS()
+        db STR_BANKS_FN_LEN, 0, 0
 
 STR_GOTO:      db "GOTO "
 STR_GOTO_LEN:  equ $-STR_GOTO

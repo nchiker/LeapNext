@@ -399,34 +399,88 @@ ARR_B_BANKS:
     or c
     ret
 
-; ARR_B_FREE: HL = FREE() (note 1.8): min(32767, free banks above the floor x 8192 + the rest of the last data bank). Destroys AF, DE.
+; ARR_B_FREE (P5.5): FREE() = the largest array a DIM could still take, in bytes, to a multiple of 16: (free banks above the floor + the claimed ones) x 8192 - DS_NEXT - 16 (the next descriptor).
+; Out: carry clear, HL = it (up to 32,767); carry set = more: the float is in CALC_STACK[0] (HOME stores it). Destroys AF, BC, DE, HL.
 ARR_B_FREE:
     ld a,(MGR_FREE_CNT)
     ld hl,MGR_FLOOR
     sub (hl)
-    jr nc,.banks
+    jr nc,.f
     xor a
-.banks:
-    ld hl,32767
-    cp 4
-    ret nc
+.f:
+    ld hl,MGR_DATA_BASE
+    add a,(hl)
+    ld hl,MGR_DATA_N
+    add a,(hl)                  ; banks, at most 224
+    ld b,a
     rrca
     rrca
-    rrca                        ; x 32: banks x 8192 in the high byte
+    rrca
+    and $1F
+    ld c,a                      ; C:HL = banks x 8192
+    ld a,b
+    and 7
+    rrca
+    rrca
+    rrca
     ld h,a
     ld l,0
-    ld a,(MGR_DATA_N)
-    or a
-    ret z
     ld de,(DS_NEXT)
+    or a
+    sbc hl,de
+    ld a,(DS_NEXT+2)
+    ld b,a
+    ld a,c
+    sbc a,b
+    ld c,a
+    jr c,.zero
+    ld de,16
+    or a
+    sbc hl,de
+    ld a,c
+    sbc a,0
+    ld c,a
+    jr c,.zero
+    ld a,l
+    and $F0
+    ld l,a
+    ld a,c
+    or a
+    jr nz,.big
+    bit 7,h
+    jr nz,.big
+    or a
+    ret
+.zero:
+    ld hl,0
+    or a
+    ret
+.big:
+    ld a,152                    ; the exponent byte if bit 23 is the top bit
+.norm:
+    bit 7,c
+    jr nz,.done
+    add hl,hl
+    rl c
+    dec a
+    jr .norm
+.done:
+    ld de,CALC_STACK
+    ld (de),a
+    inc de
+    ld a,c
+    and $7F
+    ld (de),a
+    inc de
+    ld a,h
+    ld (de),a
+    inc de
+    ld a,l
+    ld (de),a
+    inc de
     xor a
-    sub e
-    ld e,a
-    sbc a,a
-    sub d
-    and $1F
-    ld d,a                      ; DE = (-DS_NEXT) & $1FFF
-    add hl,de
+    ld (de),a
+    scf
     ret
 
 ; ARR_B_LOAD: C = id, B = kind, L = the entry's low byte (HOME has moved it to the front). Out: carry set = not DIM'd (the entry stays empty). Keeps BC.

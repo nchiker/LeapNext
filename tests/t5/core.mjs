@@ -176,7 +176,8 @@ export function compare({ leap, ln, programs, budgets, column, info = false, ref
 // The 2.0 cap stays against the P3.7 reference (ref-p37.json, the "delta vs P3.7" of the compare).
 export const PART_SHARE = { 'P4.2': 0.1, 'P4.3': 0.5, 'P4.4': 1.3, 'P4.4b': 0.1, 'P4.5': 0.1, 'P4.6': 0, 'P4.7': 0, 'P4.7a': 0, 'P4.7b': 0, 'P4.7c': 0,
   'P5.3': { arrays: 8, 'proc-fib': 3, compile: 5, '*': 0.1 },
-  'P5.4': { strings: 6, 'arr-str': 6, compile: 5, '*': 0.1 } };   // points of Leap's ticks (PLAN 6.1); an object is a share per row: by program, else by class, else '*' (RUNBOOK_P5 section 4)
+  'P5.4': { strings: 6, 'arr-str': 6, compile: 5, '*': 0.1 },
+  'P5.5': { float: 0.5, compile: 5, '*': 0.1 } };   // points of Leap's ticks (PLAN 6.1); an object is a share per row: by program, else by class, else '*' (RUNBOOK_P5 section 4)
 export const shareOfRow = (share, r) => (typeof share === 'object' ? share[r.id.split('.')[0]] ?? share[r.cls] ?? share['*'] : share);
 export const SHARE_CAP = 2.0;
 export const judgedByRef = (part) => !/^P([123]\.|4\.[1-4]$)/.test(part);   // up to P4.4 a share is read as "delta vs P3.7"

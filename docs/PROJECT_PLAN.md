@@ -101,7 +101,7 @@ exist only because of memory.
 | P5.3 | Elements and Array Store | F | P5.2 | about 2.1K (HOME 189, bank 0 1,137, bank 6 820; owner to accept) | ok | ok | done 2026-12-15, build `a6114b78d84e`; Opus code review answered; committed; not tried on a Pi 400 |
 | P5.3b | HOME room (size review H1-H3: shim to `$3FFF`, formatter and chime to bank 0) | L | P5.3 | +461 B HOME | ok | ok | done 2026-12-15, build `3913fa3426f5`; committed; not tried on a Pi 400 |
 | P5.4 | Strings, `INSTR` | F | P5.3 | bank 0 3,233 B; HOME 339 B of 400 | ok | ok | done 2026-12-15, build `c4b0f4739bb9`; Opus plan and code reviews answered; committed; not tried on a Pi 400 |
-| P5.5 | Numbers | F | P5.4 | 1K bank 1 (review: raise to 1.4K) | - | - | note written and Opus plan review done 2026-12-15 (APPROVE WITH CHANGES: degrees, `ASN` accuracy); not built |
+| P5.5 | Numbers | F | P5.4 | 1.4K bank 1 (owner D1; 1,369 B built) | build `f49b69681e3f` | 2,192 pass, 0 fail | **done 2026-12-15**: Opus code review applied (exhaustive accuracy proof of the hot binades: worst `ASN` 9.536e-10, `LN` 9.199e-10, limit 1e-9); `docs/parts/P5.5.md` 17 |
 | P5.6 | Speed check | L | P5.5 | none | - | - | not started |
 | P6.0 | Window spike | L | P5.6 | none | - | - | not started |
 | P6.1 | Source blocks | F | P6.0 | 1K bank 4 | - | - | not started |

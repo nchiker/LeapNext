@@ -335,11 +335,12 @@ ARR_DIM:
     jp c,VM_ERR_COMMON
     jp (iy)
 
-; ---- FREE() (note 1.8): the figure is bank 0's (ARR_B_FREE) ----
+; ---- FREE() (note 1.8, P5.5): the figure is bank 0's (ARR_B_FREE): HL up to 32,767, else a float (carry) ----
 ARR_FREE:
     rst $30
     DB 0
     DW ARR_E_FREE               ; HL = the figure
+    jp c,VM_FLOAT_STORE_RESULT  ; P5.5: carry = above 32,767: the float is on the calculator stack
     jp VM_PUSH_INT
     ASSERT RT_ARRPTR_PTR == RAM_SYM + $13 && RT_STRARRPTR_PTR == RAM_SYM + $15
     ASSERT MGR_ST_N == RAM_MGR + 11 && ST_NEXT == RAM_VM + $40 && ARR_NAME == ST_NEXT + 3 && AS_KIND == ARR_NAME + IDENT_MAX_LEN && ST_LIM + 3 <= RAM_VM + $80

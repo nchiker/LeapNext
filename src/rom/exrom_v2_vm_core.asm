@@ -4186,6 +4186,12 @@ BUILTIN_FN_JUMP_TABLE:
         dw BUILTIN_FN_STICK     ; fn_index 31 (STUDY)
         dw BUILTIN_FN_PIXEL     ; fn_index 32 (P3.4)
         dw BUILTIN_FN_INSTR     ; fn_index 33 (P5.4)
+        dw BUILTIN_FN_NUM       ; fn_index 34 EXP (P5.5)
+        dw BUILTIN_FN_NUM       ; fn_index 35 LN
+        dw BUILTIN_FN_NUM       ; fn_index 36 ASN
+        dw BUILTIN_FN_NUM       ; fn_index 37 ACS
+        dw BUILTIN_FN_NUM       ; fn_index 38 ATN
+        dw BUILTIN_FN_BANKS     ; fn_index 39 BANKS
 
 ; BUILTIN_FN_ABS — ABS(x). Pops one value (either tag), pushes its
 ; magnitude. Int path: plain two's-complement negate (always safe, the
@@ -5109,12 +5115,29 @@ BUILTIN_FN_RAD:
     INCLUDE "rom/exrom_v2_float_fn.asm"   ; 5.9: SIN, COS, TAN (production: in the EXROM)
     ENDIF
 
-; FREE() -- 0 args, always a real int: the free data space, capped at 32,767 (P5.2, owner ruling Q1; P5.5 owns the real figure).
+; FREE() -- 0 args: the largest array a DIM could still take, in bytes (P5.5): an int up to 32,767, a float above.
 ; FREE(n) gives FREE()'s figure (P5.3: the store shares the data space; segment 2 is unused); the argument is still evaluated.
 BUILTIN_FN_FREE_N:
         rst $18
 BUILTIN_FN_FREE:
         jp ARR_FREE             ; P5.2: the memory manager's figure (rom/ln_arr.asm)
+
+; P5.5: EXP LN ASN ACS ATN (fn_index 34-38): the argument on the calculator stack, the maths in bank 1 (A = the fn index, kept from OP_CALL_FN), the result stored here.
+BUILTIN_FN_NUM:
+        push af
+        rst $10
+        call VM_FLOAT_PUSH_FIRST
+        pop af
+        rst $30
+        DB 1
+        DW B1_E_NUM
+        jp VM_FLOAT_STORE_RESULT
+; BANKS() -- the 8K banks fitted (WIN_FIT, read at cold start)
+BUILTIN_FN_BANKS:
+        ld a,(WIN_FIT)
+        ld l,a
+        ld h,0
+        jp VM_PUSH_INT
 
 BUILTIN_FN_DEG:
         rst $10                  ; QUAL (Q-10): x as it is (was truncated)

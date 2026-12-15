@@ -12,7 +12,7 @@ import { standalone } from '../lib/standalone.mjs';
 // P3.5: CIRCLE FILL BLOCK FRAME INVERT CPLOT are built (t2:p35-programs); the cases that used them use the still reserved GRAB, HIDE, MOVE, CBEEP.
 const ERR = [
   [['GRAB 1,2,3'], 0], [['a = KEY(1)'], 0], [['HIDE 1'], 0], [['PRINT SPEED'], 0], [['FOR move = 1 TO 2', 'NEXT move'], 0], [['IF x THEN ELSEIF y'], 0], [['a$ = FLINE$(1)'], 0],
-  [['INK 1', 'PRINT 1', 'MOVE 1,1,1'], 2], [['PRINT 1', 'PRINT OPEN("abc","b")'], 1], [['PRINT 1', 'x = EXP(1)'], 1], [['PRINT 1', 'FOR i = 1 TO 3', 'CBEEP 1,1,1'], 2],
+  [['INK 1', 'PRINT 1', 'MOVE 1,1,1'], 2], [['PRINT 1', 'PRINT OPEN("abc","b")'], 1], [['PRINT 1', 'x = TOUCH(1)'], 1], [['PRINT 1', 'FOR i = 1 TO 3', 'CBEEP 1,1,1'], 2],
   [['IF 1 = 1 THEN', 'SHOW 0,1,1', 'ENDIF'], 1], [['CALL p(1)', 'END', 'PROC p(v):', 'CBEEP 1,2,3', 'ENDP'], 3], [['PRINT 1', 'LPRINT 2', 'CIRCLE 1,1,1'], 1],   // the last: ce 32, an earlier error line wins
   [['PRINT 1', 'x = frames'], 1], [['PRINT hit(1,2)'], 0], [['PRINT 1', 'ULAPLUS 1', 'CIRCLE 1,1,1'], 1],                                                     // ce 2 at line 1, before the CIRCLE
 ];

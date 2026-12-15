@@ -9,8 +9,6 @@
   "corpus:pkg.printer.lprint",
   "corpus:pkg.sprite.move_restore",
   "corpus:ns.hit",
-  "corpus:ns.atn",
-  "corpus:ns.exp",
   "corpus:ns.elseif",
   "manual:kw.cbeep.1",
   "manual:kw.grab.1",
@@ -92,20 +90,6 @@
    "line": 0,
    "word": "HIT",
    "part": "P7.2",
-   "origin": "P2.3"
-  },
-  "corpus:ns.atn": {
-   "ce": 72,
-   "line": 0,
-   "word": "ATN",
-   "part": "P5.5",
-   "origin": "P2.3"
-  },
-  "corpus:ns.exp": {
-   "ce": 72,
-   "line": 0,
-   "word": "EXP",
-   "part": "P5.5",
    "origin": "P2.3"
   },
   "corpus:ns.elseif": {

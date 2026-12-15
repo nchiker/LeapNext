@@ -148,6 +148,8 @@ export async function selftest() {
     need(C.shareOfRow(share, arr) === 8 && C.shareOfRow(share, { id: 'proc-fib.run', cls: 'proc' }) === 3 && C.shareOfRow(share, other) === 0.1 && C.shareOfRow(share, { id: 'compile-long.compile', cls: 'compile' }) === 5 && C.shareOfRow(0.5, arr) === 0.5, 'the shares of P5.3');
     { const sh = C.PART_SHARE['P5.4'], str = { id: 'str-concat.run', cls: 'strings' }, as = { id: 'arr-str.run', cls: 'arr-str' };
       need(C.shareOfRow(sh, str) === 6 && C.shareOfRow(sh, as) === 6 && C.shareOfRow(sh, other) === 0.1 && C.shareOfRow(sh, { id: 'compile-long.compile', cls: 'compile' }) === 5, 'the shares of P5.4'); }
+    { const sh = C.PART_SHARE['P5.5'];   // P5.5: float 0.5, compile 5, every other run row 0.1
+      need(C.shareOfRow(sh, { id: 'float-arith.run', cls: 'float' }) === 0.5 && C.shareOfRow(sh, { id: 'float-step.run', cls: 'float' }) === 0.5 && C.shareOfRow(sh, other) === 0.1 && C.shareOfRow(sh, { id: 'str-concat.run', cls: 'strings' }) === 0.1 && C.shareOfRow(sh, { id: 'compile-long.compile', cls: 'compile' }) === 5, 'the shares of P5.5'); }
     const lowered = (row, frac) => { const low = JSON.parse(JSON.stringify(records)), id = row.id.split('.')[0]; low[id].run -= Math.ceil(leapRecs[id].run * frac); return C.vsRef44(res, low, share); };
     need(!lowered(arr, 0.05).over, '5 points on an arrays row are inside its 8');
     need(lowered(arr, 0.09).over, '9 points on an arrays row are over');

@@ -166,3 +166,5 @@ WIN_LIVE            EQU 1             ; 0 = P4.3a (dormant: the windows stay sto
     ASSERT ATTR_ADDR == $E800 && (ATTR_ADDR & $3FF) == 0   ; P3.6: the 768 B attribute copy, 1K-aligned (hardware.inc has the same check)
     ASSERT UDG_RUN_END == UDG_TABLE + UDG_COUNT * 8
     ENDIF
+
+B1_E_NUM EQU $207F

@@ -40,8 +40,8 @@ export const CLASSES = [
   // ---- P3.3 (plan review finding 10): the words MODE and PALETTE are built. The oracle (Leap with its mode package unloaded or loaded) errors, or runs the hi-colour MODE 1 of OD15/OD17. ----
   // The text is checked with strings removed; MODE n is a statement `MODE <number>`, PALETTE a statement with four arguments.
   { id: 'B', name: 'word now built', ends: 'permanent', tiers: ['t3c', 't3r'],
-    reason: 'class B (word now built, P3.3, P3.5): MODE and PALETTE compile and run (opcodes 78 and 79), and so do CIRCLE, FILL, BLOCK, FRAME, INVERT and CPLOT (opcodes 80-85); the oracle stopped at compile error 2 (package unloaded) or ran Leap\'s package (run-time error 12 for a mode above 1; Leap\'s package statement is `22 nn` bytecode); the bytecode, the error fields and the message differ by construction',
-    detect: (text) => MODE_STMT.test(text) || FOUR_ARGS.test(text) || GFX5.test(NO_REM(text)),
+    reason: 'class B (word now built, P3.3, P3.5, P5.5): MODE and PALETTE compile and run (opcodes 78 and 79), and so do CIRCLE, FILL, BLOCK, FRAME, INVERT and CPLOT (opcodes 80-85); the oracle stopped at compile error 2 (package unloaded) or ran Leap\'s package (run-time error 12 for a mode above 1; Leap\'s package statement is `22 nn` bytecode); and since P5.5 EXP, LN, ASN, ACS, ATN and BANKS are built functions (fn_index 34-39), where the oracle stopped at compile error 64; the bytecode, the error fields and the message differ by construction',
+    detect: (text, base) => MODE_STMT.test(text) || FOUR_ARGS.test(text) || GFX5.test(NO_REM(text)) || (base?.ce === 64 && NUMFN.test(NO_REM(text))),
     // P3.3 code review M2: when the oracle did not run the program (its compile error ce is not 0, e.g. the package unloaded) its screen is not a hi-colour screen either: the screen fields differ because the word is now built
     fields: (f, base) => ['ce', 'stop', 'line', 'bytecode', 'status', 've', 'msg'].includes(f) || (SCREEN_FIELDS(f) && (base?.ce ?? 0) !== 0) },
   { id: 'F', name: 'PALETTE takes four arguments', ends: 'permanent', tiers: ['t3c', 't3r'],
@@ -97,11 +97,11 @@ export const CLASSES = [
     detect: (text, base) => word(text, 'DIM|DIMN') && base?.ce === 0,
     fields: (f) => f === 'bytecode' },
   { id: 'R', name: 'run tables outside the pool', ends: 'permanent', tiers: ['t3r'],
-    reason: 'class R (run region, P4.4b; since P5.2 FREE() is the free data space capped at 32,767): at P4.4b FREE() was the free pool ($8000 - ARRAYS_END); the run tables (148 B on an empty machine, more with symbols) and the control stack are at $A000-$DBFF now, so FREE() is larger than Leap\'s by them (and by class L\'s 5 B) and no longer falls with recursion depth; PLAN 1.4',
+    reason: 'class R (run region, P4.4b; since P5.2 FREE() is the free data space, and since P5.5 its real figure: 458,720 on a fresh 512K machine, a float above 32,767): at P4.4b FREE() was the free pool ($8000 - ARRAYS_END); the run tables (148 B on an empty machine, more with symbols) and the control stack are at $A000-$DBFF now, so FREE() is larger than Leap\'s by them (and by class L\'s 5 B) and no longer falls with recursion depth; PLAN 1.4',
     detect: (text) => /(?<![A-Za-z0-9_$])FREE\s*\(\s*\)/i.test(text),
     fields: (f) => /^rows\[\d+\]$/.test(f) || f === 'pixels' },
   { id: 'L', name: 'changed memory sizes', ends: 'permanent', tiers: ['t3r'],
-    reason: 'class L (changed memory sizes, P4.3): FREE(1) was 7,168 at P4.3 (Leap 7,424) and gives the figure of FREE() since P5.3 (the free data space, capped at 32,767; segment 2 is unused) and FREE() is 5 B larger (pool 9,216 B, was 9,211 B); PLAN 3.3; the printed number differs',
+    reason: 'class L (changed memory sizes, P4.3): FREE(1) was 7,168 at P4.3 (Leap 7,424) and gives the figure of FREE() since P5.3 (the free data space, the real figure since P5.5; segment 2 is unused) and FREE() is 5 B larger (pool 9,216 B, was 9,211 B); PLAN 3.3; the printed number differs',
     detect: (text) => /(?<![A-Za-z0-9_$])FREE\s*\(/i.test(text),
     fields: (f) => /^rows\[\d+\]$/.test(f) || f === 'pixels' },
 ];
@@ -110,6 +110,7 @@ const STMT = '(?:^|:|(?<![A-Za-z0-9_])THEN|(?<![A-Za-z0-9_])ELSE)\\s*';
 const MODE_STMT = new RegExp(STMT + 'MODE\\s+[-0-9A-Za-z(]', 'im');
 const HICOLOUR = new RegExp(STMT + 'MODE\\s+1(?![0-9])', 'im');
 const WIDE_MODE = new RegExp(STMT + 'MODE\\s+[3-6](?![0-9])', 'im');
+const NUMFN = /(?<![A-Za-z0-9_$])(?:EXP|LN|ASN|ACS|ATN|BANKS)(?![A-Za-z0-9_$])/i;   // P5.5: the six functions are built; in a case the oracle stopped at compile error 64
 const GFX5 = /(?<![A-Za-z0-9_$])(?:CIRCLE|FILL|BLOCK|FRAME|INVERT|CPLOT)(?![A-Za-z0-9_$])/i;   // P3.5: the six words are keywords now, so also a variable of that name (FOR frame = ...) stops at a compile error (COPY is new, no oracle case)
 // P4.2: a PEEK/POKE/DEEK/DOKE/USR (or a bare number) whose literal address is in the old system-variable block; `a + n` forms (addr.promoted_poke: 33370 = $825A, the first pool byte) are outside it.
 const touchesOldSysvars = (text) => [...text.matchAll(/(?<![A-Za-z0-9_$])(?:PEEK|POKE|DEEK|DOKE|USR)\s*\(?\s*(\d{4,5})(?![0-9.])/gi)].some((m) => Number(m[1]) >= 0x8000 && Number(m[1]) <= 0x8259);
