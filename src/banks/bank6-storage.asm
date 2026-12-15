@@ -3,6 +3,7 @@
     DEVICE NOSLOT64K
     INCLUDE "build/v2_crossbank.inc"        ; VM_HALTED, LN_FRAMES (= FRAMES), FS_OWN, FS_WR, FS_H, FS_G, FS_T0
     INCLUDE "include/ln_fs.inc"             ; FS_E_UNWIND, FS_E_RESET
+    INCLUDE "include/ln_arrf.inc"           ; P5.3: the array cells and bank 0 entries
 
 FS_SEL      EQU $27
 FS_DAT      EQU $2F
@@ -614,7 +615,8 @@ FS_END:
     INCLUDE "banks/ln_files.inc"             ; P2.5: SAVE / LOAD / VERIFY (FP_END)
     ASSERT $ <= $4000
     ASSERT FS_END - $2000 <= 1228
-    ASSERT FP_END - $2000 <= 2290           ; P2.5: driver + file commands (measured 2,240)
-    ASSERT FP_END - FS_END <= 1300          ; P2.5: 1290; the part was 1,286 B at the P4.2 baseline and is 1,297 B now (+6 FP_RANGE, +5 pad); 3 B under this bound (docs/parts/P4.2.md 13)
+    ASSERT FP_END - $2000 <= 2307           ; P2.5: driver + file commands (measured 2,240)
+    ASSERT FP_END - FS_END <= 1317          ; P2.5: 1290; the part was 1,286 B at the P4.2 baseline and is 1,297 B now (+6 FP_RANGE, +5 pad); (docs/parts/P4.2.md 13). P5.3: both bounds +17, the array hooks' bytes; 1,314 of 1,317
+    ASSERT FA_END - FP_END <= 815          ; P5.3: SAVE / LOAD ... ARRAY (measured 803; over the note's 700, docs/parts/P5.3.md 14)
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

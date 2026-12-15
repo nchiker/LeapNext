@@ -35,11 +35,18 @@ ARR_ELEMADDR:
     push hl
     ld hl,(ARR_LIN)
     ld a,e
-    cp 2                        ; numeric: a shift instead of ARR_MUL
+    cp 5                        ; 5 B elements (numeric, or strings of width 5): shifts and an add instead of ARR_MUL
     ld a,(ARR_LIN+2)
     jr nz,.width
+    ld c,a
+    ld d,h
+    ld e,l
     add hl,hl
     adc a,a
+    add hl,hl
+    adc a,a
+    add hl,de
+    adc a,c
     jr .offset
 .width:
     ld d,0
@@ -122,11 +129,76 @@ ARR_OP_LOADN:
     jp ARR_LOAD1.mapped
 ARR_OP_STOREN:
     rst $10                     ; the value
-    or a
-    jp nz,VM_ERR_ARRAY_TYPE
     ld (VM_ARR_VALUE_TMP),hl
+    or a
+    jr z,.int
+    cp TAG_FLOAT
+    jp nz,VM_ERR_ARRAY_TYPE
+    call ARR_MULTI
+    jr ARR_STOREF
+.int:
     call ARR_MULTI
     jp OP_ARR_STORE.mapped
+
+; ---- P5.3 (note 1.2): float elements. 5 B, the calculator's form; byte 4 keeps the tag of the small-integer form (1 = FLOAT) ----
+ARR_STORE_NONINT:               ; OP_ARR_STORE: A = the value's tag, HL = the value
+    cp TAG_FLOAT
+    jp nz,VM_ERR_ARRAY_TYPE
+    ld (VM_ARR_VALUE_TMP),hl
+    rst $10
+    or a
+    jp nz,VM_ERR_ARRAY_TYPE
+    ex de,hl
+    ARR_OPERAND
+    ld b,2
+    call ARR_GEN1
+ARR_STOREF:                     ; HL = the element (mapped), VM_ARR_VALUE_TMP = the float's table index
+    push hl
+    ld a,(VM_ARR_VALUE_TMP)
+    call VM_FLOAT_ADDR          ; (the run region: outside the windows)
+    pop de
+    ld a,(hl)
+    ld bc,FLOAT_REC_LEN
+    ldir
+    or a
+    jr nz,.done
+    dec de
+    ld a,1
+    ld (de),a
+.done:
+    jp (iy)
+
+ARR_LOADF_SMALL:                ; HL = element + 4: a FLOAT in the small-integer form
+    ld de,-4
+    add hl,de
+ARR_LOADF:                      ; HL = the element (mapped): into a float temporary (all four live: STACK OVERFLOW)
+    push hl
+    ld a,(RT_NUM_COUNT)
+    ld b,FLOATTAB_TEMP_COUNT
+    ld e,TAG_FLOAT
+    call VM_TEMP_PICK
+    push af
+    call VM_FLOAT_ADDR
+    ex de,hl                    ; DE = the temp
+    pop af
+    pop hl                      ; HL = the element
+    push af
+    push de
+    ld bc,FLOAT_REC_LEN
+    ldir
+    pop hl
+    ld a,(hl)
+    or a
+    jr nz,.push
+    ld de,4
+    add hl,de
+    ld (hl),a                   ; the temporary loses the mark
+.push:
+    pop af
+    ld l,a
+    ld h,0
+    ld a,TAG_FLOAT
+    jp PUSH_INT_CONTINUE.push
 ; ARR_MULTI: reads the operand, pops the subscripts (last first), HL = the element's window address, mapped.
 ARR_MULTI:
     ld hl,(VM_IP)
@@ -175,27 +247,45 @@ ARR_MULTI:
     jp nc,VM_ERR_ARRAY_BOUNDS
     push bc
     ld hl,(ARR_STRIDE)
-    ld a,(ARR_STRIDE+2)
-    call ARR_MUL                ; index * stride
+    dec hl
+    ld a,h
+    or l
+    ld hl,ARR_STRIDE+2
+    or (hl)
+    ex de,hl                    ; HL = the subscript
+    call nz,ARR_PROD            ; index * stride (stride 1, as for the last subscript: the index itself, A = 0)
     ld de,(ARR_LIN)
     add hl,de
     ld (ARR_LIN),hl
     ld hl,ARR_LIN+2
     adc a,(hl)
     ld (hl),a
-    pop de
+    pop hl                      ; the dimension
     ld a,(ARR_N)
     or a
     jr z,.done
-    ld hl,(ARR_STRIDE)
-    ld a,(ARR_STRIDE+2)
-    call ARR_MUL                ; stride * dimension
+    call ARR_PROD               ; stride * dimension
     ld (ARR_STRIDE),hl
     ld (ARR_STRIDE+2),a
     jr .sub
 .done:
     ld hl,(ARR_ENT)
     jp ARR_ELEMADDR
+
+; ARR_PROD: HL x ARR_STRIDE -> A:HL. A small array (the cache entry's flag bit 7) has every product under 8,192: 16 bits.
+ARR_PROD:
+    ex de,hl
+    ld hl,(ARR_ENT)
+    inc l
+    bit 7,(hl)
+    ld hl,(ARR_STRIDE)
+    jr z,.big
+    call MATH_MULTIPLY16
+    xor a
+    ret
+.big:
+    ld a,(ARR_STRIDE+2)
+    jp ARR_MUL
 
 ; ---- opcodes 63 / 64: DIM a(n[,n...]) [id][dimensions] / DIM a$(n[,w]) [id][width]; the sizes are on the stack ----
 ARR_OP_DIM:
@@ -241,8 +331,8 @@ ARR_DIM:
     djnz .pop
     rst $30
     DB 0
-    DW ARR_E_DIM                ; the rest of DIM: size, claim, zero, publish; carry = refused (nothing changed)
-    jp c,VM_ERR_ARRAY_SPACE
+    DW ARR_E_DIM                ; the rest of DIM: size, claim, zero, publish; carry = refused (nothing changed), A = 64 or 65
+    jp c,VM_ERR_COMMON
     jp (iy)
 
 ; ---- FREE() (note 1.8): the figure is bank 0's (ARR_B_FREE) ----
@@ -252,3 +342,6 @@ ARR_FREE:
     DW ARR_E_FREE               ; HL = the figure
     jp VM_PUSH_INT
     ASSERT RT_ARRPTR_PTR == RAM_SYM + $13 && RT_STRARRPTR_PTR == RAM_SYM + $15
+    ASSERT MGR_ST_N == RAM_MGR + 11 && ST_NEXT == RAM_VM + $40 && ARR_NAME == ST_NEXT + 3 && AS_KIND == ARR_NAME + IDENT_MAX_LEN && ST_LIM + 3 <= RAM_VM + $80
+    ASSERT SYM_BASE_V == RAM_SYM + $05 && SESS_VALID == RAM_SYM + $2A && AF_NAME_CMP == B3_E_NAME_CMP_FOLD && SYM_K_ARR == 2 && SYM_K_SARR == 3
+    ASSERT ARR_DESC == RAM_VM + $20 && ARR_LIN == RAM_VM + $34 && ARR_STRIDE == RAM_VM + $37 && ARR_MA == RAM_VM + $3A

@@ -7,7 +7,7 @@ import { relative } from 'node:path';
 export const ALLOWED_BARE = new Set(['node:crypto', 'node:url', 'node:path', 'crypto', 'url', 'path']);
 // LeapNext-relative paths. tools/machine.mjs: the machine and its helpers. tests/lib/t3.mjs: P0.4's T3 procedure. tests/lib/standalone.mjs:
 // `standalone`, the "run this unit alone" entry (it is the only thing a unit takes from ctx.mjs, so it lives in its own file).
-export const HARNESS_UNIT_MODULES = new Set(['tools/machine.mjs', 'tests/lib/t3.mjs', 'tests/lib/standalone.mjs', 'tests/lib/manual-ex.mjs', 'tests/lib/p34-cases.mjs', 'tests/lib/p35-cases.mjs', 'tests/lib/p42-cases.mjs', 'tests/lib/fence.mjs']);   // fence.mjs: P4.4, t2:p44-fence asks the phase fence directly
+export const HARNESS_UNIT_MODULES = new Set(['tools/machine.mjs', 'tests/lib/t3.mjs', 'tests/lib/standalone.mjs', 'tests/lib/manual-ex.mjs', 'tests/lib/p34-cases.mjs', 'tests/lib/p35-cases.mjs', 'tests/lib/p42-cases.mjs', 'tests/lib/fence.mjs', 'tests/lib/p53.mjs']);   // fence.mjs: P4.4, t2:p44-fence asks the phase fence directly
 
 // A path relative to LeapNext that a unit may import (a named harness module).
 export const harnessModuleOk = (r) => HARNESS_UNIT_MODULES.has(r);

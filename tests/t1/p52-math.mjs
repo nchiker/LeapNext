@@ -19,7 +19,7 @@ export default async function run(ctx) {
   }
   // DIM's limits: every one ends in error 64 with the manager's cells untouched
   const env = ctxEnv(ctx);
-  const limits = [['count 2^24', 'DIM a(256, 256, 256)'], ['count 2^24-1', 'DIM a(4095, 4097)'], ['bytes 2^21', 'DIM a(1024, 1024)'], ['bytes 2^21-2', 'DIM a(1025, 1023)'], ['string bytes 2^21-1', 'DIM a$(16513, 127)'], ['string count 32767 w 255', 'DIM a$(32767, 255)']];
+  const limits = [['count 2^24', 'DIM a(256, 256, 256)'], ['count 2^24-1', 'DIM a(4095, 4097)'], ['bytes just under 2^21 (419,430 elements of 5 B)', 'DIM a(1023, 410)'], ['bytes over 2^21 (419,432)', 'DIM a(4033, 104)'], ['string bytes 2^21-1', 'DIM a$(16513, 127)'], ['string count 32767 w 255', 'DIM a$(32767, 255)']];
   for (const [what, line] of limits) {
     let mm = null;
     const r = runCase(env, { set: 'p52', id: what, lines: [line], keys: [], maxi: 200_000_000, packages: [], tags: [] }, 'run', { onRunMachine: (x) => { mm = x; } }).t3r;
@@ -35,7 +35,7 @@ export default async function run(ctx) {
   if (r.ve !== 0 || r.ce !== 0) bad.push(`strides: ce ${r.ce} ve ${r.ve}`);
   const bank = bankBytes(mm, peek(mm, S('RAM_MAP'))[0]), want = [];
   for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) for (let k = 0; k < 3; k++) for (let l = 0; l < 4; l++) want.push(i * 1000 + j * 100 + k * 10 + l);
-  const got = want.map((_, e) => bank.readUInt16LE(32 + 2 * e));
+  const got = want.map((_, e) => bank.readUInt16LE(32 + 5 * e + 2));
   const wrong = got.findIndex((v, e) => v !== want[e]);
   if (wrong >= 0) bad.push(`strides: element ${wrong} holds ${got[wrong]}, want ${want[wrong]}`);
   if (got.every((v, e) => v === want[e] + 1)) bad.push('control');

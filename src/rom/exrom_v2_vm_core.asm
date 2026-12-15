@@ -1530,35 +1530,37 @@ OP_PARAM_UNBIND:
         ld (VM_IP),hl
         ENDM
 
-; ---- the array reset (note 1.7): the data banks released, the data space and the cache empty. Destroys AF, BC, DE, HL. ----
+; ---- the array reset, CLEAR's reset and the store bind (P5.3): bank 0 (banks/ln_arr.inc). All destroy AF, BC, DE, HL. ----
 ARR_RESET:
-    ld a,(MGR_DATA_N)
-    or a
-    jr z,.cells                 ; (only the far call is skipped)
-    ld a,MGR_H_DATA
     rst $30
     DB 0
-    DW MGR_E_RELEASE
-.cells:
-    ld hl,16
-    ld (DS_NEXT),hl
-    xor a
-    ld (DS_NEXT+2),a
-    ld hl,ACACHE_ORDER
-    ld b,8
-.order:
-    ld (hl),a
-    inc hl
-    add a,16
-    djnz .order
-    ld hl,RAM_ACACHE + 1
-    ld de,16
-    ld b,8
-.empty:
-    ld (hl),d
-    add hl,de
-    djnz .empty
+    DW ARR_E_RESET
     ret
+ARR_CLEAR:                      ; CLEAR in a program: the reset, then the stored arrays bound again
+    rst $30
+    DB 0
+    DW ARR_E_CLEAR
+    ret
+ARR_BIND:                       ; after VM_INIT: carry = a stored array's shape differs from the program's DIM
+    ld a,(MGR_ST_N)
+    or a
+    ret z                       ; (an empty store costs no far call)
+    rst $30
+    DB 0
+    DW ARR_E_BIND
+    ret
+ARR_CHECK:                      ; before VM_INIT_SESSION: carry = a stored array's shape differs; nothing written
+    rst $30
+    DB 0
+    DW ARR_E_CHECK
+    ret
+; ARR_REMAP_A: A = L, DE = the element's window address -> the pair mapped, DE kept. Destroys AF, HL.
+ARR_REMAP_A:
+        push de
+        ld e,a
+        call MAP_DATA
+        pop de
+        ret
 
         ASSERT $ <= $1400
         IF $ < $1400
@@ -1594,7 +1596,7 @@ ARR_OP_DIMN:
 OP_ARR_STORE:
         rst $10                 ; the value
         or a
-        jp nz,VM_ERR_ARRAY_TYPE
+        jp nz,ARR_STORE_NONINT  ; a float (chunk 1), else error 11
         ld (VM_ARR_VALUE_TMP),hl
         rst $10                 ; the index
         or a
@@ -1611,13 +1613,12 @@ OP_ARR_STORE:
         ld l,a                  ; HL = data
         add hl,de
         add hl,de
+        add hl,de
+        add hl,de
+        add hl,de
         ARR_MAPPED
 .mapped:
-        ld de,(VM_ARR_VALUE_TMP)
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        jp (iy)
+        jp ARR_STOREI
 
 ARR_LOAD1:                      ; OP_ARR_LOAD: C = id, DE = index
         ARR_HIT ACACHE_NUM1, ARR_GEN_LOAD
@@ -1630,21 +1631,24 @@ ARR_LOAD1:                      ; OP_ARR_LOAD: C = id, DE = index
         ld l,a
         add hl,de
         add hl,de
+        add hl,de
+        add hl,de
+        add hl,de
         ARR_MAPPED
-.mapped:
+.mapped:                        ; 5 B: [0][sign][lo][hi][0] is an integer; exponent not 0 or byte 4 = 1 is a float
+        ld a,(hl)
+        or a
+        jp nz,ARR_LOADF
+        inc hl
+        inc hl
         ld e,(hl)
         inc hl
         ld d,(hl)
+        inc hl
+        or (hl)
+        jp nz,ARR_LOADF_SMALL
         ex de,hl
         jp PUSH_INT_CONTINUE
-
-; ARR_REMAP_A: A = L, DE = the element's window address -> the pair mapped, DE kept. Destroys AF, HL.
-ARR_REMAP_A:
-        push de
-        ld e,a
-        call MAP_DATA
-        pop de
-        ret
 
         ASSERT $ <= $14DA
         IF $ < $14DA
@@ -1672,6 +1676,22 @@ OP_STRARR_LOAD:
         ld l,a
         ld h,0
         jp PUSH_STR_CONTINUE   ; QUAL (Q-02)
+
+ARR_STOREI:                     ; HL = the element (mapped), VM_ARR_VALUE_TMP = the integer
+        ld de,(VM_ARR_VALUE_TMP)
+        ld (hl),0
+        inc hl
+        ld a,d
+        rla
+        sbc a,a
+        ld (hl),a
+        inc hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (hl),0
+        jp (iy)
 
         ASSERT $ <= $1526
         IF $ < $1526
@@ -5111,22 +5131,11 @@ BUILTIN_FN_RAD:
     ENDIF
 
 ; FREE() -- 0 args, always a real int: the free data space, capped at 32,767 (P5.2, owner ruling Q1; P5.5 owns the real figure).
+; FREE(n) gives FREE()'s figure (P5.3: the store shares the data space; segment 2 is unused); the argument is still evaluated.
+BUILTIN_FN_FREE_N:
+        rst $18
 BUILTIN_FN_FREE:
         jp ARR_FREE             ; P5.2: the memory manager's figure (rom/ln_arr.asm)
-
-; FREE(n) -- R10.7 P5.5. FREE(1) = bytes free in array segment 2 ($5B00-$77FF; v2.1.2: up to $6000
-; while MODE 1 is on, ARR2_TOP); any other argument behaves as FREE() (the main pool).
-BUILTIN_FN_FREE_N:
-        rst $18                  ; HL = n
-        dec hl
-        ld a,h
-        or l
-        jr nz,BUILTIN_FN_FREE
-        call ARR2_TOP            ; DE = the top, CF clear
-        ld hl,ARR2_BASE          ; P5.2: segment 2 is never filled
-        ex de,hl
-        sbc hl,de
-        jp VM_PUSH_INT          ; RC shrink: TAG_INT + VM_PUSH
 
 BUILTIN_FN_DEG:
         rst $10                  ; QUAL (Q-10): x as it is (was truncated)

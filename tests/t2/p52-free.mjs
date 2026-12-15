@@ -29,12 +29,13 @@ export default async function run(ctx) {
   check('a fresh machine', ['PRINT FREE()'], null, '32767');
   check('after DIM, many banks free', ['DIM a(100)', 'PRINT FREE()'], null, '32767');
   check('3 banks above the floor', ['PRINT FREE()'], 3, '24576');
-  check('3 banks, DIM takes one', ['DIM a(100)', 'PRINT FREE()'], 3, String(2 * 8192 + (8192 - 240)));
+  check('3 banks, DIM takes one', ['DIM a(100)', 'PRINT FREE()'], 3, String(2 * 8192 + (8192 - 544)));
   check('1 bank', ['PRINT FREE()'], 1, '8192');
-  check('1 bank, taken by DIM', ['DIM a(100)', 'PRINT FREE()', 'DIM b(10)', 'PRINT FREE()'], 1, `${8192 - 240} ${8192 - 240 - 48}`);
+  check('1 bank, taken by DIM', ['DIM a(100)', 'PRINT FREE()', 'DIM b(10)', 'PRINT FREE()'], 1, `${8192 - 544} ${8192 - 544 - 80}`);
   check('only the floor', ['PRINT FREE()'], 0, '0');
   check('4 banks', ['PRINT FREE()'], 4, '32767');
-  check('FREE(1) unchanged', ['DIM a(100)', 'PRINT FREE(1)'], null, '7168');
+  check('FREE(1) is FREE()', ['DIM a(100)', 'PRINT FREE(1)'], null, '32767');
+  check('FREE(1) is FREE() below the cap', ['PRINT FREE(1); " "; FREE()'], 3, '24576 24576');
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : 'FREE() equals the manager\'s figure before and after DIM, down to the floor, capped at 32,767' };
 }
 

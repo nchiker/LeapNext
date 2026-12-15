@@ -13,7 +13,7 @@ V2_FILE_CMD:
     inc c
     ld de,V2_FILE_KW_VERIFY
     call V2_FILE_TRY
-    jr c,V2_FILE_PLAIN
+    jp c,V2_FILE_PLAIN
 .word:
     call V2_SKIP_SP                      ; A = the first character after the word and its spaces
     or a
@@ -30,8 +30,14 @@ V2_FILE_CMD:
     DW FS_E_FILE
     push af
     ld a,(FS_TOUCH)
-    or a
-    call nz,V2_FILE_REFRESH              ; the stored program was replaced (or emptied by a failed LOAD)
+    dec a
+    jr z,.refresh                        ; 1: the stored program was replaced (or emptied by a failed LOAD)
+    dec a
+    call z,V2_CLEAR_ARRAYS               ; 2: LOAD ... ARRAY released the run arrays (P5.3): the session ends
+    jr .touched
+.refresh:
+    call V2_FILE_REFRESH
+.touched:
     pop af
     jr c,.err
     ld hl,V2_FILE_MSG_SAVED
@@ -54,6 +60,9 @@ V2_FILE_CMD:
     jr z,.show
     ld hl,V2_MSG_FULL
     cp 15
+    jr z,.show
+    ld hl,V2_FILE_MSG_NOTDIMD
+    cp 16
     jr z,.show
     call V2_RUNTIME_MSG                  ; 66 BREAK; 21-31 "RUNTIME ERROR n" (the texts belong to P3.1/P8.1)
     jr .show
@@ -96,5 +105,7 @@ V2_FILE_MSG_VERIFIED: DB "VERIFIED",0
     ASSERT $ - V2_FILE_MSG_VERIFIED <= 20
 V2_FILE_MSG_BADFILE: DB "BAD FILE",0
     ASSERT $ - V2_FILE_MSG_BADFILE <= 20
+V2_FILE_MSG_NOTDIMD: DB "ARRAY NOT DIMD",0
+    ASSERT $ - V2_FILE_MSG_NOTDIMD <= 20
 V2_FILE_MSG_VFAIL: DB "VERIFY FAILED",0
     ASSERT $ - V2_FILE_MSG_VFAIL <= 20

@@ -25,6 +25,8 @@ FS_FILE:
         set 7,(hl)
 .nv:    ld c,a                               ; C = word
         ld a,(FS_KIND)
+        bit 1,a
+        jp nz,FA_CMD                         ; P5.3: ... ARRAY (kind 2), after FP_END
         and 1
         jr nz,.code
         ld a,c
@@ -55,8 +57,8 @@ FS_FILE:
         ld c,FH
         call FS_DISCARD
 .nd:    ld a,(FS_TOUCH)
-        or a
-        call nz,FP_RESET
+        dec a
+        call z,FP_RESET                      ; (2 = the array LOAD's release step: the program stays)
         pop af
 .fail:  pop bc
         call FS_TO_BASIC
@@ -84,6 +86,9 @@ FS_PARSE:
         or a
         jr z,.cpy
         ld hl,FX_TAP
+        dec a
+        jr z,.cpy
+        ld hl,FX_ARR
 .cpy:   ld bc,5
         ldir
         or a
@@ -187,6 +192,9 @@ FP_QUAL: xor a
         ld (FS_CLEN+1),a
         call FP_SKIP
         or a
+        ret z
+        call FA_QUAL                         ; P5.3: ARRAY name (Z = it was; carry = bad)
+        jr c,.syn
         ret z
         ld de,FK_CODE
 .cmp:   ld a,(de)
@@ -309,6 +317,7 @@ FP_RANGE:
         ASSERT LN_UDG_TABLE == $F180 && LN_UDG_RESERVED_END == $F500
 
 ; ---- programs ----
+        DS 2                                 ; pad (unreachable, P5.3): with the next one, keeps FP_OPEN..FP_VER_BAS off $25D4 and $263E after the array hooks moved them 17 B
 FP_OPEN: ld hl,LN_DETOK_BUF                  ; D = mode (1 read, 2 write)
         ld a,(FS_VOLN)
         or $80
@@ -317,7 +326,7 @@ FP_OPEN: ld hl,LN_DETOK_BUF                  ; D = mode (1 read, 2 write)
         ld a,d
         jp FS_OPEN
 
-        DS 3                                 ; pad (unreachable: FP_OPEN ends in a jp): keeps every instruction off the watched fetch addresses $25C8 and $25D4 (t1:p25-bank6-watched); DS 3 (P4.5: was 8) keeps FP_SAVE_BAS at $25CC
+        DS 3                                 ; pad (unreachable: FP_OPEN ends in a jp): keeps every instruction off the watched fetch addresses (t1:p25-bank6-watched)
 ; SAVE: each record's text and its CR, one FS_WRITE a line (the record is 2 bytes of length, then the length's worth of bytes).
 FP_SAVE_BAS:
         ld d,2
@@ -358,7 +367,7 @@ FP_VER_BAS:
         push hl                              ; the text
         push de                              ; its length
         ld c,FH
-        ld hl,LN_CHUNK_BUF                   ; (this order keeps an instruction off the watched address $25C8)
+        ld hl,LN_CHUNK_BUF                   ; (keep this order: it was chosen for the watched fetch addresses, t1:p25-bank6-watched)
         call FS_READ
         pop bc                               ; BC = the length
         pop hl
@@ -396,7 +405,6 @@ FP_VER_BAS:
         ld c,FH
         jp FS_CLOSE
 
-        DS 2                                 ; pad (unreachable): keeps every instruction off the watched fetch address $263E
 ; LOAD: the old program is dropped at the first successful read (a failure before that leaves it alone); from then on any failure leaves the empty program.
 FP_LOAD_BAS:
         ld d,1
@@ -774,3 +782,4 @@ FX_BAS: DB ".BAS",0
 FX_TAP: DB ".TAP",0
 FK_CODE: DB "code",0
 FP_END:
+    INCLUDE "banks/ln_arrfile.inc"       ; P5.3: SAVE / LOAD ... ARRAY

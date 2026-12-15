@@ -11,9 +11,18 @@ E_MGR_RELEASE:    JP MGR_RELEASE
 E_MGR_FREE:       JP MGR_FREE
     ASSERT E_MGR_INIT == MGR_E_INIT && E_MGR_CLAIM_STMT == MGR_E_CLAIM_STMT && E_MGR_CLAIM_DATA == MGR_E_CLAIM_DATA
 E_MGR_FILL:       JP MGR_FILL
-E_ARR_DIM:        JP ARR_B_DIM         ; P5.2 (banks/ln_arr.inc)
+E_ARR_DIM:        JP ARR_B_DIMW        ; P5.2 (banks/ln_arr.inc)
 E_ARR_LOAD:       JP ARR_B_LOAD
 E_ARR_FREE:       JP ARR_B_FREE
+E_ARR_RESET:      JP ARR_B_RESET       ; P5.3
+E_ARR_BIND:       JP ARR_B_BIND
+E_ARR_CLEAR:      JP ARR_B_CLEAR
+E_ARR_NEW:        JP ARR_B_NEW
+E_ARR_FIND:       JP ARR_B_FIND
+E_ARR_COUNT:      JP ARR_B_COUNT
+E_ARR_STAGE:      JP ARR_B_STAGE
+E_ARR_COMMIT:     JP ARR_B_COMMIT
+E_ARR_CHECK:      JP ARR_B_BIND.check  ; P5.3: carry = a shape differs, nothing written
     ASSERT E_MGR_CLAIM_CSP == MGR_E_CLAIM_CSP && E_MGR_RELEASE == MGR_E_RELEASE && E_MGR_FREE == MGR_E_FREE && E_MGR_FILL == MGR_E_FILL
 
 ; MGR_FILL: FILL with its scratch claimed for the statement (P5.1 step b; plan review M2). In: B5_E_FILL's (A = the print attribute, S5_A0.. the values). Out: carry set = refused (the claim: OP_FILL raises error 64), nothing drawn.
@@ -326,3 +335,5 @@ MGR_FREE:
     ret
 
     ASSERT E_ARR_DIM == ARR_E_DIM && E_ARR_LOAD == ARR_E_LOAD && E_ARR_FREE == ARR_E_FREE
+    ASSERT E_ARR_RESET == ARR_E_RESET && E_ARR_BIND == ARR_E_BIND && E_ARR_CLEAR == ARR_E_CLEAR && E_ARR_NEW == ARR_E_NEW
+    ASSERT E_ARR_FIND == ARR_E_FIND && E_ARR_COUNT == ARR_E_COUNT && E_ARR_STAGE == ARR_E_STAGE && E_ARR_COMMIT == ARR_E_COMMIT && E_ARR_CHECK == ARR_E_CHECK

@@ -17,7 +17,7 @@ export default async function run(ctx) {
   };
   for (const n of [8000, 16000, 16500, 20000, 32767]) {
     const lines = [`DIM a(${n})`, `a(${n - 1}) = 7`, `PRINT a(${n - 1})`], { m } = go(`dim.big.${n}`, lines, { out: ['7'] });
-    const want = Math.ceil((32 + 2 * n) / 8192), got = peek(m, S('MGR_DATA_N'))[0];
+    const want = Math.ceil((32 + 5 * n) / 8192), got = peek(m, S('MGR_DATA_N'))[0];
     if (got !== want) bad.push(`${n}: ${got} data banks, want ${want}`);
     const len = lines.reduce((t, l) => t + l.length + 3, 0), end = peek(m, S('PROG_END'), 2);
     if (end[0] + 256 * end[1] - S('PROG_AREA_START') !== len) bad.push(`${n}: the program is not kept`);

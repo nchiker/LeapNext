@@ -31,10 +31,10 @@ export default async function run(ctx) {
       if (want.ve !== 64 || got.status !== 'OK' || got.ce !== 0 || got.ve !== 0 || got.msg || String(rows) !== String(LIFTED[k.id])) bad.push(`${k.id}: lifted outcome wrong (Leap ve ${want.ve}; got ve ${got.ve} ce ${got.ce} rows ${rows})`);
       else { lifted.push(k.id); res = { pass: true }; }
     }
-    if (k.id === 'free' && !res.pass) {   // P5.2 (owner ruling Q1): FREE() is the free data space capped at 32,767; P4.3 class L: FREE(1) is 7,168 (-256 B); the digits move the rows and the screen hash and nothing else
+    if (k.id === 'free' && !res.pass) {   // P5.2 (owner ruling Q1): FREE() is the free data space capped at 32,767; P4.3 class L, then P5.3: FREE(1) is FREE()'s 32,767 (+25,343); the digits move the rows and the screen hash and nothing else
       const n = (r) => Number(String(r).trim()), d0 = n(got.rows[0]), d1 = n(got.rows[1]) - n(want.rows[1]);
       const rest = compare('t3r', k, { ...want, rows: got.rows, pixels: got.pixels }, got, 'class L', []);
-      if (d0 === 32767 && d1 === -256 && rest.pass) { res = { pass: true }; classL = `FREE() ${d0}, FREE(1) ${d1}`; }
+      if (d0 === 32767 && d1 === 25343 && rest.pass) { res = { pass: true }; classL = `FREE() ${d0}, FREE(1) ${d1}`; }
     }
     if (!res.pass) bad.push(`${k.id}: ${describe(res.diffs)}`);
     seen.push(`${k.id}=${got.ce ? 'ce' + got.ce : got.ve ? 've' + got.ve : 'ok'}`);

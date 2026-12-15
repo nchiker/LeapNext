@@ -48,7 +48,7 @@ export default async function run(ctx) {
   // the same DIM run again: the block is reused while the data is not larger, so DS_NEXT stays
   const loop = go('loop', ['FOR i = 1 TO 50', 'DIM a(1000)', 'PRINT a(999);', 'a(999) = 5', 'NEXT i', 'DIM b(4)', 'PRINT " "; DIMN(a)'], { out: ['0'.repeat(50) + ' 1000'], wrapped: true });
   const next = peek(loop.m, S('DS_NEXT'), 2);
-  if (next[0] + 256 * next[1] !== 32 + 2000 + 16 + 16) bad.push(`after 50 DIMs DS_NEXT is ${next[0] + 256 * next[1]}`);
+  if (next[0] + 256 * next[1] !== 32 + 5008 + 16 + 32) bad.push(`after 50 DIMs DS_NEXT is ${next[0] + 256 * next[1]}`);
   go('growing and shrinking', ['FOR i = 1 TO 4', 'DIM a(i * 100)', 'PRINT a(0); DIMN(a); " ";', 'a(0) = 1', 'NEXT i'], { out: ['0100 0200 0300 0400'] });
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : '1 to 4 dimensions at every corner and out of range, run-time and bad sizes, DIM again reusing its block' };
 }

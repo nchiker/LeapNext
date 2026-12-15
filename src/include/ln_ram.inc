@@ -91,18 +91,16 @@ ACACHE_NUM1         EQU $82               ; flags: numeric, 1-D, small (the slot
 ACACHE_STR1         EQU $83               ; flags: string, small
 DS_NEXT             EQU RAM_VM + $10      ; 3: the data space's bump pointer (16-aligned; starts at 16, so address 0 = "not DIM'd")
 ACACHE_ORDER        EQU RAM_VM + $13      ; 8: the entries' low bytes, most recently used first
-ARR_DESC            EQU RAM_VM + $20      ; 16: the descriptor DIM is building: +0 kind|dims-1<<4, +1 dims (4 x 2), +9 element bytes, +10 data address (3), +13 count (3)
 ARR_BYTES           EQU RAM_VM + $30      ; 3: its data bytes
 ARR_ID              EQU RAM_VM + $33      ; 1
-ARR_LIN             EQU RAM_VM + $34      ; 3: linear element index
-ARR_STRIDE          EQU RAM_VM + $37      ; 3
-ARR_MA              EQU RAM_VM + $3A      ; 3: the multiplicand of ARR_MUL / ARR_B_MUL
 ARR_ENT             EQU RAM_VM + $3D      ; 2: the cache entry of a multi-dimension access
 ARR_N               EQU RAM_VM + $3F      ; 1: subscripts left
 ; bank 0's three array entries (src/banks/ln_arr.inc)
 ARR_E_DIM           EQU $2094
 ARR_E_LOAD          EQU $2097
 ARR_E_FREE          EQU $209A
+
+    INCLUDE "include/ln_arrf.inc"          ; P5.3
 
 ; ---- the whole-block checks (the names below are all this file defines) ----
 ; ---- P4.3: the window cells (docs/parts/P4.3.md 1.3, plan review H1): a NAMED block, so the canary's CLUSTERS (tests/lib/t3.mjs) and the layout unit know it ----

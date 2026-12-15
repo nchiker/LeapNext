@@ -139,6 +139,19 @@ export async function selftest() {
     need(C.PART_SHARE['P4.6'] === 0 && C.PART_SHARE['P5.2'] === undefined && C.SHARE_CAP === 2.0, 'shares and cap');
     return 'ok';
   });
+  t('speed-share-per-row (P5.3): a share may be per program or class: the same points pass for a row with a larger share and stop one with the smaller', () => {
+    const base = synth('ln', programs), records = Object.fromEntries(Object.entries(base).map(([id, r]) => [id, { compile: r.compile, run: r.run }]));
+    const res = C.compare({ leap: leapRecs, ln: base, programs, budgets, column: 'P2-P4', info: true });
+    const arr = res.rows.find((r) => r.cls === 'arrays' && r.id !== 'compile-sum'), other = res.rows.find((r) => r.id === 'int-for.run');
+    need(arr && other, 'an arrays row and int-for.run');
+    const share = C.PART_SHARE['P5.3'];
+    need(C.shareOfRow(share, arr) === 8 && C.shareOfRow(share, { id: 'proc-fib.run', cls: 'proc' }) === 3 && C.shareOfRow(share, other) === 0.1 && C.shareOfRow(share, { id: 'compile-long.compile', cls: 'compile' }) === 5 && C.shareOfRow(0.5, arr) === 0.5, 'the shares of P5.3');
+    const lowered = (row, frac) => { const low = JSON.parse(JSON.stringify(records)), id = row.id.split('.')[0]; low[id].run -= Math.ceil(leapRecs[id].run * frac); return C.vsRef44(res, low, share); };
+    need(!lowered(arr, 0.05).over, '5 points on an arrays row are inside its 8');
+    need(lowered(arr, 0.09).over, '9 points on an arrays row are over');
+    need(lowered(other, 0.002).over, '0.2 point on int-for.run is over its 0.1');
+    return 'ok';
+  });
   t('speed-share-and-cap: +1 tick on one row is over a share of 0; more than 2.0 points over P3.7 fails although the row is inside its share (both: CHECK OVER, exit 1); control: equal data passes; a part with no share is information only', () => {
     const base = synth('ln', programs), records = Object.fromEntries(Object.entries(base).map(([id, r]) => [id, { compile: r.compile, run: r.run }]));
     const judge = (ln, prev, p37, share) => { const res = C.compare({ leap: leapRecs, ln, programs, budgets, column: 'P2-P4', ref: { records: p37 } }); const v = C.vsRef44(res, prev, share, 'P4.5'); return { res, v, line: C.checkLine44(res.check('P4.6'), v), exit: C.exitPart(v, res.ok, false) }; };

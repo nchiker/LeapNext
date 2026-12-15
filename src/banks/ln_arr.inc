@@ -83,11 +83,22 @@ ARR_B_MUL:
     ld a,c
     jp ARR_B_MUL16
 
+; ARR_B_DIMW: the DIM entry. Carry set = refused, A = the run-time error: 64, or 65 (P5.3: the stored array has another shape).
+ARR_B_DIMW:
+    xor a
+    ld (AS_BAD),a
+    call ARR_B_DIM
+    ret nc
+    ld a,(AS_BAD)
+    add a,64
+    scf
+    ret
+
 ; ARR_B_DIM: ARR_DESC+0 = the kind, the sizes HOME popped at ARR_DESC+1.., ARR_N = the operand (dimensions, or a string's width), ARR_ID.
 ; Out: carry set = refused (error 64), nothing claimed or written. Destroys AF, BC, DE, HL.
 ARR_B_DIM:
     ld a,(ARR_N)
-    ld e,2                      ; element bytes
+    ld e,5                      ; element bytes (P5.3: full numbers)
     ld hl,ARR_DESC
     bit 0,(hl)
     jr z,.kind
@@ -121,45 +132,42 @@ ARR_B_DIM:
     ld hl,ARR_DESC
     or (hl)
     ld (hl),a
-    xor a                       ; count = the product, under 2^24
-    ld hl,(ARR_DESC+1)
-    ld de,(ARR_DESC+3)
-    call ARR_B_MUL16
-    ret c
-    ld de,(ARR_DESC+5)
-    call ARR_B_MUL16
-    ret c
-    ld de,(ARR_DESC+7)
-    call ARR_B_MUL16
-    ret c
-    ld (ARR_DESC+13),hl
-    ld (ARR_DESC+15),a
-    ld de,(ARR_DESC+9)
-    ld d,0
-    call ARR_B_MUL16            ; bytes
-    ret c
-    cp $20                      ; 2^21 or more: more than any machine holds, and nothing after this can overflow 24 bits
-    ccf
-    ret c
-    ld (ARR_BYTES),hl
-    ld (ARR_BYTES+2),a
-    ld a,(ARR_DESC)
-    and 3
-    ld b,a
-    ld a,(ARR_ID)
-    ld c,a
-    call ARR_B_LOCATOR
-    ld e,(hl)
+    ; P5.3 (note 1.4): a locator below the store's banks was bound: the same shape adopts it (nothing zeroed), another is error 65; before the size limits
+    call ARR_B_OWN              ; A:HL = the old descriptor, Z = none
+    jr z,.limits
+    push af
+    push hl
+    call ARR_B_BANK             ; E = L
+    ld a,(MGR_ST_N)
+    ld d,a
+    ld a,e
+    cp d
+    pop hl
+    pop de                      ; D = the address's high byte
+    jr nc,.limits
+    ld a,d
+    call ARR_B_SHOW
+    ld de,ARR_DESC
+    ld b,10
+.same:
+    ld a,(de)
+    cp (hl)
+    jr nz,.differ
+    inc de
     inc hl
-    ld d,(hl)
-    inc hl
-    ld a,(hl)                   ; A:DE = the old descriptor, 0 = none
-    ld h,a
-    or d
-    or e
+    djnz .same
+    or a
+    ret
+.differ:
+    ld a,1
+    ld (AS_BAD),a
+    scf
+    ret
+.limits:
+    call ARR_B_COUNT
+    ret c
+    call ARR_B_OWN              ; A:HL = the old descriptor, Z = none
     jr z,.new
-    ld a,h
-    ex de,hl                    ; A:HL
     push af
     push hl
     call ARR_B_SHOW
@@ -194,23 +202,10 @@ ARR_B_DIM:
     adc a,b                     ; A:HL = the new DS_NEXT
     push af
     push hl
-    ld de,$1FFF
-    add hl,de
-    adc a,0                     ; banks = ceil(A:HL / 8192)
-    ld c,a
-    and $E0
-    jp nz,.full                 ; 256 banks or more
-    ld a,c
-    add a,a
-    add a,a
-    add a,a
-    ld c,a
-    ld a,h
-    rlca
-    rlca
-    rlca
-    and 7
-    or c
+    call ARR_B_BANKS            ; A = ceil(A:HL / 8192)
+    jp c,.full                  ; 256 banks or more
+    ld hl,MGR_DATA_BASE
+    sub (hl)                    ; P5.3: the run arrays start above the store
     ld hl,MGR_DATA_N
     sub (hl)                    ; the banks still needed
     jr z,.have
@@ -334,6 +329,76 @@ ARR_B_DIM:
     scf
     ret
 
+; ARR_B_OWN: the old descriptor of the array ARR_DESC / ARR_ID name -> A:HL, Z = none. Destroys F, BC, DE.
+ARR_B_OWN:
+    ld a,(ARR_DESC)
+    and 3
+    ld b,a
+    ld a,(ARR_ID)
+    ld c,a
+    call ARR_B_LOCATOR
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    ld a,(hl)
+    ex de,hl
+    ld e,a
+    or h
+    or l
+    ld a,e
+    ret
+
+; ARR_B_COUNT: ARR_DESC+1..8 = the sizes, +9 = the element bytes -> +13..15 = the count, ARR_BYTES = the data bytes. Carry: 2^24 elements or 2^21 bytes and over. Destroys AF, BC, DE, HL.
+ARR_B_COUNT:
+    xor a                       ; count = the product, under 2^24
+    ld hl,(ARR_DESC+1)
+    ld de,(ARR_DESC+3)
+    call ARR_B_MUL16
+    ret c
+    ld de,(ARR_DESC+5)
+    call ARR_B_MUL16
+    ret c
+    ld de,(ARR_DESC+7)
+    call ARR_B_MUL16
+    ret c
+    ld (ARR_DESC+13),hl
+    ld (ARR_DESC+15),a
+    ld de,(ARR_DESC+9)
+    ld d,0
+    call ARR_B_MUL16            ; bytes
+    ret c
+    cp $20                      ; 2^21 or more: more than any machine holds, and nothing after this can overflow 24 bits
+    ccf
+    ret c
+    ld (ARR_BYTES),hl
+    ld (ARR_BYTES+2),a
+    ret
+
+; ARR_B_BANKS: A:HL -> A = ceil(A:HL / 8192); carry = 256 or more. Destroys C, HL.
+ARR_B_BANKS:
+    push de
+    ld de,$1FFF
+    add hl,de
+    pop de
+    adc a,0
+    ld c,a
+    and $E0
+    scf
+    ret nz
+    ld a,c
+    add a,a
+    add a,a
+    add a,a
+    ld c,a
+    ld a,h
+    rlca
+    rlca
+    rlca
+    and 7
+    or c
+    ret
+
 ; ARR_B_FREE: HL = FREE() (note 1.8): min(32767, free banks above the floor x 8192 + the rest of the last data bank). Destroys AF, DE.
 ARR_B_FREE:
     ld a,(MGR_FREE_CNT)
@@ -441,3 +506,577 @@ ARR_B_LOAD:
     pop hl
     scf
     ret
+
+; ---- P5.3 (docs/parts/P5.3.md 1.3-1.5): the Array Store. Logical banks 0 .. MGR_ST_N-1, data addresses from 16; an entry is 16-aligned: the descriptor (16 B, data address = entry + 48),
+; the name's length, 31 B of name, the data padded to 16. MGR_DATA_BASE = MGR_ST_N, so the run arrays lie above. The store changes only while the run arrays are released.
+
+; ARR_B_RESET: the array reset: the data banks released, the data space starts above the store, the cache empty. Destroys AF, BC, DE, HL.
+ARR_B_RESET:
+    ld a,MGR_H_DATA
+    call MGR_RELEASE            ; (a count of 0 does nothing)
+    ld a,(MGR_ST_N)
+    ld (MGR_DATA_BASE),a
+    ld e,a
+    rrca
+    rrca
+    rrca
+    and $E0
+    ld h,a
+    ld l,16
+    ld (DS_NEXT),hl             ; DS_NEXT = MGR_ST_N x 8192 + 16
+    ld a,e
+    rrca
+    rrca
+    rrca
+    and $1F
+    ld (DS_NEXT+2),a
+    xor a
+    ld hl,ACACHE_ORDER
+    ld b,8
+.order:
+    ld (hl),a
+    inc hl
+    add a,16
+    djnz .order
+    ld hl,RAM_ACACHE + 1
+    ld de,16
+    ld b,8
+.empty:
+    ld (hl),d
+    add hl,de
+    djnz .empty
+    ret
+
+; ARR_B_CLEAR: CLEAR in a program: the reset, then the stored arrays bound again (the store cannot have changed inside a session, so no error path).
+ARR_B_CLEAR:
+    call ARR_B_RESET
+    ld a,(MGR_ST_N)
+    or a
+    ret z                       ; an empty store: no symbol walk
+    jp ARR_B_BIND
+
+; ARR_B_NEW: NEW releases the store (the run arrays first, at the old base).
+ARR_B_NEW:
+    ld a,MGR_H_DATA
+    call MGR_RELEASE
+    ld a,(MGR_ST_N)
+    ld (MGR_DATA_N),a
+    xor a
+    ld (MGR_DATA_BASE),a
+    ld (MGR_ST_N),a
+    jr ARR_B_RESET              ; releases banks 0 .. N-1, then base 0
+
+; ARR_B_BIND: every array symbol of the compiled program that the store holds (kind and name) gets the entry's address as its locator. Out: carry = a stored array's dimension count or string
+; width differs from the program's DIM (its locator is not written). Does nothing after a failed VM_INIT. Destroys AF, BC, DE, HL.
+ARR_B_BIND:
+    ld a,(VM_HALTED)
+    or a
+    jr z,.go
+    xor a
+    ret
+; ARR_B_CHECK: the same walk, writing no locator: asked before VM_INIT_SESSION moves the run tables (no VM_HALTED test: it is still the last statement's).
+.check:
+    ld a,(MGR_ST_N)
+    or a
+    ret z
+    ld a,1
+    jr .walk
+.go:
+    xor a
+.walk:
+    ld (AS_CHECK),a
+    xor a
+    ld (AS_BAD),a
+    call CHIP_IDLE
+    call MAP_POOL
+    ld hl,(RAM_SYM + $05)
+.sym:
+    ld a,(hl)
+    or a
+    jp z,.end
+    push hl
+    inc hl
+    ld a,(hl)                   ; the symbol's kind (2 numeric array, 3 string array, as the descriptor's)
+    cp 2
+    jr c,.next
+    cp 4
+    jr nc,.next
+    ld (AS_KIND),a
+    inc hl
+    ld a,(hl)
+    ld (AS_NLEN),a
+    ld c,a
+    ld b,0
+    inc hl
+    ld a,(hl)
+    ld (AS_IDX),a
+    inc hl
+    ld de,ARR_NAME              ; R4: the name leaves the pool before the store is mapped
+    ldir
+    ld a,(hl)                   ; extra: dimensions (numeric) or 1 (string)
+    ld (AS_DIMS),a
+    inc hl
+    inc hl
+    ld a,(hl)                   ; a string: the width
+    ld (AS_WIDTH),a
+    call ARR_LIM_ALL
+    call ARR_ST_FIND
+    jr c,.unmap
+    ld a,(hl)
+    rrca
+    rrca
+    rrca
+    rrca
+    and 3
+    inc a
+    ld c,a
+    ld a,(AS_DIMS)
+    cp c
+    jr nz,.bad
+    ld a,(AS_KIND)
+    cp 3
+    jr nz,.put
+    ld de,9
+    add hl,de
+    ld a,(AS_WIDTH)
+    cp (hl)
+    jr nz,.bad
+.put:
+    ld a,(AS_CHECK)
+    or a
+    jr nz,.unmap
+    ld a,(AS_KIND)
+    ld b,a
+    ld a,(AS_IDX)
+    ld c,a
+    call ARR_B_LOCATOR
+    ld de,(ST_CUR)
+    ld (hl),e
+    inc hl
+    ld (hl),d
+    inc hl
+    ld a,(ST_CUR+2)
+    ld (hl),a
+    jr .unmap
+.bad:
+    ld a,1
+    ld (AS_BAD),a
+.unmap:
+    call CHIP_IDLE
+    call MAP_POOL
+.next:
+    pop hl
+    ld e,(hl)
+    ld d,0
+    add hl,de
+    jp .sym
+.end:
+    ld a,(AS_BAD)
+    or a
+    ret z
+    scf
+    ret
+
+; ARR_B_FIND (SAVE): AS_KIND / AS_NLEN / ARR_NAME -> ARR_DESC = the descriptor of the live array of a valid session, else of the stored one. Out: carry = neither.
+ARR_B_FIND:
+    call CHIP_IDLE
+    call MAP_POOL
+    ld a,(RAM_SYM + $2A)
+    or a
+    jr z,.store
+    ld hl,(RAM_SYM + $05)
+.sym:
+    ld a,(hl)
+    or a
+    jr z,.store
+    push hl
+    inc hl
+    ld a,(AS_KIND)
+    cp (hl)
+    jr nz,.other
+    inc hl
+    ld a,(AS_NLEN)
+    cp (hl)
+    jr nz,.other
+    ld b,a
+    inc hl
+    ld a,(hl)                   ; the index
+    push af
+    inc hl
+    ld de,ARR_NAME
+    CALL FARCALL
+    DB 3
+    DW AF_NAME_CMP
+    pop de                      ; D = the index
+    jr nz,.other
+    pop hl
+    ld c,d
+    ld a,(AS_KIND)
+    ld b,a
+    call ARR_B_LOCATOR
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    ld a,(hl)
+    ex de,hl
+    ld d,a
+    or h
+    or l
+    jr z,.store                 ; not DIM'd in the session
+    ld a,d
+    jr .copy
+.other:
+    pop hl
+    ld e,(hl)
+    ld d,0
+    add hl,de
+    jr .sym
+.store:
+    call ARR_LIM_ALL
+    call ARR_ST_FIND
+    jr c,.out
+    ld hl,(ST_CUR)
+    ld a,(ST_CUR+2)
+.copy:
+    call ARR_B_SHOW
+    ld de,ARR_DESC
+    ld bc,16
+    ldir
+    or a
+.out:
+    push af
+    call CHIP_IDLE
+    call MAP_POOL
+    pop af
+    ret
+
+; ARR_B_STAGE (LOAD): ARR_DESC (bytes 0-9, 13-15) and the name cells -> the run arrays released, a new entry at the store's end. Out: ARR_DESC+10 = its data address, ST_NEW = the entry;
+; carry = no room (nothing of the store changed). The new banks are the data holder's until ARR_B_COMMIT, so any reset frees them.
+ARR_B_STAGE:
+    call ARR_B_RESET
+    call ARR_LIM_ALL
+    ld hl,(ST_LIM)
+    ld (ST_NEW),hl
+    ld a,(ST_LIM+2)
+    ld (ST_NEW+2),a
+    ld hl,ARR_DESC
+    call ARR_ENT_SIZE
+    ld de,(ST_NEW)
+    add hl,de
+    ld b,a
+    ld a,(ST_NEW+2)
+    adc a,b
+    call ARR_B_BANKS
+    ret c
+    ld hl,MGR_ST_N
+    sub (hl)
+    jr c,.have
+    ld b,a
+    call MGR_CLAIM_DATA         ; (0 banks: nothing)
+    ret c
+.have:
+    ld hl,(ST_NEW)
+    ld a,(ST_NEW+2)
+    ld de,ST_HDR
+    add hl,de
+    adc a,0
+    ld (ARR_DESC+10),hl
+    ld (ARR_DESC+12),a
+    ld hl,(ST_NEW)
+    ld a,(ST_NEW+2)
+    call ARR_B_SHOW
+    ex de,hl
+    ld hl,ARR_DESC
+    ld bc,16
+    ldir
+    ld a,(AS_NLEN)
+    ld (de),a
+    inc de
+    ld hl,ARR_NAME
+    ld bc,31
+    ldir
+    call CHIP_IDLE
+    call MAP_POOL
+    or a
+    ret
+
+; ARR_B_COMMIT (LOAD): the staged entry joins the store; an older entry of the same kind and name goes (same size: the new one is copied over it; else the later ones move down), the banks are
+; trimmed and every data address is set again. No BREAK poll and no I/O.
+ARR_B_COMMIT:
+    ld hl,MGR_DATA_N
+    ld a,(MGR_ST_N)
+    add a,(hl)
+    ld (MGR_ST_N),a
+    ld (MGR_DATA_BASE),a
+    ld (hl),0
+    ld hl,(ST_NEW)
+    ld a,(ST_NEW+2)
+    call ARR_B_SHOW
+    call ARR_ENT_SIZE           ; A:HL = the new size
+    ld (ARR_BYTES),hl
+    ld (ARR_BYTES+2),a
+    ld de,(ST_NEW)
+    add hl,de
+    ld b,a
+    ld a,(ST_NEW+2)
+    adc a,b
+    ld (ST_NEXT),hl
+    ld (ST_NEXT+2),a
+    ld hl,(ST_NEW)
+    ld (ST_LIM),hl
+    ld a,(ST_NEW+2)
+    ld (ST_LIM+2),a
+    call ARR_ST_FIND            ; an older one below the new one
+    jp c,.trim
+    call ARR_ENT_SIZE           ; A:HL = the old size
+    ld de,(ARR_BYTES)
+    ld b,a
+    or a
+    sbc hl,de
+    jr nz,.shift
+    ld a,(ARR_BYTES+2)
+    cp b
+    jr nz,.shift2
+    ld hl,(ST_NEW)              ; the same size: over the old one, the later entries stay
+    ld (ARR_MA),hl
+    ld a,(ST_NEW+2)
+    ld (ARR_MA+2),a
+    ld hl,(ST_CUR)
+    ld (ARR_LIN),hl
+    ld a,(ST_CUR+2)
+    ld (ARR_LIN+2),a
+    ld hl,(ST_NEW)
+    ld (ST_NEXT),hl
+    ld a,(ST_NEW+2)
+    ld (ST_NEXT+2),a
+    call ARR_ST_MOVE
+    jr .trim
+.shift:
+    add hl,de                   ; (flags lost; B kept)
+    jr .shifts
+.shift2:
+    add hl,de
+.shifts:                        ; B:HL = the old size; DST = the old entry, SRC = DST + old size, LEN = end - SRC; end -= old size
+    ld de,(ST_CUR)
+    ld (ARR_LIN),de
+    ld a,(ST_CUR+2)
+    ld (ARR_LIN+2),a
+    ld c,a
+    add hl,de
+    ld a,b
+    adc a,c
+    ld (ARR_MA),hl
+    ld (ARR_MA+2),a
+    ex de,hl                    ; A:DE = SRC
+    ld c,a
+    ld hl,(ST_NEXT)
+    or a
+    sbc hl,de
+    ld (ARR_BYTES),hl
+    ld a,(ST_NEXT+2)
+    sbc a,c
+    ld (ARR_BYTES+2),a
+    ld hl,(ARR_LIN)
+    ld de,(ARR_BYTES)
+    add hl,de
+    ld (ST_NEXT),hl
+    ld a,(ARR_BYTES+2)
+    ld c,a
+    ld a,(ARR_LIN+2)
+    adc a,c
+    ld (ST_NEXT+2),a
+    call ARR_ST_MOVE
+.trim:
+    ld hl,(ST_NEXT)
+    ld a,(ST_NEXT+2)
+    call ARR_B_BANKS            ; A = the banks wanted
+    ld c,a
+    ld a,(MGR_ST_N)
+    sub c
+    jr z,.fix
+    ld (MGR_DATA_N),a
+    ld a,c
+    ld (MGR_DATA_BASE),a
+    ld (MGR_ST_N),a
+    ld a,MGR_H_DATA
+    call MGR_RELEASE
+.fix:
+    ld a,(MGR_ST_N)
+    ld (MGR_DATA_BASE),a
+    call ARR_LIM_ALL
+    call ARR_ST_START
+.one:
+    call ARR_ST_IN
+    jr nc,.done
+    call ARR_ST_SHOW
+    push hl
+    ld de,10
+    add hl,de
+    ex de,hl
+    ld hl,(ST_CUR)
+    ld bc,ST_HDR
+    add hl,bc
+    ex de,hl
+    ld (hl),e
+    inc hl
+    ld (hl),d
+    inc hl
+    ld a,(ST_CUR+2)
+    adc a,0
+    ld (hl),a
+    pop hl
+    call ARR_ST_ADV
+    jr .one
+.done:
+    call CHIP_IDLE
+    jp MAP_POOL
+
+; ARR_ST_MOVE: ARR_BYTES bytes from data address ARR_MA to ARR_LIN (below it, so a forward copy), 256 at a time through CHUNK_BUF.
+ARR_ST_MOVE:
+    ld bc,256
+    ld hl,(ARR_BYTES)
+    ld a,(ARR_BYTES+2)
+    or a
+    jr nz,.n
+    ld a,h
+    or a
+    jr nz,.n
+    ld b,h
+    ld c,l
+    or l
+    ret z
+.n:
+    push bc
+    ld hl,(ARR_MA)
+    ld a,(ARR_MA+2)
+    call ARR_B_SHOW
+    ld de,LN_CHUNK_BUF
+    ldir
+    pop bc
+    push bc
+    ld hl,(ARR_LIN)
+    ld a,(ARR_LIN+2)
+    call ARR_B_SHOW
+    ex de,hl
+    ld hl,LN_CHUNK_BUF
+    ldir
+    pop bc
+    ld hl,(ARR_MA)
+    add hl,bc
+    ld (ARR_MA),hl
+    ld hl,ARR_MA+2
+    ld a,(hl)
+    adc a,0
+    ld (hl),a
+    ld hl,(ARR_LIN)
+    add hl,bc
+    ld (ARR_LIN),hl
+    ld hl,ARR_LIN+2
+    ld a,(hl)
+    adc a,0
+    ld (hl),a
+    ld hl,(ARR_BYTES)
+    or a
+    sbc hl,bc
+    ld (ARR_BYTES),hl
+    ld hl,ARR_BYTES+2
+    ld a,(hl)
+    sbc a,0
+    ld (hl),a
+    jr ARR_ST_MOVE
+
+; ARR_LIM_ALL: ST_LIM = the store's end (16 when empty: no entry). Destroys AF, HL.
+ARR_LIM_ALL:
+    ld a,(MGR_ST_N)
+    or a
+    ld hl,16
+    jr z,.set
+    ld hl,(ST_NEXT)
+    ld a,(ST_NEXT+2)
+.set:
+    ld (ST_LIM),hl
+    ld (ST_LIM+2),a
+    ret
+
+ARR_ST_START:                   ; ST_CUR = the first entry
+    ld hl,16
+    ld (ST_CUR),hl
+    xor a
+    ld (ST_CUR+2),a
+    ret
+ARR_ST_IN:                      ; carry = ST_CUR < ST_LIM. Destroys AF, HL.
+    ld hl,ST_LIM
+    ld a,(ST_CUR)
+    sub (hl)
+    inc hl
+    ld a,(ST_CUR+1)
+    sbc a,(hl)
+    inc hl
+    ld a,(ST_CUR+2)
+    sbc a,(hl)
+    ret
+ARR_ST_SHOW:                    ; HL = ST_CUR's window address, mapped
+    ld hl,(ST_CUR)
+    ld a,(ST_CUR+2)
+    jp ARR_B_SHOW
+ARR_ST_ADV:                     ; HL = the entry's window address: ST_CUR += its size
+    call ARR_ENT_SIZE
+    ld de,(ST_CUR)
+    add hl,de
+    ld (ST_CUR),hl
+    ld hl,ST_CUR+2
+    adc a,(hl)
+    ld (hl),a
+    ret
+; ARR_ENT_SIZE: HL -> a descriptor -> A:HL = its entry's size (48 + the data, to 16). Destroys BC, DE.
+ARR_ENT_SIZE:
+    ld de,9
+    add hl,de
+    ld a,(hl)
+    ld de,13 - 9
+    add hl,de
+    call ARR_B_MUL
+    ld de,ST_HDR + 15
+    add hl,de
+    adc a,0
+    ld e,a
+    ld a,l
+    and $F0
+    ld l,a
+    ld a,e
+    ret
+; ARR_ST_FIND: the entry of (AS_KIND, AS_NLEN, ARR_NAME) below ST_LIM. Out: carry = none; else ST_CUR = it, HL = its window address (mapped). Destroys AF, BC, DE.
+ARR_ST_FIND:
+    call ARR_ST_START
+.l:
+    call ARR_ST_IN
+    ccf
+    ret c
+    call ARR_ST_SHOW
+    ld a,(hl)
+    and 3
+    ld c,a
+    ld a,(AS_KIND)
+    cp c
+    jr nz,.next
+    push hl
+    ld de,16
+    add hl,de
+    ld a,(AS_NLEN)
+    cp (hl)
+    jr nz,.np
+    ld b,a
+    inc hl
+    ld de,ARR_NAME
+    CALL FARCALL
+    DB 3
+    DW AF_NAME_CMP
+.np:
+    pop hl
+    jr nz,.next
+    or a
+    ret
+.next:
+    call ARR_ST_ADV
+    jr .l

@@ -36,7 +36,7 @@ export default async function run(ctx) {
   }
   notes.push('`save = 1`, `LOAD(3)`, `save"x"` stored as text');
   F.type('NEW');
-  for (const [line, want] of [['SAVE', 'SYNTAX ERROR'], ['SAVE "Z" ALL', 'SYNTAX ERROR'], ['SAVE "Z" ARRAY x', 'SYNTAX ERROR'], ['SAVE "Z" EXT', 'SYNTAX ERROR'], ['SAVE "Z" PICTURE', 'SYNTAX ERROR'], ['LOAD "NONE"', 'RUNTIME ERROR 22'], ['save "bad name"', 'RUNTIME ERROR 23'], ['verify', 'SYNTAX ERROR']]) {
+  for (const [line, want] of [['SAVE', 'SYNTAX ERROR'], ['SAVE "Z" ALL', 'SYNTAX ERROR'], ['SAVE "Z" ARRAY x', 'ARRAY NOT DIMD'], ['SAVE "Z" EXT', 'SYNTAX ERROR'], ['SAVE "Z" PICTURE', 'SYNTAX ERROR'], ['LOAD "NONE"', 'RUNTIME ERROR 22'], ['save "bad name"', 'RUNTIME ERROR 23'], ['verify', 'SYNTAX ERROR']]) {
     t = F.cmd(line);
     if (t !== want) bad.push(`${line}: row 23 "${t}", wanted "${want}"`);
     if (F.end() !== start) bad.push(`${line}: stored`);

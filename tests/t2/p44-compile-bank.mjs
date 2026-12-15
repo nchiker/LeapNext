@@ -2,6 +2,7 @@
 // each path, BREAK in a running loop ): every fetch of a bank-3 entry slot while a command bank is shown has bank 3 shown and GATE_SHOWN 3; at each key wait no bank is shown ($32 stock) and GATE_SHOWN is $FF.
 import { pathToFileURL } from 'node:url';
 import { fileKit, diskHost, watchFetches, doorCounts, peek, poke, runUntil, runFrames, pressKeys, typeKeys } from '../../tools/machine.mjs';
+import { int, lna } from '../lib/p53.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -10,8 +11,8 @@ export default async function run(ctx) {
   const names = ['LEX', 'EMIT', '1ARG', 'COMPILER_INIT', 'INIT_SESSION', 'COMPILE_PROGRAM', 'CHUNK_REFILL', 'SYM_RESET', 'NAME_CMP_FOLD'], count = names.map(() => 0);
   let m, F;
   // one machine per session: BREAK and a RUN compile error leave the editor open, and a program must not be poked into the store under an open editor
-  const session = () => {
-    m = ctx.machine('full', { images: 'build', disk: diskHost().host }); F = fileKit(m, SY);
+  const session = (files = {}) => {
+    m = ctx.machine('full', { images: 'build', disk: diskHost({ files }).host }); F = fileKit(m, SY);
     const mm = m;
     names.forEach((n, k) => watchFetches(mm, [0x2010 + 3 * k], () => {
       const cmd = doorCounts(mm).command;
@@ -33,7 +34,18 @@ export default async function run(ctx) {
   F.type('NEW'); rest('NEW');
   if (F.cmd('LOAD "c:P"') !== 'LOADED') bad.push('LOAD failed'); rest('LOAD');
   compiles('RUN after LOAD', () => { F.type('RUN'); if (cerr() !== 0) bad.push('RUN after LOAD: compile error'); F.dismiss(); });
-  // P5.2: the planted Array Store entry and its NAME_CMP_FOLD count are dropped (the store's bind left with the pool arrays; no HOME caller of that entry remains until P5.3).
+  // P5.3: the store's bind is back: a stored array (LOAD ... ARRAY) of another dimension count is error 65, found through NAME_CMP_FOLD in bank 3.
+  session({ 'K.ARR': lna(2, [3], 5, [int(1), int(2), int(3)]) });
+  if (F.cmd('LOAD "c:K" ARRAY k') !== 'LOADED') bad.push('LOAD ARRAY failed');
+  rest('LOAD ARRAY');
+  F.setProgram(['DIM k(2, 2)']);
+  const cmps = count[8];
+  compiles('RUN with a stored array of another shape', () => {
+    F.type('RUN');
+    if (peek(m, F.ERRC, 1)[0] !== 65 || !F.rows().some((r) => r.startsWith('ARRAY SIZE MISMATCH'))) bad.push(`stored shape mismatch: error ${peek(m, F.ERRC, 1)[0]}`);
+    F.dismiss();
+  });
+  if (count[8] === cmps) bad.push('the bind did not enter NAME_CMP_FOLD in bank 3');
   session();
   F.type('NEW'); F.setProgram(['FOR i = 1 TO 100000', 'x = i', 'NEXT i']);
   compiles('BREAK', () => {

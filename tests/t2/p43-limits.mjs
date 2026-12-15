@@ -20,7 +20,7 @@ export default async function run(ctx) {
   };
   const big = arrays('3000'), small = arrays('0001'), text = big.text.join('|');
   const nums = big.text.filter((r) => /^\d+ \d+$/.test(r));
-  if (nums.join(',') !== '32767 7168,32767 7168,32767 7168') bad.push(`FREE() and FREE(1) around the DIMs: "${nums.join(',')}", wanted "32767 7168" three times`);
+  if (nums.join(',') !== '32767 32767,32767 32767,32767 32767') bad.push(`FREE() and FREE(1) around the DIMs: "${nums.join(',')}", wanted "32767 32767" three times`);
   if (!big.text.includes('C 3000')) bad.push(`the third DIM did not run: ${text.slice(-80)}`);
   if (JSON.stringify(big.cells) !== JSON.stringify(small.cells)) bad.push(`pool and symbol cells ${JSON.stringify(big.cells)} with 3,000 elements, ${JSON.stringify(small.cells)} with 1`);
   // (2) the bytecode limit
@@ -31,7 +31,7 @@ export default async function run(ctx) {
   if (c60.ce !== 55) bad.push(`60 lines: compile error ${c60.ce}, wanted 55 (code area full)`);
   const run40 = runCase(env, mk(40, ['PRINT a']), 'run').t3r;
   if (run40.ce !== 0 || run40.ve !== 0 || run40.rows.slice(0, 1)[0].trim() !== '58') bad.push(`the 40-line program did not run to PRINT 58: ce ${run40.ce} ve ${run40.ve} row0 "${run40.rows[0]}"`);
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `segment 2 ${seg} B, pool ${pool} B, pair ${seg + pool} B, bytecode ${code} B; FREE(1) 7168 and FREE() 32767 across three DIMs of 3,000; the pool and symbol cells do not move; a ${len} B bytecode (over Leap's 4,011 B) compiles and runs, 60 lines give compile error 55` };
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `segment 2 ${seg} B, pool ${pool} B, pair ${seg + pool} B, bytecode ${code} B; FREE(1) and FREE() 32767 across three DIMs of 3,000; the pool and symbol cells do not move; a ${len} B bytecode (over Leap's 4,011 B) compiles and runs, 60 lines give compile error 55` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p43-limits');

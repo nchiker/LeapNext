@@ -8,6 +8,8 @@ from pathlib import Path
 
 NAMES = (
     "MAP_DATA",            # P5.2: bank 0 (banks/ln_arr.inc), slot 0
+    "MAP_POOL",            # P5.3: banks 0 and 6 leave the pool pair shown
+    "CHIP_IDLE",
     "BASIC_NUM_TO_STRING_EXROM",             # P4.4 step 3: moved from the EXROM into HOME
     "FARCALL",
     "GATE_ERR",

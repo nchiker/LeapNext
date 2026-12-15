@@ -803,6 +803,7 @@ V2_RUN_IMMEDIATE:
     ld (V2_RUN_IS_STORED),a   ; an immediate colon-statement has no
                                 ; separate stored line to jump to
     call V2_ENSURE_SESSION
+    jp c,V2_BIND_ERR
     jr nz,.alone
 .session:
     ld hl,SYM_COUNTS
@@ -827,16 +828,22 @@ V2_RUN_IMMEDIATE:
     cp (hl)
     ld a,71
     jr nz,.undo
+    call ARR_CHECK               ; P5.3: an array the statement DIMs may be a stored one of another shape:
+    jr c,.shape                  ; refused while the run tables still lie where SESS_SAVE has them
     call VM_INIT_SESSION
     ld a,(VM_HALTED)
     or a                         ; no room to carve the new variables' slots (error 64):
     call nz,V2_SESSION_UNDO      ; the session keeps its old tables, VM_RUN stops at once
+    call ARR_BIND                ; P5.3: an array the statement DIMs may be a stored one
     ld hl,(SESS_CODE_END)
     jr V2_COMPILE_RUN.go
 .undo:
     ld (COMPILE_ERROR_CODE),a
     call V2_SESSION_UNDO
     jr V2_COMPILE_RUN.error
+.shape:
+    call V2_SESSION_UNDO
+    jp V2_BIND_MSG
 .alone:
     ld hl,EDIT_LINE_BUF+1
 V2_COMPILE_RUN:
@@ -872,10 +879,11 @@ V2_COMPILE_RUN:
     or a
     jr z,.alone_init
     call V2_SESSION_START        ; RC: a RUN starts a new session
-    jr .base
+    jr .inited
 .alone_init:
-    call ARR_RESET               ; P5.2: a RUN starts with no arrays
-    call KTAB_VM_INIT
+    call V2_INIT_BIND            ; P5.2: a RUN starts with no arrays
+.inited:
+    jp c,V2_BIND_ERR             ; P5.3: a stored array of another shape: the program does not start
 .base:
     ld hl,VM_CODE_BASE
 .go:
@@ -934,6 +942,7 @@ V2_ENSURE_SESSION:
     call V2_COMPILE_STORED
     ret nz
     call V2_SESSION_START
+    ret c
     xor a
     ret
 V2_SESSION_START:
@@ -941,9 +950,19 @@ V2_SESSION_START:
     ld (SESS_CODE_END),hl
     ld a,1
     ld (SESS_VALID),a
+V2_INIT_BIND:                    ; fresh variables, then the stored arrays bound; carry = a shape differs (P5.3)
     call ARR_RESET
     call KTAB_VM_INIT
-    ret
+    jp ARR_BIND
+; P5.3 (note 1.4): error 65 at bind, outside VM_RUN: no session, the message.
+V2_BIND_ERR:
+    xor a
+    ld (SESS_VALID),a
+V2_BIND_MSG:
+    ld a,65
+    ld (VM_ERROR_CODE),a
+    ld hl,V2_MSG_ARRAY_SHAPE
+    jp V2_SHOW_MESSAGE
 
 V2_COMPILE_MSG:
     ld hl,V2_MSG_NAMELEN
@@ -1083,7 +1102,7 @@ MEM_CLEAR_V2:
     ld c,l                       ; BC = carved block length
     ex de,hl                     ; HL = block start
     call KTAB_MEM_FILL_ZERO
-    jp ARR_RESET                 ; P5.2: no array survives CLEAR
+    jp ARR_CLEAR                 ; P5.2: no array survives CLEAR; P5.3: stored ones are bound again
 
 V2_MATCH_EXACT:
     call V2_MATCH_PREFIX
@@ -1218,6 +1237,9 @@ V2_REC_LIST:
     ret
 V2_REC_NEW:
     call V2_HIST_REC
+    rst $30                      ; P5.3: NEW releases the Array Store
+    DB 0
+    DW ARR_E_NEW
     jp MEM_INIT_V2
 V2_REC_IMM:
     call V2_HIST_REC

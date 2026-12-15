@@ -739,6 +739,7 @@ export function mgrKit(m, SY) {
   return { ...mgrKitOn(m, S, K), m, SY, S, K };
 }
 function mgrKitOn(m, S, K) {
+  const SY_has = (n) => { try { S(n); return true; } catch { return false; } };
   const byte = (name, i = 0) => peek(m, S(name) + i)[0];
   const call = (entry, regs = {}) => {
     const far = S('FARCALL'), at = S(MGR_ENTRY[entry]);
@@ -757,6 +758,7 @@ function mgrKitOn(m, S, K) {
     const used = new Set();
     for (let i = 0; i < d; i++) used.add(db + i);
     for (let i = 0; i < c; i++) used.add(cb - i);
+    if (SY_has('MGR_ST_N')) for (let i = 0; i < byte('MGR_ST_N'); i++) used.add(i);   // P5.3: the Array Store's banks, logical 0 upward
     for (const l of used) list.push(byte('RAM_MAP', l));
     return { F, list, n, used, cells: { n, d, c } };
   };

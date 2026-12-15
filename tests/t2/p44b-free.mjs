@@ -1,5 +1,5 @@
 // P4.4b T2 t2:p44b-free (docs/parts/P4.4b.md 1.2, owner ruling Q1), as changed by P5.2 (docs/parts/P5.2.md 1.8, owner ruling Q1): FREE() is the free data space capped at 32,767, at top level and inside a
-// recursion 200 deep, and an array takes nothing from the program pool (the pool and symbol cells do not move, FREE(1) stays 7,168).
+// recursion 200 deep, and an array takes nothing from the program pool (the pool and symbol cells do not move). P5.3: FREE(1) gives FREE()'s figure (segment 2 is unused).
 import { pathToFileURL } from 'node:url';
 import { ctxEnv, runCase } from '../lib/t3.mjs';
 import { w16 } from '../../tools/machine.mjs';
@@ -18,7 +18,7 @@ export default async function run(ctx) {
   // two programs of the same length and symbols, with 2 and with 20,000 B of array data: the pool is the same
   const none = go('small arrays', ['DIM a(00001)', 'PRINT FREE(); " "; FREE(1)', 'DIM b(1)', 'PRINT FREE(); " "; FREE(1)']);
   const two = go('two arrays', ['DIM a(10000)', 'PRINT FREE(); " "; FREE(1)', 'DIM b(1)', 'PRINT FREE(); " "; FREE(1)']);
-  if (two.rows[0] !== '32767 7168' || two.rows[1] !== '32767 7168') bad.push(`with arrays: "${two.rows[0]}" / "${two.rows[1]}", want "32767 7168" twice`);
+  if (two.rows[0] !== '32767 32767' || two.rows[1] !== '32767 32767') bad.push(`with arrays: "${two.rows[0]}" / "${two.rows[1]}", want "32767 32767" twice`);
   if (JSON.stringify(none.cells) !== JSON.stringify(two.cells)) bad.push(`the arrays took pool: PROG_END, VARS_START, SYM_END_V, RT_BOT ${JSON.stringify(two.cells)}, with small ones ${JSON.stringify(none.cells)}`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `FREE() 32767 at top level and 200 calls deep; DIM a(10000) leaves the pool and symbol cells and segment 2 alone` };
 }

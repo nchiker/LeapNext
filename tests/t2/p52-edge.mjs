@@ -15,7 +15,7 @@ export default async function run(ctx) {
     if (out && rows.join('/') !== out.join('/')) bad.push(`${id}: ${JSON.stringify(rows)}, want ${JSON.stringify(out)}`);
     return { r, m, rows };
   };
-  const s = go('string across L/L+1', ['DIM f(3000)', 'DIM s$(32, 255)', 'FOR i = 0 TO 31', 's$(i) = STR$(i) + "abcdefgh"', 'NEXT i', 'bad = 0', 'FOR i = 0 TO 31', 'IF s$(i) <> STR$(i) + "abcdefgh" THEN', 'bad = bad + 1', 'ENDIF', 'NEXT i', 'PRINT bad; " "; s$(8); " "; s$(31)'], { out: ['0 8abcdefgh 31abcdefgh'] });
+  const s = go('string across L/L+1', ['DIM f(1200)', 'DIM s$(32, 255)', 'FOR i = 0 TO 31', 's$(i) = STR$(i) + "abcdefgh"', 'NEXT i', 'bad = 0', 'FOR i = 0 TO 31', 'IF s$(i) <> STR$(i) + "abcdefgh" THEN', 'bad = bad + 1', 'ENDIF', 'NEXT i', 'PRINT bad; " "; s$(8); " "; s$(31)'], { out: ['0 8abcdefgh 31abcdefgh'] });
   if (peek(s.m, S('MGR_DATA_N'))[0] !== 2) bad.push('the string array does not reach the second bank');
   go('large across banks', ['DIM c(32767)', 'FOR i = 0 TO 32000 STEP 1000', 'c(i) = i / 1000', 'NEXT i', 'c(4087) = 11', 'c(4088) = 12', 'c(32766) = 13', 'n = 0', 'FOR i = 0 TO 32000 STEP 1000', 'IF c(i) <> i / 1000 THEN', 'n = n + 1', 'ENDIF', 'NEXT i', 'PRINT n; " "; c(4087) + c(4088) + c(32766)'], { out: ['0 36'] });
   go('large strings', ['DIM s$(1000, 255)', 's$(0) = "first"', 's$(999) = "last"', 's$(32) = "x32"', 'PRINT s$(0); s$(32); s$(999)'], { out: ['firstx32last'] });

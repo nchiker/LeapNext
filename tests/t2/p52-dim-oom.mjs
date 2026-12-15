@@ -28,7 +28,7 @@ export default async function run(ctx) {
   };
   oom('count over 2^24', ['DIM a(32767, 32767)'], 0, 16);
   oom('more banks than free', ['DIM a(32767, 20)'], 0, 16);
-  oom('the wrap case', ['DIM b(500)', 'DIM a(32767, 256)'], 1, 32 + 1008);
+  oom('the wrap case', ['DIM b(500)', 'DIM a(32767, 256)'], 1, 32 + 2512);
   // only the floor free: a compile-end claim takes the rest (RUN releases only the data banks)
   fresh(null);
   const far = S('FARCALL'), at = S('MGR_E_CLAIM_CSP'), STUB = 0xF940, st = m.cpu.state, saved = { ...st }, stack = Array.from(peek(m, 0xFEC0, 0x40)), n = free() - byte('MGR_FLOOR');

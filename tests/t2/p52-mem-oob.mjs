@@ -20,10 +20,11 @@ export default async function run(ctx) {
   const image = (arrays) => {
     const out = new Map(); let at = 16;
     for (const values of arrays) {
-      const n = values.length, data = at + 16, d = [2, n & 255, n >> 8, 1, 0, 1, 0, 1, 0, 2, data & 255, data >> 8, 0, n & 255, n >> 8, 0];
+      const n = values.length, data = at + 16, d = [2, n & 255, n >> 8, 1, 0, 1, 0, 1, 0, 5, data & 255, data >> 8, 0, n & 255, n >> 8, 0];
       d.forEach((v, i) => out.set(at + i, v));
-      values.forEach((v, i) => { out.set(data + 2 * i, v & 255); out.set(data + 2 * i + 1, (v >> 8) & 255); });
-      at = data + Math.ceil(2 * n / 16) * 16;
+      // P5.3: 5 B elements, an integer is [0][sign][lo][hi][0]
+      values.forEach((v, i) => [0, v < 0 ? 255 : 0, v & 255, (v >> 8) & 255, 0].forEach((b, k) => out.set(data + 5 * i + k, b)));
+      at = data + Math.ceil(5 * n / 16) * 16;
     }
     return { out, next: at };
   };
