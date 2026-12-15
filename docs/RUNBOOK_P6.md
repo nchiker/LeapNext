@@ -27,10 +27,10 @@ by P5.5; bank 3 `$354A` and bank 4 `$3FFE` (P5.5.md 5); bank 6 5,082 B free befo
 | 1 | 6,696 B | numbers (limit 1,400 B asserted, 31 B left under it) |
 | 2 | 7,088 B | names; P6.2's WIDE ids and P6.5's `ELSEIF` land here |
 | 3 | 2,741 B | compiler; P6.2 budget 1.5K in banks 2-3 |
-| 4 | **the tail has 1 B**; a run of 1,144 `$FF` bytes sits inside the image at offset `$1B51` | text and graphics. **P6.1's row says 1K in bank 4.** Whether the 1,144 B run is usable (padding for watched fetch addresses?) is unknown: the P6.1 note must measure it first |
+| 4 | 1,144 B: the gap `$3B51-$3FC8` below the entry table at `$3FC9` (the tail past the table has 1 B); watched `$3D00/$3D03/$3D06` lie inside it [M, Opus Q2] | text and graphics. P6.1: 1K cap (1,024 B); the P6.1 note measures the gap first (`docs/parts/P6_first_question.md` Q2) |
 | 5 | 3,262 B | modes and graphics |
 | 6 | 5,086 B | storage (`LOAD`/`SAVE`, `.ARR`) |
-Slot-0 span holes `$13D2-$161F`: 80 B free at P5.4's start (P5.4.md 2); no later part used them [not re-measured]. P6.3's row
+Slot-0 span holes: 124 B (14, 6, 15, 18, 49, 19, 3) on `f49b69681e3f`; rooms 2 and 3 have 13 B and 34 B above their guards [M, Opus Q3]. P6.3's row
 needs 0.1K in slot 0 (see section 5, conflicts).
 
 Order: **P6.0 -> P6.1 -> P6.2 -> P6.3 -> P6.4 -> P6.5 -> P6.6 -> P6.7 -> phase end.** One builder at a time.
@@ -102,7 +102,7 @@ Level L parts (P6.0, P6.7): a fresh Sonnet checks the note, then checks the outp
 that skip the `OUT`; the float core in the run bank; moving a hot pair together; inlining a shadow check (this fixed
 `str-slice` in P5.4). Levers that cost slot-0 bytes need an Opus decision at night (and stay inside the hard stops).
 
-### Speed shares (PLAN 6.1; points of Leap, row by row against the previous part's reference)
+### Speed shares (SETTLED by Opus 2026-12-15: see `docs/parts/P6_first_question.md` Q1 and PLAN 6.1 "P6 shares"; the table below is the superseded proposal)
 **PLAN 6.1 sets no P6 shares.** It sets the P5-P6 column limits for P6.7 (loops +8%, float +5%, strings +10%, arrays
 +10%, print 0%, compile +25%) and the 2.0 cap per row against `ref-p37`, and nothing per part for P6.0-P6.6. **Not yet
 set, so the first question (section 9 step 1) is to settle them.** Proposal for Opus to confirm or change (a design

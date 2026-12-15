@@ -522,6 +522,26 @@ The native-key ISR costs +392 T (0.67%) a frame with the part present (+89 T whe
   | P5.5 | float 0.5 | 0.1 | 5 |
   | P5.6 | 0 | 0 | 0 |
 
+- **P6 shares (Opus, 2026-12-15, the first question of RUNBOOK_P6 section 9, under the owner's nighttime rules;
+  `docs/parts/P6_first_question.md` Q1).** Points of Leap, row by row against the previous part's reference. The 2.0
+  cap per row against `ref-p37.json` still binds and is not changed; at P5.6 it leaves `compile-sum` 0.743,
+  `compile-long` 0.864 and `proc-fib` 2.754 points [M P5.6.md], so each row's shares add up to less than its headroom.
+  Held in `tests/t5/core.mjs` `PART_SHARE` from P6.1.
+
+  | Part | Rows it may slow | Other run rows | Compile rows |
+  |---|---|---|---|
+  | P6.0 | 0 | 0 | 0 |
+  | P6.1 | - | 0.1 | 0.25 |
+  | P6.2 | - | 0.1 | 0.35 |
+  | P6.3 | loops 2, `proc-fib` 1.25 | 0.5 | 0.05 |
+  | P6.4 | `proc-call` 1, `proc-fib` 1 | 0.1 | 0 |
+  | P6.5 | - | 0 | 0.05 |
+  | P6.6 | - | 0.1 | 0 |
+  | P6.7 | 0 | 0 | 0 |
+
+  While the 2.0 cap binds compile rows, the P5-P6 column's compile +25% cannot be reached; whether compile rows keep
+  the 2.0 cap in P5-P6 is the open owner ruling above ("P4.4's gain is kept for P5-P6") (`P6_first_question.md` Q4).
+
 - **P4 overrun policy (owner, 2026-12-11).** On an overrun in P4.2-P4.6 the builder makes ONE attempt with levers that cost no slot-0 bytes and change no behaviour, then stops for the owner.
 - The budget is set at 1x so that the comparison is fair. At the machine's own speed ceiling (up to 8x
   [R HARDWARE_CONTROL.md:78-86]), LeapNext is faster anyway.
