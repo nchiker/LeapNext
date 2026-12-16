@@ -131,10 +131,12 @@ export function installHooks(rec, m, imgs, opts = {}) {
   const pool = opts.pool ?? null;
   if (pool && mem) {
     let hits = 0;
-    for (const [name, addr, command] of pool.at) bus.watchFetches([addr], () => {
+    for (const [name, addr, command, csReader] of pool.at) bus.watchFetches([addr], () => {
       if ((addr >= 0x2000 && mem.command !== command) || m.memory.ram[pool.fit] === 0) return;
       const lo = m.memory.ram[pool.lo], hi = m.memory.ram[pool.hi];
-      if ((mem.slots[2] !== lo || mem.slots[3] !== hi) && hits++ < 4) rec.errors.push(`pool-shown invariant: at ${name} slots 2,3 show ${mem.slots[2]},${mem.slots[3]}, the pool pair is ${lo},${hi}`);
+      // P6.2: a compile-space reader (SYM_FIND) may also see slot 2 on a held compile bank (RAM_MAP[$FE - i], i < MGR_CSP_N); slot 3 is the pool's in every case
+      const csBank = csReader && m.memory.ram[pool.csn] > 0 && Array.from({ length: m.memory.ram[pool.csn] }, (_, i) => m.memory.ram[pool.map + m.memory.ram[pool.csb] - i]).includes(mem.slots[2]);
+      if ((mem.slots[3] !== hi || (mem.slots[2] !== lo && !csBank)) && hits++ < 4) rec.errors.push(`pool-shown invariant: at ${name} slots 2,3 show ${mem.slots[2]},${mem.slots[3]}, the pool pair is ${lo},${hi}`);
     });
   }
   // bankDump(m, copyBank) reads the added RAM directly [R tools/machine.mjs bankDump]: with the copy rules on, that is a look at all of HOME chunk 0 [F5b].

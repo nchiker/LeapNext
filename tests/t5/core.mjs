@@ -182,9 +182,11 @@ export const PART_SHARE = { 'P4.2': 0.1, 'P4.3': 0.5, 'P4.4': 1.3, 'P4.4b': 0.1,
   'P6.0': 0,
   'P6.1': { compile: 0.25, '*': 0.1 },
   'P6.2': { compile: 0.35, '*': 0.1 },
-  'P6.3': { loops: 2, 'proc-fib': 1.25, compile: 0.05, '*': 0.5 },
+  // P6.2b (WIDE ids, after P6.4; the P6.2 speed ruling S5 / section 1.3): a provisional entry so the tool judges it at all; its plan review sets the real share (the ruling's worst case used compile 0.5).
+  'P6.2b': { compile: 0.5, '*': 0.1 },
+  'P6.3': { loops: 2, 'proc-fib': 1.25, compile: 0.40, '*': 0.5 },   // compile 0.40: Fable ruling 2026-12-16, owner-delegated: Q1's 0.05 was set in T read as ticks (8x unit error)
   'P6.4': { 'proc-call': 1, 'proc-fib': 1, compile: 0, '*': 0.1 },
-  'P6.5': { compile: 0.05, '*': 0 },
+  'P6.5': { compile: 0.40, '*': 0 },   // compile 0.40: Fable ruling 2026-12-16, owner-delegated: Q1's 0.05 was set in T read as ticks
   'P6.6': { compile: 0, '*': 0.1 },
   'P6.7': 0 };   // points of Leap's ticks (PLAN 6.1); an object is a share per row: by program, else by class, else '*' (RUNBOOK_P5 section 4)
 export const shareOfRow = (share, r) => (typeof share === 'object' ? share[r.id.split('.')[0]] ?? share[r.cls] ?? share['*'] : share);

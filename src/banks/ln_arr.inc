@@ -1,3 +1,5 @@
+ARR_PADA EQU 6                  ; P6.2 pads (retuned against t1:p33-banks-watched): before the DIM commit routine, and after the compile-space walker
+CSW_PAD EQU 7
 ; LeapNext P5.2 (docs/parts/P5.2.md 1.3, 1.5): bank 0's half of the arrays: DIM's claim, zero and publish, and the descriptor cache load. Entered through the
 ; table at ln_mgr.inc (ARR_E_DIM, ARR_E_LOAD). MAP_DATA and MEM_FILL_ZERO are slot 0. Neither leaves a pool pair shown: the VM's exit restores it (note 1.4).
 
@@ -545,6 +547,9 @@ ARR_B_LOAD:
     inc l
     ld (hl),d                   ; +5: the data
     inc l
+    IF ARR_PADA > 0
+    DS ARR_PADA, 0              ; P6.2: NOPs (DIM only) so that no instruction starts at the watched $25C8 after the manager's map entry moved this routine
+    ENDIF
     ld a,(ARR_DESC+9)
     ld (hl),a                   ; +7: element bytes
     inc l
@@ -627,6 +632,64 @@ ARR_B_NEW:
     ld (MGR_ST_N),a
     jr ARR_B_RESET              ; releases banks 0 .. N-1, then base 0
 
+; ---- P6.2 (plan review H1): the walker over the compile space's records, for ARR_B_BIND, its check and ARR_B_FIND. A cursor is HL = a record in slot 2 and D = its L (the map index of its bank); a record is valid only
+; while slot 2 shows its bank, so the callers keep the cursor on the stack across the Array Store's maps and CSW_NEXT shows it again. Records: [rec_len][kind][namelen][index][next:3][name][extra].
+CSW_SHOW:                       ; D = L: slot 2 shows its bank (R8: a poll first). Keeps DE, HL; carry clear. Destroys A
+    push hl
+    push de
+    ld h,HIGH RAM_MAP
+    ld l,d
+    ld e,(hl)
+    ld a,(WIN_SH)               ; CR-2: slot 2 already shows it (the shadow agrees with the register): no poll, no write
+    cp e
+    jr z,.hit
+    call CHIP_IDLE
+    call MAP_S2
+.hit:
+    pop de
+    pop hl
+    or a
+    ret
+CSW_FIRST:                      ; -> carry = no record; else HL = the first record (shown), D = CS_L0
+    ld hl,(RAM_SYM + $05)
+    ld a,h
+    or l
+    scf
+    ret z
+    ld hl,CS_LOG0
+    ld d,CS_L0
+    jr CSW_SHOW
+CSW_NEXT:                       ; the cursor's bank is shown again, then -> the next record (shown); carry = past the last. H1: bounded by SYM_END_V (outside a compile the 0 there is not guaranteed after an undo)
+    call CSW_SHOW
+    ld a,(hl)
+    add a,l
+    ld l,a
+    jr nc,.at
+    inc h
+.at:                            ; HL = the next place in bank D (shown)
+    ld a,(RAM_SYM + $09)
+    cp d
+    jr nz,.in
+    ld a,(RAM_SYM + $07)
+    cp l
+    jr nz,.in
+    ld a,(RAM_SYM + $08)
+    cp h
+    scf
+    ret z                       ; SYM_END_V: past the last record (an undone statement's bytes may lie beyond it)
+.in:
+    ld a,(hl)
+    or a
+    jr nz,CSW_SHOW
+    dec d
+    ld hl,CS_LOWIN
+    call CSW_SHOW
+    jr .at
+    IF CSW_PAD > 0
+    DS CSW_PAD, 0
+    ENDIF
+    ;              ; P6.2: a pad (never executed) so that no instruction starts at a watched fetch address in $2000-$3FFF (t1:p33-banks-watched; retuned like P6.1's)
+
 ; ARR_B_BIND: every array symbol of the compiled program that the store holds (kind and name) gets the entry's address as its locator. Out: carry = a stored array's dimension count or string
 ; width differs from the program's DIM (its locator is not written). Does nothing after a failed VM_INIT. Destroys AF, BC, DE, HL.
 ARR_B_BIND:
@@ -649,14 +712,11 @@ ARR_B_BIND:
     ld (AS_CHECK),a
     xor a
     ld (AS_BAD),a
-    call CHIP_IDLE
-    call MAP_POOL
-    ld hl,(RAM_SYM + $05)
+    call CSW_FIRST              ; P6.2 (plan review H1): the records are in compile banks; the cursor (HL, D) is kept on the stack across the store's maps
+    jp c,.end
 .sym:
-    ld a,(hl)
-    or a
-    jp z,.end
     push hl
+    push de
     inc hl
     ld a,(hl)                   ; the symbol's kind (2 numeric array, 3 string array, as the descriptor's)
     cp 2
@@ -673,7 +733,10 @@ ARR_B_BIND:
     ld a,(hl)
     ld (AS_IDX),a
     inc hl
-    ld de,ARR_NAME              ; R4: the name leaves the pool before the store is mapped
+    inc hl
+    inc hl
+    inc hl                      ; the name is at +7
+    ld de,ARR_NAME              ; R4: the name leaves the compile bank before the store is mapped
     ldir
     ld a,(hl)                   ; extra: dimensions (numeric) or 1 (string)
     ld (AS_DIMS),a
@@ -724,15 +787,14 @@ ARR_B_BIND:
     ld a,1
     ld (AS_BAD),a
 .unmap:
+.next:
+    pop de
+    pop hl
+    call CSW_NEXT
+    jp nc,.sym
+.end:
     call CHIP_IDLE
     call MAP_POOL
-.next:
-    pop hl
-    ld e,(hl)
-    ld d,0
-    add hl,de
-    jp .sym
-.end:
     ld a,(AS_BAD)
     or a
     ret z
@@ -741,17 +803,14 @@ ARR_B_BIND:
 
 ; ARR_B_FIND (SAVE): AS_KIND / AS_NLEN / ARR_NAME -> ARR_DESC = the descriptor of the live array of a valid session, else of the stored one. Out: carry = neither.
 ARR_B_FIND:
-    call CHIP_IDLE
-    call MAP_POOL
     ld a,(RAM_SYM + $2A)
     or a
     jr z,.store
-    ld hl,(RAM_SYM + $05)
+    call CSW_FIRST
+    jr c,.store
 .sym:
-    ld a,(hl)
-    or a
-    jr z,.store
     push hl
+    push de
     inc hl
     ld a,(AS_KIND)
     cp (hl)
@@ -765,13 +824,17 @@ ARR_B_FIND:
     ld a,(hl)                   ; the index
     push af
     inc hl
+    inc hl
+    inc hl
+    inc hl                      ; the name is at +7
     ld de,ARR_NAME
     CALL FARCALL
     DB 3
     DW AF_NAME_CMP
     pop de                      ; D = the index
     jr nz,.other
-    pop hl
+    pop af
+    pop af
     ld c,d
     ld a,(AS_KIND)
     ld b,a
@@ -789,12 +852,13 @@ ARR_B_FIND:
     ld a,d
     jr .copy
 .other:
+    pop de
     pop hl
-    ld e,(hl)
-    ld d,0
-    add hl,de
-    jr .sym
+    call CSW_NEXT
+    jp nc,.sym
 .store:
+    call CHIP_IDLE
+    call MAP_POOL
     call ARR_LIM_ALL
     call ARR_ST_FIND
     jr c,.out

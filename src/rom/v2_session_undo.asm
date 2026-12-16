@@ -5,8 +5,7 @@ V2_SESSION_UNDO:                        ; (in the old KTAB space of the producti
         ld de,SYM_COUNTS
         ld bc,23
         ldir
-        ld hl,(SYM_END_V)
-        ld (hl),b                       ; the table's terminator
+                                        ; P6.2 (D5): the log's terminator and a stale hash are repaired by COMPILER_INIT_SESSION (bank 3)
         ld hl,(RT_SYMTAB_PTR)
         ld (RT_BOT),hl                  ; the lowest table's base (P4.4b)
         ret

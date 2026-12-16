@@ -24,10 +24,10 @@
     jp EMIT_BYTE                ; B3_E_EMIT
     jp COMPILE_1ARG_STMT        ; B3_E_1ARG
     jp COMPILER_INIT            ; B3_E_COMPILER_INIT
-    jp COMPILER_INIT_SESSION    ; B3_E_INIT_SESSION
-    jp COMPILE_PROGRAM          ; B3_E_COMPILE_PROGRAM
+    jp COMPILER_INIT_SESSION_X  ; B3_E_INIT_SESSION (P6.2: the exit stub puts the pool back into slot 2)
+    jp COMPILE_PROGRAM_X        ; B3_E_COMPILE_PROGRAM (same)
     jp CHUNK_REFILL             ; B3_E_CHUNK_REFILL
-    jp SYM_RESET                ; B3_E_SYM_RESET
+    jp SYM_RESET_RELEASE        ; B3_E_SYM_RESET (P6.2: the reset, then the compile banks go back)
     jp NAME_CMP_FOLD            ; B3_E_NAME_CMP_FOLD
     jp B3_ERRLINE               ; B3_E_ERRLINE (P4.8)
     ASSERT $ == B3_E_END

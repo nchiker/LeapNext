@@ -69,6 +69,8 @@ MGR_INIT:
     ld bc,RAM_MAP_SIZE - 1
     ld (hl),$FF
     ldir
+    ld a,(WIN_POOL_LO)
+    ld (hl),a                       ; P6.2 (D13): HL = RAM_MAP + $FF after the LDIR: compile bank 255 is the pool-low bank
     ld hl,RAM_MGR
     ld de,RAM_MGR + 1
     ld bc,RAM_MGR_SIZE - 1
@@ -82,8 +84,8 @@ MGR_INIT:
     djnz .stmt
     ld a,MGR_FLOOR_BANKS
     ld (MGR_FLOOR),a
-    ld a,$FF
-    ld (MGR_CSP_BASE),a
+    ld a,$FE
+    ld (MGR_CSP_BASE),a             ; P6.2 (D13): claims start at $FE
     ld hl,$FFFF
     ld (SRC_CUR_IDX),hl             ; P6.1 code review M1: the reader's cursor is invalid until the first read (0 would read as "index 0 is at block 0, pointer 0")
     ld a,(WIN_FIT)

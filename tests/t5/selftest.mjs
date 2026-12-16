@@ -177,6 +177,14 @@ export async function selftest() {
     need(C.shareOfRow(sh61, { id: 'int-for.run', cls: 'loops' }) === 0.1 && C.shareOfRow(sh61, { id: 'compile-long.compile', cls: 'compile' }) === 0.25, 'the shares of P6.1');
     need(!over('int-for.run', 0.05, sh61), 'int-for 0.05 point is inside 0.1');
     need(over('int-for.run', 0.15, sh61), 'int-for 0.15 point is over 0.1');
+    // (c2) P6.2b has an entry (provisional, set by its plan review): compile 0.5, every other row 0.1; no P6 part is left without one
+    const sh62b = C.PART_SHARE['P6.2b'];
+    need(C.shareOfRow(sh62b, { id: 'compile-long.compile', cls: 'compile' }) === 0.5 && C.shareOfRow(sh62b, { id: 'int-for.run', cls: 'loops' }) === 0.1, 'the shares of P6.2b');
+    need(!over('compile-long.compile', 0.4, sh62b) && over('compile-long.compile', 0.6, sh62b), 'P6.2b compile 0.4 point is inside 0.5, 0.6 is over');
+    // (c3) F-5 (Fable ruling 2026-12-16): the compile shares of P6.3 and P6.5 are 0.40; P6.2 stays 0.35; their other shares are unchanged
+    need(C.shareOfRow(C.PART_SHARE['P6.3'], { id: 'compile-long.compile', cls: 'compile' }) === 0.4 && C.shareOfRow(C.PART_SHARE['P6.5'], { id: 'compile-sum.compile', cls: 'compile' }) === 0.4 && C.shareOfRow(C.PART_SHARE['P6.2'], { id: 'compile-long.compile', cls: 'compile' }) === 0.35, 'compile shares: P6.3 0.40, P6.5 0.40, P6.2 0.35');
+    need(C.shareOfRow(C.PART_SHARE['P6.5'], { id: 'int-for.run', cls: 'loops' }) === 0 && C.shareOfRow(C.PART_SHARE['P6.3'], { id: 'proc-fib.run', cls: 'loops' }) === 1.25 && !over('compile-long.compile', 0.4, C.PART_SHARE['P6.5']) && over('compile-long.compile', 0.45, C.PART_SHARE['P6.5']), 'P6.5 run share 0, P6.3 proc-fib 1.25, P6.5 compile 0.4 is inside and 0.45 is over');
+    need(['P6.0', 'P6.1', 'P6.2', 'P6.2b', 'P6.3', 'P6.4', 'P6.5', 'P6.6', 'P6.7'].every((p) => C.PART_SHARE[p] !== undefined), 'every P6 part has a PART_SHARE entry');
     // (d) the cap: a share that passes while the row is over 2.0 points against P3.7 still stops the part
     const id = 'int-for', r0 = row('int-for.run');   // ln is 2.1 points slower than the P3.7 reference (records) and unchanged against the previous part (prev)
     const slow = JSON.parse(JSON.stringify(base)); slow[id].run += Math.ceil(r0.leap * 0.021);

@@ -316,6 +316,14 @@ export function poisonAddedRam(m, value, keep = []) {
   mem.ram.fill(value);
   for (const [b, bytes] of kept) mem.ram.set(bytes, b * 0x2000);
 }
+// P6.2: writes `bytes` (array of byte values) into added RAM bank `bank` at offset `off` (a test plant, as poisonAddedRam is a test fill; units may not touch .added.memory themselves).
+export function pokeBank(m, bank, off, bytes) {
+  const mem = m.added?.memory;
+  if (!mem) throw new Error('pokeBank: no added memory on this machine');
+  if (bank < 0 || bank >= mem.bankCount) throw new Error(`pokeBank: bank ${bank} not in 0..${mem.bankCount - 1}`);
+  if (off < 0 || off + bytes.length > 0x2000) throw new Error(`pokeBank: offset ${off} + ${bytes.length} bytes is outside the 8 KB bank`);
+  mem.ram.set(bytes, bank * 0x2000 + off);
+}
 // P4.3: the number of banks fitted (what $18 reads on this machine, at most the first 255) and a bank's bytes as a hash-able copy (bankDump gives hex; this gives the bytes).
 export function bankBytes(m, bank) { return Buffer.from(bankDump(m, bank), 'hex'); }
 
@@ -777,7 +785,8 @@ function mgrKitOn(m, S, K) {
     if (want.join() !== [...live].join()) why.push(`bitmap free = [${[...live].join(',')}], the owners' lists give [${want.join(',')}]`);
     if (byte('MGR_FREE_CNT') !== live.size) why.push(`free count cell ${byte('MGR_FREE_CNT')}, the bitmap has ${live.size}`);
     for (let i = n; i < 4; i++) if (byte('MGR_STMT', i) !== 0xFF) why.push(`unused statement entry ${i} holds ${byte('MGR_STMT', i)}`);
-    for (let l = 0; l < 256; l++) if (!used.has(l) && byte('RAM_MAP', l) !== 0xFF) { why.push(`unused map entry ${l} holds ${byte('RAM_MAP', l)}`); break; }
+    if (SY_has('CS_L0') && byte('RAM_MAP', 255) !== byte('WIN_POOL_LO')) why.push(`map entry 255 holds ${byte('RAM_MAP', 255)}, not the pool-low bank ${byte('WIN_POOL_LO')} (P6.2, D13)`);   // P6.2: compile bank 255 is the pool-low bank, a fixed entry
+    for (let l = 0; l < 255; l++) if (!used.has(l) && byte('RAM_MAP', l) !== 0xFF) { why.push(`unused map entry ${l} holds ${byte('RAM_MAP', l)}`); break; }
     return why;
   };
   const slots = () => slotState(m).slots;

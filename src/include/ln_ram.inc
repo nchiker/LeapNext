@@ -76,6 +76,10 @@ MGR_FLOOR_BANKS     EQU 4                 ; FILL's largest claim
 MGR_H_STMT          EQU 0
 MGR_H_DATA          EQU 1
 MGR_H_CSP           EQU 2
+CS_L0               EQU 255               ; P6.2: the first compile bank = the pool-low bank (RAM_MAP[255], D13); claims start at MGR_CSP_BASE = $FE
+CS_LOWIN            EQU $4000             ; a compile bank is shown in slot 2
+HASH_BUCKETS        EQU 128               ; P6.2: buckets x 3 B at the start of bank 255 (a power of two)
+CS_LOG0             EQU CS_LOWIN + 3 * HASH_BUCKETS   ; where the log starts in bank 255
 ; bank 0's entry table (src/banks/ln_mgr.inc)
 MGR_E_INIT          EQU $207F
 MGR_E_CLAIM_STMT    EQU $2082

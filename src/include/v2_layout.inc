@@ -86,9 +86,9 @@ SYM_K_SARR      equ 3
 SYM_K_LAB       equ 4
 
 SYM_COUNTS:     equ RAM_SYM   ; 5 bytes, one count per kind
-SYM_BASE_V:     equ RAM_SYM + $05   ; 2: table start
-SYM_END_V:      equ RAM_SYM + $07   ; 2: -> terminating 0 byte
-SYM_LIMIT_V:    equ RAM_SYM + $09   ; 2: first byte the table may NOT use
+SYM_NREC:       equ RAM_SYM + $05   ; 2: records in the log (P6.2: the compile space, rom/exrom_v2_symtab.asm)
+SYM_END_V:      equ RAM_SYM + $07   ; 3: [lo][hi][L] -> the log's terminating 0 byte (L = map index of its compile bank)
+SYM_HASHON:     equ RAM_SYM + $0A   ; 1: nonzero = the hash index is built (inside the 23-B SESS_SAVE block)
 SS_NAME:        equ RAM_SYM + $0B   ; 2: name pointer of the lookup in progress
 ; R10.7 P3 -- run-time table bases, set by VM_CARVE_TABLES (rom/exrom_v2_vm_core.asm)
 RT_SYMTAB_PTR:    equ RAM_SYM + $0D   ; 2 each: base of the exactly-sized run-time tables
@@ -126,16 +126,13 @@ ASV_EL:           equ RAM_SYM + $28   ; 2: length of the entry being replaced
 ; Any edit, LOAD or NEW (V2_CLEAR_ARRAYS) ends the session.
 SESS_VALID:       equ RAM_SYM + $2A   ; 1: nonzero while a session exists
 SESS_CODE_END:    equ RAM_SYM + $2B   ; 2: first byte after the session program's bytecode
-SESS_ARENA_BASE:  equ RAM_SYM + $2D   ; 2: first byte of the array arena (SESS_GAP above the symbol table)
+CSTK_SP:          equ RAM_SYM + $2D   ; 2: P6.2 the compile stack pointer (was SESS_ARENA_BASE); empty = V2_SOURCE_END
 ; ($B82F-$B830 were SA_AE, SAVE ... ALL's ARRAYS_END cell: unused since P2.1, not reused)
 SESS_SAVE:        equ RAM_SYM + $31   ; 23: copy of SYM_COUNTS..RT_STRARRPTR_PTR ($B800..$B816) taken before an
                               ; immediate statement is compiled (old counts at +kind, old bases at +$0D..)
 SESS_SAVE_OFS     equ SESS_SAVE - SYM_COUNTS
-SESS_GAP          equ 80      ; bytes kept free after the symbol table for symbols that immediate
-                              ; statements add, and for their compile stack
-CSTK_BASE:        equ SESS_SAVE + 23   ; 2: where the compile stack starts (empty position):
-                                       ; V2_SOURCE_END, or SESS_ARENA_BASE in a session compile
-ASV_CHECK:        equ CSTK_BASE + 2        ; 1: nonzero = ARR_RUN_CHECK (compare only)
+HASH_N:           equ SESS_SAVE + 23   ; 2: P6.2 records linked into the hash (outside the block: a stale index is HASH_N != SYM_NREC)
+ASV_CHECK:        equ HASH_N + 2           ; 1: nonzero = ARR_RUN_CHECK (compare only)
 ; ($B84B was SA_BUILT, SAVE/VERIFY's session-laid-out flag: unused since P2.1, not reused)
     ASSERT ASV_CHECK + 1 <= V2_ZONE_BASE
     ; P4.3 (docs/parts/P4.3.md 1.5 item 1): the window form of the geometry asserts (Leap's "past the screen" and SECOND_DISPLAY_ADDR checks are gone: the screen is gone, P3.6; hi-colour MODE 1 is gone, P3.3)

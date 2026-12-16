@@ -27,10 +27,11 @@ export default async function run(ctx) {
   if (diff) bad.push(`RAM $E000..UDG_RUN_END-1 differs after the poisoned boot: ${diff} byte(s), first $${(S('SYSVARS_BASE') + first).toString(16)} (the cold clear stops short)`);
   if (zero.rows !== poison.rows) bad.push(`the screens differ after a poisoned boot:\n--- zeroed\n${zero.rows}\n--- poisoned\n${poison.rows}`);
   if (!/90abcd/.test(zero.rows) || !/abcd/.test(zero.rows)) bad.push('the program did not print its output on the zeroed machine');
-  // control: poison PROG_END AFTER the boot; a differing screen (or an error) proves the comparison can fail
-  const ctl = go(false, (m) => m.memory.ram.fill(0xA5, S('PROG_END'), S('PROG_END') + 2));
-  if (ctl.rows === zero.rows) bad.push('control: a poisoned PROG_END did not change the screen (the unit could not fail)');
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 2).join(' | ') : 'a boot with $A5 in $8000-$FEFF gives the same screen as the zeroed boot (DEF FN, string join, FOR, RUN); GATE_JP $C3, GATE_SHOWN $FF; control (poisoned PROG_END after the boot) differs' };
+  // control: poison SRC_NBLK AFTER the boot; a differing screen (or an error) proves the comparison can fail
+  // (P6.2: the control was PROG_END, which placed the symbol table; the symbols are in compile banks now and PROG_END no longer reaches the screen)
+  const ctl = go(false, (m) => m.memory.ram.fill(0xA5, S('SRC_NBLK'), S('SRC_NBLK') + 2));
+  if (ctl.rows === zero.rows) bad.push('control: a poisoned SRC_NBLK did not change the screen (the unit could not fail)');
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 2).join(' | ') : 'a boot with $A5 in $8000-$FEFF gives the same screen as the zeroed boot (DEF FN, string join, FOR, RUN); GATE_JP $C3, GATE_SHOWN $FF; control (poisoned SRC_NBLK after the boot) differs' };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p42-poison-boot');

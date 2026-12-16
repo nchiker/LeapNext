@@ -51,7 +51,7 @@ export default async function run(ctx) {
   const SY = ctx.syms('build-exrom', 'build-home', 'build-bank3'), S = (n) => SY.get(n), notes = [];
   ctx.noMachine?.([]);
   const bad = check(S), LS = ctx.syms('exrom', 'home'), mv = checkMoves(LS, SY, S); bad.push(...mv.bad.slice(0, 3));
-  if (mv.n < 300) bad.push(`only ${mv.n} shared symbols checked against Leap's`);
+  if (mv.n < 296) bad.push(`only ${mv.n} shared symbols checked against Leap's`);   // P6.2: 296 shared names remain (SYM_BASE_V, SYM_LIMIT_V, SESS_ARENA_BASE, CSTK_BASE, SESS_GAP left, and others became locals): the sanity floor is 296, the measured count (a further silent loss is caught)
   // planted-failure controls: the checker must catch each of them
   const plant = (tag, over, want) => { const r = check((n) => (n in over ? over[n] : S(n))); if (!r.some((x) => want.test(x))) bad.push(`control ${tag}: not caught (${r.length} reports)`); };
   plant('RAM_BUFS into the user characters', { RAM_BUFS: 0xF200 }, /RAM_BUFS .*overlaps the user characters/);

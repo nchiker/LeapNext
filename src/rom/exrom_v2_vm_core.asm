@@ -629,15 +629,13 @@ BFN_ABS_IDX_TMP:      equ RAM_VM + $CE    ; (2 bytes): R8.5 Group 1 -- BUILTIN_
 VM_RUN_SP:          equ RAM_SHELL + $60   ; QUAL (Q-03/Q-18): SP of the VM's caller, restored by VM_ERR_COMMON
 VM_INIT:
         ld (VM_RUN_SP),sp       ; QUAL: errors raised while carving the tables / binding the store
-        ld hl,(SYM_END_V)          ; R10.7 -- reset the array arena so a second RUN of the same
-        ld de,SESS_GAP+1           ; program doesn't allocate on top of the old arrays. RC (session):
-        add hl,de                  ; the arena starts SESS_GAP above the symbol table
+        ld hl,PROG_AREA_START      ; P6.2 (D8): the symbols are in compile banks, so ARRAYS_END is a constant (a cell kept for its readers: the harness pokes it)
         ld (ARRAYS_END),hl
-        ld (SESS_ARENA_BASE),hl
         ld hl,ARR2_BASE          ; R10.7 P5.4: segment 2 starts empty
         ld (ARR2_END),hl
         call VM_INIT_REGS
         jp VM_CARVE_TABLES       ; R10.7 P3: size the run-time tables
+        DS 7,0                   ; P6.2: the 7 bytes VM_INIT gave up (pinned routine addresses of t2:p21-layout (3): every routine after it keeps Leap's address)
 VM_INIT_REGS:
         ld hl,VM_STACK_TOP
         ld (VM_SP),hl

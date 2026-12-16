@@ -474,13 +474,13 @@ COMPILER_INIT:
         ld hl,V2_SOURCE_END
         jr COMPILER_INIT_BASE
 ; RC (session variables): an immediate statement in a session keeps the symbol table (so it sees the
-; program's variables, labels, procedures and functions); its new symbols and its compile stack share
-; the SESS_GAP bytes below the arena (the limit check reports a full gap as a compile error).
+; program's variables, labels, procedures and functions); its new symbols go on the log (P6.2: the log's
+; terminator and a stale hash index are repaired first, D5; the entry B3_E_INIT_SESSION is the exit stub).
 COMPILER_INIT_SESSION:
-        ld hl,(SESS_ARENA_BASE)
+        call CS_REPAIR
+        ld hl,V2_SOURCE_END
 COMPILER_INIT_BASE:
-        ld (SYM_LIMIT_V),hl
-        ld (CSTK_BASE),hl
+        ld (CSTK_SP),hl          ; P6.2: the compile stack is empty (D3, M2)
 COMPILER_INIT_COMMON:
         xor a
         ld (COMPILE_ERROR_CODE),a
@@ -901,16 +901,20 @@ CLAMP_IDENT_LEN:
 ; first mismatch (HL/DE left AT the mismatching pair, matching this
 ; loop's own prior in-place behavior, in case any caller ever wants it).
 ; Destroys: AF, BC, HL, DE (HL/DE are also outputs, advanced in place).
+; P6.2 F1: equal raw bytes skip both folds. A and C on return are undefined
+; (no caller reads them; callers: SYM_FIND, SYM_NAME_AT, AF_NAME_CMP via B3_E_NAME_CMP_FOLD); Z, HL, DE are as before.
 NAME_CMP_FOLD:
 .loop:
         ld a,(de)
+        cp (hl)
+        jr z,.same
         call FOLD_UPPER
         ld c,a
         ld a,(hl)
         call FOLD_UPPER
         cp c
         ret nz
-        inc hl
+.same:  inc hl
         inc de
         djnz .loop
         ret
@@ -3831,12 +3835,12 @@ COMPILE_NEXT:
         pop hl                    ; the frame being closed
         ld de,CSTK_FRAME_LEN
         add hl,de
-        ld (SYM_LIMIT_V),hl       ; pop it
-        ld de,(CSTK_BASE)         ; RC (session)
+        ld (CSTK_SP),hl           ; pop it
+        ld de,V2_SOURCE_END
         or a
         sbc hl,de
         ret z                     ; no enclosing loop left
-        ld hl,(SYM_LIMIT_V)       ; the now-innermost frame
+        ld hl,(CSTK_SP)           ; the now-innermost frame
         ld a,(hl)
         ld (FOR_LOOP_VAR_INDEX),a
         inc hl
@@ -4579,7 +4583,7 @@ COMPILE_RAISE_ERROR:
 ; MEASURED: 12 nested parentheses used 174 bytes (12-14 B per level).
 COMPILE_STACK_CHECK:
         IFDEF V2_PRODUCTION     ; LeapNext P4.4: the compiler is entered through the far-call gate, so SP is B3_GATE_STACK below Leap's at every level: added back, the nesting limits stay Leap's
-        ld hl,B3_GATE_STACK
+        ld hl,B3_GATE_STACK + 2    ; P6.2: + the 2 B of COMPILE_PROGRAM_X's call frame (the exit stub, symtab.asm): the nesting limits stay Leap's (t3c:manual:app.cerr.ce60 line 212)
         ELSE
         ld hl,0
         ENDIF

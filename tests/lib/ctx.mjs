@@ -59,10 +59,10 @@ export function makeCtx(unitId, { list = false } = {}) {
       // P4.3 (plan review L5): the three window shadows join the invariant once WIN_BOOT has run (WIN_FIT != 0): each must equal the slot register (or $FE, unknown, only if the unit ended inside a mapper: never).
       const win = armed && off === null && readSym('build-home', 'WIN_SH') !== null && readSym('build-home', 'WIN_FIT') !== null
         ? { sh: ctx.sym('build-home', 'WIN_SH'), fit: ctx.sym('build-home', 'WIN_FIT') } : null;
-      // P5.2: the pool readers (footprint.mjs, the pool-shown invariant), when the build has arrays in the data space.
-      const readers = [['V2_ERR_CURSOR', 'build-home', null], ['SYM_FIND', 'build-bank3', 3], ['B3_E_CHUNK_REFILL', 'build-bank3', 3], ['B3_E_ERRLINE', 'build-bank3', 3]];
+      // P6.2: SYM_FIND is a compile-space reader (flag true): slot 2 may show the pool bank or a held compile bank. P5.2: the pool readers (footprint.mjs, the pool-shown invariant), when the build has arrays in the data space.
+      const readers = [['V2_ERR_CURSOR', 'build-home', null], ['SYM_FIND', 'build-bank3', 3, true], ['B3_E_CHUNK_REFILL', 'build-bank3', 3], ['B3_E_ERRLINE', 'build-bank3', 3]];
       const pool = armed && off === null && readSym('build-home', 'ARR_RESET') !== null
-        ? { fit: ctx.sym('build-home', 'WIN_FIT'), lo: ctx.sym('build-home', 'WIN_POOL_LO'), hi: ctx.sym('build-home', 'WIN_POOL_HI'), at: readers.map(([n, set, cmd]) => [n, ctx.sym(set, n), cmd]) } : null;
+        ? { fit: ctx.sym('build-home', 'WIN_FIT'), lo: ctx.sym('build-home', 'WIN_POOL_LO'), hi: ctx.sym('build-home', 'WIN_POOL_HI'), at: readers.map(([n, set, cmd, cs]) => [n, ctx.sym(set, n), cmd, cs === true]), map: ctx.sym('build-home', 'RAM_MAP'), csn: ctx.sym('build-home', 'MGR_CSP_N'), csb: ctx.sym('build-home', 'MGR_CSP_BASE') } : null;
       installHooks(rec, m, imgs, { copyLoop: loop, forceCopyBank, invariant: armed && off === null, gate, win, pool, fence: unfenced === null });
       return m;
     },

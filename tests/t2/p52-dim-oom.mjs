@@ -31,17 +31,22 @@ export default async function run(ctx) {
   oom('the wrap case', ['DIM b(500)', 'DIM a(32767, 256)'], 1, 32 + 2512);
   // only the floor free: a compile-end claim takes the rest (RUN releases only the data banks)
   fresh(null); F.setProgram(['DIM a(10)']);   // P6.1: the program's block first (a source claim never takes the floor), the floor is then 5
-  const far = S('FARCALL'), at = S('MGR_E_CLAIM_CSP'), STUB = 0xF940, st = m.cpu.state, saved = { ...st }, stack = Array.from(peek(m, 0xFEC0, 0x40)), n = free() - byte('MGR_FLOOR');
-  poke(m, STUB, [0xCD, far & 255, far >> 8, 0, at & 255, at >> 8, 0xC9]);
-  const r = textKit(m, S).call(STUB, { b: n });
-  poke(m, 0xFEC0, stack); Object.assign(st, saved);
-  if (r.f & 1) bad.push('the claim was refused');
+  const far = S('FARCALL'), at = S('MGR_E_CLAIM_CSP'), STUB = 0xF940, st = m.cpu.state;
+  // P6.2: NEW (like any edit) now releases the compile banks (D5), so the claim of everything above the floor is made again after it
+  const claimRest = () => {
+    const saved = { ...st }, stack = Array.from(peek(m, 0xFEC0, 0x40)), n = free() - byte('MGR_FLOOR');
+    poke(m, STUB, [0xCD, far & 255, far >> 8, 0, at & 255, at >> 8, 0xC9]);
+    const r = textKit(m, S).call(STUB, { b: n });
+    poke(m, 0xFEC0, stack); Object.assign(st, saved);
+    if (r.f & 1) bad.push('the claim was refused');
+  };
+  claimRest();
   F.type('RUN');
   if (byte('VM_ERROR_CODE') !== 64 || cells() !== [5, 0, 16].join()) bad.push(`floor only: error ${byte('VM_ERROR_CODE')}, cells ${cells()}`);
   F.dismiss(); end();
-  F.type('NEW'); F.setProgram(['CIRCLE 100,90,20', 'FILL 100,90', 'PRINT "ok"']); F.type('RUN');   // NEW gave the block back (floor 4, 5 free); the program's block again (floor 5, 4 free: FILL's claim may use the floor)
+  F.type('NEW'); F.setProgram(['CIRCLE 100,90,20', 'FILL 100,90', 'PRINT "ok"']); claimRest(); F.type('RUN');   // NEW gave the block back (floor 4, 5 free); the program's block again (floor 5, 4 free: FILL's claim may use the floor)
   if (byte('VM_ERROR_CODE') !== 0 || !lines().includes('ok')) bad.push(`FILL with only the floor free: error ${byte('VM_ERROR_CODE')}`);
-  if (cells() !== [5, 0, 16].join()) bad.push(`after FILL: ${cells()}, want 5,0,16 (the compile-end claim still holds the rest, the program's block took one: 5 free = the floor)`);
+  if (cells() !== [5, 0, 16].join()) bad.push(`after FILL: ${cells()}, want 5,0,16 (the claim made again after NEW still holds the rest, the program's block took one: 5 free = the floor)`);
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : 'error 64 for an oversized count, too many banks, the wrap case and the floor, with nothing claimed or written and the program kept; FILL still works' };
 }
 

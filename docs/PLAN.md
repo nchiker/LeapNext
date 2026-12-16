@@ -160,7 +160,7 @@ The Array Store sits in its own logical range of the data space so it can grow w
   - `CTX_BANK` is the bank the error path selects.
 - **Mappers (all in slot 0):**
   - `MAP_DATA L`: slots 2+3 = `map[L]`, `map[L+1]` (P5.2: an array access borrows the window pair and leaves it, the next access compares `WIN_SH` and remaps only when it differs; the pool pair is restored at the VM's exit);
-  - `MAP_CSPACE L`: the compile-space pair (logical bank counted down from the top of the one 256-entry map);
+  - ~~`MAP_CSPACE L`~~ (P6.2, as built, D2): there is no such mapper. The compile space is one logical bank at a time in slot 2 (`CS_SHOW`, a plain `MAP_S2` with a shadow test; one window, records never cross a bank edge); the logical banks count down from 255 in the one 256-entry map, and logical bank 255 is the pool-low bank itself (D13);
   - `MAP_SRC b`: slot 3 only;
   - `MAP_CODE c`: slot 4;
   - `MAP_VIDEO v`: `$E0`/`$E1` with `$48` = v;
@@ -336,7 +336,7 @@ Limit tests name their machine: 512K by default; 1,792K for maximums (Rev1-L8). 
 | Recursion | 739 | **at least 739** from P4 (1.4); memory-limited from P6.4 |
 | Operand nesting | about 40 | about 300 [G] |
 | Labels, waiting `GOTO`s, session names | 440 / 274 / about 10 | memory-limited (compile space) |
-| Brackets / `IF` / `FOR` nesting | 105 / 211 / 141 | kept (the compile stack has room) |
+| Brackets / `IF` / `FOR` nesting | 105 / 211 / 141 | kept (P6.2, as built: the compile stack is in the pool's slot-3 half, 1,170 frames of 7 B; the 1,171st gives error 62) |
 | Text screen | 32 x 23 | 64 x 48 (modes 5-6) |
 | File names | 10 characters, tape | 8.3 plus device |
 | Number format | 16-bit ints, 5-byte floats | kept |
@@ -433,7 +433,7 @@ Budgets are [G]. "Tests" are acceptance tests; "T3c, T3r" means both tiers pass 
 | **P5.6** Speed check | L | T5 for P5 | none | within 6.1, column P5-P6 | - / numbers vs 6.1 |
 | **P6.0** Window spike | L | remaps per compile over the corpus | none | a table, and a go/no-go for P6.2 | method / - |
 | **P6.1** Source blocks | F | banked source, DMA editing, 255-character lines; its banks are claims on the manager (OD19) | 1K bank 4 (fact, P6.1: the bank-4 gap is 1,144 B at `$3B51-$3FC8` [M]; the line store (1,349 B with its entries) went to bank 2 by the overflow rule (Opus, P6.1_bank2_ruling.md); bank 4 holds the editor's conversion only; the editor's floor share is 1) | 200K of source on a 512K machine; editor cases; the first editor claim raises the manager's floor by the editor's share, and the editor still claims with free banks only at the floor (moved from P5.1's acceptance, owner 2026-12-13) | split and merge rules / DMA use |
-| **P6.2** Compile space | F | symbols, fix-ups and session tables in banks, and the compile stack with them (it is still in the pool after P4.4b); WIDE ids; the compile space is the top end of the one logical map (1.4) | 1.5K banks 2-3 | 3,000 names; T3c; `manual:app.cerr.ce1` (252 number names) and `manual:app.cerr.ce39` (256 arrays) stop giving their errors (WIDE ids; 7.2); a compile-space exhaustion unit (a compile out of memory, codes 5, 6, 55, 62; the floor keeps the editor usable) | reference discipline (and P6.0's go) / hash |
+| **P6.2** Compile space (stage A) | F | symbols and the session tables in banks (compile banks, one logical bank in slot 2, a 3-byte reference, a lazy hash from 48 records), and the compile stack in the pool (1,170 frames); compile bank 255 is the pool-low bank (D13); no fix-up table. **WIDE ids, `manual:app.cerr.ce1` / `ce39` and 3,000 variables move to P6.2b** (after P6.4, HOME cap 120 B) | 1.5K banks 2-3 (as built about +620 B; HOME net -4 B; bank 0 about +92 B) | 3,000 names (`t2:p62-labels-3000`: 3,492 records, 6 compile banks, one-byte ids so 250 numbers plus the loop counter); T3c; a compile-space exhaustion unit (`t2:p62-exhaust`: code 62, 55 unchanged, no site raises 5 or 6; the floor keeps the editor usable) | reference discipline (and P6.0's go) / hash |
 | **P6.3** Code banks | F | 3-byte targets, far jumps, bank-end padding | 0.5K + slot 0 0.1K | a 64K-bytecode program runs; T3r; **T3c's bytecode compare ends here** | jump encoding / bank crossing |
 | **P6.4** Spill | F | the control stack spills to banks; list of every pointer into a frame; its banks are claims on the manager (OD19) | 0.4K | 5,000-deep recursion; error unwind across a spill; `manual:app.verr.ve6` (`CALL r(5000)`) stops giving error 6 here; `corpus:proc.runaway` must still end in error 6 in bounded time (a runaway recursion drains the pool toward the floor, so a cap on the control stack's share is P6.4's decision [D review L6]) | pointer list / unwind |
 | **P6.5** `ELSEIF` | F | `ELSEIF` | 0.2K bank 2 | compile and run cases | grammar / fix-up chains of `ELSEIF`/`ELSE`/`ENDIF` |
@@ -718,7 +718,7 @@ The full rule is in `docs/parts/P0.3.md`.
 9. That Leap's saved results (`vendor/leap-results/`) came from exactly the release images; the files hold no image
    hash. P0.4's cross-check measures any disagreement.
 10. The cost of a claim, a release and a `MAP_DATA` hit and miss (P5.1's T1 measures; the review's figures are estimates).
-11. Whether one 256-entry map used from both ends serves the data and compile spaces (review M1 [G]); P5.1 and P6.2 confirm.
+11. ~~Whether one 256-entry map used from both ends serves the data and compile spaces (review M1 [G]); P5.1 and P6.2 confirm.~~ Closed by P6.2 (`t1:p62-map-ends`: the data end counts up, the compile end down from 255, neither reaches the other).
 12. The Pi 400 cost of a claim (not tried on a Pi 400).
 13. Boot time: INFO only, with a WATCH line if it grows by 10% or more (owner ruling 2026-12-11).
 

@@ -2,6 +2,10 @@
  "note": "Data for tools/census.mjs (P4.1). sizes: a cell whose size the source does not give by DEFS or a comment prefix, with the reason (and `assumed` where the source gives nothing: marked [U]). bounds: names that mark a region edge, not a cell. classes: other class overrides. maxGap: a cell with no other size gets the distance to the next cell address (an upper bound) up to this many bytes.",
  "maxGap": 64,
  "bounds": {
+  "CS_LOWIN": "P6.2: a compile bank is shown in slot 2 at $4000; bank memory, not fixed RAM",
+  "CS_LOG0": "P6.2: where the log starts in compile bank 255 ($4180, after the hash index); bank memory",
+  "CS_TOP": "P6.2: end of a compile bank's window ($6000); bank memory",
+  "CSTK_LIMIT": "P6.2: the compile stack's lowest byte ($6000), the pool's slot-3 half; an address bound, not a cell",
   "SCREEN_ADDR": "stock screen start, slots 2-3; not a cell",
   "F5_STK": "FILL's stack bank address, slot 2; bank memory, not fixed RAM [R ln_text.inc:129]",
   "V2_HOME_IMAGE_END": "end of the HOME image",

@@ -252,7 +252,7 @@ export function analyze(inp, over = {}) {
   };
   gapPass();
   // [review M-1] an alias (`NAME EQU OTHER + k`) is another name of a cell only when its value lies inside the target's sized extent; otherwise it is a cell of its own
-  // (CSTK_BASE = SESS_SAVE + 23 is the 2 bytes after SESS_SAVE's 23). Sorted by value so that a chain (ASV_CHECK = CSTK_BASE + 2) sees its target's final class.
+  // (HASH_N = SESS_SAVE + 23 (was CSTK_BASE) is the 2 bytes after SESS_SAVE's 23). Sorted by value so that a chain (ASV_CHECK = HASH_N + 2) sees its target's final class.
   const root = (x) => { for (let n = 0; n < 8 && x && (x.cls === 'alias' || x.cls === 'mirror'); n++) { const cur = x; x = [...rows.values()].find((y) => y !== cur && y.name === cur.of && y.value !== undefined) ?? null; } return x; };
   let converted = 0;
   for (const r of [...rows.values()].filter((x) => x.cls === 'alias').sort((a, b) => a.value - b.value || (/[+]/.test(b.expr ?? '') ? 1 : 0) - (/[+]/.test(a.expr ?? '') ? 1 : 0))) {   // P4.2: at one value the `ANCHOR + k` cell is converted first (so an alias of it, GFX_LINE_X0 = EXTENSION_ARG0, finds a cell)
@@ -539,9 +539,9 @@ export function selftest() {
   try { p8 = run((i) => { for (const k of [...i.files.keys()]) if (!i.includes.includes(k)) i.files.delete(k); }); } catch (e) { p8err = String(e.message ?? e).slice(0, 100); }
   t('plant: includes-only scope fails with a scope message (no crash)', !!p8 && p8.problems.some((x) => /^scope: .*not among the scanned sources/.test(x)), p8 ? p8.problems[0] : `threw: ${p8err}`);
   // controls: a cell defined outside the includes is a sized RAM row; chained real cells are cells, not aliases [review M-1]
-  const vmip = ctl.model.rows.find((r) => r.name === 'VM_IP'), cstk = ctl.model.rows.find((r) => r.name === 'CSTK_BASE'), asv = ctl.model.rows.find((r) => r.name === 'ASV_CHECK');
+  const vmip = ctl.model.rows.find((r) => r.name === 'VM_IP'), cstk = ctl.model.rows.find((r) => r.name === 'HASH_N'), asv = ctl.model.rows.find((r) => r.name === 'ASV_CHECK');
   t('control: VM_IP (outside the includes) is a sized RAM row', vmip?.cls.startsWith('ram') && vmip.size > 0 && !inp.includes.includes(vmip.file), `${vmip?.cls} ${vmip?.size} ${vmip?.file}`);
-  t('control: CSTK_BASE and ASV_CHECK are sized cells, not aliases', [cstk, asv].every((r) => r?.cls.startsWith('ram') && r.size > 0), `${cstk?.cls} ${cstk?.size}, ${asv?.cls} ${asv?.size}`);
+  t('control: HASH_N and ASV_CHECK are sized cells, not aliases', [cstk, asv].every((r) => r?.cls.startsWith('ram') && r.size > 0), `${cstk?.cls} ${cstk?.size}, ${asv?.cls} ${asv?.size}`);
   const alias0 = ctl.model.rows.filter((r) => r.cls === 'alias' && r.value >= 0xC000 && r.value < 0xE000);
   t('control: no $C000-$DFFF EXROM address is listed as a RAM alias', alias0.length === 0, `${alias0.length} found`);
   // controls of the figures: ATTR_ADDR and F5_TCH, and the residue figures of the plan review (L1)

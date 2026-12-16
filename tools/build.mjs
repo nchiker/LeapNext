@@ -19,7 +19,7 @@ const sha = (b) => createHash('sha256').update(b).digest('hex');
 const BANK_COMPILE = 3;
 // P4.4: the HOME names the compile bank calls or reads, as EQUs (from home.sym). Code names here must be in slot 0 (< $2000): T0 'compile bank' checks.
 export const BANK3_NAMES = ['COMPILE_CLEAR', 'COMPILE_CLS', 'COMPILE_PAUSE', 'FARCALL', 'FLOATTAB_TEMP_COUNT', 'STRTAB_TEMP_COUNT',
-  'LEX_ACCUM_DIGIT', 'MATH_NEGATE16', 'VM_CODE_BASE', 'NUM_PARSE_GUARD', 'MAP_S3', 'MAP_P3', 'CHIP_IDLE'];
+  'LEX_ACCUM_DIGIT', 'MATH_NEGATE16', 'VM_CODE_BASE', 'NUM_PARSE_GUARD', 'MAP_S3', 'MAP_P3', 'CHIP_IDLE', 'MAP_S2', 'MAP_P2'];
 function bank3Include(sym) {
   const lines = ['; Generated from HOME\'s symbols by tools/build.mjs for the compile bank. Do not edit.'];
   for (const n of BANK3_NAMES) {

@@ -441,6 +441,10 @@
     "BANK_PAGE_EXROM_OUT",
     "BANK_EXROM_DEPTH"
    ]
+  },
+  {
+   "reason": "P6.2 stage A (compile space): the symbol records are in compile banks, so the arena's gap, base and limit cells are gone: SYM_BASE_V (the log starts at the constant CS_LOG0), SYM_LIMIT_V (the log's end is SYM_END_V, a 3-byte reference), SESS_ARENA_BASE (its 2 bytes are CSTK_SP), CSTK_BASE (its 2 bytes are HASH_N; the stack's empty position is V2_SOURCE_END), SESS_GAP",
+   "names": ["SYM_BASE_V", "SYM_LIMIT_V", "SESS_ARENA_BASE", "CSTK_BASE", "SESS_GAP"]
   }
  ],
  "locals": ["VM_STR_COPY.loop", "COMPILE_ARR_ASSIGN_COMMON.have_rparen", "BUILTIN_FN_LOWER.lower_copy", "BUILTIN_FN_LOWER.lower_done", "BUILTIN_FN_LOWER.lower_loop", "BUILTIN_FN_UPPER.upper_copy", "BUILTIN_FN_UPPER.upper_done", "BUILTIN_FN_UPPER.upper_loop", "COMPILE_ARR_READ_COMMON.have_rparen", "COMPILE_DIM.have_rparen", "COMPILE_DIM.have_size", "COMPILE_DIM.size_nonzero", "COMPILE_DIM_STR.have_size", "COMPILE_DIM_STR.size_nonzero", "EMIT_IDX_COUNT", "ARR_DIM.alloc", "ARR_DIM.fill", "ARR_DIM.nw", "ARR_DIM.str", "V2_RUN_IMMEDIATE.mismatch", "OP_STRARR_LOAD.load_copy", "OP_STRARR_LOAD.load_done", "OP_STRARR_STORE.store_copy", "OP_STRARR_STORE.store_done", "OP_STRARR_STORE.store_len_ok", 
@@ -520,6 +524,10 @@
   "CHUNK_APPEND_ONE_RECORD.copy",
   "CHUNK_APPEND_ONE_RECORD.end_line",
   "CHUNK_APPEND_ONE_RECORD.next_record",
-  "CHUNK_REFILL.done"
+  "CHUNK_REFILL.done",
+  "CSTK_PUSH.ok",
+  "SYM_ADD.fail",
+  "SYM_FIND.rec",
+  "SYM_FIND.skip"
  ]
 }
