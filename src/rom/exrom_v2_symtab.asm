@@ -56,9 +56,9 @@ HASH_MIN:       equ 48                  ; the index is built when the log reache
 CSTK_LIMIT:     equ $6000               ; the compile stack's lowest byte (D3: the pool's slot-3 half, 1,170 frames)
     ASSERT CS_LOG0 == $4180 && (CSTK_LIMIT & $FF) == 0
 
-CS_PAD: equ 0
+CS_PAD: equ 4
 CS_PAD2: equ 61
-CS_PAD3: equ 2
+CS_PAD3: equ 0
         IF CS_PAD > 0
         DS CS_PAD, 0
         ENDIF
@@ -86,6 +86,7 @@ SYM_RESET:
 ; SYM_RESET_RELEASE -- the edit/LOAD/NEW entry (B3_E_SYM_RESET): the reset, then the compile banks go back (carry kept, M3).
 SYM_RESET_RELEASE:
         call SYM_RESET
+        call CODE_RELEASE        ; P6.3: the edit/LOAD/NEW entry also gives the code banks back (the flags are kept)
         push af
         ld a,(MGR_CSP_N)
         or a
@@ -152,6 +153,7 @@ CS_LEAVE:
 ; The two entries that can show a compile bank (their B3_E_ jp goes here).
 COMPILE_PROGRAM_X:
         call COMPILE_PROGRAM
+        call CODE_SHOW_HEAD      ; P6.3: the compile is over: slot 4 shows the first code bank (a compile error leaves F-8 shown)
         jr CS_LEAVE
 COMPILER_INIT_SESSION_X:
         call COMPILER_INIT_SESSION
@@ -726,15 +728,15 @@ STRARRSYM_LOOKUP:
 ; ---------------------------------------------------------------------------
 
 ; LABEL_REF -- HL = name, B = length (<= IDENT_MAX_LEN), DE = address of the
-; 16-bit operand slot to fill (already emitted).
-;   defined label : slot = its offset
+; 24-bit operand slot to fill (already emitted, in EMIT_BANK, which slot 4 shows). P6.3: a code address is [lo][hi][bank].
+;   defined label : slot = its address
 ;   undefined     : slot = previous chain head, record head = this slot
 LABEL_REF:
         push de
         ld c,SYM_K_LAB
         call SYM_FIND
         jr nc,.have
-        ld e,3
+        ld e,4                  ; P6.3: extra = [value:3][defined:1]
         call SYM_ADD
         jr nc,.have2
         pop de
@@ -749,12 +751,18 @@ LABEL_REF:
         pop de                  ; DE = slot
         inc hl
         inc hl
+        inc hl
         ld a,(hl)               ; defined?
+        dec hl
         dec hl
         dec hl
         or a
         jr z,.fwd
-        ld a,(hl)               ; defined: slot = offset
+        ld a,(hl)               ; defined: slot = its address and bank
+        ld (de),a
+        inc hl
+        inc de
+        ld a,(hl)
         ld (de),a
         inc hl
         inc de
@@ -762,34 +770,37 @@ LABEL_REF:
         ld (de),a
         ret
 .fwd:
-        ld a,(hl)               ; slot = old head
+        ld a,(hl)               ; slot = old head; head = this slot
+        ld (de),a
+        ld (hl),e
+        inc hl
+        ld a,(hl)
+        ld (hl),d
+        inc de
         ld (de),a
         inc hl
         inc de
         ld a,(hl)
         ld (de),a
-        dec de
-        ld (hl),d               ; head = this slot
-        dec hl
-        ld (hl),e
+        ld a,(EMIT_BANK)
+        ld (hl),a
         ret
 
-; LABEL_DEFINE -- HL = name, B = length: defines the label at the CURRENT
-; bytecode offset and patches every pending forward reference. A name that is
-; already defined keeps its first definition (the behaviour LABEL_LOOKUP's
-; first-match always gave).
+; LABEL_DEFINE -- HL = name, B = length: defines the label at the CURRENT code position and patches every pending forward reference. A name that is
+; already defined keeps its first definition (the behaviour LABEL_LOOKUP's first-match always gave).
 LABEL_DEFINE:
         push hl
         push bc
-        call COMPILE_RELATIVE_OFFSET
-        ex de,hl                ; DE = offset
+        call COMPILE_HERE
+        ex de,hl                ; DE = address, A = bank
         pop bc
         pop hl
         push de
+        push af                 ; the value: address, bank
         ld c,SYM_K_LAB
         call SYM_FIND
         jr nc,.have
-        ld e,3
+        ld e,4
         call SYM_ADD
         jr c,.full
         jr .set
@@ -801,50 +812,41 @@ LABEL_DEFINE:
         add hl,de
         inc hl
         inc hl
+        inc hl
         ld a,(hl)
         dec hl
         dec hl
+        dec hl
         or a
-        jr z,.walk
-        pop de                  ; already defined
+        jr z,.set
+        pop af                  ; already defined
+        pop de
         ld a,57                 ; QUAL (Q-12): a duplicate label is a compile error (it used to be
         jp COMPILE_RAISE_ERROR                 ; ignored silently: the first definition won, GOTO went there)
-.walk:
-        pop de
-        push de                 ; DE = offset
-        ld c,(hl)
-        inc hl
-        ld b,(hl)               ; BC = chain head
-        dec hl
-.chain:
-        ld a,b
-        or c
-        jr z,.set
-        ld a,(bc)
-        push af                 ; next slot lo
-        inc bc
-        ld a,(bc)
-        push af                 ; next slot hi
-        ld a,d
-        ld (bc),a               ; slot+1 = offset hi
-        dec bc
-        ld a,e
-        ld (bc),a               ; slot+0 = offset lo
+.set:                           ; HL -> the record's value field
         pop af
-        ld b,a
-        pop af
-        ld c,a
-        jr .chain
-.set:
+        ld c,a                  ; C = the value's bank
+        pop de                  ; DE = its address
+        push hl
+        push de
+        push bc
+        call CHAIN_PATCH        ; every pending forward reference takes it
+        pop bc
         pop de
+        pop hl
         ld (hl),e
         inc hl
         ld (hl),d
         inc hl
+        ld (hl),c
+        inc hl
         ld (hl),1               ; defined
         ret
 .full:
+        ld c,a                  ; C = the error code (the value's bank is on the stack under it)
+        pop af
         pop de
+        ld a,c
         jp COMPILE_RAISE_ERROR                 ; QUAL shrink: rst $30  ; A = the error code
 
 ; LABEL_CHECK_ALL -- after the compile: raise error 7 if any label was
@@ -900,9 +902,9 @@ LABEL_CHECK_ALL:
 ; compile bank: no window is involved). The innermost frame is at (CSTK_SP); no frame is open when
 ; CSTK_SP == V2_SOURCE_END. P6.2 (D3): the cap is CSTK_LIMIT = $6000, 1,170 frames. Used for the FOR
 ; loops currently being compiled:
-;   frame = [var_index:1][top_offset:2][exit_chain_head:2]
+;   frame = [var_index:1][top:3][exit_chain_head:3][source line:2]   (P6.3: a code address is [lo][hi][bank])
 ; ---------------------------------------------------------------------------
-CSTK_FRAME_LEN: equ 7           ; STUDY: +2 = the source line of the FOR (frame+5)
+CSTK_FRAME_LEN: equ 9           ; P6.3: [var][top:3][exit chain head:3][source line:2]; the line is at frame+7
 
 ; CSTK_PUSH -- open a frame. Out: carry clear, HL = the new frame; carry set
 ; (error 62 raised) when the stack is full.

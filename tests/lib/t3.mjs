@@ -189,8 +189,9 @@ function t3c(m, env, budget) {
   const r = runUntil(m, new Set(stops.keys()), { maxInstr: budget, home: true });
   const stop = r.status === 'HIT' ? stops.get(r.pc) : 'budget';
   const base = S('VM_CODE_BASE'), end = w16(m, S('EMIT_PTR'));
-  const bytecode = stop === 'compiled' && base <= end && end < base + 8192 ? hex(peek(m, base, end - base)) : '';
-  return { rec: { ce: peek(m, S('COMPILE_ERROR_CODE'))[0], stop, line: w16(m, S('LEX_LINE')) & 0x7FFF, base, bytecode }, instr: r.instr };
+  const oneBank = peek(m, S('EMIT_BANK'))[0] === peek(m, S('CODE_HEAD'))[0];   // P6.3: the record keeps the bytecode as data for a one-bank program (a code address is [lo][hi][bank] now: it is no longer compared with Leap's, see fieldsFor and t2:p63-bytecode-translate)
+  const bytecode = stop === 'compiled' && oneBank && base <= end && end < base + 8192 ? hex(peek(m, base, end - base)) : '';
+  return { rec: { ce: peek(m, S('COMPILE_ERROR_CODE'))[0], stop, line: w16(m, S('LEX_LINE')) & 0x7FFF, base, bytecode, codeBanks: peek(m, S('EMIT_IDX'))[0] + 1, codeBank: peek(m, S('CODE_HEAD'))[0] }, instr: r.instr };   // P6.3: codeBanks = the chain length (an extra field, not one of fieldsFor's)
 }
 
 // Row 23 (the status bar: the version text and package messages) is NOT part of the compared fields [P0.4 code review 1]. The bitmap byte
@@ -334,7 +335,7 @@ export function watchClash(m, syms, syms5 = null) {
 // ---- what "equal" means ----
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function fieldsFor(tier, kase, base, got) {
-  if (tier === 't3c') return ['ce', 'stop', 'line', 'bytecode'];
+  if (tier === 't3c') return ['ce', 'stop', 'line'];   // P6.3 (PLAN 5.1, owner-approved rev 1): the bytecode compare ends here; t2:p63-bytecode-translate is the compile-parity guard that replaces it
   if (base.status === 'HUNG' || got.status === 'HUNG') return ['status'];
   if (kase.brk) return ['status', 've', 'msg'];
   if ((kase.tags ?? []).some((t) => t === 'timing' || t === 'rnd')) return ['status', 'ce', 've', 'msg', 'line'];

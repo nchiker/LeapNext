@@ -81,6 +81,7 @@ NAMES = (
     "VM_PRINT_WIDE",             # P3.3: the wide path's far-call stub (HOME chunk 1), also put in TXT_PVEC
     "MAP_S2",                    # P4.3: the shadow-checked window mappers FILL uses (slot 0); they replace LN_SCRMAP
     "MAP_S3",
+    "MAP_S4",                    # P6.3: bank 0 walks the code-bank chain (slot 4)
     "MAP_P2",
     "MAP_P3",
     "MAP_STOCK3",               # P4.5: bank 6 ... CODE: the address view

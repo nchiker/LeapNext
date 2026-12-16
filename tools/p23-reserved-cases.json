@@ -272,9 +272,27 @@
  },
  "explicit": {},
  "stays_equal": [
+  "corpus:pkg.shapes.circle",
+  "corpus:pkg.shapes.fill",
+  "corpus:pkg.mode.toggle",
+  "corpus:pkg.mode.colour_rows",
+  "corpus:pkg.graphics.all",
   "corpus:pkg.printer.unloaded",
+  "corpus:pkg.shapes.float_radius",
+  "manual:guide.pkg.1",
+  "manual:kw.block.1",
+  "manual:kw.circle.1",
+  "manual:kw.cplot.1",
+  "manual:kw.fill.1",
+  "manual:kw.frame.1",
+  "manual:kw.invert.1",
   "manual:kw.lprint.2",
+  "manual:kw.mode.1",
   "manual:con.proc.1",
-  "manual:pkg.printer.2"
+  "manual:pkg.mode.1",
+  "manual:pkg.printer.2",
+  "manual:pkg.shapes.2",
+  "manual:pkg.graphics.1",
+  "manual:pkg.graphics.2"
  ]
 }

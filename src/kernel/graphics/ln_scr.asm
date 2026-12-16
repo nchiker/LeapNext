@@ -99,6 +99,7 @@ WIN_BOOT:
     dec  a
     IF WIN_CODE_LIVE
     ld   (WIN_CODE), a               ; F-8
+    ld   (CODE_HEAD), a              ; P6.3: the first code bank
     ELSE
     ld   a, $FF
     ld   (WIN_CODE), a               ; 4a: the bytecode area is still stock RAM

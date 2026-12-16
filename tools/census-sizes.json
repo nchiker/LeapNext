@@ -29,7 +29,9 @@
   "MACHINE_STACK_FLOOR": "the lowest address the machine stack may reach (P4.2: ln_ram.inc)",
   "SRC_REC": "the first record of a source block shown in slot 3 (SRC_WIN + 8): an address in the window, not a cell [R ln_ram.inc P6.1]",
   "SRC_WIN": "the slot-3 window a source block is shown in ($6000): an address, not a cell [R ln_ram.inc P6.1]",
-  "SRC_MAX_LINES": "the line-count cap 32,767 (LEX_LINE is 15 bits): a number, not a cell [R ln_ram.inc P6.1]"
+  "SRC_MAX_LINES": "the line-count cap 32,767 (LEX_LINE is 15 bits): a number, not a cell [R ln_ram.inc P6.1]",
+  "CODE_TRAILER": "P6.3: the 4-byte trailer at the top of a code bank ($9FFC-$9FFF, slot 4); bank memory, not fixed RAM",
+  "CODE_MAP_TOP": "P6.3: where a code bank's line map starts and grows down ($9FFC = the trailer's start); bank memory, not fixed RAM"
  },
  "classes": {
   "V2_EXROM_ENTRY_ADDR": {

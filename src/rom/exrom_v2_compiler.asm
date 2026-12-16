@@ -235,8 +235,11 @@ FOR_LOOP_VAR_INDEX: equ RAM_CMP + $1E    ; COMPILE_FOR/COMPILE_NEXT scratch (1 b
 FOR_FRAME_ADDR_TMP:   equ RAM_FOR  ; COMPILE_FOR/COMPILE_NEXT scratch (2 bytes): a frame
                                    ; address parked across a call that would clobber it
     ASSERT V2_ZONE_BASE + V2_ZONE_SIZE <= RAM_SYM + RAM_SYM_SIZE   ; P4.2 (was <= FOR_FRAME_ADDR_TMP): the compile zone ends the symbol/zone cluster; it sits below
-BRANCH_PATCH_TMP:   equ RAM_CMP + $1F   ; COMPILE_BRANCH_TARGET scratch (2 bytes)
-RESOLVE_PATCH_TMP:  equ RAM_CMP + $26   ; RESOLVE_ALL_FIXUPS scratch (2 bytes)
+BRANCH_PATCH_TMP:   equ RAM_CMP + $1F   ; COMPILE_BRANCH_TARGET scratch (2 bytes): unused since R10; P6.3 reuses the two bytes as the banks below
+RESOLVE_PATCH_TMP:  equ RAM_CMP + $26   ; RESOLVE_ALL_FIXUPS scratch (2 bytes): unused since R10; P6.3 reuses the first byte below
+IF_SKIP_BANK:       equ BRANCH_PATCH_TMP      ; P6.3: the bank of IF_SKIP_PATCH_TMP's slot (a code address is [lo][hi][bank])
+FOR_TOP_BANK:       equ BRANCH_PATCH_TMP + 1  ; P6.3: the bank of FOR_LOOP_TOP_OFFSET
+PROC_SKIP_BANK:     equ RESOLVE_PATCH_TMP     ; P6.3: the bank of PROC_SKIP_PATCH_TMP's slot
 STMT_IDENT_NAME_PTR: equ RAM_CMP + $28  ; COMPILE_PROGRAM scratch (2 bytes): the
                                   ; current statement's leading identifier
                                   ; name, saved BEFORE the one-token
@@ -465,7 +468,8 @@ TOK_SEMI:           equ 66   ; STUDY: ';' (PRINT/INPUT separator)
 ; ---------------------------------------------------------------------------
 COMPILER_INIT:
         call SYM_RESET           ; R10.7 P2: empty tagged symbol table at PROG_END
-        ld hl,V2_CODE_LIMIT      ; P4.8: an empty line map (not in the session init: the stored program's map stays)
+        call CODE_BEGIN          ; P6.3: the code banks of the last compile go back; the first bank, its trailer
+        ld hl,CODE_MAP_TOP       ; P4.8: an empty line map (not in the session init: the stored program's map stays)
         ld (LM_PTR),hl
         ld hl,V2_CODE_BASE
         ld (LM_START),hl
@@ -478,6 +482,7 @@ COMPILER_INIT:
 ; terminator and a stale hash index are repaired first, D5; the entry B3_E_INIT_SESSION is the exit stub).
 COMPILER_INIT_SESSION:
         call CS_REPAIR
+        call CODE_SESSION        ; P6.3: slot 4 shows the bank the program's code ends in
         ld hl,V2_SOURCE_END
 COMPILER_INIT_BASE:
         ld (CSTK_SP),hl          ; P6.2: the compile stack is empty (D3, M2)
@@ -820,6 +825,7 @@ LEX_NUMBER_TOO_BIG:
         ld (TOK_TYPE),a
         ret
 .ovf:
+        call CMAP_E              ; P6.3 (code review H-1): the calculator's error unwind remapped slot 4 to WIN_CODE (F-8): show the bank being emitted into again (3 B)
         xor a
         ld (TOK_TYPE),a          ; TOK_EOF: nothing more is read
         ld a,64                  ; number too big (as the other literal-range errors)
@@ -1400,6 +1406,13 @@ LM_NOTE:
 .last:
         add hl,de
         ld a,l
+        call .put
+        ld a,(LM_PTR + 1)        ; P6.3 (code review M-3): the close test on the high bytes only: LM_PTR - EMIT_PTR under $0600 (at least $0500 stays free
+        ld hl,EMIT_PTR + 1       ; after a line that did not close) closes the bank at this line end; the error test is CODE_CLOSE's first step
+        sub (hl)
+        cp CODE_CLOSE_HI + 1
+        ret nc
+        jp CODE_CLOSE
 .put:
         push hl
         push af
@@ -1436,26 +1449,38 @@ B3_ERRLINE:
         jr z,.none
         ld hl,(RAM_VM)           ; VM_IP
         dec hl
+        ld a,h
+        cp $80
+        jr c,.none               ; P6.3 (M2): VM_IP-1 below the window (a PROC body at $8000 that overflowed at entry): never read $7FFF
+        call CHIP_IDLE           ; slot 4 shows the running bank (WIN_CODE: every borrower puts it back; a hit writes nothing)
+        ld a,(WIN_CODE)
+        ld e,a
+        push hl
+        call MAP_S4
+        pop hl
+        ld a,(CODE_TRAILER + 1)  ; its place in the chain (M6: "never ran" is decided by chain position, not by the bank number)
+        ld b,a
+        ld a,(SESS_CODE_IDX)
+        cp b
+        jr c,.none               ; a later bank than the program's end: a session statement that never ran
+        jr nz,.prog
         ld de,(SESS_CODE_END)
         dec de                   ; the program's HALT: VM_IP just past it = an immediate statement that never ran (error 64)
         or a
         sbc hl,de
         jr nc,.none
         add hl,de
-        ld de,V2_CODE_BASE       ; (a RUN that never started has VM_IP = the base: refused here)
+.prog:
+        ld de,V2_CODE_BASE
         or a
         sbc hl,de
-        jr c,.none
-        ex de,hl                 ; DE = the failing byte's offset
-        ld hl,V2_CODE_LIMIT
-        ld bc,0                  ; BC = the line
+        ex de,hl                 ; DE = the failing byte's offset in its bank
+        ld hl,CODE_MAP_TOP
+        ld bc,(CODE_TRAILER + 2) ; BC = the line (the bank's first line, then one for each map record that does not say "more")
 .line:
-        ld a,(LM_PTR)
-        cp l
-        jr nz,.go
-        ld a,(LM_PTR+1)
-        cp h
-        jr z,.found              ; past the map: the last line
+        ld a,h
+        cp $81
+        jr c,.found              ; (a safety: the map never reaches the code)
 .go:
         dec hl
         ld a,d
@@ -1537,30 +1562,249 @@ EMIT_OP_HALT:              xor a   : jr EMIT_BYTE
                                                        ; unambiguously -- no heuristic
                                                        ; byte-pattern guessing needed.
 
-; COMPILE_RELATIVE_OFFSET — R10.5 shrink: factors out the "current
-; bytecode position, relative to VM_CODE_BASE" computation duplicated at
-; nine call sites (label/fixup patching, IF/FOR/PROC skip-jump targets).
-; Output: HL = EMIT_PTR - VM_CODE_BASE. Flags are the raw sbc result;
-; no caller here branches on them, only uses HL/DE afterward. Behavior
-; unchanged; see docs/R10_5_SHRINK.md.
-COMPILE_RELATIVE_OFFSET:
+; COMPILE_HERE -- P6.3 (was COMPILE_RELATIVE_OFFSET): the current bytecode position as a code address. Out: HL = EMIT_PTR, A = EMIT_BANK. Keeps flags (none are set).
+COMPILE_HERE:
         ld hl,(EMIT_PTR)
-        ld de,VM_CODE_BASE
-        or a
-        sbc hl,de
+        ld a,(EMIT_BANK)
         ret
 
-; EMIT_PLACEHOLDER_16 — writes two dummy zero bytes (a forward-reference
-; branch target not yet known), returns the ABSOLUTE address of the first
-; of those two bytes in HL, for RESOLVE_ALL_FIXUPS to patch later.
-EMIT_PLACEHOLDER_16:
+; EMIT_PLACEHOLDER_24 -- P6.3 (was EMIT_PLACEHOLDER_16): writes three zero bytes (a forward target not yet known), returns the slot as a code address:
+; HL = its address, A = its bank (EMIT_BANK).
+EMIT_PLACEHOLDER_24:
         ld hl,(EMIT_PTR)
         push hl
         xor a
         rst $20
         rst $20
+        rst $20
         pop hl
+        ld a,(EMIT_BANK)
         ret
+
+; PATCH24 -- P6.3: writes the code address (DE, C) into the slot (HL, A = its bank). A slot in another bank than EMIT_BANK is mapped over slot 4 and
+; EMIT_BANK is mapped back (a not-busy poll before each map, R8). Out: HL = the slot + 2 (its last byte but one). Destroys AF, B; keeps DE, C.
+PATCH24:
+        ld b,a
+        ld a,(EMIT_BANK)
+        cp b
+        jr nz,.far
+.w:
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (hl),c
+        ret
+.far:
+        call CMAP_B
+        call .w
+        ld a,(EMIT_BANK)
+        ld b,a
+; CMAP_B -- slot 4 shows bank B (a hit writes nothing). Keeps BC, DE, HL; destroys AF.
+CMAP_B:
+        ld a,(WIN_SH + 2)
+        cp b
+        ret z
+        push de
+        call CHIP_IDLE
+        ld e,b
+        call MAP_S4
+        pop de
+        ret
+
+; CHAIN_PATCH -- P6.3: HL -> a chain head [lo][hi][bank] (a label record's value field, a FOR frame's exit chain head); DE, C = the code address every slot of the
+; chain takes. A slot holds the previous slot's address; a high byte of 0 ends the chain (slot-4 addresses are $8000-$9FFF, so a real link never has one: M-L2).
+; Slot 4 shows EMIT_BANK again at the end. Destroys AF, B, HL; keeps DE, C.
+CHAIN_PATCH:
+        push de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld b,(hl)               ; B = the head's bank
+        ex de,hl                ; HL = the head's address
+        pop de
+.chain:
+        ld a,h
+        or a
+        jr z,.done
+        call CMAP_B
+        ld a,(hl)
+        ld (hl),e
+        inc hl
+        push af                 ; the next slot's low byte
+        ld a,(hl)
+        ld (hl),d
+        inc hl
+        push af                 ; its high byte
+        ld b,(hl)               ; B = its bank
+        ld (hl),c
+        pop af
+        ld h,a
+        pop af
+        ld l,a                  ; HL = the next slot
+        jr .chain
+.done:
+        ld a,(EMIT_BANK)
+        ld b,a
+        jr CMAP_B
+
+; CMAP_E -- slot 4 shows the bank EMIT_BANK. Destroys AF, B.
+CMAP_E:
+        ld a,(EMIT_BANK)
+        ld b,a
+        call CHIP_IDLE
+        ld a,(WIN_SH + 2)
+        cp b
+        ret z
+        push de
+        ld e,b
+        call MAP_S4
+        pop de
+        ret
+
+; CODE_BEGIN -- the start of a compile of the stored program: the chain of the last one is released (CODE_NB is the authority, 0 = nothing held), the first
+; bank is the first code bank, its trailer is [none][0][first line 0]. Destroys AF, BC, DE, HL.
+CODE_BEGIN:
+        call CODE_RELEASE
+        ld a,(CODE_HEAD)
+        ld (EMIT_BANK),a
+        xor a
+        ld (EMIT_IDX),a
+        call CMAP_E
+        ld hl,CODE_TRAILER
+        ld (hl),CODE_NONE
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),0
+        ret
+; CODE_SESSION -- a session statement is compiled where the program's code ends. Destroys AF, B.
+CODE_SESSION:
+        ld a,(SESS_CODE_BANK)
+        ld (EMIT_BANK),a
+        ld a,(SESS_CODE_IDX)
+        ld (EMIT_IDX),a
+        jr CMAP_E
+; CODE_RELEASE -- every code bank beyond the first goes back to the manager (bank 0 walks the chain). Keeps the flags (V2_STORE_EDIT's PROGRAM FULL carry) and
+; every register. Slot 4 shows the first bank afterwards.
+CODE_RELEASE:
+        push af
+        ld a,(CODE_NB)
+        or a
+        jr z,.none
+        push bc
+        push de
+        push hl
+        call FARCALL
+        DB 0
+        DW MGR_E_RELEASE_CODE
+        pop hl
+        pop de
+        pop bc
+.none:
+        pop af
+        ret
+; CODE_SHOW_HEAD -- the compile is over: slot 4 shows the first code bank again (WIN_CODE). Keeps AF.
+CODE_SHOW_HEAD:
+        push af
+        push de
+        call CHIP_IDLE
+        call MAP_P4
+        pop de
+        pop af
+        ret
+
+; CODE_CLOSE -- the far jump at the end of the bank, the fill, the next bank. The next bank is the trailer's `next` when the bank has one (a session statement
+; that closed it was undone: M3, D13: no second claim), else a claim from the manager above the floor (refused = error 55). A fresh claim is linked at once and its
+; trailer written at once (no BREAK poll between, M7). Destroys AF, BC, DE, HL.
+CODE_CLOSE:
+        ld a,(COMPILE_ERROR_CODE)
+        or a
+        ret nz                  ; a compile error (the map was full): no close
+        ld a,(CODE_TRAILER)
+        cp CODE_NONE
+        ld c,0                  ; C = 0: reuse
+        jr nz,.have
+        call FARCALL
+        DB 0
+        DW MGR_E_CLAIM_CODE
+        jr nc,.got
+        ld a,55                 ; no code bank can be claimed
+        ld (COMPILE_ERROR_CODE),a
+        ret
+.got:
+        ld hl,CODE_NB
+        inc (hl)
+        ld (CODE_TRAILER),a     ; linked from this bank
+        ld c,1                  ; C = 1: fresh
+.have:
+        ld b,a                  ; B = the next bank
+        ld a,6                  ; JMP [$8000][next]
+        rst $20
+        xor a
+        rst $20
+        ld a,$80
+        rst $20
+        ld a,b
+        rst $20
+        ld a,(COMPILE_ERROR_CODE)
+        or a
+        ret nz
+        ld hl,(EMIT_PTR)        ; the waste from the far jump to the map: opcode 34 (illegal), so a stray fall-through is an error, not an end
+        ld de,(LM_PTR)
+        ex de,hl
+        or a
+        sbc hl,de               ; HL = bytes to fill
+        ld a,h
+        or l
+        jr z,.nofill
+        push bc
+        ld b,h
+        ld c,l
+        ld h,d
+        ld l,e
+        ld (hl),34
+        inc de
+        dec bc
+        ld a,b
+        or c
+        jr z,.one
+        ldir
+.one:
+        pop bc
+.nofill:
+        ld a,b
+        ld (EMIT_BANK),a
+        ld hl,EMIT_IDX
+        inc (hl)
+        push bc
+        call CMAP_E
+        pop bc
+        ld hl,CODE_TRAILER
+        dec c
+        jr nz,.reuse
+        ld (hl),CODE_NONE       ; a fresh bank: no next, written before anything can read it
+.reuse:
+        inc hl
+        ld a,(EMIT_IDX)
+        ld (hl),a
+        inc hl
+        ld de,(LEX_LINE)        ; the first line whose code starts here
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ld hl,V2_CODE_BASE
+        ld (EMIT_PTR),hl
+        ld (LM_START),hl
+        ld hl,CODE_MAP_TOP
+        ld (LM_PTR),hl
+        ld hl,0
+        ld (CMP_END),hl         ; a stale relational end in the old bank must not match the new bank's first bytes
+        ret
+
         DS 4,$FF             ; P4.4 (7 -> 4 at P6.1): keeps later instructions off watched fetch addresses in bank 3 (T1 t1:p33-banks-watched)
 
 ; ===========================================================================
@@ -1613,22 +1857,22 @@ COMPILE_BOOL_AND:
 COMPILE_SC_HEAD:
         rst $20
         rst $08                  ; consume AND/OR
-        call EMIT_PLACEHOLDER_16 ; HL = the operand
-        ex (sp),hl               ; under our own return address
+        call EMIT_PLACEHOLDER_24 ; HL = the operand, A = its bank
+        ex (sp),hl               ; under our own return address (P6.3: the slot's address, then its bank, above it)
+        push af
         jp (hl)
 COMPILE_SC_TAIL:
         ld a,46
         rst $20
         ld a,46
         rst $20                  ; NOT NOT: the right operand as 0/1
-        call COMPILE_RELATIVE_OFFSET   ; HL = here
+        call COMPILE_HERE        ; HL = here, A = its bank
         ex de,hl
+        ld c,a
         pop hl                   ; return address
-        ex (sp),hl               ; HL = the placeholder, return address back on the stack
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        ret
+        pop af                   ; the placeholder's bank
+        ex (sp),hl               ; HL = the placeholder's address, the return address back on the stack
+        jp PATCH24               ; (returns to the caller)
 
 COMPILE_BOOL_NOT:
         ld a,(TOK_TYPE)
@@ -2016,7 +2260,7 @@ COMPILE_FACTOR:
         rst $08                 ; consume ')'
         ld a,53        ; QUAL shrink: inlined EMIT_OP_CALL_UDF
         rst $20
-        call EMIT_PLACEHOLDER_16   ; HL = patch address
+        call EMIT_PLACEHOLDER_24   ; HL = patch address
         ex de,hl                 ; DE = the operand slot just emitted
         ld hl,(STMT_IDENT_NAME_PTR)
         ld a,(STMT_IDENT_NAME_LEN)
@@ -3401,7 +3645,7 @@ COMPILE_GOTO:
         rst $08                 ; consume GOTO
         ld a,6        ; QUAL shrink: inlined EMIT_OP_JMP
         rst $20
-        call EMIT_PLACEHOLDER_16   ; HL = patch address
+        call EMIT_PLACEHOLDER_24   ; HL = patch address
         ld a,(TOK_TYPE)
         cp TOK_IDENT
         jr z,.have_target
@@ -3443,8 +3687,9 @@ COMPILE_IF:
         ld a,12        ; QUAL shrink: inlined EMIT_OP_JMPZ
     ENDIF
         rst $20
-        call EMIT_PLACEHOLDER_16   ; HL = patch address for the "skip" target
+        call EMIT_PLACEHOLDER_24   ; HL = patch address for the "skip" target
         ld (IF_SKIP_PATCH_TMP),hl
+        ld (IF_SKIP_BANK),a
         ld a,(TOK_TYPE)
         cp TOK_KW_THEN
         jr z,.have_then
@@ -3473,19 +3718,18 @@ COMPILE_IF:
     ENDIF
         ld a,6        ; QUAL shrink: inlined EMIT_OP_JMP
         rst $20
-        call EMIT_PLACEHOLDER_16   ; HL = patch address for the real target
+        call EMIT_PLACEHOLDER_24   ; HL = patch address for the real target
         call COMPILE_BRANCH_TARGET ; resolves/fixups; also consumes the
                                      ; label identifier token
         ; patch the "skip" target to land HERE — right after the JMP —
         ; so a false condition falls through past the GOTO instead of
         ; taking it.
-        call COMPILE_RELATIVE_OFFSET  ; HL = relative offset (current position)
-        ex de,hl                  ; DE = relative offset
+        call COMPILE_HERE         ; HL = the current position
+        ex de,hl                  ; DE = the address
+        ld c,a                    ; C = its bank
         ld hl,(IF_SKIP_PATCH_TMP)
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        ret
+        ld a,(IF_SKIP_BANK)
+        jp PATCH24
 
 ; ===========================================================================
 ; COMPILE_IF_BLOCK — R8.5 Group 3. Entry: THEN has already been consumed;
@@ -3523,8 +3767,9 @@ COMPILE_IF:
 ; `ret`'s own return address.
 COMPILE_IF_BLOCK:
         ld hl,(IF_SKIP_PATCH_TMP)
-        push hl                        ; save THIS invocation's own patch
-                                         ; address across the recursive call
+        ld a,(IF_SKIP_BANK)
+        push hl                        ; save THIS invocation's own patch slot (P6.3: a code address, address
+        push af                        ; then bank above it) across the recursive call
         call COMPILE_STATEMENT_LIST   ; compiles the THEN-body
         ld a,(COMPILE_ERROR_CODE)
         or a
@@ -3537,6 +3782,7 @@ COMPILE_IF_BLOCK:
         ld a,9                   ; expected ELSE or ENDIF
         ld (COMPILE_ERROR_CODE),a
 .err_pop1:
+        pop af
         pop hl
         ret
 .have_else:
@@ -3544,23 +3790,22 @@ COMPILE_IF_BLOCK:
         ; body entirely once it finishes -- emit that jump BEFORE
         ; patching the THEN-body's own false-branch target, which is
         ; the ELSE-body's own start (right here), not past it. Uses the
-        ; dedicated OP_JMP_ELSE opcode, not plain JMP -- see its own
-        ; EMIT_OP_JMP_ELSE header for why.
+        ; dedicated OP_JMP_ELSE opcode, not plain JMP.
         ld a,47        ; QUAL shrink: inlined EMIT_OP_JMP_ELSE
         rst $20
-        call EMIT_PLACEHOLDER_16
-        ex (sp),hl                        ; the else-skip placeholder takes
-                                            ; the entry push's stack slot (it
-                                            ; must survive the ELSE-body's own
-                                            ; recursive call); HL = our own
-                                            ; saved THEN-body patch address
-        push hl
-        call COMPILE_RELATIVE_OFFSET
-        ex de,hl                          ; DE = relative offset
-        pop hl                              ; HL = the THEN-body patch address
-        ld (hl),e
-        inc hl
-        ld (hl),d
+        call EMIT_PLACEHOLDER_24        ; HL = the else-skip slot, A = its bank
+        pop bc                          ; B = the THEN-body patch's bank
+        pop de                          ; DE = its address
+        push hl                         ; the else-skip patch takes the entry push's place (it must
+        push af                         ; survive the ELSE-body's own recursive call)
+        push de
+        push bc
+        call COMPILE_HERE               ; the ELSE-body's start
+        ex de,hl
+        ld c,a
+        pop af                          ; A = the THEN-body patch's bank
+        pop hl                          ; HL = its address
+        call PATCH24
         rst $08                        ; consume ELSE
         call COMPILE_STATEMENT_LIST     ; compiles the ELSE-body
         ld a,(COMPILE_ERROR_CODE)
@@ -3568,31 +3813,20 @@ COMPILE_IF_BLOCK:
         jr nz,.err_pop2
         ld a,(TOK_TYPE)
         cp TOK_KW_ENDIF
-        jr z,.else_have_endif
+        jr z,.have_endif
         ld a,9
         ld (COMPILE_ERROR_CODE),a
 .err_pop2:
+        pop af
         pop hl
         ret
-.else_have_endif:
-        call COMPILE_RELATIVE_OFFSET
+.have_endif:                            ; (the THEN-body's patch, or the else-skip patch after an ELSE: the one on the stack)
+        call COMPILE_HERE
         ex de,hl
-        pop hl                            ; HL = our own saved else-skip
-                                            ; patch address
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        rst $08          ; consume ENDIF
-        ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
-.have_endif:
-        call COMPILE_RELATIVE_OFFSET
-        ex de,hl
-        pop hl                            ; HL = our own saved THEN-body
-                                            ; patch address (balances the
-                                            ; entry push)
-        ld (hl),e
-        inc hl
-        ld (hl),d
+        ld c,a
+        pop af
+        pop hl
+        call PATCH24
         rst $08          ; consume ENDIF
         ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
 
@@ -3617,13 +3851,16 @@ COMPILE_FOR:
         ld (FOR_FRAME_ADDR_TMP),hl
         inc hl
         inc hl
-        inc hl                   ; HL -> frame+3 (exit-chain head)
+        inc hl
+        inc hl                   ; HL -> frame+4 (exit-chain head, P6.3: [lo][hi][bank])
         xor a
+        ld (hl),a
+        inc hl
         ld (hl),a
         inc hl
         ld (hl),a                ; no EXIT FOR recorded yet
         inc hl
-        ld de,(LEX_LINE)         ; STUDY: the line of this FOR (frame+5), for a missing NEXT
+        ld de,(LEX_LINE)         ; STUDY: the line of this FOR (frame+7), for a missing NEXT
         res 7,d
         ld (hl),e
         inc hl
@@ -3674,30 +3911,31 @@ COMPILE_FOR:
         rst $20
         ld a,(FOR_LOOP_VAR_INDEX)
         rst $20
-        call EMIT_PLACEHOLDER_16 ; QUAL (Q-07): skip-the-body target, the first node of this
-        ex de,hl                 ; loop's EXIT chain (frame+3/+4), so NEXT patches it with the
+        call EMIT_PLACEHOLDER_24 ; QUAL (Q-07): skip-the-body target, the first node of this
+        ex de,hl                 ; loop's EXIT chain (frame+4..+6), so NEXT patches it with the
         ld hl,(FOR_FRAME_ADDR_TMP) ; FOR_POP address like an EXIT FOR
+        inc hl
         inc hl
         inc hl
         inc hl
         ld (hl),e
         inc hl
         ld (hl),d
-        call COMPILE_RELATIVE_OFFSET  ; HL = loop body's start, relative offset
+        inc hl
+        ld (hl),a                ; (the chain head: this slot; a high byte of 0 ends the chain)
+        call COMPILE_HERE        ; HL = loop body's start
         ld (FOR_LOOP_TOP_OFFSET),hl
-        ex de,hl                  ; DE = top offset
+        ld (FOR_TOP_BANK),a
+        ex de,hl                  ; DE = the top address
         ld hl,(FOR_FRAME_ADDR_TMP)
-        inc hl                     ; -> frame+1 (top_offset lo)
+        inc hl                     ; -> frame+1 (top lo)
         ld (hl),e
         inc hl
-        ld (hl),d                  ; frame+1,+2 = top_offset
+        ld (hl),d                  ; frame+1,+2 = the top address
+        inc hl
+        ld (hl),a                  ; frame+3 = its bank
         ret
 
-; COMPILE_EXIT_FOR — EXIT FOR. Compiles to a plain JMP whose target is
-; patched once COMPILE_NEXT knows the loop's real exit address (the same
-; "record a patch address now, resolve it later" shape GOTO's own
-; FIXUPTAB already uses). Post-R9: scoped to the innermost open loop's
-; own per-depth exit-patch table, not a single shared one.
 COMPILE_EXIT_FOR:
         rst $08                 ; consume EXIT
         ld a,(TOK_TYPE)
@@ -3714,22 +3952,30 @@ COMPILE_EXIT_FOR:
         push hl                  ; the frame
         ld a,6        ; QUAL shrink: inlined EMIT_OP_JMP
         rst $20
-        call EMIT_PLACEHOLDER_16 ; HL = this JMP's own operand slot
+        call EMIT_PLACEHOLDER_24 ; HL = this JMP's own operand slot
         ex de,hl                 ; DE = slot
         pop hl
         inc hl
         inc hl
-        inc hl                   ; HL -> frame+3 (chain head)
-        ld c,(hl)
         inc hl
-        ld b,(hl)                ; BC = previous head
+        inc hl                   ; HL -> frame+4 (chain head [lo][hi][bank])
+        push de                  ; this slot's address
+        ld c,(hl)
+        ld (hl),e
+        inc hl
+        ld b,(hl)
         ld (hl),d
-        dec hl
-        ld (hl),e                ; head = this slot
-        ex de,hl                 ; HL = slot
+        inc hl                   ; BC = the previous head's address
+        ld a,(hl)
+        ld d,a                   ; D = the previous head's bank
+        ld a,(EMIT_BANK)
+        ld (hl),a                ; head = this slot (address, bank)
+        pop hl                   ; HL = the slot
         ld (hl),c
         inc hl
-        ld (hl),b                ; slot = previous head (0 ends the chain)
+        ld (hl),b
+        inc hl
+        ld (hl),d                ; slot = the previous head (a high byte of 0 ends the chain)
         rst $08          ; consume FOR
         ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
 
@@ -3794,6 +4040,8 @@ COMPILE_NEXT:
         rst $20
         ld a,d
         rst $20
+        ld a,(FOR_TOP_BANK)
+        rst $20                   ; P6.3: the branch target [lo][hi][bank]
         ; R8.5 Group 5 -- resolve every pending EXIT FOR from this loop's
         ; own body now: the loop's real exit point is exactly here, the
         ; first bytecode position past NEXT's own operand -- the SAME
@@ -3801,34 +4049,17 @@ COMPILE_NEXT:
         ; (post-R9) the OP_FOR_POP opcode emitted just below land on, so
         ; the loop's own FOR_STACK frame is popped exactly once regardless
         ; of which path exits the loop.
-        call COMPILE_RELATIVE_OFFSET  ; HL = relative exit offset
-        push hl                   ; the exit offset every EXIT FOR jumps to
+        call COMPILE_HERE         ; HL = the exit address (the FOR_POP), A = its bank
+        ld c,a
+        push hl
         call CSTK_TOP             ; HL = the loop being closed (destroys DE)
-        pop de                    ; DE = the exit offset
+        pop de                    ; DE = the exit address, C = its bank
         push hl
         inc hl
         inc hl
         inc hl
-        ld c,(hl)
-        inc hl
-        ld b,(hl)                 ; BC = head of this loop's EXIT FOR chain
-.patch_loop:
-        ld a,b
-        or c
-        jr z,.no_exits
-        ld a,(bc)
-        ld l,a
-        inc bc
-        ld a,(bc)
-        ld h,a                    ; HL = next slot in the chain
-        ld a,d
-        ld (bc),a                 ; slot+1 = exit offset hi
-        dec bc
-        ld a,e
-        ld (bc),a                 ; slot+0 = exit offset lo
-        ld b,h
-        ld c,l
-        jr .patch_loop
+        inc hl                    ; HL -> the head of this loop's EXIT FOR chain
+        call CHAIN_PATCH
 .no_exits:
         ld a,55        ; QUAL shrink: inlined EMIT_OP_FOR_POP
         rst $20
@@ -3847,6 +4078,9 @@ COMPILE_NEXT:
         ld e,(hl)
         inc hl
         ld d,(hl)
+        inc hl
+        ld a,(hl)
+        ld (FOR_TOP_BANK),a
         ld (FOR_LOOP_TOP_OFFSET),de
         ret
 
@@ -4234,7 +4468,7 @@ COMPILE_PROGRAM:
         jp nz,ERR_UNEXPECTED_TOKEN
         call CSTK_TOP
         jr z,.no_open_for
-        ld de,5                   ; STUDY: report it where the FOR is, not at the end of the source
+        ld de,7                   ; STUDY: report it where the FOR is, not at the end of the source (frame+7, P6.3)
         add hl,de
         ld e,(hl)
         inc hl
@@ -4290,8 +4524,9 @@ COMPILE_PROC:
         rst $08                 ; consume the procedure name
         ld a,6        ; QUAL shrink: inlined EMIT_OP_JMP
         rst $20
-        call EMIT_PLACEHOLDER_16   ; HL = patch address for the skip-over
+        call EMIT_PLACEHOLDER_24   ; HL = patch address for the skip-over
         ld (PROC_SKIP_PATCH_TMP),hl
+        ld (PROC_SKIP_BANK),a
         ld a,(TOK_TYPE)
         cp TOK_LPAREN
         jr z,.have_lparen
@@ -4344,12 +4579,18 @@ COMPILE_PROC:
         rst $20
         rst $08                 ; consume ':', prime the body's first token
         ld hl,(PROC_SKIP_PATCH_TMP)  ; QUAL (Q-11): a PROC or DEF FN defined inside this body reuses
-        push hl                       ; both cells; park them across the body (the enclosing ENDP
-        ld a,(PROC_PARAM_INDEX_TMP)   ; used to unbind the inner parameter and patch the inner skip)
-        push af
+        push hl                       ; the cells; park them across the body (the enclosing ENDP
+        ld a,(PROC_SKIP_BANK)         ; used to unbind the inner parameter and patch the inner skip)
+        ld h,a
+        ld a,(PROC_PARAM_INDEX_TMP)
+        ld l,a
+        push hl                       ; P6.3: H = the skip slot's bank, L = the parameter's index
         call COMPILE_STATEMENT_LIST
-        pop af
+        pop hl
+        ld a,l
         ld (PROC_PARAM_INDEX_TMP),a
+        ld a,h
+        ld (PROC_SKIP_BANK),a
         pop hl
         ld (PROC_SKIP_PATCH_TMP),hl
         call CHK_ERR           ; RC shrink: return if a compile error is pending
@@ -4365,12 +4606,12 @@ COMPILE_PROC:
         rst $20
         ld a,16        ; QUAL shrink: inlined EMIT_OP_RET
         rst $20
-        call COMPILE_RELATIVE_OFFSET  ; HL = relative offset (current position)
-        ex de,hl                  ; DE = relative offset
+        call COMPILE_HERE         ; HL = the current position
+        ex de,hl                  ; DE = the address
+        ld c,a                    ; C = its bank
         ld hl,(PROC_SKIP_PATCH_TMP)
-        ld (hl),e
-        inc hl
-        ld (hl),d
+        ld a,(PROC_SKIP_BANK)
+        call PATCH24
         rst $08          ; consume ENDP, fetch whatever follows
         ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
 
@@ -4436,7 +4677,7 @@ COMPILE_CALL_STMT:
         rst $08                 ; consume ')'
         ld a,15        ; QUAL shrink: inlined EMIT_OP_CALL
         rst $20
-        call EMIT_PLACEHOLDER_16   ; HL = patch address
+        call EMIT_PLACEHOLDER_24   ; HL = patch address
         ex de,hl                 ; DE = the operand slot just emitted
         ld hl,(STMT_IDENT_NAME_PTR)
         ld a,(STMT_IDENT_NAME_LEN)
@@ -4474,8 +4715,9 @@ COMPILE_DEF_FN:
         rst $08                 ; consume the function name
         ld a,52        ; QUAL shrink: inlined EMIT_OP_JMP_DEFFN
         rst $20
-        call EMIT_PLACEHOLDER_16   ; HL = patch address for the skip-over
+        call EMIT_PLACEHOLDER_24   ; HL = patch address for the skip-over
         ld (PROC_SKIP_PATCH_TMP),hl
+        ld (PROC_SKIP_BANK),a
         ld a,(TOK_TYPE)
         cp TOK_LPAREN
         jr z,.have_lparen
@@ -4532,13 +4774,12 @@ COMPILE_DEF_FN:
         rst $20
         ld a,54        ; QUAL shrink: inlined EMIT_OP_RET_DEFFN
         rst $20
-        call COMPILE_RELATIVE_OFFSET  ; HL = relative offset (current position)
-        ex de,hl                  ; DE = relative offset
+        call COMPILE_HERE         ; HL = the current position
+        ex de,hl                  ; DE = the address
+        ld c,a                    ; C = its bank
         ld hl,(PROC_SKIP_PATCH_TMP)
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        ret
+        ld a,(PROC_SKIP_BANK)
+        jp PATCH24
 
 ; COMPILE_TEST_ARGTYPE_BIT removed (bounded ROM consolidation pass) --
 ; was byte-identical to rom/exrom_v2_decompiler.asm's own DECOMP_TEST_
@@ -4583,7 +4824,7 @@ COMPILE_RAISE_ERROR:
 ; MEASURED: 12 nested parentheses used 174 bytes (12-14 B per level).
 COMPILE_STACK_CHECK:
         IFDEF V2_PRODUCTION     ; LeapNext P4.4: the compiler is entered through the far-call gate, so SP is B3_GATE_STACK below Leap's at every level: added back, the nesting limits stay Leap's
-        ld hl,B3_GATE_STACK + 2    ; P6.2: + the 2 B of COMPILE_PROGRAM_X's call frame (the exit stub, symtab.asm): the nesting limits stay Leap's (t3c:manual:app.cerr.ce60 line 212)
+        ld hl,B3_GATE_STACK + 2    ; P6.2: + the 2 B of COMPILE_PROGRAM_X's call frame (the exit stub, symtab.asm): the nesting limits stay Leap's except block IF: 8 B a level since P6.3 (the slot's bank), error 60 at line 159, was 212 (class N)
         ELSE
         ld hl,0
         ENDIF

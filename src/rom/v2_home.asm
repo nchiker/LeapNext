@@ -141,6 +141,7 @@ V2_SHELL_ENTRY:
     jp V2_COMMAND_LOOP
     INCLUDE "rom/exrom_v2_shell.asm"
     INCLUDE "rom/exrom_files.asm"            ; P2.5: SAVE / LOAD / VERIFY
+    INCLUDE "rom/ln_codebank.asm"            ; P6.3: the VM's code-bank bodies (the last HOME code: D-N8)
     INCLUDE "rom/ln_shim.asm"               ; P1.1: LeapNext's boot shim in the free run at $3EF2 (PLAN 1.3)
     IF $ < V2_HOME_IMAGE_END
     DS V2_HOME_IMAGE_END - $, $FF

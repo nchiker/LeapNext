@@ -743,7 +743,7 @@ export const chipColour = (m, n) => [...m.added.video.colour(n)];
 // ---- P5.1: what the memory manager's units share (docs/parts/P5.1.md section 7). The entries are called as P5 code calls them: CALL FARCALL / DB 0 / DW MGR_E_x from a stub in stock RAM.
 // `rebuild` is the independent oracle: the free set computed from the owners' lists (the shim's copy bank, the window cells, the statement cells, the two ends of the map), compared with the live bitmap, the count cell and the unused entries.
 export const MGR_STUB = 0xF940;
-export const MGR_ENTRY = { init: 'MGR_E_INIT', stmt: 'MGR_E_CLAIM_STMT', data: 'MGR_E_CLAIM_DATA', csp: 'MGR_E_CLAIM_CSP', release: 'MGR_E_RELEASE', free: 'MGR_E_FREE' };
+export const MGR_ENTRY = { init: 'MGR_E_INIT', stmt: 'MGR_E_CLAIM_STMT', data: 'MGR_E_CLAIM_DATA', csp: 'MGR_E_CLAIM_CSP', release: 'MGR_E_RELEASE', free: 'MGR_E_FREE', code: 'MGR_E_CLAIM_CODE', relcode: 'MGR_E_RELEASE_CODE' };   // P6.3: the code-bank claim and the chain release
 
 export function mgrKit(m, SY) {
   const S = (n) => { const v = SY.get(n); if (v === undefined) throw new Error(`no symbol ${n}`); return v; };
@@ -760,7 +760,7 @@ function mgrKitOn(m, S, K) {
     const r = K.call(MGR_STUB, regs);
     return { a: r.a, carry: (r.f & 1) === 1 };
   };
-  const stmt = (b) => call('stmt', { b }), data = (b) => call('data', { b }), csp = (b) => call('csp', { b }), release = (a) => call('release', { a }), free = () => call('free').a;
+  const stmt = (b) => call('stmt', { b }), data = (b) => call('data', { b }), csp = (b) => call('csp', { b }), release = (a) => call('release', { a }), free = () => call('free').a, code = () => call('code'), relcode = () => call('relcode');
   // everything the manager owns, as one string: "changes nothing" compares it
   // P6.1: the source reader's cursor cells (SRC_CUR_*) are a cache of the iterator, not manager state: masked
   const snap = () => (() => { const mg = Array.from(peek(m, S('RAM_MGR'), S('RAM_MGR_SIZE'))); if (SY_has('SRC_CUR_BLK')) for (let i = S('SRC_CUR_BLK') - S('RAM_MGR'); i < S('SRC_CUR_IDX') + 2 - S('RAM_MGR'); i++) mg[i] = 0; return mg; })().concat(Array.from(peek(m, S('RAM_MAP'), S('RAM_MAP_SIZE')))).join();
@@ -775,6 +775,10 @@ function mgrKitOn(m, S, K) {
     if (SY_has('MGR_ST_N')) for (let i = 0; i < byte('MGR_ST_N'); i++) used.add(i);   // P5.3: the Array Store's banks, logical 0 upward
     for (const l of used) list.push(byte('RAM_MAP', l));
     if (SY_has('SRC_NBLK')) { const ch = srcChain(m, S); if (ch.banks.length !== ch.n) list.push(F); for (const b of ch.banks) list.push(b); }   // P6.1: the source chain is the owner list of its banks (a count that differs from the walk is a fault: F is not fitted)
+    if (SY_has('CODE_NB')) {   // P6.3: the code chain is an owner list: from the head bank (WIN_CODE's, which is not claimed) CODE_NB links of the trailers at $9FFC, each a claimed bank
+      let b = byte('CODE_HEAD'); const nb = byte('CODE_NB');
+      for (let i = 0; i < nb; i++) { const nx = bankBytes(m, b)[0x1FFC]; if (nx === 0xFF) { list.push(F); break; } list.push(nx); b = nx; }
+    }
     return { F, list, n, used, cells: { n, d, c } };
   };
   const rebuild = () => {
@@ -790,7 +794,7 @@ function mgrKitOn(m, S, K) {
     return why;
   };
   const slots = () => slotState(m).slots;
-  return { byte, call, stmt, data, csp, release, free, snap, freeSet, owners, rebuild, slots };
+  return { byte, call, stmt, data, csp, code, relcode, release, free, snap, freeSet, owners, rebuild, slots };
 }
 
 // P6.1: run fn() (a kit call that borrows the CPU: mgrKit.call, textKit.call) and give the CPU back as it was, so the typing helpers carry on from the key wait they stopped at.

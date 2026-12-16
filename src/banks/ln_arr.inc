@@ -1,4 +1,4 @@
-ARR_PADA EQU 6                  ; P6.2 pads (retuned against t1:p33-banks-watched): before the DIM commit routine, and after the compile-space walker
+ARR_PADA EQU 3                  ; P6.2 pads (retuned against t1:p33-banks-watched): before the DIM commit routine, and after the compile-space walker
 CSW_PAD EQU 7
 ; LeapNext P5.2 (docs/parts/P5.2.md 1.3, 1.5): bank 0's half of the arrays: DIM's claim, zero and publish, and the descriptor cache load. Entered through the
 ; table at ln_mgr.inc (ARR_E_DIM, ARR_E_LOAD). MAP_DATA and MEM_FILL_ZERO are slot 0. Neither leaves a pool pair shown: the VM's exit restores it (note 1.4).
@@ -546,10 +546,10 @@ ARR_B_LOAD:
     ld (hl),e
     inc l
     ld (hl),d                   ; +5: the data
-    inc l
     IF ARR_PADA > 0
-    DS ARR_PADA, 0              ; P6.2: NOPs (DIM only) so that no instruction starts at the watched $25C8 after the manager's map entry moved this routine
+    DS ARR_PADA, 0              ; P6.2/P6.3: NOPs (DIM only), before the `inc l`, so that no instruction starts at the watched $25C8 (the code chain entries moved this routine 6 B)
     ENDIF
+    inc l
     ld a,(ARR_DESC+9)
     ld (hl),a                   ; +7: element bytes
     inc l

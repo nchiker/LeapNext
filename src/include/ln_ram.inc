@@ -22,12 +22,24 @@ MACHINE_STACK_FLOOR EQU $F800     ; the lowest address the machine stack may rea
 
 ; ---- the cluster bases (step 2 of the build order: today's values; the moves change these EQUs only) ----
 SYSVARS_BASE        EQU $E000     ; system variables, ISR state, float/string/array/session cells (602 B)
-RAM_VM              EQU $EC00     ; VM cells (238 B; on a page. The operand stack left it at P4.4b: +$04..+$07 are RT_BOT and RT_LIMIT, +$0D..+$7F are free)
+RAM_VM              EQU $EC00     ; VM cells (238 B; on a page. The operand stack left it at P4.4b: +$04..+$07 are RT_BOT and RT_LIMIT, +$0D..+$0F and +$1B..+$1F are the code cells below; +$10..+$1A are DS_NEXT and ACACHE_ORDER, +$20.. the array scratch)
 RAM_VM_SIZE         EQU 238
 ; P4.8 (docs/parts/P4.8.md): the line map of the stored program's bytecode, one byte a line, growing down from V2_CODE_LIMIT.
 LM_PTR              EQU RAM_VM + $08     ; 2: the map's lowest byte = the bytecode's limit
 LM_START            EQU RAM_VM + $0A     ; 2: where the line being compiled starts
 LM_OK               EQU RAM_VM + $0C     ; 1: the map matches the stored program (cleared by delete line and insert line)
+; P6.3 (docs/parts/P6.3.md): code banks. The bytecode is a chain of banks over slot 4; each bank ends [line map ... | trailer $9FFC: next bank ($FF = none), chain index, first line:2].
+; A code address is [lo][hi][bank], lo/hi a slot-4 address. WIN_CODE is the bank the VM runs in while a program runs (plan review H1); CODE_HEAD is the first bank (F-8).
+EMIT_BANK           EQU RAM_VM + $0D     ; 1: the bank the compiler emits into (slot 4 shows it between patches)
+EMIT_IDX            EQU RAM_VM + $0E     ; 1: its chain index (0 = the first bank)
+CODE_NB             EQU RAM_VM + $0F     ; 1: the banks held beyond the first = the chain length (the authority; 0 = none)
+SESS_CODE_BANK      EQU RAM_VM + $1B     ; 1: the bank of SESS_CODE_END
+SESS_CODE_IDX       EQU RAM_VM + $1C     ; 1: its chain index (the "never ran" test compares chain positions, plan review M6)
+CODE_NONE           EQU $FF              ; the trailer's "no next bank" (a physical bank is below 224)
+CODE_TRAILER        EQU $9FFC            ; [next][index][first line lo][first line hi]
+CODE_MAP_TOP        EQU $9FFC            ; the line map grows down from here
+CODE_FAR_JMP        EQU 4                ; the far jump at a bank's end: JMP [$8000][next] = 4 B
+CODE_CLOSE_HI       EQU 5                ; a bank closes at a line end when LM_PTR - EMIT_PTR < $0500 (plan review M4)
 ; P4.4b (docs/parts/P4.4b.md 1.2, 1.3): the run region. The run tables and the control stack grow down from RUN_TOP to the limit in RT_LIMIT (RUN_BASE); the
 ; paged operand stack is RUN_TOP..$DFFF. RT_BOT = the bottom of the tables (the empty control stack), in the room the old operand stack left in RAM_VM.
 RUN_BASE            EQU $A000     ; slots 5-6, stock RAM: straight after the bytecode
@@ -107,6 +119,8 @@ SRC_MERGE_MAX       EQU SRC_CAP - 258     ; plan review H1: adjacent blocks neve
 MGR_H_SRC           EQU 3
 MGR_E_CLAIM_SRC     EQU $20C4             ; A = the bank, carry = refused (free banks not above FILL's 4)
 MGR_E_RELEASE_ONE   EQU $20C7             ; A = a source bank: free it; the last one lowers the floor
+MGR_E_CLAIM_CODE    EQU $20CA             ; P6.3: A = the bank, carry = refused (no free bank above the floor)
+MGR_E_RELEASE_CODE  EQU $20CD             ; P6.3: every code bank beyond the first goes back (walks the chain; CODE_NB is the authority)
 ; the line store's entries, in bank 2 (the names bank): bank 4's gap held 1,126 B, the store is about 1,300 B (docs/parts/P6.1.md section 4, "As built"): the overflow rule of P6_first_question Q2.
     INCLUDE "include/ln_srcapi.inc"           ; BANK_SRC and the SRC_E_ entries (self-contained, shared with bank 6)
 SRC_SCR             EQU $F4A8             ; 48: the line store's scratch (slot 7, spare run $F4A8-$F4FF of the plan review H3)
@@ -170,6 +184,7 @@ WIN_POOL_LO         EQU RAM_WIN + 3   ; 1 B: the bank shown over slot 2 (pool lo
 WIN_POOL_HI         EQU RAM_WIN + 4   ; 1 B: the bank shown over slot 3
 WIN_CODE            EQU RAM_WIN + 5   ; 1 B: the bank shown over slot 4 (the bytecode)
 WIN_FIT             EQU RAM_WIN + 6   ; 1 B: banks fitted ($18), 0 until WIN_BOOT has run
+CODE_HEAD           EQU RAM_WIN + 7   ; 1 B: the first code bank (F-8): WIN_CODE goes back to it at every VM exit (P6.3 H1)
 WIN_CODE_LIVE       EQU 1             ; 0 = the bytecode area is still stock RAM (slot 4 not mapped: P4.3 step 4a); 1 = bank F-8 over slot 4 (step 4b)
 WIN_LIVE            EQU 1             ; 0 = P4.3a (dormant: the windows stay stock, WIN_BOOT maps nothing); 1 = P4.3b (the geometry move: the three windows are fixed banks)
     ASSERT RAM_WIN + RAM_WIN_SIZE == $E300 && RAM_WIN >= SYSVARS_BASE + SYSVARS_SIZE + 28   ; above the sysvars and the 28 B allocator bitmap span; the last 8 B of the page

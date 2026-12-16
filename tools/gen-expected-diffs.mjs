@@ -101,7 +101,7 @@ const isScreen = (f) => /^rows\[\d+\]$/.test(f) || ['pixels', 'attrs', 'attrs2',
 function byClass(id, k, tier, d) {
   const cls = classify(k, baseT3r[id], d, tier, { clash: got.get(id)?.clash === true, id });   // P3.4: the witness of the LeapNext run   // P3.3: t3c too (the classes of P3.3 name their tiers)
   if (!cls) { problems.push(`${id}: ${tier}:${d.field} differs (want ${JSON.stringify(d.want)?.slice(0, 40)}, got ${JSON.stringify(d.got)?.slice(0, 40)}) and no class explains it`); return; }
-  entries.push({ unit: `${tier}:${id}`, field: d.field, want: d.want, got: d.got, reason: classReason(cls), part: cls === 'B' && baseT3r[id]?.ce === 64 ? 'P5.5' : cls === 'B' || cls === 'F' || cls === 'H' || cls === 'E' ? 'P3.3' : cls === 'L' ? 'P4.3' : cls === 'R' ? 'P4.4b' : cls === 'K' || cls === 'D' ? 'P5.2' : cls === 'S' ? 'P5.4' : 'P3.1', class: cls });
+  entries.push({ unit: `${tier}:${id}`, field: d.field, want: d.want, got: d.got, reason: classReason(cls), part: cls === 'B' && baseT3r[id]?.ce === 64 ? 'P5.5' : cls === 'B' || cls === 'F' || cls === 'H' || cls === 'E' ? 'P3.3' : cls === 'L' ? 'P4.3' : cls === 'R' ? 'P4.4b' : cls === 'K' ? 'P5.2' : cls === 'S' ? 'P5.4' : cls === 'N' ? 'P6.3' : 'P3.1', class: cls });
   classCount[cls]++;
 }
 for (const k of cases) {
@@ -114,7 +114,7 @@ for (const k of cases) {
   const pin = ex ?? ru;
   if (!pin) {
     if (differs) { for (const tier of ['t3c', 't3r']) for (const d of diffs[tier]) byClass(id, k, tier, d); }
-    else if (p21.has(id)) problems.push(`${id}: a P2.1 package case, but the rule gives no pin`);
+    else if (p21.has(id)) staysEqual.push(id);   // P6.3: the bytecode field is no longer compared, so a package case that runs equal on the compared fields has no entry (the six package words are built since P3.3, P3.5, P5.5)
     else if (mention.test(k.lines.join('\n'))) staysEqual.push(id);
     continue;
   }

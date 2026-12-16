@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { classify, CLASSES } from '../lib/t3.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
-const PIN = { W: 0, P: 0, O: 0, I: 17, B: 59, F: 18, H: 4, E: 25, L: 3, R: 12, K: 86, D: 59, S: 40, B55: 16, total: 687 };   // P5.5: EXP LN ASN ACS ATN BANKS are built: corpus:ns.atn and corpus:ns.exp (oracle ce 64) run now: class B, part P5.5, 16 entries; their 6 NOT YET entries (P2.3) leave; the 16 FREE() entries change their numbers only (total 677 -> 687)
+const PIN = { W: 0, P: 0, O: 0, I: 17, B: 33, F: 16, H: 4, E: 25, L: 3, R: 12, K: 72, S: 37, B55: 14, N: 2, total: 552 };   // P6.3: the T3c bytecode field is no longer compared (PLAN 5.1): its 137 entries leave (class D, 59, retired; B 59 -> 33, F 18 -> 16, K 86 -> 72, S 40 -> 37, B55 16 -> 14; the six P2.1 package cases run equal and leave the list), class N (nesting limit, manual:app.cerr.ce60 line 212 -> 159, t3c and t3r) is new: total 687 -> 552   // P5.5: EXP LN ASN ACS ATN BANKS are built: corpus:ns.atn and corpus:ns.exp (oracle ce 64) run now: class B, part P5.5, 16 entries; their 6 NOT YET entries (P2.3) leave; the 16 FREE() entries change their numbers only (total 677 -> 687)
    // P5.4: class S +40; total 640 -> 677   // P5.3: class K +10 (arr.float_value, promoted_value, mem.float_store, app.verr.ve11 run now), total 630 -> 640   // P4.3: class L (changed memory sizes): the four manual FREE cases, 15 entries (rows[n] and pixels); total 480 -> 495   // P3.5: the seven words are built: the 18 oracle cases of ce 72 (package and keyword cases) now run, so their ~278 NOT YET and carried screen entries leave (758 -> 480); class B 22 -> 59 (the six words are keywords, also as a variable name, as `FOR frame`); class I 0 -> 17 (manual:pkg.shapes.1: nested CIRCLEs plotted in INK 7 = the paper, then FILL; the chip stores them as paper)
 // earlier:   // P3.4: classes W and P ended (their 16 class-P entries, all in manual:app.chars.3, vanish: the pixel family is the chip's; total 774 -> 758)   // P3.3 (code review M2, L2): W stays 0 (the 4 hi-colour MODE 1 entries are class H; class H is tried before W), B/F/H/E are the P3.3 classes (part P3.3); E: pkg.mode.bad ends in MODE 5, whose end screen T3 now marks as wide (no stale stock memory)
 
@@ -21,9 +21,9 @@ export default async function run(ctx) {
   const gotR = entries.filter((e) => e.part === 'P4.4b');
   if (gotR.length !== PIN.R || gotR.some((e) => e.class !== 'R')) bad.push(`class R: ${gotR.length} entries, pinned ${PIN.R}`);
   // P5.2 (owner-approved): class K (limits lifted by arrays in the data space) and class D (the array bytecode format), pinned apart from the total
-  const got5 = { K: 0, D: 0 };
+  const got5 = { K: 0 };
   for (const e of entries) if (e.part === 'P5.2') { if (!(e.class in got5)) bad.push(`${e.unit} ${e.field}: P5.2 class "${e.class}"`); else got5[e.class]++; }
-  for (const c of ['K', 'D']) if (got5[c] !== PIN[c]) bad.push(`class ${c}: ${got5[c]} entries, pinned ${PIN[c]}`);
+  for (const c of ['K']) if (got5[c] !== PIN[c]) bad.push(`class ${c}: ${got5[c]} entries, pinned ${PIN[c]}`);
   // P5.5 (plan review M5): class B again, for the words built by P5.5 (the oracle stopped at compile error 64), part P5.5, pinned apart from the total
   const got55 = entries.filter((e) => e.part === 'P5.5');
   if (got55.length !== PIN.B55 || got55.some((e) => e.class !== 'B')) bad.push(`P5.5 class B: ${got55.length} entries, pinned ${PIN.B55}`);
@@ -31,6 +31,11 @@ export default async function run(ctx) {
   if (classify({ lines: ['x = ATN(1)'] }, { rows: [], ce: 64 }, { field: 'ce', want: 64, got: 0 }, 't3c') !== 'B') bad.push('x = ATN(1) (oracle ce 64) is not class B');
   if (classify({ lines: ['x = ATN(1)'] }, { rows: [], ce: 0 }, { field: 'ce', want: 0, got: 1 }, 't3c') === 'B') bad.push('class B excuses a built word where the oracle compiled');
   if (classify({ lines: ['x = FOO(1)'] }, { rows: [], ce: 64 }, { field: 'ce', want: 64, got: 0 }, 't3c') === 'B') bad.push('class B excuses a word that is not one of the six');
+  // P6.3: class N is two entries (the t3c and t3r line of manual:app.cerr.ce60 only); class D is gone
+  { const gotN = entries.filter((e) => e.part === 'P6.3'); if (gotN.length !== PIN.N || gotN.some((e) => e.class !== 'N' || e.field !== 'line' || !e.unit.endsWith(':manual:app.cerr.ce60'))) bad.push(`class N: ${gotN.length} entries, pinned ${PIN.N}`); }
+  if (CLASSES.some((c) => c.id === 'D')) bad.push('classes.mjs still has class D (retired at P6.3)');
+  if (classify({ lines: ['PRINT 1'] }, { ce: 0 }, { field: 'bytecode', want: 'a', got: 'b' }, 't3c') !== null) bad.push('a bytecode difference was classified (the field is not compared)');
+  if (classify({ lines: ['IF 1 THEN'] }, { ce: 60 }, { field: 'line', want: 212, got: 159 }, 't3c', { id: 'corpus:arith.add' }) === 'N') bad.push('class N excuses a case outside manual:app.cerr.ce60');
   // P5.4 (plan review M5): class S (strings to 255 and INSTR), six cases, pinned apart from the total
   const gotS = entries.filter((e) => e.part === 'P5.4');
   if (gotS.length !== PIN.S || gotS.some((e) => e.class !== 'S')) bad.push(`class S: ${gotS.length} entries, pinned ${PIN.S}`);

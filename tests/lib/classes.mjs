@@ -92,10 +92,11 @@ export const CLASSES = [
       if (id === 'corpus:str.concat_cap' || id === 'corpus:print.wrap' || id === 'manual:con.str.1') return f === 'pixels' || rows;
       return false;
     } },
-  { id: 'D', name: 'array bytecode format', ends: 'permanent', tiers: ['t3c'],
-    reason: 'class D (array bytecode format, P5.2, owner ruling Q4): DIM emits its sizes as expressions and the operand of an array opcode is the array index alone, so the bytecode of a program with DIM or DIMN differs; T3r checks its behaviour',
-    detect: (text, base) => word(text, 'DIM|DIMN') && base?.ce === 0,
-    fields: (f) => f === 'bytecode' },
+  { id: 'N', name: 'nesting limit', ends: 'permanent', tiers: ['t3c', 't3r'],
+    reason: 'class N (nesting limit, P6.3): manual:app.cerr.ce60 nests block IFs until compile error 60, which is the Z80 stack floor check (COMPILE_STACK_CHECK), not the compile stack. COMPILE_IF_BLOCK now keeps the IF slot\'s bank on the Z80 stack (push af), so a block-IF level costs 8 B, not 6 B, and the depth at error 60 falls from 212 to 159 levels (212 x 6 = 159 x 8); the line of the error is the only field that moves. Lever for P6.5 (ELSEIF rewrites this code): keep the IF slot on the compile stack',
+    detect: (text, base, witness) => witness?.id === 'manual:app.cerr.ce60' && base?.ce === 60,
+    fields: (f) => f === 'line' },
+  // class D (array bytecode format, P5.2) RETIRED at P6.3: the T3c bytecode field is no longer compared (a code address is [lo][hi][bank]); t2:p63-bytecode-translate guards the compile instead.
   { id: 'R', name: 'run tables outside the pool', ends: 'permanent', tiers: ['t3r'],
     reason: 'class R (run region, P4.4b; since P5.2 FREE() is the free data space, and since P5.5 its real figure: 458,720 on a fresh 512K machine, a float above 32,767; P6.1: (55 - n) x 8,192 - 32 with n source blocks held, 442,336 with one: the block and the floor bank being 16,384 B): at P4.4b FREE() was the free pool ($8000 - ARRAYS_END); the run tables (148 B on an empty machine, more with symbols) and the control stack are at $A000-$DBFF now, so FREE() is larger than Leap\'s by them (and by class L\'s 5 B) and no longer falls with recursion depth; PLAN 1.4',
     detect: (text) => /(?<![A-Za-z0-9_$])FREE\s*\(\s*\)/i.test(text),

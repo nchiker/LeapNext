@@ -22,7 +22,7 @@ export default async function run(ctx) {
   notes.push('the table: 9 entries ($2010-$2028) jump to their labels and equal ln_text.inc');
   const lst = Buffer.from(ctx.file('out/build/banks/5/bank.lst')).toString('utf8'), i = lst.indexOf('B5_FILL:'), seg = lst.slice(i, i + 3000);
   if (!/ld\s+a,\(MGR_STMT_N\)[\s\S]{0,200}or\s+a[\s\S]{0,200}scf[\s\S]{0,200}ret\s+z/.test(seg)) bad.push('B5_FILL does not refuse (no statement claim / scf / ret) when the scratch banks are missing');
-  const lst0 = Buffer.from(ctx.file('out/build/banks/0/bank.lst')).toString('utf8'), j = lst0.indexOf('MGR_FILL:');
+  const lst0 = Buffer.from(ctx.file('out/build/banks/0/bank.lst')).toString('utf8'), j = lst0.search(/[^_A-Za-z0-9]MGR_FILL:/) + 1;   // P6.3: the label's own line, not E_MGR_FILL: (two more entry slots moved the label past the 3000-char window)
   if (!/call\s+MGR_CLAIM_STMT[\s\S]{0,120}jr\s+c,\.refused[\s\S]{0,300}B5_E_FILL[\s\S]{0,300}call\s+MGR_RELEASE/.test(lst0.slice(j, j + 3000))) bad.push('MGR_FILL does not claim, refuse on carry, call B5_E_FILL and release');
   const m = ctx.machine('full', { images: 'build' }), K = textKit(m, S); K.boot();
   const iok = S('IO_READ_KEY'), type = (s) => { typeKeys(m, SY, [...Buffer.from(s, 'latin1'), 13], { maxInstr: 600_000_000 }); if (runUntil(m, [iok], { maxInstr: 900_000_000 }).status !== 'HIT') throw new Error(`no key wait after ${s}`); };

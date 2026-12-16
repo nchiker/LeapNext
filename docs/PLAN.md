@@ -336,7 +336,7 @@ Limit tests name their machine: 512K by default; 1,792K for maximums (Rev1-L8). 
 | Recursion | 739 | **at least 739** from P4 (1.4); memory-limited from P6.4 |
 | Operand nesting | about 40 | about 300 [G] |
 | Labels, waiting `GOTO`s, session names | 440 / 274 / about 10 | memory-limited (compile space) |
-| Brackets / `IF` / `FOR` nesting | 105 / 211 / 141 | kept (P6.2, as built: the compile stack is in the pool's slot-3 half, 1,170 frames of 7 B; the 1,171st gives error 62) |
+| Brackets / `IF` / `FOR` nesting | 105 / 211 / 141 | brackets and `FOR` kept; block `IF` **159** from P6.3 (was kept at 211 in P6.2; block `IF` costs 8 B of Z80 stack a level, 6 + the slot's bank, so 212 x 6 = 159 x 8: class N, accepted by Opus in `P6.3_code_review.md` M-1). P6.2, as built: the compile stack is in the pool's slot-3 half, 1,170 frames of 7 B; the 1,171st gives error 62. A one-parameter `PROC` level costs 13 B |
 | Text screen | 32 x 23 | 64 x 48 (modes 5-6) |
 | File names | 10 characters, tape | 8.3 plus device |
 | Number format | 16-bit ints, 5-byte floats | kept |

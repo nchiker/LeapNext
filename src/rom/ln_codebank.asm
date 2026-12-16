@@ -1,0 +1,130 @@
+; ============================================================================
+; rom/ln_codebank.asm -- LeapNext P6.3 (docs/parts/P6.3.md, plan review P6.3_plan_review.md section 2): the VM's code-bank bodies.
+; HOME chunk 1, after the last HOME code (D-N8). A code address is [lo][hi][bank] (lo/hi = a slot-4 address). WIN_CODE is the bank the VM is
+; running in while a program runs (H1), so every borrower of slot 4 (MAP_P4) puts the running bank back. A transfer to the bank shown
+; (WIN_SH+2 = the shadow of slot 4) is a plain VM_IP load; any other bank goes the far path: WIN_CODE first, then the chip poll (R8), then MAP_S4
+; (R4: the shadow is written before the OUT). A taken transfer ends at VM_RUN.loop, which polls BREAK: a far jump polls it like any other.
+; ============================================================================
+
+; VM_JMP3: OP_JMP's body (table slots 6, 47, 52; OP_JMP at $1904 is a jp stub for JMPZ, CMP_JMPZ, CMP_VAR_JMPZ, AND_SC, OR_SC, FOR_INIT's fall-ins).
+VM_JMP3:
+    ld   hl, (VM_IP)
+    ld   e, (hl)
+    inc  hl
+    ld   d, (hl)
+    inc  hl                          ; HL -> the target's bank byte
+    ld   a, (WIN_SH + 2)
+    cp   (hl)
+    jr   nz, VM_FAR_JMP
+    ld   (VM_IP), de
+    jp   VM_RUN.loop
+VM_FAR_JMP:                          ; DE = the target address, HL -> its bank
+    ld   a, (hl)
+    ld   (VM_IP), de
+VM_FAR_GO:                           ; A = the bank, VM_IP set
+    call VM_FAR_C
+    jp   VM_RUN.loop
+; VM_FAR_C: A = a bank -> WIN_CODE := A, slot 4 shows it. Keeps BC and the stack; destroys AF, E.
+VM_FAR_C:
+    ld   (WIN_CODE), a
+    call CHIP_IDLE                   ; destroys A
+    ld   a, (WIN_CODE)
+    ld   e, a
+    jp   MAP_S4
+
+; VM_FN_NEAR / VM_FN_FAR: OP_FOR_NEXT's taken branch (the check is in place at OP_FOR_NEXT.branch). HL -> the operand's bank byte.
+VM_FN_NEAR:
+    dec  hl
+    ld   d, (hl)
+    dec  hl
+    ld   e, (hl)
+    ld   (VM_IP), de
+    jp   VM_RUN.loop
+VM_FN_FAR:
+    ld   hl, (VM_IP)
+    dec  hl
+    ld   a, (hl)
+    dec  hl
+    ld   d, (hl)
+    dec  hl
+    ld   e, (hl)
+    ld   (VM_IP), de
+    jr   VM_FAR_GO
+
+; VM_CALL3: CALL, CALL_UDF (slots 15, 53). The frame is T_CALL [2][return lo][return hi][return bank]; the return bank is WIN_CODE.
+; The order is today's (plan review M2): VM_IP = the target first, the far switch next, the overflow check last, so error 6 is raised with VM_IP and the shown bank at the target.
+VM_CALL3:
+    ld   hl, (VM_IP)
+    ld   e, (hl)
+    inc  hl
+    ld   d, (hl)
+    inc  hl
+    ld   c, (hl)                     ; C = the target's bank
+    inc  hl                          ; HL = the return address
+    ld   a, (WIN_CODE)
+    ld   b, a                        ; B = the return bank
+    ld   (VM_IP), de
+    push hl
+    cp   c
+    ld   a, c
+    call nz, VM_FAR_C
+    ld   hl, (VM_CSP)
+    ld   de, -4
+    add  hl, de
+    ld   de, (RT_LIMIT)
+    or   a
+    sbc  hl, de
+    jp   c, VM_ERR_CALL_STACK_OVERFLOW
+    add  hl, de                      ; HL = the new frame
+    ld   (VM_CSP), hl
+    ld   (hl), T_CALL
+    inc  hl
+    pop  de                          ; DE = the return address
+    ld   (hl), e
+    inc  hl
+    ld   (hl), d
+    inc  hl
+    ld   (hl), b
+    jp   VM_RUN.loop
+
+; VM_RET3: RET, RET_DEFFN (slots 16, 54). FOR frames above the CALL frame are skipped (a GOTO out of a loop leaks them); any other tag is the underflow.
+VM_RET3:
+    ld   hl, (VM_CSP)
+.u: ld   de, (RT_BOT)
+    or   a
+    sbc  hl, de
+    jp   z, VM_ERR_CALL_STACK_UNDERFLOW
+    add  hl, de
+    ld   a, (hl)
+    cp   T_CALL
+    jr   nz, .other
+    inc  hl
+    ld   e, (hl)
+    inc  hl
+    ld   d, (hl)
+    inc  hl
+    ld   a, (hl)                     ; the return bank
+    inc  hl
+    ld   (VM_CSP), hl
+    ld   (VM_IP), de
+    ld   hl, WIN_CODE
+    cp   (hl)
+    jp   nz, .far
+    jp   (iy)
+.far:
+    call VM_FAR_C
+    jp   (iy)
+.other:
+    cp   T_FOR
+    jp   nz, VM_ERR_CALL_STACK_UNDERFLOW
+    ld   de, VM_FOR_FRAME_LEN
+    add  hl, de
+    jr   .u
+
+; V2_CODE_HOME: a VM exit (end, error, BREAK) puts the first code bank back: WIN_CODE := CODE_HEAD, slot 4 shows it. After the editor's cursor
+; has been placed (it reads the running bank) and before the editor draws. Destroys AF, E.
+V2_CODE_HOME:
+    ld   a, (CODE_HEAD)
+    ld   (WIN_CODE), a
+    call CHIP_IDLE
+    jp   MAP_P4

@@ -249,7 +249,7 @@ VM_HALTED:          equ RAM_VM + $84   ; nonzero once HALT (or an error-halt) ex
 ; $B800) instead — no other runtime or compile-time cell moves.
 VM_FOR_LIMIT:       equ RAM_VM2 + $0C   ; FOR_INIT/FOR_NEXT: remembered loop limit (2
                                 ; bytes) — single active loop, R1 scope only
-VM_FOR_NEXT_BRANCH: equ RAM_VM2 + $0E  ; OP_FOR_NEXT scratch: branch target operand (2B)
+VM_FOR_NEXT_BRANCH: equ RAM_VM2 + $0E  ; unused since P6.3 (OP_FOR_NEXT re-reads the operand at VM_IP-3); the EQU stays so that RAM_VM2's layout and its t2:p42-layout cluster do not move
 VM_FOR_NEXT_VALADDR: equ RAM_VM2 + $10 ; OP_FOR_NEXT scratch: loop var's value_lo addr (2B)
 VM_FOR_NEXT_NEWVAL: equ RAM_VM2 + $12  ; OP_FOR_NEXT scratch: incremented value (2B)
 VM_CALL_PUSH_TMP:   equ RAM_VM2 + $14  ; VM_CALL_PUSH scratch (2 bytes)
@@ -915,7 +915,7 @@ VM_OP_TABLE:
         dw OP_LOAD_VAR
         dw OP_STORE_VAR
         dw OP_ADD
-        dw OP_JMP
+        dw VM_JMP3
         dw OP_SUB
         dw OP_MUL
         dw OP_DIV
@@ -924,8 +924,8 @@ VM_OP_TABLE:
         dw OP_JMPZ
         dw OP_FOR_INIT
         dw OP_FOR_NEXT
-        dw OP_CALL
-        dw OP_RET
+        dw VM_CALL3
+        dw VM_RET3
         dw OP_PUSH_STR_LIT
         dw OP_STORE_STR_VAR
         dw OP_STR_CONCAT
@@ -958,7 +958,7 @@ VM_OP_TABLE:
         dw VM_ERR_ILLEGAL_OPCODE                   ; 44 (was OP_AND; RC: short-circuit AND is 72)
         dw VM_ERR_ILLEGAL_OPCODE                   ; 45 (was OP_OR; RC: short-circuit OR is 73)
         dw OP_NOT                                    ; 46
-        dw OP_JMP                                     ; 47 (R8.5 Group 3
+        dw VM_JMP3                                    ; 47 (R8.5 Group 3
                                                         ; -- OP_JMP_ELSE:
                                                         ; runtime-identical
                                                         ; to plain JMP,
@@ -974,11 +974,11 @@ VM_OP_TABLE:
         dw OP_ARR_STORE                                  ; 49
         dw OP_INPUT_NUM                                   ; 50 (R8.5 Group 2)
         dw OP_INPUT_STR                                    ; 51
-        dw OP_JMP                                           ; 52 JMP_DEFFN --
+        dw VM_JMP3                                          ; 52 JMP_DEFFN --
                                                               ; post-R9 DEF FN
-        dw OP_CALL                                          ; 53 CALL_UDF --
+        dw VM_CALL3                                         ; 53 CALL_UDF --
                                                               ; runtime-
-        dw OP_RET                                           ; 54 RET_DEFFN --
+        dw VM_RET3                                          ; 54 RET_DEFFN --
                                                               ; IDENTICAL to
                                                               ; JMP/CALL/RET
                                                               ; (compile-time/
@@ -1154,7 +1154,7 @@ VM_POP_CHECK_INT:
 ; replaces the fixed 12-deep call, 12-deep param-save and 15-deep FOR stacks.
 ; Frames (tag first, lowest address = top):
 ;   T_FOR   [1][var][limit:5][step:5]  (QUAL: calculator form)  12 B
-;   T_CALL  [2][return address:2]                               3 B
+;   T_CALL  [2][return address:2][return bank:1] (P6.3)         4 B
 ;   T_PARAM [3][SYMTAB record:3][FLOATTAB record:5]             9 B
 ; RET / PARAM_UNBIND skip FOR frames above their owner (a GOTO out of a loop
 ; leaks its FOR frame); the owner's pop then discards them. Exhaustion is the
@@ -1208,32 +1208,10 @@ VM_CS_UNWIND:
         scf
         ret
 
-VM_CALL_PUSH:                  ; input: HL = bytecode return address
-        push hl
-        ld a,3
-        call VM_CS_ALLOC
-        pop de
-        jp c,VM_ERR_CALL_STACK_OVERFLOW
-        ld (hl),T_CALL
-        inc hl
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        ret
-
-VM_CALL_POP:                   ; output: HL = bytecode return address
-        call VM_CS_UNWIND
-        jp c,VM_ERR_CALL_STACK_UNDERFLOW
-        cp T_CALL
-        jp nz,VM_ERR_CALL_STACK_UNDERFLOW
-        inc hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        ld (VM_CSP),hl
-        ex de,hl
-        ret
+; P6.3: VM_CALL_PUSH / VM_CALL_POP are gone (the 38 B below stay $FF): OP_CALL and OP_RET are inline in HOME chunk 1 (rom/ln_codebank.asm),
+; with their own frame push and pop; the frame is T_CALL [2][return lo][return hi][return bank], 4 B.
+        ASSERT $ <= $12C6
+        DS $12C6 - $, $FF
 
 ; VM_PARAM_SAVE_PUSH -- input: HL = source SYMTAB record address (3
 ; bytes), DE = source dedicated FLOATTAB record address (5 bytes).
@@ -2268,7 +2246,7 @@ VM_LOGIC_SC:
 .t:
         pop af
         cp l
-        jr nz,VM_SKIP_TARGET    ; not decided: on to the right operand
+        jr nz,VM_SKIP3    ; not decided: on to the right operand
         xor a                    ; TAG_INT
         call VM_PUSH
         jr OP_JMP
@@ -2292,7 +2270,7 @@ OP_CMP_JMPZ:
         rrca
         djnz .bit               ; carry = the comparison
         jr nc,OP_JMP            ; false: take the branch
-        jr VM_SKIP_TARGET       ; true: step over the target
+        jr VM_SKIP3       ; true: step over the target
 
 ; 5.12: OP_CMP_VAR_JMPZ (77), operand [v][k:2][mask][target:2] -- an IF whose whole condition is
 ; LOAD v / PUSH_I8 k (PUSH_I16 k) / a relational operator, fused with its JMPZ: CMP_JMPZ's mask and
@@ -2333,24 +2311,18 @@ OP_JMPZ:
                                  ; or any int value is a legal condition,
                                  ; same "any nonzero is true" rule V1 uses)
         call VM_FLOAT_TEST_ZERO ; QUAL (Q-06): a FLOAT condition is tested by value (was: its slot index)
-        jr nz,VM_SKIP_TARGET
-OP_JMP:                         ; 5.2: a taken JMPZ falls in here
-        ld hl,(VM_IP)
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        ld hl,VM_CODE_BASE
-        add hl,de
-        ld (VM_IP),hl           ; O(1) compiled branch — see Milestone 01's
-                                 ; real hardware measurement for the direct
-                                 ; confirmation of this claim.
-        jp VM_RUN.loop          ; 5.2: every taken jump polls BREAK
-VM_SKIP_TARGET:                 ; (was OP_JMPZ.no_branch)
+        jr nz,VM_SKIP3
+OP_JMP:                         ; 5.2: a taken JMPZ falls in here. P6.3: a 3-B stub (Leap's address, for the fall-ins); the body is VM_JMP3 in HOME chunk 1
+        jp VM_JMP3
+VM_SKIP3:                       ; P6.3 (was VM_SKIP_TARGET): the operand is [lo][hi][bank], 3 bytes, in place (58 T)
         ld hl,(VM_IP)
         inc hl
-        inc hl                  ; skip the 2-byte operand we didn't use
+        inc hl
+        inc hl
         ld (VM_IP),hl
         jp (iy)
+        ASSERT $ <= $191E
+        DS $191E - $, $FF       ; VM_FIND_FOR is pinned at $191E
 
 ; QUAL (Q-07/Q-19/Q-20; owner decision 1: floating-point FOR): a FOR frame holds the loop's OWN
 ; state, [T_FOR][var][limit:5][step:5]. The limit and the step are kept in the calculator's 5-byte
@@ -2425,18 +2397,16 @@ OP_FOR_INIT:
         call VM_FOR_PAST
         dec a
         jp z,OP_JMP             ; already past the limit: skip the body (to FOR_POP)
-        jr VM_SKIP_TARGET       ; run the body: step over the operand
+        jr VM_SKIP3       ; run the body: step over the operand
 
 OP_FOR_NEXT:
         ld hl,(VM_IP)
         ld c,(hl)               ; loop variable symbol index
         inc hl
-        ld e,(hl)               ; branch target low
         inc hl
-        ld d,(hl)               ; branch target high
         inc hl
+        inc hl                  ; P6.3: past the 3-byte branch operand [lo][hi][bank]; .branch reads it back from VM_IP-3
         ld (VM_IP),hl
-        ld (VM_FOR_NEXT_BRANCH),de
         ; 5.3: the integer fast path -- v INT, its frame the innermost one, limit and step INTs (both
         ; in the small-integer form). Anything else, or a sum that overflows, takes the general path
         ; below from the start (nothing has been written). An empty control stack cannot pass for a
@@ -2456,17 +2426,17 @@ OP_FOR_NEXT:
         ld hl,(VM_CSP)
         ld a,(hl)
         dec a                   ; T_FOR?
-        jr nz,.gen_pop
+        jr nz,.gp
         inc hl
         ld a,(hl)
         cp c
-        jr nz,.gen_pop          ; not the innermost frame: the general path finds it
+        jr nz,.gp          ; not the innermost frame: the general path finds it
         inc hl                  ; -> limit[0]
         ld a,(hl)
         ld bc,5
         add hl,bc               ; -> step[0]
         or (hl)
-        jr nz,.gen_pop          ; a FLOAT limit or step
+        jr nz,.gp          ; a FLOAT limit or step
         inc hl
         inc hl
         ld c,(hl)
@@ -2475,7 +2445,7 @@ OP_FOR_NEXT:
         ex de,hl                ; HL = v (carry is clear: or (hl))
         adc hl,bc               ; HL = v + step
         ld a,b                  ; bit 7: counting down
-        jp pe,.gen_pop          ; signed overflow: the FLOAT sum (general path)
+        jp pe,.gp          ; signed overflow: the FLOAT sum (general path)
         ld b,h
         ld c,l                  ; BC = v + step
         pop hl
@@ -2490,23 +2460,25 @@ OP_FOR_NEXT:
         ld h,b
         ld l,c                  ; HL = v
         rla
-        jr c,.down
+        jr c,.dn
         ex de,hl                ; counting up: HL = limit, DE = v
-.down:
+.dn:
         or a
         sbc hl,de               ; up: limit - v, down: v - limit; past iff negative
         ld a,h
-        jp po,.sign
+        jp po,.sg
         cpl                     ; signed overflow: the true sign is the other one
-.sign:
+.sg:
         rla
         jp c,VM_RUN.next        ; past the limit: fall through to FOR_POP
         jr .branch
-.gen_pop:
+        DS $19DC - $, $FF       ; P6.3: the 5 bytes the prefix gave back, unreachable
+.gp:
         ld hl,(VM_IP)
         dec hl
         dec hl
         dec hl
+        dec hl                  ; P6.3: the operand is 3 bytes, the variable byte is 4 back
         ld c,(hl)               ; the loop variable again (BC held the step)
         pop hl
 .general:
@@ -2573,12 +2545,13 @@ OP_FOR_NEXT:
 .decide:
         dec a
         jp z,VM_RUN.next        ; past the limit: fall through to FOR_POP
-.branch:
-        ld de,(VM_FOR_NEXT_BRANCH)
-        ld hl,VM_CODE_BASE
-        add hl,de
-        ld (VM_IP),hl
-        jp VM_RUN.loop          ; 5.2: the back branch polls BREAK
+.branch:                        ; P6.3: the operand is [lo][hi][bank] at VM_IP-3 (the bank byte is VM_IP-1); same bank: VM_FN_NEAR (HOME chunk 1), else VM_FN_FAR. 14 B, 52 T
+        ld hl,(VM_IP)
+        dec hl
+        ld a,(WIN_SH+2)
+        cp (hl)
+        jp z,VM_FN_NEAR
+        jp VM_FN_FAR
 
 ; VM_FOR_VAR -- A = the current loop's variable (from VM_FOR_FRM). Destroys HL.
 VM_FOR_VAR:
@@ -2687,38 +2660,13 @@ OP_FOR_POP:
         ld (VM_CSP),hl
         jp (iy)
 
-OP_CALL:
-        ld hl,(VM_IP)
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        ld (VM_IP),hl           ; temporarily: VM_IP = return address
-                                 ; (just past the CALL's operand)
-        push hl                 ; save the return address across the
-                                 ; upcoming VM_CALL_PUSH call, which uses
-                                 ; DE as scratch and would otherwise clobber
-                                 ; a target held there (a real bug this
-                                 ; milestone's first version had — caught by
-                                 ; a real ZEsarUX run: VM_IP silently stayed
-                                 ; at the return address instead of jumping
-                                 ; into the callee, so ARG never got
-                                 ; doubled; fixed by setting VM_IP directly
-                                 ; from a register never passed through the
-                                 ; VM_CALL_PUSH call at all)
-        ld hl,VM_CODE_BASE
-        add hl,de               ; HL = call target (absolute)
-        ld (VM_IP),hl           ; VM_IP = target — set directly, before
-                                 ; VM_CALL_PUSH runs, so nothing it clobbers
-                                 ; can undo this
-        pop hl                  ; HL = return address
-        call VM_CALL_PUSH
-        jp VM_RUN.loop          ; 5.2: a call (PROC, FN) polls BREAK
-
-OP_RET:
-        call VM_CALL_POP        ; HL = return address
-        ld (VM_IP),hl
-        jp (iy)
+OP_CALL:                        ; P6.3: a 3-B stub at Leap's address; the table's slots 15 and 53 point at VM_CALL3 (HOME chunk 1) directly
+        jp VM_CALL3
+        DS $1B07 - $, $FF
+OP_RET:                         ; P6.3: the same for RET (slots 16 and 54 point at VM_RET3)
+        jp VM_RET3
+        ASSERT $ <= $1B0F
+        DS $1B0F - $, $FF
 
 ; ===========================================================================
 ; STRING OPCODE HANDLERS (R5 addition)

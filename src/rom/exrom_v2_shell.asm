@@ -639,6 +639,7 @@ V2_RUN_IMMEDIATE:
     call nz,V2_SESSION_UNDO      ; the session keeps its old tables, VM_RUN stops at once
     call ARR_BIND                ; P5.3: an array the statement DIMs may be a stored one
     ld hl,(SESS_CODE_END)
+    ld a,(SESS_CODE_BANK)        ; P6.3: the statement starts where the program ended (if its bank closed, the far jump there leads on)
     jr V2_COMPILE_RUN.go
 .undo:
     ld (COMPILE_ERROR_CODE),a
@@ -689,11 +690,17 @@ V2_COMPILE_RUN:
     jp c,V2_BIND_ERR             ; P5.3: a stored array of another shape: the program does not start
 .base:
     ld hl,VM_CODE_BASE
-.go:
+    ld a,(CODE_HEAD)
+.go:                             ; HL = the start address, A = its bank
     ld (VM_IP),hl
+    ld (WIN_CODE),a              ; P6.3 (plan review H1): while a program runs WIN_CODE is the bank it runs in, so every borrower of slot 4 puts that bank back
     rst $30                      ; P4.7a: a program runs in 32 columns (mode 2, cleared)
     DB 4
     DW B4_E_ED_LEAVE
+    call CHIP_IDLE
+    ld a,(WIN_CODE)
+    ld e,a
+    call MAP_S4
     call KTAB_VM_RUN
     call CHIP_IDLE               ; P5.2 (note 1.4): an array access leaves a data pair in slots 2-3; the editor needs the pool pair
     call MAP_POOL
@@ -701,12 +708,14 @@ V2_COMPILE_RUN:
     or a
     jr z,.finished
     push af
-    call V2_ERR_CURSOR           ; P4.8 (B3_ERRLINE refuses a run that never started)
+    call V2_ERR_CURSOR           ; P4.8 (B3_ERRLINE refuses a run that never started); it reads the running bank (WIN_CODE)
+    call V2_CODE_HOME            ; P6.3: every VM exit puts the first code bank back, after the cursor
     pop af
 .runtime_error:
     call V2_RUNTIME_MSG
     jp V2_SHOW_MESSAGE
 .finished:
+    call V2_CODE_HOME
     jp KTAB_IO_READ_KEY
 
 ; Error-message selection (R10.7 P0: memory exhaustion and name/nesting
@@ -755,6 +764,10 @@ V2_ENSURE_SESSION:
 V2_SESSION_START:
     ld hl,(EMIT_PTR)
     ld (SESS_CODE_END),hl
+    ld a,(EMIT_BANK)             ; P6.3: the program's end is (bank, address), and its place in the chain
+    ld (SESS_CODE_BANK),a
+    ld a,(EMIT_IDX)
+    ld (SESS_CODE_IDX),a
     ld a,1
     ld (SESS_VALID),a
 V2_INIT_BIND:                    ; fresh variables, then the stored arrays bound; carry = a shape differs (P5.3)

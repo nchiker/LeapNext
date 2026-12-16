@@ -37,6 +37,18 @@ export default async function run(ctx) {
     let top = 0; for (const raw of lst.split('\n')) { const m = /^\s*\d+\+*\s*([0-9A-F]{4})\s+((?:[0-9A-F]{2}\s)+)/.exec(raw.slice(0, 200)); if (m) top = Math.max(top, parseInt(m[1], 16) + m[2].trim().split(/\s+/).length); }
     notes.push(`bank ${bank}: ${r.count} instruction starts, none at the ${watched.length} watched addresses, ends at $${top.toString(16).toUpperCase()}, plants caught (instruction start, prefix one below)`);
   }
+  // P6.3 (D-N8, plan review L4): HOME chunk 1's new code (rom/ln_codebank.asm: VM_JMP3 .. the end of V2_CODE_HOME) is in slot 1 as well: no instruction of it starts at a watched address either (named range; its first and last
+  // addresses come from home.sym; the listing lines outside it are not scanned)
+  {
+    const sym = (n) => { const m = new RegExp(`^${n}: EQU 0x([0-9A-Fa-f]+)`, 'm').exec(Buffer.from(ctx.file('out/build/home.sym')).toString('utf8')); if (!m) throw new Error(`no symbol ${n}`); return parseInt(m[1], 16); };
+    const lo = sym('VM_JMP3'), hi = sym('V2_CODE_HOME') + 16;
+    const text = Buffer.from(ctx.file('out/build/home.lst')).toString('latin1').split('\n').filter((raw) => { const m = /^\s*\d+\+*\s*([0-9A-F]{4})\s/.exec(raw.slice(0, 200)); if (!m) return false; const a = parseInt(m[1], 16); return a >= lo && a < hi; }).join('\n');
+    const r = scan(text, watched);
+    if (r.count < 50) bad.push(`HOME chunk 1: only ${r.count} instruction starts in $${lo.toString(16)}-$${hi.toString(16)}`);
+    if (r.hits.length) bad.push(`HOME chunk 1: an instruction starts at a watched address: ${r.hits.join(', ')}`);
+    if (scan(text + '\n9999 25C8 00           nop\n', watched).hits.length === 0) bad.push('HOME chunk 1: the plant at $25C8 was not caught');
+    notes.push(`HOME chunk 1 (VM_JMP3..V2_CODE_HOME, $${lo.toString(16)}-$${hi.toString(16)}): ${r.count} instruction starts, none at a watched address`);
+  }
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join('; ') : notes.join('; ') };
 }
 
