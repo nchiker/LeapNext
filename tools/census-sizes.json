@@ -22,7 +22,10 @@
   "SYSVARS_END": "end of the system-variable block (was the label PROG_AREA_START; P4.2)",
   "UDG_RUN_END": "end of the 21 user characters at UDG_TABLE (P4.2: ln_ram.inc)",
   "UDG_RESERVED_END": "end of the span PLAN 1.4 reserves for user characters ($F180-$F4FF) (P4.2: ln_ram.inc)",
-  "MACHINE_STACK_FLOOR": "the lowest address the machine stack may reach (P4.2: ln_ram.inc)"
+  "MACHINE_STACK_FLOOR": "the lowest address the machine stack may reach (P4.2: ln_ram.inc)",
+  "SRC_REC": "the first record of a source block shown in slot 3 (SRC_WIN + 8): an address in the window, not a cell [R ln_ram.inc P6.1]",
+  "SRC_WIN": "the slot-3 window a source block is shown in ($6000): an address, not a cell [R ln_ram.inc P6.1]",
+  "SRC_MAX_LINES": "the line-count cap 32,767 (LEX_LINE is 15 bits): a number, not a cell [R ln_ram.inc P6.1]"
  },
  "classes": {
   "V2_EXROM_ENTRY_ADDR": {
@@ -194,6 +197,14 @@
    "size": 1,
    "why": "two names for one byte since Leap (both at RAM_VM + $AE); P4.2 moved RAM_VM into fixed RAM, where the overlap check now sees it [R exrom_v2_vm_core.asm:439,464]",
    "union": "vm-ae"
+  },
+  "RAM_TOKEN": {
+   "size": 258,
+   "why": "TOKEN_BUF_LEN: the record LOAD builds, 2 + 255 + CR [R ln_ram.inc P6.1]"
+  },
+  "DETOK_BUF": {
+   "size": 256,
+   "why": "the second of the three line buffers in RAM_BUFS (EDIT_LINE_BUF 256, DETOK_BUF 256, STR_FUNC_POOL 128) [R sysvars.inc P6.1]"
   }
  }
 }

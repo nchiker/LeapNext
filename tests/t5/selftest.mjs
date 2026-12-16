@@ -156,6 +156,54 @@ export async function selftest() {
     need(lowered(other, 0.002).over, '0.2 point on int-for.run is over its 0.1');
     return 'ok';
   });
+  t('speed-share-p6 (Q1): the P6 shares: a program-id share (proc-fib at P6.3), a compile share (P6.2) and a * share (P6.1) each pass one row and stop another; a share inside its row can still fail the 2.0 cap against P3.7', () => {
+    const base = synth('ln', programs), records = Object.fromEntries(Object.entries(base).map(([id, r]) => [id, { compile: r.compile, run: r.run }]));
+    const res = C.compare({ leap: leapRecs, ln: base, programs, budgets, column: 'P2-P4', info: true });
+    const row = (id) => res.rows.find((r) => r.id === id);
+    const over = (id, pts, share) => { const r = row(id), low = JSON.parse(JSON.stringify(records)), k = id.split('.')[0], ph = id.endsWith('.compile') ? 'compile' : 'run'; low[k][ph] -= Math.ceil(r.leap * pts / 100); return C.vsRef44(res, low, share).over; };
+    need(C.PART_SHARE['P6.0'] === 0 && C.PART_SHARE['P6.7'] === 0 && C.PART_SHARE['P5.2'] === undefined, 'P6.0 and P6.7 are 0; P5.2 stays unset');
+    // (a) a program-id share: proc-fib at P6.3 is 1.25, another loops row is 2
+    const sh63 = C.PART_SHARE['P6.3'];
+    need(C.shareOfRow(sh63, { id: 'proc-fib.run', cls: 'loops' }) === 1.25 && C.shareOfRow(sh63, { id: 'int-for.run', cls: 'loops' }) === 2 && C.shareOfRow(sh63, { id: 'str-concat.run', cls: 'strings' }) === 0.5, 'the shares of P6.3');
+    need(!over('proc-fib.run', 1.0, sh63), 'proc-fib 1.0 point is inside 1.25');
+    need(over('proc-fib.run', 1.5, sh63), 'proc-fib 1.5 points is over 1.25');
+    // (b) a compile share: P6.2 is 0.35
+    const sh62 = C.PART_SHARE['P6.2'];
+    need(C.shareOfRow(sh62, { id: 'compile-long.compile', cls: 'compile' }) === 0.35 && C.shareOfRow(sh62, { id: 'compile-sum', cls: 'compile' }) === 0.35, 'the compile share of P6.2');
+    need(!over('compile-long.compile', 0.3, sh62), 'compile-long 0.3 point is inside 0.35');
+    need(over('compile-long.compile', 0.4, sh62), 'compile-long 0.4 point is over 0.35');
+    // (c) a * share: P6.1 is 0.1 for the run rows and 0.25 for compile
+    const sh61 = C.PART_SHARE['P6.1'];
+    need(C.shareOfRow(sh61, { id: 'int-for.run', cls: 'loops' }) === 0.1 && C.shareOfRow(sh61, { id: 'compile-long.compile', cls: 'compile' }) === 0.25, 'the shares of P6.1');
+    need(!over('int-for.run', 0.05, sh61), 'int-for 0.05 point is inside 0.1');
+    need(over('int-for.run', 0.15, sh61), 'int-for 0.15 point is over 0.1');
+    // (d) the cap: a share that passes while the row is over 2.0 points against P3.7 still stops the part
+    const id = 'int-for', r0 = row('int-for.run');   // ln is 2.1 points slower than the P3.7 reference (records) and unchanged against the previous part (prev)
+    const slow = JSON.parse(JSON.stringify(base)); slow[id].run += Math.ceil(r0.leap * 0.021);
+    const res2 = C.compare({ leap: leapRecs, ln: slow, programs, budgets, column: 'P2-P4', ref: { records } });
+    const prev = JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(slow).map(([k, v]) => [k, { compile: v.compile, run: v.run }]))));
+    const v = C.vsRef44(res2, prev, sh61);
+    need(v.over && v.lines.some((l) => l.includes('int-for.run') && l.includes('OVER the 2.0 cap vs P3.7') && !l.includes('OVER the share')), 'the share passes (no change vs the previous part) but the 2.0 cap against P3.7 is over');
+    return 'ok';
+  });
+  t('speed-cap-compile-p56 (owner Q4, 2026-12-15): in the P5-P6 column a compile row may be 5.0 points over ref-p37 and a run row 2.0; at 5.1 a compile row is over; the P2-P4 column keeps 2.0 for compile rows', () => {
+    const base = synth('ln', programs), records = Object.fromEntries(Object.entries(base).map(([id, r]) => [id, { compile: r.compile, run: r.run }]));
+    const cap = (id, phase, pts, column) => {
+      const r0 = C.compare({ leap: leapRecs, ln: base, programs, budgets, column, info: true }).rows.find((r) => r.id === `${id}.${phase}`);
+      const slow = JSON.parse(JSON.stringify(base)); slow[id][phase] += Math.ceil(r0.leap * pts / 100);
+      const res = C.compare({ leap: leapRecs, ln: slow, programs, budgets, column, info: true, ref: { records } });
+      const prev = Object.fromEntries(Object.entries(slow).map(([k, v]) => [k, { compile: v.compile, run: v.run }]));
+      const v = C.vsRef44(res, prev, 100);   // a share that cannot be over: only the cap can stop it
+      return { over: v.over, lines: v.lines.filter((l) => l.includes('cap')) };
+    };
+    need(C.COMPILE_CAP_P56 === 5.0 && C.SHARE_CAP === 2.0, 'the caps');
+    need(!cap('compile-long', 'compile', 4.9, 'P5-P6').over, 'compile-long 4.9 points over ref-p37 passes in P5-P6');
+    const o = cap('compile-long', 'compile', 5.1, 'P5-P6');
+    need(o.over && o.lines.some((l) => l.includes('OVER the 5.0 cap vs P3.7')), 'compile-long 5.1 points is over the 5.0 cap');
+    need(cap('int-for', 'run', 2.1, 'P5-P6').over && !cap('int-for', 'run', 1.9, 'P5-P6').over, 'a run row keeps 2.0 in P5-P6');
+    need(cap('compile-long', 'compile', 2.1, 'P2-P4').over, 'the P2-P4 column keeps 2.0 for a compile row');
+    return 'ok';
+  });
   t('speed-share-and-cap: +1 tick on one row is over a share of 0; more than 2.0 points over P3.7 fails although the row is inside its share (both: CHECK OVER, exit 1); control: equal data passes; a part with no share is information only', () => {
     const base = synth('ln', programs), records = Object.fromEntries(Object.entries(base).map(([id, r]) => [id, { compile: r.compile, run: r.run }]));
     const judge = (ln, prev, p37, share) => { const res = C.compare({ leap: leapRecs, ln, programs, budgets, column: 'P2-P4', ref: { records: p37 } }); const v = C.vsRef44(res, prev, share, 'P4.5'); return { res, v, line: C.checkLine44(res.check('P4.6'), v), exit: C.exitPart(v, res.ok, false) }; };

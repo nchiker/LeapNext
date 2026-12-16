@@ -78,11 +78,7 @@ V2_COMMAND_LOOP:
     call V2_LOAD_EDIT
 .reenter:                       ; STUDY (D9b): PROGRAM FULL comes back here, not to .loop,
                                 ; so the typed line (EDIT_LINE_BUF, hooks) survives
-    call V2_POS_IS_APPEND
-    jr nz,.edit_existing
-    ld hl,(PROG_END)
-.edit_existing:
-    rst $30
+    rst $30                      ; (P6.1: no position is passed: EDITOR_ENTER only noted it)
     DB 4
     DW B4_E_ED_ENTER
     call V2_EDIT_IS_BLANK        ; P4.12: an untouched indent is an empty line
@@ -103,34 +99,26 @@ V2_COMMAND_LOOP:
     call V2_INDENT_ON            ; P4.12: not a command: the line keeps its indent
     call V2_STORE_EDIT           ; STUDY: the store sequence is now shared with V2_NAV_COMMIT
     jr c,.no_space
-    call V2_POS_IS_APPEND
-    jr nz,.advance
-    call V2_COUNT_LINES
-    ld (CUR_EDIT_INDEX),de
-    jr .loop
-.advance:
-    ld hl,(CUR_EDIT_INDEX)
+    ld hl,(CUR_EDIT_INDEX)       ; P6.1: an append and a replace both go to the next line (an append's next line is the new append line: index = the count)
     inc hl
     ld (CUR_EDIT_INDEX),hl
-    call V2_SET_EDIT_FROM_INDEX
     jr .loop
 .no_space:
     ld hl,V2_MSG_FULL
     call V2_SHOW_MESSAGE
     jr .reenter                  ; STUDY (D9b): keep the typed line (was `jr .loop`)
 
-; STUDY (D9): store EDIT_LINE_BUF at CUR_EDIT_POS (replace) or at PROG_END (append).
+; STUDY (D9): store EDIT_LINE_BUF at line CUR_EDIT_INDEX (replace; the append line, index = SRC_LINES, appends).
 ; Out: carry set = PROGRAM FULL.  The V2_CLEAR_ARRAYS pair is unchanged from the command loop.
+; P6.1: the text goes to the source blocks as it is (NUL-ended, at most 255 characters): the store writes the record's header and CR itself (plan review M1).
 V2_STORE_EDIT:
     call V2_CLEAR_ARRAYS         ; a previous RUN lowered VARS_START (its run-time
                                    ; tables); restore the ceiling before the fit check
-    call V2_TOKENIZE
-    call V2_POS_IS_APPEND
-    jr nz,.have_pos
-    ld hl,(PROG_END)
-.have_pos:
-    ld de,TOKEN_BUF
-    call KTAB_MEM_LINE_STORE
+    ld de,(CUR_EDIT_INDEX)
+    ld hl,EDIT_LINE_BUF
+    rst $30
+    DB BANK_SRC
+    DW SRC_E_PUT
     call V2_CLEAR_ARRAYS         ; R10.7 P0: discard DIM'd arrays AFTER the store; keeps carry
     jp V2_POLL                   ; P4.7b: key poll after the store; keeps carry
 
@@ -147,40 +135,6 @@ V2_RESET_DISPLAY:
     call KTAB_GFX_SET_BORDER
     xor a
     jp KTAB_GFX_SET_MODE
-
-; Convert EDIT_LINE_BUF into the generic record format. This is the same
-; verbatim copy V1 called tokenization, with no V1 language processing.
-V2_TOKENIZE:
-    ld hl,EDIT_LINE_BUF
-    ld b,0
-.count:
-    ld a,(hl)
-    or a
-    jr z,.counted
-    inc hl
-    inc b
-    jr .count
-.counted:
-    ld a,b
-    inc a
-    ld (TOKEN_BUF),a
-    xor a
-    ld (TOKEN_BUF+1),a
-    ld hl,EDIT_LINE_BUF
-    ld de,TOKEN_BUF+2
-    ld a,b
-    or a
-    jr z,.end
-.copy:
-    ld a,(hl)
-    ld (de),a
-    inc hl
-    inc de
-    djnz .copy
-.end:
-    ld a,$0D
-    ld (de),a
-    ret
 
 ; ============================================================================
 ; STARTUP_CHIME -- R10.7: one-time boot acknowledgement, ported verbatim
@@ -320,57 +274,21 @@ CHIME_DELAY:
     ENDIF
     ENDIF
 
-; STUDY (shrink): Z = the cursor is on the append line (CUR_EDIT_POS = $FFxx); HL = CUR_EDIT_POS
+; STUDY (shrink): Z = the cursor is on the append line (CUR_EDIT_INDEX = SRC_LINES: P6.1; it was CUR_EDIT_POS = $FFxx). Keeps BC, DE; destroys AF, HL.
 V2_POS_IS_APPEND:
-    ld hl,(CUR_EDIT_POS)
-    ld a,h
-    cp $FF
+    push de
+    ld de,(CUR_EDIT_INDEX)
+    ld hl,(SRC_LINES)
+    or a
+    sbc hl,de
+    pop de
     ret
 
 V2_RESET_EDIT:
-    ld hl,$FFFF
-    ld (CUR_EDIT_POS),hl
     ld hl,0
     ld (CUR_EDIT_INDEX),hl
     ld (VIEW_TOP_INDEX),hl
     ret
-
-; P4.7b: the two walks of the line store end in a key poll: on 1,000 lines each takes 4 to 5 frames, so there is a poll before and after every one.
-V2_COUNT_LINES:
-    call KTAB_MEM_LINE_FIRST
-    ld de,0
-.loop:
-    ld a,h
-    or l
-    jr z,V2_POLL
-    inc de
-    push de
-    call KTAB_MEM_LINE_NEXT
-    pop de
-    jr .loop
-
-; Input DE = zero-based record index; returns HL=record or $FFFF sentinel.
-V2_FIND_INDEX:
-    ld (V2_WORK_INDEX),de
-    call KTAB_MEM_LINE_FIRST
-.loop:
-    ld de,(V2_WORK_INDEX)
-    ld a,d
-    or e
-    jr z,V2_POLL
-    ld a,h
-    or l
-    jr z,.sentinel
-    push hl
-    ld hl,(V2_WORK_INDEX)
-    dec hl
-    ld (V2_WORK_INDEX),hl
-    pop hl
-    call KTAB_MEM_LINE_NEXT
-    jr .loop
-.sentinel:
-    ld hl,$FFFF
-    ; falls into V2_POLL (kept adjacent on purpose)
 
 ; P4.7b: the interrupt's latched key into the editor's ring (bank 4, B4_KEYPOLL). Keeps every register and the flags.
 V2_POLL:
@@ -412,87 +330,17 @@ V2_JUMP_TO_ERROR_LINE:
     res 7,h
     ld (CUR_EDIT_INDEX),hl
     ; falls through into V2_SET_EDIT_FROM_INDEX (kept adjacent on purpose)
-
+; P6.1 (bank-2 ruling): the cursor's line store walks are gone (the index is the position): the line count is SRC_LINES; V2_FIND_INDEX, V2_COUNT_LINES and the copy of a record are in bank 4 (banks/ln_edview.inc).
+; The two cursor routines, in bank 4, are reached through these stubs.
 V2_SET_EDIT_FROM_INDEX:
-    ld de,(CUR_EDIT_INDEX)
-    call V2_FIND_INDEX
-    ld a,h
-    or l
-    jr nz,.found
-    ld hl,$FFFF
-.found:
-    ld (CUR_EDIT_POS),hl
-    jr V2_LOAD_EDIT
-
-V2_LOAD_EDIT:
-    call V2_POS_IS_APPEND
-    jr nz,.existing
-    xor a
-    ld (EDIT_LINE_BUF),a
-    call KTAB_MEM_LINE_FIRST     ; P4.12: a new line at the end copies the indent of the line above (one walk to the last record)
-    ld a,h
-    or l
-    jr z,.reset
-.last:
-    push hl
-    call KTAB_MEM_LINE_NEXT
-    pop de
-    ld a,h
-    or l
-    jr nz,.last
-    call V2_POLL                 ; keeps DE
-    ex de,hl
-    jr .indent
-.existing:
-    inc hl
-    inc hl
-    ld de,EDIT_LINE_BUF
-    ld b,127
-.copy:
-    ld a,(hl)
-    cp $0D
-    jr z,.terminate
-    ld (de),a
-    inc hl
-    inc de
-    djnz .copy
-.terminate:
-    xor a
-    ld (de),a
-    ld a,(EDIT_LINE_BUF)         ; P4.12: a blank line (an inserted one) shows the indent of the line below
-    or a
-    jr nz,.reset
-    ld hl,(CUR_EDIT_POS)
-    call KTAB_MEM_LINE_NEXT
-    ld a,h
-    or l
-    jr z,.reset
-.indent:                         ; HL = the record to copy from: its leading spaces, the cursor after them
-    inc hl
-    inc hl
-    ld de,EDIT_LINE_BUF
-    ld b,0
-.sp:
-    ld a,(hl)
-    cp ' '
-    jr nz,.done
-    ld (de),a
-    inc hl
-    inc de
-    inc b
-    ld a,b
-    cp 63                        ; at most 63: 64 would start the line on a second row
-    jr c,.sp
-.done:
-    xor a
-    ld (de),a
-    ld (EDIT_BUF_OFFSET+1),a
-    ld a,b
-    ld (EDIT_BUF_OFFSET),a
+    rst $30
+    DB 4
+    DW B4_E_SETIDX
     ret
-.reset:
-    ld hl,0
-    ld (EDIT_BUF_OFFSET),hl
+V2_LOAD_EDIT:
+    rst $30
+    DB 4
+    DW B4_E_LOADEDIT
     ret
 
 ; Reuse the canonical EXROM editor's navigation hook and line-store API.
@@ -508,7 +356,7 @@ V2_NAV:
     cp EDIR_DOWN
     ret nz
 .down:
-    call V2_COUNT_LINES
+    ld de,(SRC_LINES)
     ld hl,(CUR_EDIT_INDEX)
     or a
     sbc hl,de
@@ -535,20 +383,15 @@ V2_NAV:
     ret z
     xor a
     ld (LM_OK),a                 ; P4.8: the lines move; the line map is stale
-    rst $30                      ; P4.7d: keep a copy of the record (keeps HL)
+    rst $30                      ; P4.7d: keep a copy of the line (P6.1: B4_UNDO_SAVE reads it through the store)
     DB 4
     DW B4_E_UNDOSAVE
-    ld d,h
-    ld e,l
-    call KTAB_MEM_LINE_DELETE_RANGE
-    call V2_COUNT_LINES
-    ld hl,(CUR_EDIT_INDEX)
-    or a
-    sbc hl,de
-    jr c,.delete_load
-    ld (CUR_EDIT_INDEX),de
-.delete_load:
-    jp V2_SET_EDIT_FROM_INDEX
+    ld de,(CUR_EDIT_INDEX)
+    rst $30
+    DB BANK_SRC
+    DW SRC_E_DEL
+    call V2_CLEAR_ARRAYS         ; P6.1 (D7): a deleted line ends the RUN session, as storing a line does (the session still described the old text)
+    jp V2_SET_EDIT_FROM_INDEX    ; (it clamps the index to the append line when the last line went)
 .insert:
     call V2_POS_IS_APPEND
     ret z
@@ -556,12 +399,14 @@ V2_NAV:
     ret c
     xor a
     ld (LM_OK),a                 ; P4.8
-    ld hl,(CUR_EDIT_POS)
-    ld de,V2_BLANK_RECORD
-    call KTAB_MEM_LINE_INSERT
+    ld de,(CUR_EDIT_INDEX)
+    ld hl,TOKEN_BUF              ; an empty text, in RAM (HOME chunk 1 at $2000-$3FFF is hidden while the store's bank is shown: V2_BLANK_RECORD cannot be read there)
+    ld (hl),0                    ; no V2_CLEAR_ARRAYS: a blank line changes nothing the compiler sees (D7)
+    rst $30
+    DB BANK_SRC
+    DW SRC_E_INS
     ret c
     jp V2_LOAD_EDIT
-V2_BLANK_RECORD: DB 1,0,$0D
 ; P4.8: the editor's cursor to the line that raised the run-time error, if the map knows it.
 V2_ERR_CURSOR:
     rst $30
@@ -579,14 +424,10 @@ V2_NAV_UNDO:
     call V2_CLEAR_ARRAYS         ; as V2_STORE_EDIT: before the fit check, and after the insert
     ld de,(UNDO_INDEX)
     ld (CUR_EDIT_INDEX),de
-    call V2_FIND_INDEX
-    ld a,h
-    or l
-    jr nz,.have
-    ld hl,(PROG_END)             ; the deleted line was the last one
-.have:
-    ld de,UNDO_REC
-    call KTAB_MEM_LINE_INSERT
+    ld hl,UNDO_REC + 2           ; the kept record's text (a CR ends it)
+    rst $30
+    DB BANK_SRC
+    DW SRC_E_INS                 ; DE = the index: before the line now there, or at the end
     jr c,V2_NAV_UNDO_FULL
     call V2_CLEAR_ARRAYS
     xor a
@@ -613,10 +454,13 @@ V2_EDIT_IS_BLANK:
     ret nz
     call V2_POS_IS_APPEND
     ret z
-    inc hl
-    inc hl
-    ld a,(hl)
-    cp $0D
+    ld de,(CUR_EDIT_INDEX)       ; P6.1: spaces only on an existing line: blank when that line's stored text is empty (an inserted line)
+    ld hl,TOKEN_BUF
+    rst $30
+    DB BANK_SRC
+    DW SRC_E_GET
+    ld a,(TOKEN_BUF)
+    or a
     ret
 
 ; P4.12: the leading spaces off EDIT_LINE_BUF (V2_INDENT_N of them), and back on. Destroy AF, BC, DE, HL.
@@ -686,36 +530,37 @@ V2_NAV_COMMIT:
     ret z                        ; empty, or an untouched indent: ENTER ignores it too (carry clear)
     call V2_POS_IS_APPEND
     jr z,.differs                ; append line with text
-    inc hl
-    inc hl
+    ld de,(CUR_EDIT_INDEX)       ; P6.1: the stored text, through the store, into TOKEN_BUF (idle between commands)
+    ld hl,TOKEN_BUF
+    rst $30
+    DB BANK_SRC
+    DW SRC_E_GET
+    ld hl,TOKEN_BUF
     ld de,EDIT_LINE_BUF
 .cmp:
     ld a,(de)
-    or a
-    jr z,.end
     cp (hl)
     jr nz,.differs
+    or a
+    ret z                        ; identical to the stored line (carry clear)
     inc hl
     inc de
     jr .cmp
-.end:
-    ld a,(hl)
-    cp $0D
-    ret z                        ; identical to the record (carry clear)
 .differs:
+    call V2_POS_IS_APPEND
+    push af                      ; Z = an append: the store adds a line, so the test must come first
     call V2_STORE_EDIT
     jr c,.full
     xor a
     ld (V2_REDRAW_SCOPE),a       ; STUDY: the store may have added a line (status count) -> full redraw next
-    ld hl,(CUR_EDIT_POS)
-    ld a,h
-    inc a                        ; Z = append line (carry stays clear)
-    ret nz
-    call V2_COUNT_LINES
+    pop af
+    ret nz                       ; a replace: the index stays (carry clear)
+    ld de,(SRC_LINES)            ; an append: the cursor is on the new append line
     ld (CUR_EDIT_INDEX),de
     or a
     ret
 .full:
+    pop af
     ld hl,V2_MSG_FULL
     call V2_SHOW_MESSAGE
     scf
@@ -730,8 +575,15 @@ V2_NAV_COMMIT:
 ; HOME-resident, hence the one new KTAB entry (KTAB_CHUNK_REFILL) for this
 ; single priming call -- CHUNK_REFILL's other two call sites are inside
 ; the lexer itself (same bank, direct, no trampoline needed).
-V2_BUILD_SOURCE:
-    call KTAB_MEM_LINE_FIRST
+V2_BUILD_SOURCE:                 ; P6.1: the first block, its first record (window address $6008; 0 = no line); CHUNK_REFILL maps the block (bank 3)
+    ld hl,(SRC_LINES)
+    ld a,h
+    or l
+    jr z,.set                    ; HL = 0
+    ld a,(SRC_HEAD)
+    ld (CHUNK_BLK),a
+    ld hl,SRC_REC
+.set:
     ld (CHUNK_NEXT_REC),hl
     ld hl,CHUNK_BUF
     ld (SRC_PTR),hl
@@ -864,13 +716,17 @@ V2_COMPILE_RUN:
 ; symbols of a kind, and the capacity class {5,6,45,55,62} = out of memory.
 ; RC (session variables): V2_COMPILE_STORED -- the stored program compiled at VM_CODE_BASE (Z = no error).
 V2_COMPILE_STORED:
+    rst $30                  ; P6.1: the init first, so that the priming refill's error 70 (a record over 255 characters as the very first record) is not cleared by it
+    DB BANK_COMPILE
+    DW KTAB_COMPILER_INIT
     call V2_BUILD_SOURCE
-    ld hl,V2_SOURCE_STAGE
+    jr V2_COMPILE_GO
 V2_COMPILE_AT_BASE:
     ld (SRC_PTR),hl
     rst $30                  ; P4.4: the compiler is bank 3
     DB BANK_COMPILE
     DW KTAB_COMPILER_INIT
+V2_COMPILE_GO:
     ld hl,VM_CODE_BASE
     ld (EMIT_PTR),hl
     rst $30                  ; P4.4: the compiler is bank 3
@@ -1191,6 +1047,9 @@ V2_REC_NEW:
     rst $30                      ; P5.3: NEW releases the Array Store
     DB 0
     DW ARR_E_NEW
+    rst $30                      ; P6.1: and every source block (the floor falls back to 4)
+    DB BANK_SRC
+    DW SRC_E_FREE
     jp MEM_INIT_V2
 V2_REC_IMM:
     call V2_HIST_REC

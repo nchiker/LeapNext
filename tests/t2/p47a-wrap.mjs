@@ -26,7 +26,11 @@ export default async function run(ctx) {
   e.keys([S('KEY_CURSOR_RIGHT')]); want('RIGHT', e.cursor(), '1,0'); want('text after the moves', e.rows().slice(0, 2).join('|'), `${a(64)}|a`);
   e = session(); e.type('b'.repeat(126)); want('126: rows', e.rows().slice(0, 3).join('|'), `${'b'.repeat(64)}|${'b'.repeat(62)}|`); want('126: cursor', e.cursor(), '1,62');
   e.type('b'); want('127: rows', e.rows().slice(0, 3).join('|'), `${'b'.repeat(64)}|${'b'.repeat(63)}|`); want('127: cursor', e.cursor(), '1,63');
-  e.type('c'); want('128th key: rows', e.rows().slice(0, 3).join('|'), `${'b'.repeat(64)}|${'b'.repeat(63)}|`); want('128th key: cursor', e.cursor(), '1,63');
+  // P6.1 (named change: the line limit is 255, was 127): the 128th key is taken now; 254, 255 and the ignored 256th are new
+  e.type('b'); want('128: rows', e.rows().slice(0, 3).join('|'), `${'b'.repeat(64)}|${'b'.repeat(64)}|`); want('128: cursor', e.cursor(), '2,0');
+  e.type('b'.repeat(126)); want('254: rows', e.rows().slice(0, 5).join('|'), `${'b'.repeat(64)}|${'b'.repeat(64)}|${'b'.repeat(64)}|${'b'.repeat(62)}|`); want('254: cursor', e.cursor(), '3,62');
+  e.type('b'); want('255: rows', e.rows().slice(0, 5).join('|'), `${'b'.repeat(64)}|${'b'.repeat(64)}|${'b'.repeat(64)}|${'b'.repeat(63)}|`); want('255: cursor', e.cursor(), '3,63');
+  e.type('c'); want('256th key ignored: rows', e.rows().slice(0, 5).join('|'), `${'b'.repeat(64)}|${'b'.repeat(64)}|${'b'.repeat(64)}|${'b'.repeat(63)}|`); want('256th key: cursor', e.cursor(), '3,63');
   e = session(); e.type(`${'x'.repeat(60)} ${'y'.repeat(10)}`); want('word break: rows', e.rows().slice(0, 2).join('|'), `${'x'.repeat(60)}|${'y'.repeat(10)}`); want('word break: cursor', e.cursor(), '1,10');
   e = session(); e.type(`${'x'.repeat(63)} zz`); want('a space in column 63: rows', e.rows().slice(0, 2).join('|'), `${'x'.repeat(63)}|zz`);
   e = session(); e.type(`${'x'.repeat(64)} zz`); want('a space after column 63 (hard break): rows', e.rows().slice(0, 2).join('|'), `${'x'.repeat(64)}| zz`);
@@ -38,7 +42,7 @@ export default async function run(ctx) {
   if (!(at[0] >= 2 && at[0] <= 22)) bad.push(`view: cursor at row ${at[0]}`);
   want('view: the line above the cursor', `${r[at[0] - 2].slice(0, 6)}|${r[at[0] - 1]}`, `k24 = |${'p'.repeat(62)}`);
   want('view: rows below the cursor', r.slice(at[0], 23).join(''), '');
-  notes.push('63, 64, 65, 126 and 127 characters, an ignored 128th key, word and hard breaks, cursor LEFT/RIGHT/UP/DOWN across the row boundary, and a 15-line program of two-row lines keeping the view');
+  notes.push('63, 64, 65, 126 and 127 characters, a 128th key taken, 254 and 255 characters, an ignored 256th key, word and hard breaks, cursor LEFT/RIGHT/UP/DOWN across the row boundary, and a 15-line program of two-row lines keeping the view');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

@@ -81,7 +81,7 @@ V2_FILE_TRY:
 V2_FILE_REFRESH:
     call V2_CLEAR_ARRAYS                 ; the pool ceiling, the symbol table and the variable session end with the old program
     call V2_RESET_EDIT
-    call V2_COUNT_LINES
+    ld de,(SRC_LINES)            ; P6.1: the cursor on the append line after a LOAD
     ld (CUR_EDIT_INDEX),de
     ret
 

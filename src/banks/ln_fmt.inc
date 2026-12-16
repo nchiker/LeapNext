@@ -1,5 +1,6 @@
 ; P5.3b: the float formatter, moved from HOME (size review H2; was rom/exrom_format.asm). RAM only; FMT_BUF stays a HOME name.
 B0_FMT_BUF EQU CALC_STACK + 20
+    DS 1,0                        ; P6.1: a pad (never executed: the routine before ends in a RET) so that no instruction of the integer-digit loop starts at the watched $2AB0 (t1:p33-banks-watched)
 B0_FLOAT_TO_STRING:
     ld   a, (CALC_SP)
     dec  a

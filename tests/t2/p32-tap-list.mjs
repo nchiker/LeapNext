@@ -44,7 +44,7 @@ export default async function run(ctx) {
   if (page2 === page1) bad.push(`the listing did not advance: the first row is still ${JSON.stringify(page1)} (the tap was lost)`);
   notes.push(`a 3-interrupt tap at the draw start (no IO_READ_KEY fetch during it, KBD_KEYHIT $FF at the first wait) passes page 1 (${JSON.stringify(page1.slice(0, 12))}) to page 2 (${JSON.stringify(page2.slice(0, 12))})`);
   // 2. control: no tap
-  const c = listed(0), cp1 = first(c.m); runUntil(c.m, [IOK], { maxInstr: 200_000_000 });
+  const c = listed(0); runUntil(c.m, [IOK], { maxInstr: 200_000_000 }); const cp1 = first(c.m);   // P6.1: read at the page-1 wait (the draw starts later through the store's far calls)
   if (peek(c.m, HIT)[0] !== 0) bad.push('control: KBD_KEYHIT is set with no key pressed');
   runFrames(c.m, 40);
   if (first(c.m) !== cp1 || c.m.cpu.state.pc === 0) bad.push('control: the listing moved on without a key');

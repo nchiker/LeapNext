@@ -1,5 +1,6 @@
 // P0.2: the single library through which every LeapNext tool and test builds and drives a machine.
 // Imports only vendor/hw-core/core/*.js and vendor/hw-core/tests/lib.mjs (pinned by tools/pin.mjs); changes neither.
+import { putSource, storeBytes, chain as srcChain, record as srcRecord } from './srcstore.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
@@ -445,6 +446,7 @@ export function storageKit(m, S) {
 // SY = ctx.syms('build-exrom', 'build-home') (a Map). cmd(line) types the line, returns the row-23 text, then dismisses the message.
 export function fileKit(m, SY) {
   const S = (n) => { const v = SY.get(n); if (v === undefined) throw new Error(`fileKit: no symbol ${n}`); return v; };
+  const SY_get = (n) => SY.get(n);
   const iok = S('IO_READ_KEY'), HALT = S('VM_HALTED'), ERRC = S('VM_ERROR_CODE'), PEND = S('PROG_END'), START = S('PROG_AREA_START'), OWN = S('FS_OWN');
   const maxInstr = 200_000_000;
   const wait = () => { if (runUntil(m, [iok], { maxInstr }).status !== 'HIT') throw new Error('no key wait'); };
@@ -454,15 +456,18 @@ export function fileKit(m, SY) {
   const rows = () => screenRows(m).map((r) => r.trimEnd());   // P3.1: the text driver draws on the chip; P4.7a: all 64 columns while the editor (mode 4) is up
   const row23 = () => (rows()[23] ?? '').trim();
   const cmd = (line) => { type(line); const t = row23(); dismiss(); return t; };
-  const end = () => w16(m, PEND);
-  const prog = () => peek(m, START, end() - START);
-  // a program written straight into the line store: records of 2 bytes length (text + CR), the text, CR
-  const setProgram = (lines) => {
-    const out = [];
-    for (const l of lines) { const t = Buffer.from(l, 'latin1'); out.push((t.length + 1) & 255, (t.length + 1) >> 8, ...t, 13); }
-    if (out.length) poke(m, START, out);
-    poke(m, PEND, [(START + out.length) & 255, (START + out.length) >> 8]);
-    return out;
+  // P6.1: the program is a chain of source blocks (tools/srcstore.mjs). prog() = the records' bytes in chain order (as the pool held them: u16le(text + 1), text, CR), end() = START + their length,
+  // so a test that compares "the store" or "PROG_END" keeps its meaning; setProgram writes the chain as the ROM's append does and returns the records' bytes.
+  const end = () => START + storeBytes(m, S).length;
+  const prog = () => storeBytes(m, S);
+  // The pool's editor state was "the append line" ($FFFF); the cursor is an index now. A program written behind the editor's back leaves it where it was (index 0), so the harness presses PAGE DOWN
+  // (the editor's own key) until the cursor is on the append line (index = SRC_LINES), as the old state was; no editor cell is poked.
+  // { stay: true } leaves the cursor at index 0 (the line store was written behind a fresh editor; tests that walk the cursor down from the top want this)
+  const setProgram = (lines, { stay = false } = {}) => {
+    putSource(m, S, lines);
+    const idx = S('CUR_EDIT_INDEX'), cnt = S('SRC_LINES'), pgdn = SY_get('KEY_PAGE_DOWN');
+    for (let i = 0; !stay && lines.length && pgdn !== undefined && w16(m, idx) !== w16(m, cnt) && i < 400; i++) { typeKeys(m, SY, [pgdn], { maxInstr }); wait(); }
+    return Buffer.concat(lines.map(srcRecord));
   };
   const own = () => peek(m, OWN, 1)[0];
   return { m, S, wait, boot, type, dismiss, rows, row23, cmd, end, prog, setProgram, own, HALT, ERRC, PEND, START, OWN, w16: (a) => w16(m, a), sym: S };
@@ -749,7 +754,8 @@ function mgrKitOn(m, S, K) {
   };
   const stmt = (b) => call('stmt', { b }), data = (b) => call('data', { b }), csp = (b) => call('csp', { b }), release = (a) => call('release', { a }), free = () => call('free').a;
   // everything the manager owns, as one string: "changes nothing" compares it
-  const snap = () => Array.from(peek(m, S('RAM_MGR'), S('RAM_MGR_SIZE'))).concat(Array.from(peek(m, S('RAM_MAP'), S('RAM_MAP_SIZE')))).join();
+  // P6.1: the source reader's cursor cells (SRC_CUR_*) are a cache of the iterator, not manager state: masked
+  const snap = () => (() => { const mg = Array.from(peek(m, S('RAM_MGR'), S('RAM_MGR_SIZE'))); if (SY_has('SRC_CUR_BLK')) for (let i = S('SRC_CUR_BLK') - S('RAM_MGR'); i < S('SRC_CUR_IDX') + 2 - S('RAM_MGR'); i++) mg[i] = 0; return mg; })().concat(Array.from(peek(m, S('RAM_MAP'), S('RAM_MAP_SIZE')))).join();
   const freeSet = () => { const out = new Set(); for (let b = 0; b < S('MGR_MAX_BANKS'); b++) if (peek(m, S('MGR_BITMAP') + (b >> 3))[0] & (1 << (b & 7))) out.add(b); return out; };
   const owners = () => {
     const F = byte('WIN_FIT'), list = [F - 1, byte('WIN_POOL_LO'), byte('WIN_POOL_HI'), byte('WIN_CODE')];
@@ -760,6 +766,7 @@ function mgrKitOn(m, S, K) {
     for (let i = 0; i < c; i++) used.add(cb - i);
     if (SY_has('MGR_ST_N')) for (let i = 0; i < byte('MGR_ST_N'); i++) used.add(i);   // P5.3: the Array Store's banks, logical 0 upward
     for (const l of used) list.push(byte('RAM_MAP', l));
+    if (SY_has('SRC_NBLK')) { const ch = srcChain(m, S); if (ch.banks.length !== ch.n) list.push(F); for (const b of ch.banks) list.push(b); }   // P6.1: the source chain is the owner list of its banks (a count that differs from the walk is a fault: F is not fitted)
     return { F, list, n, used, cells: { n, d, c } };
   };
   const rebuild = () => {
@@ -775,4 +782,10 @@ function mgrKitOn(m, S, K) {
   };
   const slots = () => slotState(m).slots;
   return { byte, call, stmt, data, csp, release, free, snap, freeSet, owners, rebuild, slots };
+}
+
+// P6.1: run fn() (a kit call that borrows the CPU: mgrKit.call, textKit.call) and give the CPU back as it was, so the typing helpers carry on from the key wait they stopped at.
+export function keepCpu(m, fn) {
+  const st = m.cpu.state, saved = { ...st };
+  try { return fn(); } finally { Object.assign(st, saved); }
 }

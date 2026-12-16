@@ -7,6 +7,7 @@
 // loop or the key wait). Nothing here reads wall-clock time.
 import { createHash } from 'node:crypto';
 import { runUntil, callRoutine, poke, w16, ticks, instructions, screenText, chipText, chipMachine } from '../../tools/machine.mjs';
+import { hasSource, putSource } from '../../tools/srcstore.mjs';
 
 export const TICKS_PER_FRAME = 469504;   // 58,688 stock T-states x 8 ticks [HW core/clock.js:11]
 const BOOT_BUDGET = 80_000_000, ALIGN_BUDGET = 5_000_000, PHASE_BUDGET = 200_000_000;
@@ -22,6 +23,7 @@ export function bootTo(m, S) {
 // As tests/lib/t3.mjs putStore (not exported there) and LP qharness.put_store: u16le(len + 1) + latin-1 text + CR per line at PROG_AREA_START;
 // PROG_END = ARRAYS_END = the end. This file's own copy: both sides use it, so the comparison is unaffected.
 export function putStore(m, S, lines) {
+  if (hasSource(S)) { putSource(m, S, lines); return; }   // P6.1: source blocks (tools/srcstore.mjs); a ROM without them keeps the pool form
   const blob = Buffer.concat(lines.map((l) => { const b = Buffer.from(l, 'latin1'); return Buffer.concat([Buffer.from([(b.length + 1) & 255, (b.length + 1) >> 8]), b, Buffer.from([0x0D])]); }));
   const start = S('PROG_AREA_START');
   poke(m, start, blob);

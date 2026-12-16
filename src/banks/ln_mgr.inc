@@ -27,6 +27,9 @@ E_FMT:            JP B0_FLOAT_TO_STRING ; P5.3b: the float formatter
 E_CHIME:          JP B0_CHIME           ; P5.3b: the boot chime
 E_STR_GROW:       JP B0_STR_GROW        ; P5.4: a string variable's block grows (banks/ln_heap.inc)
 E_STR_INSTR:      JP B0_STR_INSTR       ; P5.4: INSTR
+E_MGR_CLAIM_SRC:  JP MGR_CLAIM_SRC      ; P6.1: a source block
+E_MGR_RELEASE_ONE: JP MGR_RELEASE_ONE   ; P6.1: one source block back
+    ASSERT E_MGR_CLAIM_SRC == MGR_E_CLAIM_SRC && E_MGR_RELEASE_ONE == MGR_E_RELEASE_ONE
     ASSERT E_FMT == FMT_E_FLOAT && E_CHIME == CHIME_E
     ASSERT E_MGR_CLAIM_CSP == MGR_E_CLAIM_CSP && E_MGR_RELEASE == MGR_E_RELEASE && E_MGR_FREE == MGR_E_FREE && E_MGR_FILL == MGR_E_FILL
 
@@ -81,6 +84,8 @@ MGR_INIT:
     ld (MGR_FLOOR),a
     ld a,$FF
     ld (MGR_CSP_BASE),a
+    ld hl,$FFFF
+    ld (SRC_CUR_IDX),hl             ; P6.1 code review M1: the reader's cursor is invalid until the first read (0 would read as "index 0 is at block 0, pointer 0")
     ld a,(WIN_FIT)
     or a
     ret z
@@ -327,6 +332,40 @@ MGR_RELEASE:
     ld e,a
     djnz .one
     jr .out
+
+; P6.1 (docs/parts/P6.1.md 2.7, plan review M2, L1): the source holder. The owner list is the chain (bank 4 walks it); here are the claim of one block and the release of one.
+; MGR_CLAIM_SRC: -> A = the lowest free bank (as data claims), carry clear; the editor may take the bank at the floor but never FILL's 4: carry (nothing changed) when 4 or fewer banks are free.
+; The first block raises the floor to 5 (the editor's share, 1). Destroys BC, DE, HL.
+MGR_CLAIM_SRC:
+    ld a,(MGR_FREE_CNT)
+    cp MGR_FLOOR_BANKS + 1
+    ret c
+    call MGR_LOWEST
+    ld c,a
+    ld hl,SRC_NBLK
+    ld a,(hl)
+    inc (hl)
+    or a
+    jr nz,.done
+    ld hl,MGR_FLOOR
+    inc (hl)
+.done:
+    ld a,c
+    or a
+    ret
+; MGR_RELEASE_ONE: A = a source bank: free, count down; the last block lowers the floor again. A count of 0 changes nothing. Destroys AF, E, HL.
+MGR_RELEASE_ONE:
+    call MGR_GIVE
+    ld hl,SRC_NBLK
+    ld a,(hl)
+    or a
+    ret z
+    dec (hl)
+    ret nz
+    ld hl,MGR_FLOOR
+    dec (hl)
+    or a
+    ret
 
 ; MGR_FREE: -> A = free banks above the floor (0 if the floor is not covered), carry clear. Destroys F.
 MGR_FREE:

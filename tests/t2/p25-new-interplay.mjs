@@ -3,12 +3,15 @@
 // through FS_OWN and the part) closes it (P2.4's hook).
 import { pathToFileURL } from 'node:url';
 import { fileKit, diskHost, part, partHandle, runFrames, poke, peek } from '../../tools/machine.mjs';
+import { chain as srcChain } from '../../tools/srcstore.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
   const SY = ctx.syms('build-exrom', 'build-home'), bad = [], notes = [], d = diskHost(), m = ctx.machine('full', { images: 'build', disk: d.host }), F = fileKit(m, SY);
   F.boot();
-  const arrays = () => JSON.stringify([...Array.from(peek(m, SY.get('MGR_DATA_N'), 1)), ...Array.from(peek(m, SY.get('DS_NEXT'), 3)), ...Array.from(peek(m, SY.get('MGR_BITMAP'), SY.get('MGR_BITMAP_SIZE')))]), noArrays = arrays();
+  // P6.1: the bitmap with the source blocks counted as free, so that "the arrays are released" is judged on the arrays alone
+  const bitmap = () => { const bm = Array.from(peek(m, SY.get('MGR_BITMAP'), SY.get('MGR_BITMAP_SIZE'))); for (const bank of srcChain(m, (n) => SY.get(n)).banks) bm[bank >> 3] |= 1 << (bank & 7); return bm; };
+  const arrays = () => JSON.stringify([...Array.from(peek(m, SY.get('MGR_DATA_N'), 1)), ...Array.from(peek(m, SY.get('DS_NEXT'), 3)), ...bitmap()]), noArrays = arrays();
   const b = (n) => peek(m, SY.get(n), 1)[0], status = () => F.rows().filter((r) => /^LINE \d+\/\d+/.test(r.trim())).pop();
   F.type('NEW'); let t = F.cmd('SAVE "E"'); if (t !== 'SAVED' || d.get('E.BAS')?.length !== 0) bad.push(`NEW, SAVE: "${t}", E.BAS ${d.get('E.BAS')?.length} B`);
   F.type('PRINT 1'); t = F.cmd('LOAD "E"'); if (t !== 'LOADED' || F.end() !== F.START) bad.push(`LOAD of the 0-byte file: "${t}", PROG_END $${F.end().toString(16)}`);

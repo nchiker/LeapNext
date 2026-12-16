@@ -4,6 +4,11 @@
 ;   NAME_FN $2013   In HL = word text, B = length. Out: carry + A = fn_index ($FF = not built yet), B = argc, E = argtype; carry clear = not a function
 ; The rows are generated (tools/make-names.mjs from tools/names.json). Code starts at $2030, above every watched fetch address.
     DEVICE NOSLOT64K
+    INCLUDE "build/v2_crossbank.inc"                    ; P6.1: FARCALL, MAP_S3, MAP_P3, CHIP_IDLE (the line store, banks/ln_src.inc)
+    INCLUDE "include/hardware.inc"                      ; ATTR_ADDR (ln_ram.inc checks it)
+    INCLUDE "include/ln_ram.inc"
+    DEFINE V2_COMPACT_SYSVARS
+    INCLUDE "include/sysvars.inc"                       ; UDG_TABLE (ln_ram.inc checks it)
     INCLUDE "include/ln_names.inc"
     ORG $2000
     DB "LN", 1, BANK_NUMBER, BUILD_ID_HI, BUILD_ID_LO   ; bank header: signature, format 1, bank number, build id (2 bytes)
@@ -14,9 +19,17 @@ E_KW:
 E_FN:
     jp NAME_FN                                           ; $2013 = NAME_FN_ADDR
     ASSERT E_KW == NAME_KW_ADDR && E_FN == NAME_FN_ADDR
+E_SRC_GET:  JP SRC_X_GET                                 ; P6.1: the source blocks (banks/ln_src.inc)
+E_SRC_NEXT: JP SRC_X_NEXT
+E_SRC_PUT:  JP SRC_X_PUT
+E_SRC_INS:  JP SRC_X_INS
+E_SRC_DEL:  JP SRC_X_DEL
+E_SRC_FREE: JP SRC_X_FREE
+    ASSERT E_SRC_GET == SRC_E_GET && E_SRC_NEXT == SRC_E_NEXT && E_SRC_PUT == SRC_E_PUT && E_SRC_INS == SRC_E_INS && E_SRC_DEL == SRC_E_DEL && E_SRC_FREE == SRC_E_FREE
     DS $2030 - $, $FF
     INCLUDE "banks/ln_names_code.inc"
     INCLUDE "banks/ln_names_rows.inc"
+    INCLUDE "banks/ln_src.inc"
     ASSERT $ <= $4000
     DS $4000 - $, $FF                                    ; the rest of the 8K bank is $FF
     SAVEBIN "bank.bin", $2000, $2000

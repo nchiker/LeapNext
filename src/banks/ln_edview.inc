@@ -3,13 +3,55 @@
 KTAB_GFX_CLS         EQU GFX_CLS
 KTAB_GFX_CLEAR_ROW   EQU GFX_CLEAR_ROW
 KTAB_GFX_STATUS_BAR  EQU GFX_STATUS_BAR
-KTAB_MEM_LINE_FIRST  EQU MEM_LINE_FIRST
-KTAB_MEM_LINE_NEXT   EQU MEM_LINE_NEXT
+; P6.1 (docs/parts/P6.1.md): the program is the chain of source blocks (banks/ln_src.inc, bank 2), not a pool of records. A "record" in this file is a HANDLE: the line's index + 1 (0 = none, the end).
+; The lines come and go through SRC_E_GET / SRC_E_NEXT (one far call, the text NUL-ended in a buffer); the editor's state is CUR_EDIT_INDEX alone (the append line is index = SRC_LINES).
 
-V2_POS_IS_APPEND:
-    ld hl,(CUR_EDIT_POS)
+; B4_LINE_FIRST: HL = the first line's handle, 0 = no line. Keeps all but AF.
+B4_LINE_FIRST:
+    ld hl,(SRC_LINES)
     ld a,h
-    cp $FF
+    or l
+    ret z
+    ld hl,1
+    ret
+; B4_LINE_NEXT: HL = a handle -> the next, 0 = past the last. Keeps BC, DE.
+B4_LINE_NEXT:
+    push de
+    inc hl
+    ld de,(SRC_LINES)
+    ex de,hl
+    or a
+    sbc hl,de                        ; lines - next: carry = past the last
+    ex de,hl
+    pop de
+    ret nc
+    ld hl,0
+    ret
+
+; Z = the cursor is on the append line (CUR_EDIT_INDEX = SRC_LINES). Keeps BC, DE; destroys AF, HL.
+V2_POS_IS_APPEND:
+    push de
+    ld de,(CUR_EDIT_INDEX)
+    ld hl,(SRC_LINES)
+    or a
+    sbc hl,de
+    pop de
+    ret
+
+; DE = an index -> HL = its handle; 0 = the index is the line count (the append line); $FFFF = past it. Keeps BC, DE.
+V2_FIND_INDEX:
+    ld hl,(SRC_LINES)
+    or a
+    sbc hl,de
+    jr c,.past
+    ld hl,0
+    ret z
+    ld h,d
+    ld l,e
+    inc hl
+    ret
+.past:
+    ld hl,$FFFF
     ret
 
 ; A = EDIR_UP or EDIR_DOWN. Carry set: the cursor moved to another row of the same wrapped line. Carry clear: A kept, the line store moves (the shell's V2_NAV).
@@ -47,7 +89,7 @@ B4_WRAPPED_MOVE:
 
 V2_LIST:
     call KTAB_GFX_CLS
-    call KTAB_MEM_LINE_FIRST
+    call B4_LINE_FIRST
     xor a
     ld (V2_DRAW_ROW),a
 .loop:
@@ -96,7 +138,7 @@ V2_LIST:
     ld (V2_DRAW_ROW),a
 .next:
     ld hl,(V2_CMD_PTR)
-    call KTAB_MEM_LINE_NEXT
+    call B4_LINE_NEXT
     jr .loop
 .wait:
     call FARCALL
@@ -104,22 +146,96 @@ V2_LIST:
     DW IO_READ_KEY
     ret
 
+; HL = a line's handle -> DETOK_BUF = its text (NUL-ended, at most 255 characters), A = its length. The reader's cursor (SRC_CUR_IDX, the index of the record SRC_E_NEXT returns) makes a run of
+; neighbouring lines one find and then one far call each; any edit makes the cursor stale (ln_src.inc SRC_GO sets it to $FFFF). Destroys AF, BC, DE, HL.
 V2_COPY_RECORD:
+    dec hl
+    ex de,hl                         ; DE = the index
+    ld hl,(SRC_CUR_IDX)
+    or a
+    sbc hl,de
+    ld hl,DETOK_BUF
+    jr nz,.get
+    call FARCALL
+    DB BANK_SRC
+    DW SRC_E_NEXT
+    ret
+.get:
+    call FARCALL
+    DB BANK_SRC
+    DW SRC_E_GET
+    ret
+
+; P6.1 (plan review M5, bank-2 ruling): the editor's cursor state, moved here from the shell (HOME). HOME reaches both through B4_E_SETIDX / B4_E_LOADEDIT.
+; V2_SET_EDIT_FROM_INDEX: the cursor to line CUR_EDIT_INDEX (clamped to the append line), its text into EDIT_LINE_BUF. Destroys AF, BC, DE, HL.
+V2_SET_EDIT_FROM_INDEX:
+    ld hl,(CUR_EDIT_INDEX)
+    ld de,(SRC_LINES)
+    or a
+    sbc hl,de
+    jr c,V2_LOAD_EDIT                ; inside the program
+    ld (CUR_EDIT_INDEX),de           ; past the end: the append line
+; V2_LOAD_EDIT: EDIT_LINE_BUF = the text of line CUR_EDIT_INDEX (empty on the append line). P4.12: a new line at the end copies the indent of the line above, a blank line (an inserted one) the indent of
+; the line below; the cursor goes after the indent. Destroys AF, BC, DE, HL.
+V2_LOAD_EDIT:
+    call V2_POS_IS_APPEND
+    jr nz,.existing
+    xor a
+    ld (EDIT_LINE_BUF),a
+    ld hl,(SRC_LINES)
+    ld a,h
+    or l
+    jr z,.reset
+    dec hl                           ; the last line's index
+    jr .indent
+.existing:
+    ld de,(CUR_EDIT_INDEX)
+    ld hl,EDIT_LINE_BUF
+    call FARCALL
+    DB BANK_SRC
+    DW SRC_E_GET                     ; its text, at most 255 characters
+    ld a,(EDIT_LINE_BUF)             ; P4.12: a blank line shows the indent of the line below
+    or a
+    jr nz,.reset
+    ld hl,(CUR_EDIT_INDEX)
     inc hl
-    inc hl
-    ld de,DETOK_BUF
-    ld b,127
-.loop:
+    ld de,(SRC_LINES)
+    ex de,hl
+    or a
+    sbc hl,de                        ; lines - (index + 1)
+    jr z,.reset
+    jr c,.reset
+    ex de,hl                         ; HL = the line below's index
+.indent:                             ; HL = the index of the line to copy from: its leading spaces, the cursor after them
+    ex de,hl
+    ld hl,DETOK_BUF
+    call FARCALL
+    DB BANK_SRC
+    DW SRC_E_GET
+    ld hl,DETOK_BUF
+    ld de,EDIT_LINE_BUF
+    ld b,0
+.sp:
     ld a,(hl)
-    cp $0D
-    jr z,.end
+    cp ' '
+    jr nz,.done
     ld (de),a
-    inc de
     inc hl
-    djnz .loop
-.end:
+    inc de
+    inc b
+    ld a,b
+    cp 63                            ; at most 63: 64 would start the line on a second row
+    jr c,.sp
+.done:
     xor a
     ld (de),a
+    ld (EDIT_BUF_OFFSET+1),a
+    ld a,b
+    ld (EDIT_BUF_OFFSET),a
+    ret
+.reset:
+    ld hl,0
+    ld (EDIT_BUF_OFFSET),hl
     ret
 
 ; V2_WRAP_EDIT -- EDITOR_WRAP_CALC on EDIT_LINE_BUF, with one more, empty, row after a last row of 64
@@ -151,8 +267,8 @@ V2_WRAP:
     ld a,(hl)
     add a,64
     inc hl
-    ld (hl),a                    ; ... from the end of the text (a 127-character line takes at most 5
-    ld hl,EDIT_WRAP_COUNT        ; rows with this one, so the table's eight entries are enough)
+    ld (hl),a                    ; ... from the end of the text (a 255-character line takes at most 8 rows with this one: two
+    ld hl,EDIT_WRAP_COUNT        ; consecutive rows hold at least 65 characters, so 7 text rows need 196 or more and 8 would need 260; P6.1 M1, WRAP_MAX_ROWS 8 is enough)
     inc (hl)
     cp a                         ; Z: added
     ret
@@ -237,9 +353,8 @@ V2_REDRAW:
     ld (V2_DRAW_ROW),a
     ld c,23                      ; to the bottom (V2_RD_CLEAR_ROWS stops at row 23)
     call V2_RD_CLEAR_ROWS
-    call V2_POS_IS_APPEND        ; HL = the active record ...
-    jr nz,.record
-    ld hl,0                      ; ... or 0: the append line (the loop's sentinel)
+    ld de,(CUR_EDIT_INDEX)       ; HL = the active line's handle ... or 0: the append line (the loop's sentinel)
+    call V2_FIND_INDEX
     jr .record
 .nav:
     call V2_REDRAW_NAV
@@ -258,9 +373,7 @@ V2_REDRAW:
     ld (V2_SCR_ROW),a
     ld a,22
     ld (V2_ACTIVE_ROW),a         ; (a guard only: with V2_VIEW the loop always reaches the active line)
-    call FARCALL
-    DB $FF
-    DW V2_COUNT_LINES
+    ld de,(SRC_LINES)
     ld (V2_LINE_COUNT),de   ; R10: was already computed here and
                               ; discarded every redraw; now cached for
                               ; V2_DRAW_STATUS below, no extra traversal
@@ -284,7 +397,8 @@ V2_REDRAW:
     jr c,.next_record
     ld hl,(V2_CMD_PTR)
 .this:
-    ld de,(CUR_EDIT_POS)
+    ld de,(CUR_EDIT_INDEX)       ; the active line's handle (the append line's is past every line)
+    inc de
     or a
     sbc hl,de
     ld hl,(V2_CMD_PTR)
@@ -312,7 +426,7 @@ V2_REDRAW:
     call B4_KEYPOLL                 ; P4.7b: after each line (not in V2_DRAW_TEXT: LIST shares it)
 .next_record:
     ld hl,(V2_CMD_PTR)
-    call KTAB_MEM_LINE_NEXT
+    call B4_LINE_NEXT
     ld a,(V2_DRAW_ROW)
     cp 23
     jr c,.record
@@ -462,9 +576,7 @@ V2_REDRAW_NAV:
     jp nc,.full
     push bc                      ; B = direction
     ld de,(V2_RD_INDEX)
-    call FARCALL           ; HL = the OLD record, or $FFFF = it was the append line
-    DB $FF
-    DW V2_FIND_INDEX
+    call V2_FIND_INDEX           ; HL = the OLD line's handle, or $FFFF = it was the append line
     ld a,h                       ; P4.7a: index = the line count gives 0 (past the last record), which is the append line too;
     or l                         ; its "text" (ROM at 0) was drawn when it happened to take one row
     jr nz,$+3
@@ -549,9 +661,7 @@ V2_VIEW:
     ld b,a                       ; B = the rows needed: the cursor line's ...
     push bc
     ex de,hl
-    call FARCALL           ; its record
-    DB $FF
-    DW V2_FIND_INDEX
+    call V2_FIND_INDEX           ; its handle
     pop bc
     push hl
     inc c
@@ -591,29 +701,24 @@ V2_VIEW_BOUND:
     ld hl,0
     ret
 
-; In: HL = a record.  Out: A = its screen rows (as V2_DRAW_TEXT draws its copy), HL = the next record
-; (not checked against PROG_END: V2_VIEW stays above the cursor's line).  Keeps BC.  Destroys DE IX.
+; In: HL = a line's handle.  Out: A = its screen rows (as V2_DRAW_TEXT draws its copy), HL = the next handle
+; (not checked against the line count: V2_VIEW stays above the cursor's line).  Keeps BC.  Destroys DE IX; DETOK_BUF holds the text afterwards.
 V2_MEASURE:
-    ld e,(hl)
-    inc hl
-    ld d,(hl)
-    inc hl                       ; HL = the text, DE = its length + 1 (the CR)
+    push bc
     push hl
-    add hl,de
-    ex (sp),hl                   ; (SP) = the next record
-    dec e                        ; E = the characters (a record holds at most 127, no CR or NUL among them)
-    ld a,e
+    call V2_COPY_RECORD          ; A = the characters (at most 255; no CR or NUL among them)
+    ld b,a
     cp 65
     ld a,1
     jr c,.done                   ; 64 or fewer: one row
-    push bc
+    ld hl,DETOK_BUF
     ld (WRAP_TEXT_PTR),hl
-    ld b,e
-    call EDITOR_WRAP_CALC_LEN         ; wrapped in place, no copy
-    pop bc
+    call EDITOR_WRAP_CALC_LEN         ; B = its length (the 255-character line is 8 rows at most: any two rows hold 64 or more, the table has 8)
     ld a,(EDIT_WRAP_COUNT)
 .done:
     pop hl
+    inc hl
+    pop bc
     ret
 
 ; V2_DRAW_STATUS -- R10 addition. Composes "LINE n/m" (n = 1-based
@@ -699,7 +804,7 @@ B4_SUM_ROWS:
     ccf
     ret c
     push bc
-    call KTAB_MEM_LINE_NEXT
+    call B4_LINE_NEXT
     pop bc
     dec b
     jr .loop
@@ -803,7 +908,7 @@ B4_SCROLL_VIEW:
     or l
     jr z,.no_up
     push de
-    call KTAB_MEM_LINE_NEXT
+    call B4_LINE_NEXT
     pop de
     dec e
     jr .walk
@@ -840,7 +945,8 @@ B4_SCROLL_VIEW:
 ; Carry clear: draw it (its rows are cleared): a new line at the top, the active line, or the line after it (the old active line).
 B4_SCROLL_KEEP:
     ld hl,(V2_CMD_PTR)
-    ld de,(CUR_EDIT_POS)
+    ld de,(CUR_EDIT_INDEX)       ; the active line's handle
+    inc de
     or a
     sbc hl,de
     jr nz,.other

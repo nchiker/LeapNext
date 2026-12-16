@@ -36,7 +36,12 @@ V2_SOURCE_STAGE EQU V2_ZONE_BASE
 ; never written back. The three CHUNK_* state cells immediately follow
 ; the data region, inside the same vacated V2_SOURCE_STAGE window, so no
 ; other RAM region's address changes.
-CHUNK_MARGIN        EQU 128
+; P6.1 (plan review H2, D1): the refill threshold is 4, not 128. Records are appended whole and a string never spans a record (R10.9 2D), so every byte up to the end of the token's own record is
+; in the buffer at a token start; the only read across a record end is LEX_SKIP_SPACES over the LF after a ':', which leaves a remainder of 1-2 (< 4: a refill). A record is at most 255 characters
+; + its terminator = 256 B (a longer one is compile error 70, CHUNK_APPEND_ONE_RECORD). Proof of CHUNK_SIZE 264: before the last append the buffer holds at most 3 bytes; one record adds at most 256;
+; the EOF NUL 1: 260 <= 264. (The old margin of 128 was for 127-character lines.)
+CHUNK_MARGIN        EQU 4
+    ASSERT CHUNK_MARGIN - 1 + 256 + 1 <= CHUNK_SIZE
 CHUNK_BUF           EQU V2_SOURCE_STAGE
 CHUNK_NEXT_REC      EQU CHUNK_BUF + CHUNK_SIZE        ; 2B: next record to
                                                        ; pull in, or 0

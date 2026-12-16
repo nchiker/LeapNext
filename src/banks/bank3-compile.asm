@@ -10,7 +10,6 @@
     INCLUDE "include/ln_names.inc"
     DEFINE V2_PRODUCTION
     DEFINE V2_KTAB_HOME
-    DEFINE KERNEL_MEMORY_PRESENT   ; CHUNK_APPEND_ONE_RECORD walks the stored program with MEM_LINE_NEXT (slot 0); without it only the first line would compile
     INCLUDE "include/v2_ktab.inc"
     INCLUDE "include/ln_gate.inc"
     INCLUDE "include/ln_compile.inc"

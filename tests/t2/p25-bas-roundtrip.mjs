@@ -2,12 +2,15 @@
 // limit (9,207 of 9,211 bytes). On c: the host file equals the records' text joined with CR (no header); after NEW and LOAD the store bytes and PROG_END equal the original; LIST rows equal; RUN rows equal before and after (the 3 short
 // programs); VERIFY -> VERIFIED; a changed byte in RAM, a longer program and a shorter program -> VERIFY FAILED (controls). Handle 3 closed (FS_OWN 0) after every command.
 import { pathToFileURL } from 'node:url';
-import { fileKit, diskHost, part, runFrames, partHandle, poke } from '../../tools/machine.mjs';
+import { fileKit, diskHost, part, runFrames, partHandle } from '../../tools/machine.mjs';
+import { pokeStore } from '../../tools/srcstore.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const big = [`REM ${"x".repeat(92)}`];   // a 97-byte line template: the real big program is sized from the pool below
 const PROGS = {
-  empty: [], one: ['PRINT 1'], long127: ['REM ' + 'a'.repeat(123)], quotes: ['PRINT "Hello, ""World"""', 'print "lower"', 'LET a$ = "x:y"'],
+  empty: [], one: ['PRINT 1'], long127: ['REM ' + 'a'.repeat(123)], long255: ['REM ' + 'b'.repeat(251), 'PRINT 1', 'REM ' + 'c'.repeat(251)],   // P6.1: 255-character lines
+  twoBlocks: Array.from({ length: 40 }, (_, i) => `REM ${String(i).padStart(2, '0')} ${'d'.repeat(248)}`),   // P6.1: 40 x 258 B = 10,320 B: two source blocks
+ quotes: ['PRINT "Hello, ""World"""', 'print "lower"', 'LET a$ = "x:y"'],
   loop: ['FOR I = 1 TO 3', 'PRINT I * I', 'NEXT I'], str: ['A$ = "AB" + "CD"', 'PRINT A$', 'PRINT LEN(A$)'], calc: ['X = 6', 'Y = 7', 'PRINT X * Y'],
   big,
 };
@@ -24,7 +27,7 @@ export default async function run(ctx) {
   for (const vol of ['c', 'm']) {
     const d = diskHost(), m = ctx.machine('full', { images: 'build', disk: d.host }), F = fileKit(m, SY);
     F.boot();
-    if (vol === 'm') { part(m, 0xC8, 16); part(m, 0xC9, 0); part(m, 0xCA, 0); part(m, 0xCB, 0); part(m, 0xC2, 10); runFrames(m, 4); if (!(part(m, 0xCD) & 2)) bad.push('m: was not made by FORMAT_VOLUME'); }
+    if (vol === 'm') { part(m, 0xC8, 64); part(m, 0xC9, 0); part(m, 0xCA, 0); part(m, 0xCB, 0); part(m, 0xC2, 10); runFrames(m, 4); if (!(part(m, 0xCD) & 2)) bad.push('m: was not made by FORMAT_VOLUME'); }
     const handleShut = (tag) => { if (F.own() !== 0 || partHandle(m, 3).state !== 'closed') bad.push(`${vol}: ${tag}: handle 3 or FS_OWN left open`); };
     let n = 0;
     for (const [name, lines] of Object.entries(PROGS)) {
@@ -39,14 +42,14 @@ export default async function run(ctx) {
       t = F.cmd(`LOAD "${nm}"`); if (t !== 'LOADED') { bad.push(`${vol}: ${name}: LOAD -> "${t}"`); continue; }
       handleShut(`${name} LOAD`);
       if (F.end() !== end || !store.equals(Buffer.from(F.prog()))) bad.push(`${vol}: ${name}: the store after LOAD differs (PROG_END $${F.end().toString(16)}, wanted $${end.toString(16)})`);
-      if (rec.length && name !== 'big') { F.type('LIST'); const a = F.rows().join('|'); F.dismiss(); F.type('NEW'); F.setProgram(lines); F.type('LIST'); const b = F.rows().join('|'); F.dismiss(); if (a !== b) bad.push(`${vol}: ${name}: LIST rows differ`); F.cmd(`LOAD "${nm}"`); }
+      if (rec.length && name !== 'big' && name !== 'twoBlocks') { F.type('LIST'); const a = F.rows().join('|'); F.dismiss(); F.type('NEW'); F.setProgram(lines); F.type('LIST'); const b = F.rows().join('|'); F.dismiss(); if (a !== b) bad.push(`${vol}: ${name}: LIST rows differ`); F.cmd(`LOAD "${nm}"`); }
       if (before !== null) { F.type('RUN'); const after = F.rows().join('|'); F.dismiss(); if (after !== before) bad.push(`${vol}: ${name}: RUN rows differ before and after`); }
       t = F.cmd(`VERIFY "${nm}"`); if (t !== 'VERIFIED') bad.push(`${vol}: ${name}: VERIFY -> "${t}"`);
       handleShut(`${name} VERIFY`);
       if (name === 'one' || name === 'big') {   // controls
-        const at = F.START + 5; const b0 = store[at - F.START]; poke(F.m, at, [b0 ^ 1]);   // P4.3: the pool is in a window bank: poke goes through the CPU's view
+        const at = 5; const b0 = store[at]; pokeStore(F.m, F.S, at, b0 ^ 1);   // P6.1: a byte of the first source block
         t = F.cmd(`VERIFY "${nm}"`); if (t !== 'VERIFY FAILED') bad.push(`${vol}: ${name}: one changed byte: "${t}"`);
-        poke(F.m, at, [b0]); handleShut(`${name} VERIFY changed`);
+        pokeStore(F.m, F.S, at, b0); handleShut(`${name} VERIFY changed`);
       }
     }
     // a longer program and a shorter one than the file

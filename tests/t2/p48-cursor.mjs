@@ -28,7 +28,7 @@ export default async function run(ctx) {
   let m, F;
   const word = (n) => { const b = peek(m, S(n), 2); return b[0] | (b[1] << 8); };
   const key = (...c) => { typeKeys(m, SY, c, { maxInstr: 400_000_000 }); F.wait(); };
-  const fresh = (lines) => { m = ctx.machine('full', { images: 'build' }); F = fileKit(m, SY); F.boot(); F.setProgram(lines); key(S('KEY_PAGE_DOWN')); };
+  const fresh = (lines) => { m = ctx.machine('full', { images: 'build' }); F = fileKit(m, SY); F.boot(); F.setProgram(lines, { stay: true }); key(S('KEY_PAGE_DOWN')); };
   const run = () => { key(S('KEY_F1')); const msg = F.row23(); key(32); return msg; };
   for (const [name, lines, exp] of CASES) {
     fresh(lines);
@@ -42,12 +42,17 @@ export default async function run(ctx) {
   // an immediate statement's own error leaves the cursor (a refused array size, 65, is not tested)
   fresh(['a = 1', 'print 2']); key(...Buffer.from(':print 1/0', 'latin1'), 13); key(32);
   if (word('CUR_EDIT_INDEX') < 2) bad.push(`an immediate statement's own error: line ${word('CUR_EDIT_INDEX')}`);
-  // after a delete the map is stale: no move
+  // after an INSERT the map is stale (the lines moved, the session stays: D7 inserts a blank line without ending it): no move
   fresh(['a = 1', 'proc p(n)', 'print 1/n', 'endp']);
-  run(); key(S('KEY_PAGE_UP')); key(S('KEY_DELETE_LINE')); key(S('KEY_PAGE_DOWN'));
+  run(); key(S('KEY_PAGE_UP')); key(S('KEY_INSERT_LINE')); key(S('KEY_PAGE_DOWN'));
   const before = word('CUR_EDIT_INDEX');
   key(...Buffer.from(':call p(0)', 'latin1'), 13); key(32);
   if (word('CUR_EDIT_INDEX') < before) bad.push(`a stale map moved the cursor to ${word('CUR_EDIT_INDEX')}`);
+  // P6.1 (D7): a DELETE ends the RUN session, so the next statement compiles the program afresh and its map is true: the cursor goes to the failing line (index 1 of the three left)
+  fresh(['a = 1', 'proc p(n)', 'print 1/n', 'endp']);
+  run(); key(S('KEY_PAGE_UP')); key(S('KEY_DELETE_LINE')); key(S('KEY_PAGE_DOWN'));
+  key(...Buffer.from(':call p(0)', 'latin1'), 13); key(32);
+  if (word('CUR_EDIT_INDEX') !== 1) bad.push(`after a delete the session is new and the map true: the cursor is on line ${word('CUR_EDIT_INDEX')}, want 1`);
   notes.push(`${CASES.length} programs; an immediate error and a stale map leave the cursor`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 5).join('; ') : notes.join('; ') };
 }

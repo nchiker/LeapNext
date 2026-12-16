@@ -1,5 +1,5 @@
 ; LeapNext P2.5: SAVE / LOAD / VERIFY of programs (.BAS) and CODE (.TAP) on c: and m:, in bank 6 after the P2.4 driver (docs/parts/P2.5.md).
-; It calls only P2.4's routines (near) and slot 0's line-store routines (MEM_LINE_FIRST/NEXT/STORE). It touches no port.
+; It calls only P2.4's routines (near) and the source blocks' far entries (P6.1: SRC_E_GET/NEXT/PUT/FREE in bank 2, through the gate). It touches no port.
 ; Entry points: FS_FILE ($202E) and FS_PARSE ($2031). Registers: A, F, BC, DE, HL; IX, IY, I, the alternate set and IFF are untouched.
 FH          EQU 3                    ; the statements' handle (owned): P8.3's user handles are 0-2
 S_BADFILE   EQU 12                   ; private statuses: not BASIC run-time codes, FS_TO_BASIC passes them
@@ -272,11 +272,11 @@ FP_NUM: call FP_SKIP
 .ov:    pop hl
         ret
 
-; FP_RANGE: HL = start, DE = length (not 0). Out: NC if the range lies in $4000-$9FFF, or in the user characters LN_UDG_TABLE..LN_UDG_RESERVED_END-1 ($F180-$F4FF), or in $FF00-$FFFF, and ends at or before $10000; else carry.
+; FP_RANGE: HL = start, DE = length (not 0). Out: NC if the range lies in $4000-$9FFF, or in the 21 user characters LN_UDG_TABLE..LN_UDG_RUN_END-1 ($F180-$F227), or in $FF00-$FFFF, and ends at or before $10000; else carry.
 ; Not $0000-$3FFF (the bank is shown at $2000-$3FFF, ROM below), not $A000-$DFFF (P4.4b, owner ruling Q2: the live run tables, control stack and operand stack;
-; VERIFY goes through this check too) and not $E000-$F17F or $F500-$FEFF (P4.2 H1: the fixed RAM cells moved there (system variables, VM and compiler cells,
+; VERIFY goes through this check too) and not $E000-$F17F or $F228-$FEFF (P4.2 H1; P6.1 H1: $F228-$F4FF holds the line buffers and SRC_SCR again: the fixed RAM cells moved there (system variables, VM and compiler cells,
 ; the three buffers, the label table below the user characters), the gate cells $F500-$F504 and the machine stack: a LOAD over them breaks the command that is running).
-; $F180-$F4FF (the 21 user characters, and the vacated old buffer span) and $FF00-$FFFF stay. DE is kept; BC is not.
+; $F180-$F227 (the 21 user characters) and $FF00-$FFFF stay. DE is kept; BC is not.
 FP_RANGE:
         ld a,h
         cp $40
@@ -306,18 +306,21 @@ FP_RANGE:
         ld a,c
         cp LOW LN_UDG_TABLE                  ; $80
         jr c,.bad
-.s2:    ld a,h
-        cp HIGH LN_UDG_RESERVED_END          ; $F5: the last byte must be below $F500
+.s2:    ld a,h                               ; P6.1 code review H1: the last byte must be below $F228 (LN_UDG_RUN_END): $F228-$F4FF now holds the line buffers and SRC_SCR
+        cp HIGH LN_UDG_RUN_END               ; $F2
         jr c,.ok
-.bad:   scf                                  ; it touches $E000-$F17F or $F500-$FEFF
+        jr nz,.bad
+        ld a,l
+        cp LOW LN_UDG_RUN_END                ; $28
+        jr c,.ok
+.bad:   scf                                  ; it touches $E000-$F17F or $F228-$FEFF
         ret
         ASSERT LN_SYSVARS_BASE == $E000 && LOW LN_SYSVARS_BASE == 0   ; P4.2 code review L1: the low bound is the sysvars' base
         ASSERT HIGH LN_UDG_TABLE == $F1 && LOW LN_UDG_TABLE == $80      ; P4.2 H1: one ASSERT per bound
-        ASSERT HIGH LN_UDG_RESERVED_END == $F5 && LOW LN_UDG_RESERVED_END == 0
-        ASSERT LN_UDG_TABLE == $F180 && LN_UDG_RESERVED_END == $F500
+        ASSERT HIGH LN_UDG_RUN_END == $F2 && LOW LN_UDG_RUN_END == $28
+        ASSERT LN_UDG_TABLE == $F180 && LN_UDG_RUN_END == $F228
 
 ; ---- programs ----
-        DS 2                                 ; pad (unreachable, P5.3): with the next one, keeps FP_OPEN..FP_VER_BAS off $25D4 and $263E after the array hooks moved them 17 B
 FP_OPEN: ld hl,LN_DETOK_BUF                  ; D = mode (1 read, 2 write)
         ld a,(FS_VOLN)
         or $80
@@ -326,26 +329,33 @@ FP_OPEN: ld hl,LN_DETOK_BUF                  ; D = mode (1 read, 2 write)
         ld a,d
         jp FS_OPEN
 
-        DS 3                                 ; pad (unreachable: FP_OPEN ends in a jp): keeps every instruction off the watched fetch addresses (t1:p25-bank6-watched)
-; SAVE: each record's text and its CR, one FS_WRITE a line (the record is 2 bytes of length, then the length's worth of bytes).
+; SAVE: each line's text and its CR, one FS_WRITE a line (P6.1: the lines come from the source blocks through SRC_E_GET / SRC_E_NEXT into LN_TOKEN_BUF, the text NUL-ended: the CR goes over the NUL).
 FP_SAVE_BAS:
         ld d,2
         call FP_OPEN
         ret c
-        call MEM_LINE_FIRST
-.l:     ld a,h
-        or l
-        jr z,.end
-        push hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
+        ld de,0
+        ld hl,LN_TOKEN_BUF
+        call FARCALL
+        DB BANK_SRC
+        DW SRC_E_GET
+.l:     jr c,.end
+        ld c,a
+        ld b,0
+        ld hl,LN_TOKEN_BUF
+        add hl,bc
+        ld (hl),13
+        inc bc
+        ld d,b
+        ld e,c                               ; DE = the line's bytes: the text and its CR
+        ld hl,LN_TOKEN_BUF
         ld c,FH
         call FS_WRITE
-        pop hl
         ret c
-        call MEM_LINE_NEXT
+        ld hl,LN_TOKEN_BUF
+        call FARCALL
+        DB BANK_SRC
+        DW SRC_E_NEXT
         jr .l
 .end:   ld c,FH
         jp FS_CLOSE
@@ -355,26 +365,31 @@ FP_VER_BAS:
         ld d,1
         call FP_OPEN
         ret c
-        call MEM_LINE_FIRST
-.l:     ld a,h
-        or l
-        jr z,.end
-        push hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        push hl                              ; the text
-        push de                              ; its length
+        ld de,0
+        ld hl,LN_TOKEN_BUF
+        call FARCALL
+        DB BANK_SRC
+        DW SRC_E_GET
+.l:     jr c,.end
+        ld c,a
+        ld b,0
+        ld hl,LN_TOKEN_BUF
+        add hl,bc
+        ld (hl),13
+        inc bc                               ; BC = the line's bytes: the text and its CR (at most 256)
+        DS 1,0                               ; pad (VERIFY only): keeps FS_READ's call off the watched $263E (t1:p25-bank6-watched)
+        push bc
+        ld d,b
+        ld e,c
+        ld hl,LN_CHUNK_BUF
         ld c,FH
-        ld hl,LN_CHUNK_BUF                   ; (keep this order: it was chosen for the watched fetch addresses, t1:p25-bank6-watched)
         call FS_READ
-        pop bc                               ; BC = the length
-        pop hl
-        jr c,.rc
+        pop bc
+        ret c
         ld a,d
         or e
         jr nz,.vf                            ; the file ends inside this line
+        ld hl,LN_TOKEN_BUF
         ld de,LN_CHUNK_BUF
 .c:     ld a,(de)
         cp (hl)
@@ -385,13 +400,12 @@ FP_VER_BAS:
         ld a,b
         or c
         jr nz,.c
-        pop hl
-        call MEM_LINE_NEXT
+        ld hl,LN_TOKEN_BUF
+        call FARCALL
+        DB BANK_SRC
+        DW SRC_E_NEXT
         jr .l
-.rc:    pop hl
-        ret
-.vf:    pop hl
-        ld a,S_VFAIL
+.vf:    ld a,S_VFAIL
         scf
         ret
 .end:   ld hl,LN_CHUNK_BUF
@@ -410,10 +424,8 @@ FP_LOAD_BAS:
         ld d,1
         call FP_OPEN
         ret c
-        ld a,1
-        ld (LN_TOKEN_BUF),a                  ; the line being built: 2 bytes of length (text + CR), the text; 1 = no text yet
-        xor a
-        ld (LN_TOKEN_BUF+1),a
+        ld hl,1
+        ld (LN_TOKEN_BUF),hl                 ; the line being built: 2 bytes of length (text + CR), the text; 1 = no text yet
 .rd:    ld hl,LN_CHUNK_BUF
         ld de,256
         ld c,FH
@@ -450,9 +462,14 @@ FP_LOAD_BAS:
 .pf:    pop de
         ret
 
-; FP_RESET: the empty program, the pool ceiling back, FS_TOUCH = 1. Keeps DE and HL.
+; FP_RESET: the empty program (no source block), the pool ceiling back, FS_TOUCH = 1. Keeps DE and HL.
 FP_RESET:
         push hl
+        push de
+        call FARCALL                         ; P6.1: every source block back to the manager (the floor falls to 4)
+        DB BANK_SRC
+        DW SRC_E_FREE
+        pop de
         ld hl,LN_PROG_AREA_START
         ld (LN_PROG_END),hl
         ld hl,LN_SOURCE_END
@@ -462,8 +479,9 @@ FP_RESET:
         pop hl
         ret
 
-; FP_LCHAR: A = a byte of the file. Keeps BC, HL. Out: NC; or carry, A = 12 (a line over 127 characters, or a $00 byte) or 15 (program full).
-; CR, LF and CRLF end a line; blank lines are skipped.
+; FP_LCHAR: A = a byte of the file. Keeps BC, HL. Out: NC; or carry, A = 12 (a line over 255 characters, or a $00 byte) or 15 (program full).
+; CR, LF and CRLF end a line; blank lines are skipped. P6.1: the line being built is [length:2][text...] in LN_TOKEN_BUF, the length 16-bit (the text + 1 for the CR: 1 = no text yet, 256 = 255 characters);
+; at the end of a line the CR goes after the text and the text is appended to the source blocks (SRC_E_PUT at index SRC_LINES).
 FP_LCHAR:
         push bc
         push hl
@@ -474,30 +492,34 @@ FP_LCHAR:
         or a
         jr z,.bad
         ld c,a
-        ld a,(LN_TOKEN_BUF)
-        cp 128
-        jr z,.bad
-        ld e,a
+        ld hl,(LN_TOKEN_BUF)
+        ld a,h
+        or a
+        jr nz,.bad                           ; 255 characters taken already: a 256th is a bad file
+        ld e,l
         ld d,0
-        inc a
-        ld (LN_TOKEN_BUF),a
+        inc hl
+        ld (LN_TOKEN_BUF),hl
         ld hl,LN_TOKEN_BUF+1
         add hl,de
         ld (hl),c
         jr .ok
-.eol:   ld a,(LN_TOKEN_BUF)
-        cp 1
-        jr z,.ok
-        ld e,a
-        ld d,0
+.eol:   ld hl,(LN_TOKEN_BUF)
+        ld a,l
+        dec a
+        or h
+        jr z,.ok                             ; no text: a blank line
+        ex de,hl
         ld hl,LN_TOKEN_BUF+1
         add hl,de
         ld (hl),13
-        ld hl,(LN_PROG_END)
-        ld de,LN_TOKEN_BUF
-        call MEM_LINE_STORE
-        ld a,1
-        ld (LN_TOKEN_BUF),a
+        ld de,(SRC_LINES)
+        ld hl,LN_TOKEN_BUF+2
+        call FARCALL
+        DB BANK_SRC
+        DW SRC_E_PUT
+        ld hl,1
+        ld (LN_TOKEN_BUF),hl
         jr c,.full
 .ok:    or a
 .x:     pop hl

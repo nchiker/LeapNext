@@ -550,6 +550,8 @@ ARR_B_LOAD:
     inc l
     ex de,hl
     ld hl,ARR_DESC+3
+    DS 3,0                      ; P6.1 (bank-2 ruling): a pad so that no instruction starts at the watched $25C8 (CAT_WORD; a found fault that predates P6.1: DIM only, 3 NOPs)
+    DS 6,0                      ; P6.1 (code review M1 retune, the manager's $FFFF cursor store moved this routine 6 B): 6 more NOPs so that no instruction starts at the watched $25D4 (a second DS line: the listing shows 3 bytes of a pad at a watched address)
     push bc
     ld bc,6
     ldir                        ; +8: dims 1-3
@@ -635,6 +637,7 @@ ARR_B_BIND:
     ret
 ; ARR_B_CHECK: the same walk, writing no locator: asked before VM_INIT_SESSION moves the run tables (no VM_HALTED test: it is still the last statement's).
 .check:
+    DS 1,0                      ; P6.1 (bank-2 ruling): a pad so that no instruction starts at the watched $263E (VIDEO_IN); once a RUN
     ld a,(MGR_ST_N)
     or a
     ret z

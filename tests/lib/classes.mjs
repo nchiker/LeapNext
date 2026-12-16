@@ -97,11 +97,11 @@ export const CLASSES = [
     detect: (text, base) => word(text, 'DIM|DIMN') && base?.ce === 0,
     fields: (f) => f === 'bytecode' },
   { id: 'R', name: 'run tables outside the pool', ends: 'permanent', tiers: ['t3r'],
-    reason: 'class R (run region, P4.4b; since P5.2 FREE() is the free data space, and since P5.5 its real figure: 458,720 on a fresh 512K machine, a float above 32,767): at P4.4b FREE() was the free pool ($8000 - ARRAYS_END); the run tables (148 B on an empty machine, more with symbols) and the control stack are at $A000-$DBFF now, so FREE() is larger than Leap\'s by them (and by class L\'s 5 B) and no longer falls with recursion depth; PLAN 1.4',
+    reason: 'class R (run region, P4.4b; since P5.2 FREE() is the free data space, and since P5.5 its real figure: 458,720 on a fresh 512K machine, a float above 32,767; P6.1: (55 - n) x 8,192 - 32 with n source blocks held, 442,336 with one: the block and the floor bank being 16,384 B): at P4.4b FREE() was the free pool ($8000 - ARRAYS_END); the run tables (148 B on an empty machine, more with symbols) and the control stack are at $A000-$DBFF now, so FREE() is larger than Leap\'s by them (and by class L\'s 5 B) and no longer falls with recursion depth; PLAN 1.4',
     detect: (text) => /(?<![A-Za-z0-9_$])FREE\s*\(\s*\)/i.test(text),
     fields: (f) => /^rows\[\d+\]$/.test(f) || f === 'pixels' },
   { id: 'L', name: 'changed memory sizes', ends: 'permanent', tiers: ['t3r'],
-    reason: 'class L (changed memory sizes, P4.3): FREE(1) was 7,168 at P4.3 (Leap 7,424) and gives the figure of FREE() since P5.3 (the free data space, the real figure since P5.5; segment 2 is unused) and FREE() is 5 B larger (pool 9,216 B, was 9,211 B); PLAN 3.3; the printed number differs',
+    reason: 'class L (changed memory sizes, P4.3): FREE(1) was 7,168 at P4.3 (Leap 7,424) and gives the figure of FREE() since P5.3 (the free data space, the real figure since P5.5, (55 - n) x 8,192 - 32 with n source blocks since P6.1, 442,336 with one; segment 2 is unused) and FREE() is 5 B larger (pool 9,216 B, was 9,211 B); PLAN 3.3; the printed number differs',
     detect: (text) => /(?<![A-Za-z0-9_$])FREE\s*\(/i.test(text),
     fields: (f) => /^rows\[\d+\]$/.test(f) || f === 'pixels' },
 ];

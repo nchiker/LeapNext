@@ -1,0 +1,13 @@
+; LeapNext P6.1 (docs/parts/P6.1.md; bank-2 ruling): the source blocks' far entries (bank 2, banks/ln_src.inc) and the line count cell, as self-contained literals (the pattern of ln_arrf.inc): included by ln_ram.inc, which
+; ASSERTs them against its layout, and by bank 6 (the file commands), which has no other need of ln_ram.inc.
+    IFNDEF LN_SRCAPI_INC
+    DEFINE LN_SRCAPI_INC
+BANK_SRC            EQU 2
+SRC_E_GET           EQU $2016             ; DE = index, HL = buffer -> the text, NUL-ended, A = its length; carry = no such record (the buffer holds ""). The reader's cursor goes on to the next record
+SRC_E_NEXT          EQU $2019             ; HL = buffer -> the record after the last one returned; carry = past the last
+SRC_E_PUT           EQU $201C             ; DE = index (SRC_LINES = append), HL = text (NUL or CR ended, at most 255 characters) -> replace or append; carry = refused (PROGRAM FULL), nothing changed
+SRC_E_INS           EQU $201F             ; DE = index (SRC_LINES = append), HL = text -> insert before it; carry = refused
+SRC_E_DEL           EQU $2022             ; DE = index -> carry = no such record
+SRC_E_FREE          EQU $2025             ; every block back to the manager (NEW, the start of a LOAD)
+SRC_LINES           EQU $E269             ; 2: records in all blocks (RAM_MGR + 15; at most 32,767)
+    ENDIF

@@ -24,10 +24,10 @@ export default async function run(ctx) {
   // P2.5's own statuses
   { const E = mk({ files: { 'Z.BAS': Uint8Array.from([0x50, 0x00, 0x0D]), 'H.BAS': Uint8Array.from(Buffer.from('PRINT 1\rPRINT 2\r')) } }); E.F.setProgram(['PRINT 1']);
     chk(E, 'LOAD "Z"', 'BAD FILE'); E.F.setProgram(['PRINT 1']); chk(E, 'VERIFY "H"', 'VERIFY FAILED'); chk(E, 'SAVE "x" ALL', 'SYNTAX ERROR'); chk(E, 'SAVE "x', 'SYNTAX ERROR'); notes.push('12 BAD FILE, 13 VERIFY FAILED, 14 SYNTAX ERROR'); }
-  { const E = mk({ files: { 'HUGE.BAS': Uint8Array.from(Buffer.from(bigLines.concat(bigLines).map((l) => l + '\r').join(''))) } }); chk(E, 'LOAD "HUGE"', 'PROGRAM FULL'); if (E.F.end() !== E.F.START) bad.push('PROGRAM FULL left a program'); notes.push('15 PROGRAM FULL (empty program)'); }
+  { const E = mk({ files: { 'HUGE.BAS': Uint8Array.from(Buffer.from(Array.from({ length: 1800 }, () => 'REM ' + 'h'.repeat(251) + '\r').join(''))) } }); chk(E, 'LOAD "HUGE"', 'PROGRAM FULL'); if (E.F.end() !== E.F.START) bad.push('PROGRAM FULL left a program'); notes.push('15 PROGRAM FULL (empty program)'); }
   // a missing file leaves the program, the session and the Array Store alone
   { const E = mk(); const F = E.F; F.type('NEW'); F.type('A = 5'); F.type('DIM z(100)'); F.type('PRINT A'); F.type('RUN'); F.dismiss();
-    const held = () => [...['SESS_VALID', 'VARS_START', 'PROG_END'].map((n) => F.w16(SY.get(n))), ...Array.from(peek(E.m, SY.get('DS_NEXT'), 3)), ...Array.from(peek(E.m, SY.get('MGR_DATA_N'), 1)), ...Array.from(peek(E.m, SY.get('MGR_BITMAP'), SY.get('MGR_BITMAP_SIZE')))];
+    const held = () => [...['SESS_VALID', 'VARS_START', 'SRC_LINES'].map((n) => F.w16(SY.get(n))), ...Array.from(peek(E.m, SY.get('DS_NEXT'), 3)), ...Array.from(peek(E.m, SY.get('MGR_DATA_N'), 1)), ...Array.from(peek(E.m, SY.get('MGR_BITMAP'), SY.get('MGR_BITMAP_SIZE')))];
     const cells = held(), store = Buffer.from(F.prog());
     if (peek(E.m, SY.get('MGR_DATA_N'), 1)[0] === 0) bad.push('set-up: the RUN left no data bank for the array');
     chk(E, 'LOAD "NONE"', 'RUNTIME ERROR 22');

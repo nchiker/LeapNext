@@ -108,7 +108,12 @@ B4_HIST_REC:
     inc  hl
     inc  c
     or   a
-    jr   nz, .len                    ; C = the length with its terminator (2-128)
+    jr   z, .counted
+    ld   a, c
+    cp   HIST_SIZE                   ; P6.1 (D9): a command of 190 characters or more cannot be kept: not recorded
+    jr   c, .len
+    jr   .out
+.counted:                            ; C = the length with its terminator (2-190)
     ld   a, c
     dec  a
     jr   z, .out                     ; empty
@@ -307,7 +312,7 @@ B4_ED_RECALL:
     ld   l, a
     ld   h, high HIST_BUF
     ld   de, EDIT_LINE_BUF
-    ld   bc, $7F00                   ; B = the most EDIT_LINE_BUF holds (127: a program can POKE the history cells), C = the length
+    ld   bc, $FF00                   ; B = the most EDIT_LINE_BUF holds (255: a program can POKE the history cells), C = the length
 .copy:
     ld   a, (hl)
     or   a
@@ -338,11 +343,7 @@ B4_ED_PAGE:
     DW V2_NAV_COMMIT
     pop  bc
     jr   c, .full
-    push bc
-    call FARCALL
-    DB $FF
-    DW V2_COUNT_LINES                ; DE = the line count = the append line's index
-    pop  bc
+    ld   de, (SRC_LINES)             ; DE = the line count = the append line's index
     ld   hl, (CUR_EDIT_INDEX)
     dec  c
     ld   bc, 20                      ; (keeps the flags)
@@ -362,9 +363,7 @@ B4_ED_PAGE:
     ex   de, hl
 .set:
     ld   (CUR_EDIT_INDEX), hl
-    call FARCALL
-    DB $FF
-    DW V2_SET_EDIT_FROM_INDEX
+    call V2_SET_EDIT_FROM_INDEX
 .full:
     xor  a
     ld   (V2_REDRAW_SCOPE), a        ; a full redraw
@@ -382,43 +381,33 @@ B4_ED_UNDO:
     ld   a, EDIR_UNDO
     jp   EDITOR_LOOP.do_nav_only     ; V2_NAV .undo
 
-; HL = the record about to be deleted (V2_NAV .delete). Keeps every register and the flags.
+; V2_NAV .delete: keep a copy of line CUR_EDIT_INDEX (a record: [length:2][text][CR], at most 258 B, as the insert wants it back). P6.1: read through the store (the record is no longer in the pool).
+; UNDO_OK stays 0 when the line cannot be read. Destroys AF, BC, DE, HL.
 B4_UNDO_SAVE:
-    push af
-    push bc
-    push de
-    push hl
     xor  a
     ld   (UNDO_OK), a
-    ld   c, (hl)
-    inc  hl
-    ld   b, (hl)
-    dec  hl
-    inc  bc
-    inc  bc                          ; BC = the whole record
-    ld   a, b
-    or   a
-    jr   nz, .out                    ; too long to keep (the record's own length is what the insert reads)
-    ld   a, c
-    cp   UNDO_MAX + 1
-    jr   nc, .out
-    ld   de, UNDO_REC
-    ldir
+    ld   de, (CUR_EDIT_INDEX)
+    ld   hl, UNDO_REC + 2
+    call FARCALL
+    DB BANK_SRC
+    DW SRC_E_GET                     ; the text, NUL-ended; A = its length
+    ret  c
+    ld   c, a
+    ld   b, 0
+    ld   hl, UNDO_REC + 2
+    add  hl, bc
+    ld   (hl), $0D                   ; the CR over the NUL
+    inc  bc                          ; the record's length: the text and the CR
+    ld   (UNDO_REC), bc
     ld   hl, (CUR_EDIT_INDEX)
     ld   (UNDO_INDEX), hl
     ld   a, UNDO_ON
     ld   (UNDO_OK), a
-.out:
-    pop  hl
-    pop  de
-    pop  bc
-    pop  af
     ret
-
 ; Shift+F1: the line that defines the name under (or just before) the cursor: "PROC name" or "name:" at its start, case ignored.
 ; No name: nothing happens. Else the edit is kept (V2_NAV_COMMIT, as paging) and the cursor goes to the line, or stays.
 B4_ED_DEF:
-    ld   hl, (EDIT_BUF_OFFSET)       ; L = the cursor (0-127)
+    ld   hl, (EDIT_BUF_OFFSET)       ; L = the cursor (0-255)
     ld   c, l
     call B4_DEF_CHAR_AT              ; A = EDIT_LINE_BUF[C], carry = not a letter or digit
     jr   nc, .in
@@ -460,25 +449,20 @@ B4_ED_DEF:
     jp   c, B4_ED_PAGE.full          ; PROGRAM FULL: the message was shown
     ld   hl, 0
     ld   (DEF_INDEX), hl
-    ld   hl, PROG_AREA_START
 .line:
-    ld   de, (PROG_END)
+    ld   hl, (SRC_LINES)             ; P6.1: by index through the store (neighbouring lines: one find, then the reader's cursor)
+    ld   de, (DEF_INDEX)
     or   a
     sbc  hl, de
-    add  hl, de
-    jr   nc, .stay                   ; no line defines it
+    jr   z, .stay                    ; no line defines it
+    jr   c, .stay
     call B4_KEYPOLL
-    push hl
-    inc  hl
-    inc  hl
+    ld   hl, (DEF_INDEX)
+    inc  hl                          ; its handle
+    call V2_COPY_RECORD              ; DETOK_BUF = its text
+    ld   hl, DETOK_BUF
     call B4_DEF_MATCH                ; carry = this line defines the name
-    pop  hl
     jr   c, .found
-    ld   e, (hl)
-    inc  hl
-    ld   d, (hl)
-    inc  hl
-    add  hl, de
     ld   de, (DEF_INDEX)
     inc  de
     ld   (DEF_INDEX), de

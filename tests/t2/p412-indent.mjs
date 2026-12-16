@@ -2,6 +2,7 @@
 // commands typed after an indent still run; a stored line is not changed by visiting it.
 import { pathToFileURL } from 'node:url';
 import { editorText, peek, typeKeys, runUntil } from '../../tools/machine.mjs';
+import { readLines } from '../../tools/srcstore.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -14,7 +15,7 @@ export default async function run(ctx) {
   const fresh = (lines) => { m = ctx.machine('full', { images: 'build' }); go(); for (const l of lines) type(l); };
   const word = (n) => { const b = peek(m, S(n), 2); return b[0] | (b[1] << 8); };
   const buf = () => { const b = Buffer.from(peek(m, S('EDIT_LINE_BUF'), 128)); return b.subarray(0, b.indexOf(0)).toString('latin1'); };
-  const store = () => { const out = []; let at = S('PROG_AREA_START'); while (at < word('PROG_END')) { const h = peek(m, at, 2), n = h[0] | (h[1] << 8); out.push(Buffer.from(peek(m, at + 2, n - 1)).toString('latin1')); at += n + 2; } return out; };
+  const store = () => readLines(m, S);   // P6.1: the lines of the source blocks
   const is = (name, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(`${name}: ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); else notes.push(name); };
   const end = () => { key(32); key(S('KEY_PAGE_DOWN')); };
   const UP = 3, DOWN = 2, DEL = 8, INS = 0x0B;

@@ -3,6 +3,7 @@
 // a RT_LIMIT planted above the tables gives OUT OF MEMORY (error 64, the carve's check and the session undo) and leaves the session values.
 import { pathToFileURL } from 'node:url';
 import { fileKit, peek, poke, w16 } from '../../tools/machine.mjs';
+import { fullProgram } from '../lib/p61.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -39,18 +40,15 @@ export default async function run(ctx) {
   eq('RT_BOT after the refused statement (session undo)', cell('RT_BOT'), bot);
   poke(m, S('RT_LIMIT'), [S('RUN_BASE') & 255, S('RUN_BASE') >> 8]);
   if (!imm(':PRINT "w "; y').some((r) => r.trim() === 'w 1235')) bad.push('the session values were lost by the refused statement');
-  // the program store's ceiling: the pool top, not the tables
+  // the program store's ceiling (P6.1): not the pool top any more but the banks the manager gives; with every block full a line that does not fit leaves the store as it was
   F.type('NEW');
-  const start = S('PROG_AREA_START'), top = S('V2_SOURCE_END');
-  const lines = []; let size = 0;
-  while (size + 103 <= top - start - 10) { lines.push('REM ' + 'x'.repeat(96)); size += 103; }
-  F.setProgram(lines);
-  const end = F.end();
+  F.setProgram(fullProgram());
+  const end = F.end(), blocks = peek(m, S('SRC_NBLK'))[0];
   F.type('REM ' + 'y'.repeat(100));
   F.dismiss();
-  eq('PROG_END after a line that does not fit', F.end(), end);
-  if (F.end() > top) bad.push(`the program grew past the pool top: ${hex(F.end())}`);
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : `RT_LIMIT $A000 after a poisoned boot; VARS_START $8000 and RT_BOT in $A000-$DBFF after RUN and session statements; CLEAR and session values hold; a planted limit gives error 64 and keeps them; the program stops at the pool top (PROG_END $${end.toString(16)})` };
+  eq('the store after a line that does not fit', F.end(), end);
+  if (peek(m, S('SRC_NBLK'))[0] !== blocks || blocks !== 56) bad.push(`blocks ${peek(m, S('SRC_NBLK'))[0]} (was ${blocks}, want 56)`);
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : `RT_LIMIT $A000 after a poisoned boot; VARS_START $8000 and RT_BOT in $A000-$DBFF after RUN and session statements; CLEAR and session values hold; a planted limit gives error 64 and keeps them; the program stops at the last block the manager gives (56 blocks, ${end} B)` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p44b-layout');

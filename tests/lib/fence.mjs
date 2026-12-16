@@ -4,7 +4,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { abs } from './inputs.mjs';
 
-export const HOME_SRC = 'out/build/leapnext-0.rom', BANKS_SRC = 'out/build/leapnext-banks.bin', FENCED_BANK = 3, FENCED_BANKS = [3, 4];   // P4.4-2: the editor is bank 4
+export const HOME_SRC = 'out/build/leapnext-0.rom', BANKS_SRC = 'out/build/leapnext-banks.bin', FENCED_BANK = 3, FENCED_BANKS = [2, 3, 4];   // P4.4-2: the editor is bank 4; P6.1 (bank-2 ruling): bank 2 holds the line store (routine code)
 const DATA = /^(DB|DW|DD|DEFB|DEFW|DEFD|DS|DEFS|DM|DEFM|DZ|DC|BLOCK|ALIGN|INCBIN|BYTE|WORD|HEX|EQU)\b/i;
 const cache = new Map();
 

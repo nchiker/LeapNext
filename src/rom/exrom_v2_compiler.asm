@@ -1048,6 +1048,91 @@ LEX_SCAN_STRING:
 ; Out: none
 ; Destroys: AF, BC, DE, HL
 ; ============================================================================
+    IFDEF V2_PRODUCTION
+; P6.1 (docs/parts/P6.1.md 2.9, plan review H2/D8): the reader walks the source blocks. Slot 3 shows block CHUNK_BLK (CHUNK_REFILL mapped it); CHUNK_NEXT_REC is the WINDOW address of the next record
+; ($6008 up). The text is copied by its length field (LDIR); a record longer than 255 characters (+ the CR = 256) -- a corrupt block, never an edit -- is compile error 70, the EOF NUL is written and the
+; reader stops, so the buffer (CHUNK_SIZE 264) is never overrun. The end of a block steps to SB_NEXT (one more map, once a block); the end of the chain is the EOF NUL as before.
+CHUNK_APPEND_ONE_RECORD:
+        ld hl,(CHUNK_NEXT_REC)
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl                   ; BC = the record's length (text + CR), HL = its text
+        ld a,b
+        or c
+        jr z,.too_long           ; a zero length is not a record
+        ld a,b
+        cp 2
+        jr nc,.too_long
+        cp 1
+        jr nz,.len_ok
+        ld a,c
+        or a
+        jr nz,.too_long          ; more than 256
+.len_ok:
+        dec bc                   ; BC = the text
+        ld de,(CHUNK_FILL_PTR)
+        ld a,b
+        or c
+        jr z,.copied
+        ldir
+.copied:
+        inc hl                   ; past the CR: the next record's window address (checked against the block's end below)
+        ld a,e
+        cp LOW CHUNK_BUF
+        jr nz,.check_last
+        ld a,d
+        cp HIGH CHUNK_BUF
+        jr z,.append_cr
+.check_last:
+        dec de
+        ld a,(de)
+        inc de
+        cp ':'
+        ld a,$0A                 ; a record ending in ':' continues the statement
+        jr z,.store_end
+.append_cr:
+        ld a,$0D
+.store_end:
+        ld (de),a
+        inc de
+        ld (CHUNK_FILL_PTR),de
+        ld de,(SRC_WIN + 4)      ; SB_USED
+        push hl
+        ld hl,SRC_REC
+        add hl,de
+        ex de,hl                 ; DE = the end of this block's records
+        pop hl
+        ld a,l
+        sub e
+        ld a,h
+        sbc a,d
+        jr c,.more               ; still inside the block
+        ld a,(SRC_WIN)           ; SB_NEXT
+        cp $FF
+        jr z,.eof
+        ld (CHUNK_BLK),a
+        call CHIP_IDLE           ; R8: the engine idle before a slot write
+        ld a,(CHUNK_BLK)
+        ld e,a
+        call MAP_S3
+        ld hl,SRC_REC
+.more:
+        ld (CHUNK_NEXT_REC),hl
+        ret
+.too_long:
+        ld a,70
+        call COMPILE_RAISE_ERROR ; keeps every register; the first error wins
+.eof:
+        ld hl,0
+        ld (CHUNK_NEXT_REC),hl
+        ld de,(CHUNK_FILL_PTR)   ; the true EOF $00 sentinel, inside the remainder every later compaction keeps (R10.7 Phase 6 fix: FILL_PTR moves past it)
+        xor a
+        ld (de),a
+        inc de
+        ld (CHUNK_FILL_PTR),de
+        ret
+    ELSE
 CHUNK_APPEND_ONE_RECORD:
         ld hl,(CHUNK_NEXT_REC)
         push hl
@@ -1121,6 +1206,8 @@ CHUNK_APPEND_ONE_RECORD:
         ld (CHUNK_FILL_PTR),de
         ret
 
+    ENDIF
+
 ; ============================================================================
 ; CHUNK_REFILL -- shared refill core for both the between-token top-up
 ; (LEX_NEXT_TOKEN) and the mid-string-scan boundary case (LEX_SCAN_STRING).
@@ -1168,6 +1255,35 @@ CHUNK_REFILL:
         ld (SRC_PTR),hl
         add hl,bc
         ld (CHUNK_FILL_PTR),hl
+    IFDEF V2_PRODUCTION
+        ld hl,(CHUNK_NEXT_REC)   ; P6.1: nothing more to read, or the margin already met: no map at all
+        ld a,h
+        or l
+        ret z
+        ld hl,(CHUNK_FILL_PTR)
+        ld de,CHUNK_BUF + CHUNK_MARGIN
+        or a
+        sbc hl,de
+        ret nc
+        call CHIP_IDLE           ; one map pair a refill (PLAN 1.5 "Source"; P6.0): slot 3 shows the block while the records are copied, the pool pair is put back before the return
+        ld a,(CHUNK_BLK)
+        ld e,a
+        call MAP_S3
+.fill_loop:
+        call CHUNK_APPEND_ONE_RECORD
+        ld hl,(CHUNK_NEXT_REC)
+        ld a,h
+        or l
+        jr z,.unmap
+        ld hl,(CHUNK_FILL_PTR)
+        ld de,CHUNK_BUF + CHUNK_MARGIN
+        or a
+        sbc hl,de
+        jr c,.fill_loop
+.unmap:
+        call CHIP_IDLE
+        jp MAP_P3
+    ELSE
 .fill_loop:
         ld hl,(CHUNK_NEXT_REC)
         ld a,h
@@ -1185,6 +1301,7 @@ CHUNK_REFILL:
         jr .fill_loop
 .done:
         ret
+    ENDIF
 
 ; LEX_CLASSIFY_KEYWORD — if TOK_NAME/TOK_LEN spell one of GOTO/IF/THEN/FOR/
 ; TO/NEXT exactly, overrides TOK_TYPE to that keyword's token type. Real
@@ -1258,7 +1375,7 @@ CHK_ERR:
         inc sp                  ; drop our own return address (A and the flags survive)
         ret
 
-        DS 12,$FF            ; P4.8: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
+        DS 9,$FF            ; P4.8 (12 -> 9 at P6.1): keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
 ; P4.8 LM_NOTE: record the bytes emitted since the last line end: one byte, 255 meaning "255 more, the same line". A record
 ; that would meet the code is compile error 55 and is not written. Destroys AF, DE, HL.
         IFDEF V2_PRODUCTION
@@ -1440,7 +1557,7 @@ EMIT_PLACEHOLDER_16:
         rst $20
         pop hl
         ret
-        DS 7,$FF             ; P4.4: keeps later instructions off watched fetch addresses in bank 3 (T1 t1:p33-banks-watched)
+        DS 4,$FF             ; P4.4 (7 -> 4 at P6.1): keeps later instructions off watched fetch addresses in bank 3 (T1 t1:p33-banks-watched)
 
 ; ===========================================================================
 ; EXPRESSION COMPILER (real symbol resolution via CSYM_FIND_OR_CREATE, not
@@ -1665,6 +1782,8 @@ COMPILE_FACTOR:
         rst $08
         ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
 .neg_expr:
+        call COMPILE_STACK_CHECK ; P6.1 (plan review M3, D17): a 255-character line is a chain of about 250 unary minuses (2 B a level): the chain is guarded now
+        ret c
         ld a,1        ; QUAL shrink: inlined EMIT_BYTE_OP_PUSH_I8
         rst $20
         xor a
@@ -2693,7 +2812,7 @@ COMPILE_STR_FACTOR:
         ld a,3                   ; unexpected character (factor could not
         jp COMPILE_RAISE_ERROR
 .literal:
-        ld a,(TOK_LEN)           ; P5.4: no length limit but the line's (127 until P6): a literal of any length is a string of that many characters (error 70 can no longer occur)
+        ld a,(TOK_LEN)           ; P5.4: no length limit but the line's (255 characters from P6.1, so a literal is at most 253): a literal of any length is a string of that many characters (error 70 now only from CHUNK_APPEND_ONE_RECORD, a record over 255)
                                    ; (old: clamp to the runtime record's real cap —
                                    ; the VM's own OP_PUSH_STR_LIT assumes
                                    ; this invariant already holds, per its
@@ -4456,7 +4575,7 @@ COMPILE_RAISE_ERROR:
 ; V2_COMPILE_STACK_FLOOR; the caller returns at once without recursing, and
 ; the first-error-wins rule in COMPILE_RAISE_ERROR keeps code 60 as the
 ; reported error. Floor $FA00 leaves 512 bytes above the package window for
-; unguarded unary/NOT chains (<= 127 chars), helper calls and interrupts.
+; unguarded NOT chains (<= 127 chars at 4 characters a level: P6.1 guards the unary minus, 2 B a level), helper calls and interrupts.
 ; MEASURED: 12 nested parentheses used 174 bytes (12-14 B per level).
 COMPILE_STACK_CHECK:
         IFDEF V2_PRODUCTION     ; LeapNext P4.4: the compiler is entered through the far-call gate, so SP is B3_GATE_STACK below Leap's at every level: added back, the nesting limits stay Leap's

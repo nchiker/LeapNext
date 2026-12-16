@@ -21,14 +21,14 @@ export default async function run(ctx) {
   go();
   for (const line of ['NEW', 'a = 2', 'PRINT a * 3 + 0.5']) { typeKeys(m, SY, [...Buffer.from(line, 'latin1'), 13], { maxInstr: 300_000_000 }); go(); }
   typeKeys(m, SY, [...Buffer.from('RUN', 'latin1'), 13], { maxInstr: 300_000_000 });
-  const site = S('V2_COMPILE_AT_BASE') + 3;   // past `ld (SRC_PTR),hl`
+  const site = S('V2_COMPILE_STORED');   // P6.1 (named change): the stored program's entry runs the init FIRST (then V2_BUILD_SOURCE primes the refill); it was V2_COMPILE_AT_BASE + 3, past `ld (SRC_PTR),hl`
   if (runUntil(m, [site], { maxInstr: 600_000_000 }).status !== 'HIT') throw new Error('RUN did not reach the compile call');
   const record = (at, label) => {
     const want = [0xF7, 3, S(label) & 255, S(label) >> 8], got = Array.from(readMapped(m, at, 4));
     if (String(got) !== String(want)) throw new Error(`$${at.toString(16)} is not rst $30 / DB 3 / DW ${label}: ${got.join(' ')}`);
   };
   record(site, 'B3_E_COMPILER_INIT');
-  const site2 = site + 4 + 6;                 // ld hl,VM_CODE_BASE / ld (EMIT_PTR),hl
+  const site2 = S('V2_COMPILE_GO') + 6;       // ld hl,VM_CODE_BASE / ld (EMIT_PTR),hl (P6.1: V2_COMPILE_GO, past V2_BUILD_SOURCE)
   record(site2, 'B3_E_COMPILE_PROGRAM');
   const REGS = ['a', 'f', 'b', 'c', 'd', 'e', 'h', 'l', 'af_', 'bc_', 'de_', 'hl_', 'ix', 'iy', 'sp', 'iff1', 'iff2'];
   const view = () => peek(m, RAM, 0x10000 - RAM);

@@ -2,6 +2,7 @@
 // auto-repeat of a key held when it appeared; releasing and pressing again does. Paths: stored RUN compile error, immediate compile error, run-time error, BREAK, SAVE, LOAD, the bare file word, PROGRAM FULL.
 import { pathToFileURL } from 'node:url';
 import { fileKit, typeKeys, runUntil, runInterrupts, runFrames, nativeKey, pressKeys, peek, poke } from '../../tools/machine.mjs';
+import { fullProgram } from '../lib/p61.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const A = [1, 0];   // matrix key "a"
@@ -37,8 +38,8 @@ export default async function run(ctx) {
     ['LOAD of a missing file', null, () => {}, 'LOAD "c:none.bas"'],
     ['bare SAVE', 'SYNTAX ERROR', () => {}, 'SAVE'],
   ];
-  // PROGRAM FULL (3 B free), at ENTER on the append line
-  cases.push(['PROGRAM FULL', 'PROGRAM FULL', (e) => { e.F.setProgram(['g'.repeat(127), 'f'.repeat(110), ...Array.from({ length: 69 }, () => 'g'.repeat(127))]); poke(e.m, S('CUR_EDIT_INDEX'), [71, 0]); typeKeys(e.m, SY, [S('KEY_PAGE_DOWN')], { maxInstr: 300_000_000 }); e.F.wait(); }, 'print 123456']);
+  // PROGRAM FULL (P6.1: every block the manager gives is full: tests/lib/p61.mjs fullProgram), at ENTER on the append line
+  cases.push(['PROGRAM FULL', 'PROGRAM FULL', (e) => { e.F.setProgram(fullProgram()); }, 'print 123456']);
   for (const [name, text, prepare, line] of cases) {
     // a: a key latched before the message
     let e = session(); prepare(e); e.enter(line);

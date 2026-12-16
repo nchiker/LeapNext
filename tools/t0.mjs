@@ -1,13 +1,13 @@
 // P0.5: T0, the build checks (PLAN 1.8 R9). Pure functions over a loaded build; tools/build.mjs calls them.
 // Each check returns { name, status: 'PASS' | 'FAIL' | 'INFO', detail }. INFO = the check is not active yet (ACTIVE_FROM) and its finding is reported only.
 import { crc32 } from 'node:zlib';
-import { checkCompileBank, checkCompileFence, checkEditorFence, checkNoExrom, BANK_COMPILE, RST_ALLOW } from './p44-closure.mjs';
+import { checkCompileBank, checkCompileFence, checkEditorFence, checkNamesBankFence, checkNoExrom, BANK_COMPILE, RST_ALLOW } from './p44-closure.mjs';
 
 const BANK_EDITOR = 4;   // P4.4-2
 export const HOME_SIZE = 16384, EX_SIZE = 8192, BANK_SIZE = 8192, MAX_BANKS = 8;
 // A check becomes a gate in the part named here. `force` (selftest) turns one on early.
-export const ACTIVE_FROM = { no0055: 'P2.1', watched: 'P1.1', shim: 'P1.1', wiring: 'P1.1', crossbank: 'P2.2', r3: 'P2.2', removed: 'P2.1', compilebank: 'P4.4', compilefence: 'P4.4', editorfence: 'P4.4', noexrom: 'P4.4' };
-export const ACTIVE = { no0055: true, watched: true, shim: true, wiring: true, crossbank: true, r3: true, removed: true, compilebank: true, compilefence: true, editorfence: true, noexrom: true };   // P1.1: the shim checks are gates; P2.1: no0055 (nothing is at $0055) and removed; P2.2: crossbank and r3
+export const ACTIVE_FROM = { no0055: 'P2.1', watched: 'P1.1', shim: 'P1.1', wiring: 'P1.1', crossbank: 'P2.2', r3: 'P2.2', removed: 'P2.1', compilebank: 'P4.4', compilefence: 'P4.4', editorfence: 'P4.4', namesfence: 'P6.1', noexrom: 'P4.4' };
+export const ACTIVE = { no0055: true, watched: true, shim: true, wiring: true, crossbank: true, r3: true, removed: true, compilebank: true, compilefence: true, editorfence: true, namesfence: true, noexrom: true };   // P1.1: the shim checks are gates; P2.1: no0055 (nothing is at $0055) and removed; P2.2: crossbank and r3
 const HEX = (n, w = 4) => '$' + n.toString(16).toUpperCase().padStart(w, '0');
 
 // ---- the sjasmplus listing (layout of sjasmplus 1.23.1, the pinned version; tools/build.mjs refuses any other) ----
@@ -81,7 +81,7 @@ export function checkRemoved(b, force) {
   for (const n of b.leapNames) if (!built.has(n)) { lost++; if (!listed.has(n) && !(n.includes('.') && listed.has(n.split('.')[0]))) bad.push(`(b) ${n} is in Leap's symbols, not in the build, and on no list`); }
   const words = [...listed.keys()].filter((n) => !n.includes('.'));
   const rx = new RegExp(`(?<![A-Za-z0-9_.])(${words.map((w) => w.replace(/[$]/g, '\\$&')).join('|')})(?![A-Za-z0-9_])`);
-  for (const [which, lst] of [['home.lst', b.homeLst], ['exrom.lst', b.exromLst ?? ''], ['bank 3', b.bankLsts?.[BANK_COMPILE] ?? ''], ['bank 4', b.bankLsts?.[BANK_EDITOR] ?? '']]) {
+  for (const [which, lst] of [['home.lst', b.homeLst], ['exrom.lst', b.exromLst ?? ''], ['bank 3', b.bankLsts?.[BANK_COMPILE] ?? ''], ['bank 4', b.bankLsts?.[BANK_EDITOR] ?? ''], ['bank 0', b.bankLsts?.[0] ?? ''], ['bank 1', b.bankLsts?.[1] ?? ''], ['bank 2', b.bankLsts?.[2] ?? '']]) {   // P6.1 (bank-2 ruling): banks 0-2 too
     for (const l of parseListing(lst)) {
       if (!l.bytes.length) continue;
       const code = l.src.replace(/"[^"]*"|'[^']*'/g, '""').replace(/;.*$/, '');
@@ -340,6 +340,8 @@ export const R3_ALLOW = [
   // P4.7a: the 64-column editor's drawing (bank 4): the box, the two halves of the cell drawer, the cursor. No OUT (C) or block-out site (the pattern bytes go out by `ld a,(hl) / out`, the answer comes in by INIR).
   ...['B4_BOXW', 'B4_WCELLP', 'B4_WCELLT', 'B4_CUR_W', 'B4_BOXH', 'B4_COPY_ROWS', 'B4_PIXELS'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 (select $27, data $2F); the 64-column editor', part: 'none (P4.7a; P4.5 keeps the OUT guard)' })),
+  // P6.1 (plan review M4): the line store's DMA driver (bank 2, banks/ln_src.inc): the DMA registers $F1-$F3 through the pair, by constant only, each out ($27),a directly after ld a,n; no OUT (C) or block-out site.
+  { listing: 'banks', label: 'SRC_DMA', count: 0, reason: 'the DMA registers $F1-$F3 (select $27, data $2F); the line store moves its tails and halves by place and address (DMA.md)', part: 'none (P6.1; the first and only user of the DMA)' },
 ];
 const OUT_C = new Set([0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x71, 0x79]), OUT_BLK = new Set([0xA3, 0xB3, 0xAB, 0xBB]);
 export function checkR3(b, force) {
@@ -378,5 +380,5 @@ export function checkR3(b, force) {
 }
 export function runT0(b, { force = [] } = {}) {
   return [checkSizes(b), checkHeaders(b), checkCrc(b), checkListings(b), check0055(b, force.includes('no0055')), checkWatched(b, force.includes('watched')),
-    checkShimContainment(b, force.includes('shim')), checkShimWiring(b, force.includes('wiring')), checkCrossBank(b, force.includes('crossbank')), checkR3(b, force.includes('r3')), ...[['compilebank', checkCompileBank], ['compilefence', checkCompileFence], ['editorfence', checkEditorFence], ['noexrom', checkNoExrom]].map(([k, f]) => { const r = f(b); return r.status === 'FAIL' && !(ACTIVE[k] || force.includes(k)) ? { ...r, status: 'INFO' } : r; }), checkRemoved(b, force.includes('removed')), checkRegistry(b)];
+    checkShimContainment(b, force.includes('shim')), checkShimWiring(b, force.includes('wiring')), checkCrossBank(b, force.includes('crossbank')), checkR3(b, force.includes('r3')), ...[['compilebank', checkCompileBank], ['compilefence', checkCompileFence], ['editorfence', checkEditorFence], ['namesfence', checkNamesBankFence], ['noexrom', checkNoExrom]].map(([k, f]) => { const r = f(b); return r.status === 'FAIL' && !(ACTIVE[k] || force.includes(k)) ? { ...r, status: 'INFO' } : r; }), checkRemoved(b, force.includes('removed')), checkRegistry(b)];
 }

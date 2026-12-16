@@ -517,12 +517,12 @@ export default async function (ctx) {
     const poolFetch = (skew) => {
       const b = bootedBuild(), r = b.m.memory.ram, S = (n) => b.ctx.sym('build-home', n), mem = b.m.added.memory;
       r[S('WIN_FIT')] = 64; r[S('WIN_POOL_LO')] = mem.slots[2]; r[S('WIN_POOL_HI')] = mem.slots[3] ^ skew;
-      b.m.cpu.state.pc = S('MEM_LINE_FIRST'); b.m.stepInstruction();
+      b.m.cpu.state.pc = S('V2_ERR_CURSOR'); b.m.stepInstruction();
       return ctxProblems(b.rec).filter((x) => /pool-shown invariant/.test(x));
     };
     const poolOk = poolFetch(0), poolBad = poolFetch(1);
     check(11, 'pool-shown invariant: a pool reader with the pool pair shown passes (control)', poolOk.length === 0, poolOk.join(' / '));
-    check(11, 'pool-shown invariant planted fault: another bank in slot 3 at MEM_LINE_FIRST fails', poolBad.length === 1 && /at MEM_LINE_FIRST/.test(poolBad[0]), poolBad.join(' / '));
+    check(11, 'pool-shown invariant planted fault: another bank in slot 3 at V2_ERR_CURSOR fails (P6.1: MEM_LINE_FIRST is gone)', poolBad.length === 1 && /at V2_ERR_CURSOR/.test(poolBad[0]), poolBad.join(' / '));
 
     // (a2) ctx.release: a released machine is checked at its release, exactly as at the end of the unit, and the recorder drops it.
     {

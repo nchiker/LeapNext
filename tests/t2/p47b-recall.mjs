@@ -1,5 +1,5 @@
 // P4.7b t2:p47b-recall (docs/parts/P4.7b.md 2.2): EDIT recalls typed commands. Every command form is recorded (a RUN that fails to compile records RUN, not the failing line), program lines are not; the cycle newest to oldest;
-// an immediate repeat once; the oldest dropped at the 190 B capacity; a 127-character command; NEW keeps the history; poisoned RAM at cold start gives an empty history.
+// an immediate repeat once; the oldest dropped at the 190 B capacity; a 189-character command (D9: longer ones not recorded); NEW keeps the history; poisoned RAM at cold start gives an empty history.
 import { pathToFileURL } from 'node:url';
 import { fileKit, chipWide, typeKeys, runUntil, runInterrupts, nativeKey, peek } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -12,7 +12,7 @@ export default async function run(ctx) {
     if (poison) { m.memory.ram.fill(0xAA, S('RAM_KQ'), S('RAM_KQ') + S('RAM_KQ_SIZE')); m.memory.ram.fill(0x41, S('RAM_HIST'), S('RAM_HIST') + S('RAM_HIST_SIZE')); }
     F.boot();
     const keys = (codes) => { typeKeys(m, SY, codes, { maxInstr: 200_000_000 }); F.wait(); };
-    const buf = () => { const b = Buffer.from(peek(m, S('EDIT_LINE_BUF'), 128)); return b.subarray(0, b.indexOf(0)).toString('latin1'); };
+    const buf = () => { const b = Buffer.from(peek(m, S('EDIT_LINE_BUF'), 257)); return b.subarray(0, b.indexOf(0)).toString('latin1'); };
     // a typed line; a message or a program screen is dismissed with a key
     const run = (line) => { F.type(line); if (m.added.video.mode !== 4 || !(F.rows()[23] ?? '').startsWith('LINE ')) keys([32]); };
     const hist = () => { const n = peek(m, S('HIST_LEN'))[0]; return n ? Buffer.from(peek(m, S('HIST_BUF'), n)).toString('latin1').split('\0').slice(0, -1) : []; };
@@ -62,20 +62,22 @@ export default async function run(ctx) {
   for (let i = 1; i <= 6; i++) e.run(cmd(i, 39));
   want('39-character commands: four fit', JSON.stringify(e.hist()), JSON.stringify([6, 5, 4, 3].map((i) => cmd(i, 39)))); want('their length', e.used(), 160);
   e.run(cmd(7, 94)); e.run(cmd(8, 94)); want('two of 95 B fill 190 exactly', e.used(), 190); want('both kept', JSON.stringify(e.hist()), JSON.stringify([cmd(8, 94), cmd(7, 94)]));
-  e.run(cmd(9, 127)); want('a 127-character command', JSON.stringify(e.hist()), JSON.stringify([cmd(9, 127)])); want('its length', e.used(), 128);
-  e.keys([EDIT]); want('recalled whole', e.buf(), cmd(9, 127)); want('recalled: cursor at the end of row 2', e.cursor().split(',')[1], '63');
-  e.clear(); e.run(cmd(1, 61)); want('128 + 62 = 190: both', e.used(), 190); want('both', e.hist().length, 2);
-  e.run(':a = 2'); want('the 127-character one dropped', JSON.stringify(e.hist()), JSON.stringify([':a = 2', cmd(1, 61)]));
-  // history cells a program has written over (no terminator anywhere): EDIT copies at most 127 characters and writes nothing past EDIT_LINE_BUF
+  // P6.1 (named change, plan review D9): a command of up to 189 characters is recorded (190 B with its terminator); a longer one, up to the 255 the editor takes, is not, and the history is unchanged
+  e.run(cmd(9, 189)); want('a 189-character command', JSON.stringify(e.hist()), JSON.stringify([cmd(9, 189)])); want('its length', e.used(), 190);
+  e.keys([EDIT]); want('recalled whole', e.buf(), cmd(9, 189)); want('recalled: cursor on row 2', e.cursor(), '2,61');
+  e.clear(); e.run(cmd(1, 61)); want('190 + 62 > 190: the old one dropped', JSON.stringify(e.hist()), JSON.stringify([cmd(1, 61)])); want('the new length', e.used(), 62);
+  e.run(cmd(2, 190)); want('a 190-character command is not recorded', JSON.stringify(e.hist()), JSON.stringify([cmd(1, 61)])); want('length unchanged', e.used(), 62);
+  e.run(cmd(3, 255)); want('a 255-character command is not recorded', JSON.stringify(e.hist()), JSON.stringify([cmd(1, 61)])); want('length unchanged (255)', e.used(), 62);
+  // history cells a program has written over (no terminator anywhere): EDIT copies at most the 190 bytes of the history (HIST_LEN) and writes nothing past EDIT_LINE_BUF
   e = session();
   e.m.memory.ram.fill(0x41, S('HIST_BUF'), S('HIST_BUF') + S('HIST_SIZE')); e.m.memory.ram[S('HIST_LEN')] = S('HIST_SIZE');
-  const past = S('EDIT_LINE_BUF') + 128;
+  const past = S('EDIT_LINE_BUF') + 256;
   e.m.memory.ram.fill(0x55, past, past + 70);
   e.keys([EDIT]);
-  want('poisoned history: 127 characters', e.buf(), 'A'.repeat(127)); want('poisoned history: terminator', peek(e.m, S('EDIT_LINE_BUF') + 127)[0], 0);
+  want('poisoned history: the 190 bytes of the history at most (HIST_LEN)', e.buf().length, 190); want('poisoned history: the first 190 are the history', e.buf().slice(0, 190), 'A'.repeat(190)); want('poisoned history: terminator', peek(e.m, S('EDIT_LINE_BUF') + 190)[0], 0);
   want('poisoned history: nothing past the line buffer', Buffer.from(peek(e.m, past, 70)).toString('hex'), '55'.repeat(70));
-  want('poisoned history: cursor', e.cursor(), '1,63');
-  notes.push('every command form recorded, program lines not; cycle, repeat once, 190 B capacity, 127 characters, failed RUN, NEW, poisoned cold start; an unterminated history is copied to 127 at most');
+  want('poisoned history: cursor', e.cursor(), '2,62');
+  notes.push('every command form recorded, program lines not; cycle, repeat once, 190 B capacity, 189 and 190 and 255 characters, failed RUN, NEW, poisoned cold start; an unterminated history is copied to 190 at most');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

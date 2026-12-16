@@ -27,13 +27,14 @@ export default async function run(ctx) {
   for (const [mode, lines] of [[2, ['CIRCLE 120,90,60', 'FILL 120,90']], [5, ['CIRCLE 300,200,100', 'FILL 300,200']]]) {
     const prog = ['NEW', `MODE ${mode}`, 'INK 0', 'PAPER 7', 'CLS', lines[0], 'INK 5', lines[1], 'INPUT a$', 'RUN'];
     const A = kit(); prog.forEach(A.type);
-    const B = kit(), all = B.byte('MGR_FREE_CNT') - B.byte('MGR_FLOOR');
+    const B = kit(); prog.slice(0, -1).forEach(B.type);   // P6.1: the program is stored first (its block takes a bank and raises the floor to 5: a source claim never takes the floor)
+    const all = B.byte('MGR_FREE_CNT') - B.byte('MGR_FLOOR');
     if (B.claim(all)) bad.push(`mode ${mode}: the compile-space claim of ${all} was refused`);
-    if (B.byte('MGR_FREE_CNT') !== 4) bad.push(`mode ${mode}: ${B.byte('MGR_FREE_CNT')} free after the claim, want the floor of 4`);
-    prog.forEach(B.type);
+    if (B.byte('MGR_FREE_CNT') !== 5) bad.push(`mode ${mode}: ${B.byte('MGR_FREE_CNT')} free after the claim, want the floor of 5`);
+    B.type('RUN');
     if (grab(B.m) !== grab(A.m)) bad.push(`mode ${mode}: the picture differs with every bank above the floor taken`);
-    if (B.byte('MGR_FREE_CNT') !== 4 || B.byte('MGR_CSP_N') !== all || B.byte('MGR_STMT_N') !== 0) bad.push(`mode ${mode}: after FILL: ${B.byte('MGR_FREE_CNT')} free, ${B.byte('MGR_CSP_N')} compile, ${B.byte('MGR_STMT_N')} statement`);
-    notes.push(`MODE ${mode}: ${all} compile-space banks claimed, 4 free: FILL draws the same picture; statement 0 and the compile count unchanged after it`);
+    if (B.byte('MGR_FREE_CNT') !== 5 || B.byte('MGR_CSP_N') !== all || B.byte('MGR_STMT_N') !== 0) bad.push(`mode ${mode}: after FILL: ${B.byte('MGR_FREE_CNT')} free, ${B.byte('MGR_CSP_N')} compile, ${B.byte('MGR_STMT_N')} statement`);
+    notes.push(`MODE ${mode}: ${all} compile-space banks claimed, 5 free (the floor with the program's block): FILL draws the same picture; statement 0 and the compile count unchanged after it`);
   }
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : notes.join('; ') };
 }

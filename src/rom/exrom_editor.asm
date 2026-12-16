@@ -719,7 +719,7 @@ EDITOR_WRAP_CALC:
     ; routine, not HL itself.
     call EDITOR_SCAN_LEN_CORE
 ; EDITOR_WRAP_CALC_LEN -- the same for a text of known length, no terminator needed (the V2 shell
-; measures a stored record in place). In: WRAP_TEXT_PTR = the text, B = its length (<= 127)
+; measures a stored record in place). In: WRAP_TEXT_PTR = the text, B = its length (<= 255: P6.1 M1 audit, a byte holds it; WRAP_REMAIN and the row starts are bytes, the last start is at most 255)
 EDITOR_WRAP_CALC_LEN:
     ld   a, b
     ld   (WRAP_REMAIN), a
@@ -887,7 +887,7 @@ EDITOR_WRAP_TABLE_ADDR:
 ; this changes nothing about what value is actually used, only where
 ; it's read from.
 ; In:  none (reads EDIT_BUF_OFFSET directly — low byte only, offset
-;      never exceeds 127)
+;      never exceeds 255: P6.1 M1 audit, a byte holds it)
 ; Out: B = row index (0-based), C = column within that row (0-64)
 ; Destroys: AF, DE, HL
 ; ============================================================================

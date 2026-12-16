@@ -12,7 +12,7 @@ export default async function run(ctx) {
   const fresh = () => {
     const s = session(ctx), { m, S, F, byte } = s;
     F.boot && 0;
-    const far = S('FARCALL'), at = S('MGR_E_CLAIM_CSP'), STUB = 0xF940, st = m.cpu.state, saved = { ...st }, stack = Array.from(peek(m, 0xFEC0, 0x40)), n = byte('MGR_FREE_CNT') - byte('MGR_FLOOR') - 1;
+    const far = S('FARCALL'), at = S('MGR_E_CLAIM_CSP'), STUB = 0xF940, st = m.cpu.state, saved = { ...st }, stack = Array.from(peek(m, 0xFEC0, 0x40)), n = byte('MGR_FREE_CNT') - byte('MGR_FLOOR') - 3;   // P6.1: the program's block takes one bank and raises the floor by one: 1 bank is left above the floor once it is stored
     poke(m, STUB, [0xCD, far & 255, far >> 8, 0, at & 255, at >> 8, 0xC9]);
     const r = textKit(m, S).call(STUB, { b: n });
     poke(m, 0xFEC0, stack); Object.assign(st, saved);

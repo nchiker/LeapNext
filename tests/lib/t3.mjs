@@ -4,6 +4,7 @@
 // and manual_tapes.py (call_routine_break); see docs/parts/P0.4.md steps 2 and 3.
 import { createHash } from 'node:crypto';
 import { atHome, runUntil, poke, peek, w16, callRoutine, pressKeys, readMapped, chipPicture, chipPictureRow23, stockAccess, stockAccessBad, bootFill } from '../../tools/machine.mjs';
+import { hasSource, putSource, readLines, freeAll } from '../../tools/srcstore.mjs';
 
 const BOOT_BUDGET = 80_000_000, COMPILE_BUDGET = 200_000_000, PACKAGE_BUDGET = 3_000_000, GLYPH_BUDGET = 5_000_000;
 export const SYM_FILES = ['vendor/leap/build/exrom.sym', 'vendor/leap/build/test_basic.sym'];   // first wins, as qharness.load_syms
@@ -159,8 +160,9 @@ function installPackage(m, env, name) {
   const r = runUntil(m, [0xFE00], { maxInstr: PACKAGE_BUDGET });
   if (r.status !== 'HIT' || (st(m).f & 1)) throw new Error(`package install failed: ${name}`);
 }
-// qharness.put_store: u16le(len + 1) + latin-1 text + CR per line at PROG_AREA_START; PROG_END = ARRAYS_END = the end.
+// qharness.put_store, P6.1: the program text goes into source blocks (tools/srcstore.mjs writes them as the ROM's append does); a ROM without them (the old pool) keeps the old form.
 function putStore(m, env, lines) {
+  if (hasSource(env.sym)) { putSource(m, env.sym, lines); return; }
   const blob = Buffer.concat(lines.map((l) => { const b = Buffer.from(l, 'latin1'); return Buffer.concat([Buffer.from([(b.length + 1) & 255, (b.length + 1) >> 8]), b, Buffer.from([0x0D])]); }));
   const start = env.sym('PROG_AREA_START');
   poke(m, start, blob);
@@ -376,22 +378,22 @@ export function ctxEnv(ctx, watch = null) {   // P3.6: with `watch` (an array) e
 // The spans are listed by layout. 'pre' = the build before P4.2 moved the cells (only what was already dead); 'post' = the layout of docs/parts/P4.2.md 1.2. The hole $F000-$F00F is NEVER watched (the corpus case addr.usr_unsigned
 // pokes $F000-$F003 and calls it), nor are the UDG table ($F180-$F227, cases poke it), the P3 cells in use, the stack or the pool and bytecode area (a program writes there).
 // The watched spans follow the build's own layout: a span is dead RAM in every state of the P4.2 build order, or it is a cluster's VACATED old place and is watched once that cluster's base (RAM_*, SYSVARS_BASE, from the symbols) is in slot 7.
-// Dead in every state: the computed gaps (below), the gaps of the P3 run, $BB00-$BD9E, $BED2-$BFFF, $F3C8-$F4FF.
+// Dead in every state: the computed gaps (below), the gaps of the P3 run, $BB00-$BD9E, $BED2-$BFFF, $F4D8-$F4FF (P6.1).
 // Vacated: $8000-$8259 (SYSVARS_BASE), $B600-$B6FF (RAM_VM), $B700-$B7FF (RAM_VM2), $B800-$B9FF (RAM_SYM and RAM_FOR), $BA00-$BAFF (RAM_CMP), $BD9F-$BDFF (RAM_DEC), $BE00-$BED1 (RAM_SHELL), $F228-$F3A7 (RAM_BUFS), $F3A8-$F3C7 (RAM_FN).
 // P4.2 code review L3: the dead gaps inside $E000-$F0FF are COMPUTED from the layout file's bases and sizes (symbols RAM_*, *_SIZE, SYSVARS_BASE): everything in $E25A-$E7FF and $EB00-$F0FF that no cluster covers, less the
 // hole $F000-$F00F (a corpus case pokes it). A cluster that shrinks or moves therefore leaves no unwatched dead byte. The spans outside that range stay literal (they are fixed by the P3 cells and the vacated Leap spans, not by this layout).
-const CLUSTERS = [['SYSVARS_BASE', 'SYSVARS_SIZE'], ['RAM_FN', 'RAM_FN_SIZE'], ['RAM_FOR', 'RAM_FOR_SIZE'], ['RAM_VM2', 'RAM_VM2_SIZE'], ['RAM_VM', 'RAM_VM_SIZE'], ['RAM_SYM', 'RAM_SYM_SIZE'], ['RAM_BUFS', 'RAM_BUFS_SIZE'], ['RAM_SHELL', 'RAM_SHELL_SIZE'], ['RAM_CMP', 'RAM_CMP_SIZE'], ['RAM_DEC', 'RAM_DEC_SIZE'], ['RAM_WIN', 'RAM_WIN_SIZE'], ['RAM_MGR', 'RAM_MGR_SIZE'], ['RAM_MAP', 'RAM_MAP_SIZE'], ['RAM_HEAP', 'RAM_HEAP_SIZE'], ['RAM_STRTMP', 'RAM_STRTMP_SIZE'], ['RAM_KQ', 'RAM_KQ_SIZE'], ['RAM_HIST', 'RAM_HIST_SIZE'], ['RAM_ACACHE', 'RAM_ACACHE_SIZE']];   // P4.3 plan review H1: the window cells are a named cluster, so the canary never overwrites them; P5.1: so are the manager's cells, bitmap and map (live from the boot); P5.4: the string heap's cells and the four string temporaries are live too
+const CLUSTERS = [['SYSVARS_BASE', 'SYSVARS_SIZE'], ['RAM_FN', 'RAM_FN_SIZE'], ['RAM_FOR', 'RAM_FOR_SIZE'], ['RAM_VM2', 'RAM_VM2_SIZE'], ['RAM_VM', 'RAM_VM_SIZE'], ['RAM_SYM', 'RAM_SYM_SIZE'], ['RAM_BUFS', 'RAM_BUFS_SIZE'], ['RAM_SHELL', 'RAM_SHELL_SIZE'], ['RAM_CMP', 'RAM_CMP_SIZE'], ['RAM_DEC', 'RAM_DEC_SIZE'], ['RAM_WIN', 'RAM_WIN_SIZE'], ['RAM_MGR', 'RAM_MGR_SIZE'], ['RAM_MAP', 'RAM_MAP_SIZE'], ['RAM_HEAP', 'RAM_HEAP_SIZE'], ['RAM_STRTMP', 'RAM_STRTMP_SIZE'], ['RAM_KQ', 'RAM_KQ_SIZE'], ['RAM_HIST', 'RAM_HIST_SIZE'], ['RAM_ACACHE', 'RAM_ACACHE_SIZE'], ['RAM_TOKEN', 'TOKEN_BUF_LEN']];   // P6.1: RAM_TOKEN ($EE7E, 258 B) is a live cluster in the computed range;   // P4.3 plan review H1: the window cells are a named cluster, so the canary never overwrites them; P5.1: so are the manager's cells, bitmap and map (live from the boot); P5.4: the string heap's cells and the four string temporaries are live too
 const subtract = (spans, [lo, hi]) => spans.flatMap(([a, b]) => (hi < a || lo > b ? [[a, b]] : [...(lo > a ? [[a, lo - 1]] : []), ...(hi < b ? [[hi + 1, b]] : [])]));
 // P4.4-2 (note section 8 item 1): $C000-$DFFF, the retired EXROM's range; from P4.4b canarySpans takes the whole run region out again (runRegion).
 // P4.7b (owner, 2026-12-13): the key ring $F531-$F53A and the command history $F740-$F7FF are live cells (RAM_KQ, RAM_HIST): the fixed spans shrank by exactly those bytes.
-export const CANARY_FIXED = [[0xF505, 0xF510], [0xF51B, 0xF51F], [0xF53B, 0xF53F], [0xBB00, 0xBD9E], [0xBED2, 0xBFFF], [0xF3C8, 0xF4FF], [0xC000, 0xDFFF]];
+export const CANARY_FIXED = [[0xF505, 0xF510], [0xF51B, 0xF51F], [0xF53B, 0xF53F], [0xBB00, 0xBD9E], [0xBED2, 0xBFFF], [0xF4D8, 0xF4FF], [0xC000, 0xDFFF]];   // P6.1 (named change): $F228-$F4A7 is RAM_BUFS (640 B) and $F4A8-$F4D7 the line store's scratch SRC_SCR (48 B); the dead run was $F3C8-$F4FF and is now $F4D8-$F4FF
 export function deadGaps(sym) {
   let g = [[0xE25A, 0xE7FF], [0xEB00, 0xF0FF]];
   g = subtract(g, [0xF000, 0xF00F]);
   for (const [base, size] of CLUSTERS) { const lo = sym(base), n = sym(size); if (lo === undefined || n === undefined) throw new Error(`canary: no symbol ${base} or ${size}`); g = subtract(g, [lo, lo + n - 1]); }
   return g;
 }
-export const CANARY_VACATED = [['RAM_VM', 0xB600, 0xB6FF], ['RAM_VM2', 0xB700, 0xB7FF], ['RAM_SYM', 0xB800, 0xB97D], ['RAM_FOR', 0xB97E, 0xB9FF], ['RAM_CMP', 0xBA00, 0xBAFF], ['RAM_DEC', 0xBD9F, 0xBDFF], ['RAM_SHELL', 0xBE00, 0xBED1], ['RAM_BUFS', 0xF228, 0xF3A7], ['RAM_FN', 0xF3A8, 0xF3C7]];
+export const CANARY_VACATED = [['RAM_VM', 0xB600, 0xB6FF], ['RAM_VM2', 0xB700, 0xB7FF], ['RAM_SYM', 0xB800, 0xB97D], ['RAM_FOR', 0xB97E, 0xB9FF], ['RAM_CMP', 0xBA00, 0xBAFF], ['RAM_DEC', 0xBD9F, 0xBDFF], ['RAM_SHELL', 0xBE00, 0xBED1]];   // P6.1: the RAM_BUFS and RAM_FN rows ($F228-$F3C7) are live cells again (RAM_BUFS is 640 B at Leap's own $F228)
 export function canarySpans(sym) {
   const spans = [...deadGaps(sym), ...CANARY_FIXED].map((x) => x.slice());
   for (const [name, lo, hi] of CANARY_VACATED) if (sym(name) >= 0xE000) spans.push([lo, hi]);
@@ -446,16 +448,15 @@ export { classify, classReason, CLASSES } from './classes.mjs';   // P3.1: the e
 // P4.2 (docs/parts/P4.2.md 8.1): the corpus `post` check of the four crash.* cases, as a T2 unit on LeapNext's layout. Leap's `_post_store_intact` [R vendor/leap/tools/qual/corpus.py:760-762] reads PROG_END after the run and
 // wants it above PROG_AREA_START (the program store is kept, not emptied by a reset). The check reads both through the SYMBOLS, so it follows any move of the cells; PROG_END after the run must also equal PROG_END before it
 // (nothing in these programs edits the store). The output equality of the case is T3r's own unit. Control: PROG_END forced to PROG_AREA_START reads EMPTIED.
-export function storeKeptUnit(ctx, id) {
+export function storeKeptUnit(ctx, id) {   // P6.1: the store is the source chain: kept = its lines are still held (SRC_LINES), unchanged by the run; the control empties the chain
   const env = ctxEnv(ctx), kase = { ...ctx.case('corpus', id), packages: [] }, S = env.sym;
   let m = null, before = null;
-  const rd = (mm) => { const r = mm.memory.ram, a = S('PROG_END'); return r[a] | (r[a + 1] << 8); };
+  const rd = (mm) => readLines(mm, S).join('\n');
   runCase(env, kase, 'run', { onMachine: (mm) => { m = mm; before = rd(mm); } });
-  const start = S('PROG_AREA_START'), after = rd(m), kept = (pe) => pe > start;
-  const bad = [];
-  if (!kept(after)) bad.push(`PROG_END=${after.toString(16)} <= PROG_AREA_START=${start.toString(16)}: the program store is EMPTIED`);
-  if (after !== before) bad.push(`PROG_END changed over the run: ${before.toString(16)} -> ${after.toString(16)}`);
-  poke16(m, S('PROG_END'), start);   // the control
-  if (kept(rd(m))) bad.push('control: an emptied store still reads as kept');
-  return { pass: bad.length === 0, detail: bad.length ? bad.join('; ') : `${id}: PROG_END=${after.toString(16)} > PROG_AREA_START=${start.toString(16)} (the program store is kept), unchanged by the run; control reads EMPTIED` };
+  const after = rd(m), n = readLines(m, S).length, bad = [];
+  if (n === 0) bad.push('the program store is EMPTIED');
+  if (after !== before) bad.push('the stored lines changed over the run');
+  freeAll(m, S);   // the control
+  if (readLines(m, S).length !== 0) bad.push('control: an emptied store still reads as kept');
+  return { pass: bad.length === 0, detail: bad.length ? bad.join('; ') : `${id}: ${n} stored lines kept, unchanged by the run; control reads EMPTIED` };
 }

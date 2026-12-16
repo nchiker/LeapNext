@@ -5,6 +5,7 @@
 // (4) Every bank taken, the floor included: error 64, nothing drawn, the manager unchanged.
 import { pathToFileURL } from 'node:url';
 import { textKit, chipWide, chipState, peek, poke, typeKeys, runUntil, slotState, watchFetches, doorCounts, atHome, poisonAddedRam, bankBytes, LINK_NORMAL } from '../../tools/machine.mjs';
+import { chain as srcChain } from '../../tools/srcstore.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -16,7 +17,8 @@ export default async function run(ctx) {
     const type = (s) => { typeKeys(m, SY, [...Buffer.from(s, 'latin1'), 13], { maxInstr: 900_000_000 }); if (runUntil(m, [iok], { maxInstr: 900_000_000 }).status !== 'HIT') throw new Error(`no key wait after ${s}`); };
     const program = (lines) => { type('NEW'); lines.forEach(type); type('INPUT a$'); };   // stored, then RUN by the caller
     const byte = (name, i = 0) => m.memory.ram[S(name) + i];
-    const state = () => Array.from(peek(m, S('RAM_MGR'), S('RAM_MGR_SIZE'))).concat(Array.from(peek(m, S('RAM_MAP'), S('RAM_MAP_SIZE')))).join();
+    // P6.1: the source reader's cursor cells (SRC_CUR_*, a cache of the iterator, not manager state) are masked: any command that reads the program moves them
+    const state = () => { const mg = Array.from(peek(m, S('RAM_MGR'), S('RAM_MGR_SIZE'))), lo = S('SRC_CUR_BLK') - S('RAM_MGR'), hi = S('SRC_CUR_IDX') + 2 - S('RAM_MGR'); for (let i = lo; i < hi; i++) mg[i] = 0; return mg.concat(Array.from(peek(m, S('RAM_MAP'), S('RAM_MAP_SIZE')))).join(); };
     const isFree = (b) => !!(m.memory.ram[S('MGR_BITMAP') + (b >> 3)] & (1 << (b & 7)));
     const setFree = (list) => { const bits = new Array(28).fill(0); for (const b of list) bits[b >> 3] |= 1 << (b & 7); poke(m, S('MGR_BITMAP'), bits); poke(m, S('MGR_FREE_CNT'), [list.length]); };
     const saveMgr = () => { const old = Array.from(peek(m, S('RAM_MGR'), S('RAM_MGR_SIZE'))); return () => poke(m, S('RAM_MGR'), old); };
@@ -58,7 +60,7 @@ export default async function run(ctx) {
   for (const mode of [0, 3, 5]) {
     const k = kit(), F = k.byte('WIN_FIT'), n = banksOf(mode), scatter = [45, 33, 21, 9].slice(0, n);
     k.program([...fixture(mode), seed(mode)]);
-    poisonAddedRam(k.m, 0xA5, [F - 1, F - 6, F - 7, F - 8]);   // all but the banks the running machine lives in
+    poisonAddedRam(k.m, 0xA5, [F - 1, F - 6, F - 7, F - 8, ...srcChain(k.m, k.S).banks]);   // all but the banks the running machine lives in (P6.1: and the program's source blocks)
     const restore = k.saveMgr(); k.setFree(scatter);
     const got = runFill(k), g = grab(k.m);
     if (got.claim?.join() !== scatter.join()) bad.push(`scattered MODE ${mode}: claim ${got.claim}, want ${scatter}`);

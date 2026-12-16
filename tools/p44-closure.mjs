@@ -92,19 +92,22 @@ export function checkNoExrom(b) {
 
 // P4.4-2: the editor runs in bank 4 (HOME chunk 1 is hidden while it does). Nothing in bank 4 names $2000-$3FFF outside the bank (instruction operands and DW words; the far-call records are judged by their bank byte), its gate calls into HOME are the key wait, the shell's two hooks and (P4.7b) the three shell routines paging uses, and the slot-0 code it calls reaches no chunk 1.
 export const BANK_EDITOR = 4;
-export const EDITOR_HOME_TARGETS = ['IO_READ_KEY', 'V2_FIND_INDEX', 'V2_STATUS_NUM', 'V2_VER_SCOPE', 'V2_VER_STATUS', 'V2_NAV', 'V2_NAV_COMMIT', 'V2_COUNT_LINES', 'V2_SET_EDIT_FROM_INDEX'];
+// P6.1 (bank-2 ruling): the line store's far entries (bank 2, include/ln_srcapi.inc): bank 4 names them only inside a CALL FARCALL / DB 2 / DW record.
+export const SRC_BANK = 2, SRC_ENTRIES = [0x2016, 0x2019, 0x201C, 0x201F, 0x2022, 0x2025];
+export const EDITOR_HOME_TARGETS = ['IO_READ_KEY', 'V2_STATUS_NUM', 'V2_VER_SCOPE', 'V2_VER_STATUS', 'V2_NAV', 'V2_NAV_COMMIT'];
 export function checkEditorFence(b) {
   const bad = [];
   const bankLines = parseListing(b.bankLsts?.[BANK_EDITOR] ?? ''), homeLines = parseListing(b.homeLst ?? ''), homeSym = symMap(b.homeSym ?? '');
   const here = new Set(bankLines.filter((l) => l.bytes.length && !l.constant).map((l) => l.addr));
   const allowed = new Set(EDITOR_HOME_TARGETS.map((n) => homeSym.get(n))), roots = new Set();
-  let gates = 0, words = false;   // words: inside a DW directive (as in the compile fence)
+  let gates = 0, srcCalls = 0, words = false;   // words: inside a DW directive (as in the compile fence)
   for (let i = 0; i < bankLines.length; i++) {
     const l = bankLines[i];
     if (l.mnemonic !== '') words = l.mnemonic === 'DW' || l.mnemonic === 'DEFW' || l.mnemonic === 'WORD';
     if (!l.isInstr) {
       if (words) for (let k = 0; k + 1 < l.bytes.length; k += 2) {
         const v = word(l, k);
+        if (SRC_ENTRIES.includes(v) && !(l.line > 0 && bankLines[i - 1]?.bytes?.length === 1 && bankLines[i - 1].bytes[0] === SRC_BANK)) bad.push(`bank 4 line ${l.line}: a DW word ${hex(v)} names a line-store entry outside a CALL FARCALL record`);
         if (v >= 0x2000 && v <= 0x3FFF && !here.has(v)) bad.push(`bank 4 line ${l.line}: a DW word ${hex(v)}, in HOME chunk 1 and not in this bank`);
         else if (v >= 0xC000 && v <= 0xDFFF) bad.push(`bank 4 line ${l.line}: a DW word ${hex(v)}, in the old EXROM range`);
       }
@@ -114,16 +117,54 @@ export function checkEditorFence(b) {
     if (l.mnemonic === 'CALL' && l.operand.trim() === 'FARCALL') {
       const db = bankLines.slice(i + 1).filter((x) => x.bytes.length);
       if (db[0]?.bytes[0] === 0xFF) { gates++; if (!allowed.has(word(db[1], 0))) bad.push(`bank 4 line ${l.line}: a gate call into HOME at ${hex(word(db[1], 0))}, not one of ${EDITOR_HOME_TARGETS.join(', ')}`); }
+      else if (db[0]?.bytes[0] === SRC_BANK) { srcCalls++; if (!SRC_ENTRIES.includes(word(db[1], 0)) && ![0x2010, 0x2013].includes(word(db[1], 0))) bad.push(`bank 4 line ${l.line}: a gate call into bank ${SRC_BANK} at ${hex(word(db[1], 0))}, not a line-store entry or the names lookup ($2010, $2013)`); }   // P6.1 (bank-2 ruling)
       i += 2; continue;
     }
     const at1 = operandAt(l.bytes);
     if (at1 === null) continue;
     const o = l.bytes[0], nn = word(l, at1);
+    if (SRC_ENTRIES.includes(nn)) bad.push(`bank 4 line ${l.line}: "${l.src.slice(0, 40)}" names the line-store entry ${hex(nn)} outside a CALL FARCALL record (bank-2 ruling)`);
     if (nn >= 0x2000 && nn <= 0x3FFF && !here.has(nn)) bad.push(`bank 4 line ${l.line}: "${l.src.slice(0, 40)}" reaches ${hex(nn)}, not in this bank`);
     if ((o === 0xCD || o === 0xC3 || (o & 0xC7) === 0xC2 || (o & 0xC7) === 0xC4) && nn < 0x2000) roots.add(nn);
   }
   const n = slot0Closure(homeLines, homeSym, roots, 'bank 4', () => false, bad);
-  return result('editor fence', bad, `bank 4 leaves itself only by slot 0 (${n} instructions walked) and the gate (${gates} gate calls into bank H: the key wait, the shell's hooks and paging)`);
+  return result('editor fence', bad, `bank 4 leaves itself only by slot 0 (${n} instructions walked) and the gate (${gates} gate calls into bank H: the key wait, the shell's hooks and paging; ${srcCalls} into the line store, bank ${SRC_BANK})`);
+}
+
+// P6.1 (bank-2 ruling): bank 2 (the names bank) now holds the line store, routine code. The editor fence's method on bank 2, with no HOME gate targets: it leaves itself only by slot 0 and by CALL FARCALL / DB 0 to
+// the manager's two source entries; no operand or DW word reaches another bank's address; its slot-0 closure reaches no HOME chunk 1 and no EXROM range.
+export const NAMES_BANK = 2, NAMES_MGR_TARGETS = ['MGR_E_CLAIM_SRC', 'MGR_E_RELEASE_ONE'];
+export function checkNamesBankFence(b) {
+  const bad = [], MGR = { MGR_E_CLAIM_SRC: 0x20C4, MGR_E_RELEASE_ONE: 0x20C7 };
+  const bankLines = parseListing(b.bankLsts?.[NAMES_BANK] ?? ''), homeLines = parseListing(b.homeLst ?? ''), homeSym = symMap(b.homeSym ?? '');
+  const here = new Set(bankLines.filter((l) => l.bytes.length && !l.constant).map((l) => l.addr)), roots = new Set();
+  let calls = 0, words = false;
+  for (let i = 0; i < bankLines.length; i++) {
+    const l = bankLines[i];
+    if (l.mnemonic !== '') words = l.mnemonic === 'DW' || l.mnemonic === 'DEFW' || l.mnemonic === 'WORD';
+    if (!l.isInstr) {
+      if (words) for (let k = 0; k + 1 < l.bytes.length; k += 2) {
+        const v = word(l, k);
+        if (v >= 0x2000 && v <= 0x3FFF && !here.has(v)) bad.push(`bank 2 line ${l.line}: a DW word ${hex(v)}, in another bank and not in this one`);
+        else if (v >= 0xC000 && v <= 0xDFFF) bad.push(`bank 2 line ${l.line}: a DW word ${hex(v)}, in the old EXROM range`);
+      }
+      continue;
+    }
+    if (l.mnemonic === 'RST' && (l.bytes[0] & 0x38) === 0x28) bad.push(`bank 2 line ${l.line}: RST $28`);
+    if (l.mnemonic === 'CALL' && l.operand.trim() === 'FARCALL') {
+      const db = bankLines.slice(i + 1).filter((x) => x.bytes.length);
+      calls++;
+      if (db[0]?.bytes[0] !== 0 || !Object.values(MGR).includes(word(db[1], 0))) bad.push(`bank 2 line ${l.line}: a gate call into bank ${db[0]?.bytes[0]} at ${hex(word(db[1], 0))}, not one of ${NAMES_MGR_TARGETS.join(', ')} (bank 0)`);
+      i += 2; continue;
+    }
+    const at1 = operandAt(l.bytes);
+    if (at1 === null) continue;
+    const o = l.bytes[0], nn = word(l, at1);
+    if (nn >= 0x2000 && nn <= 0x3FFF && !here.has(nn)) bad.push(`bank 2 line ${l.line}: "${l.src.slice(0, 40)}" reaches ${hex(nn)}, not in this bank`);
+    if ((o === 0xCD || o === 0xC3 || (o & 0xC7) === 0xC2 || (o & 0xC7) === 0xC4) && nn < 0x2000) roots.add(nn);
+  }
+  const n = slot0Closure(homeLines, homeSym, roots, 'bank 2', () => false, bad);
+  return result('names bank fence', bad, `bank 2 leaves itself only by slot 0 (${n} instructions walked) and ${calls} gate calls to the manager (bank 0); its slot-0 closure reaches no HOME chunk 1`);
 }
 
 // The closure of `roots` through slot 0: it must reach neither HOME chunk 1 (except where `entry` says) nor the old EXROM range. -> the number of addresses walked.

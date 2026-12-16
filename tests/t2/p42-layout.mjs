@@ -1,5 +1,5 @@
 // P4.2 t2:p42-layout (docs/parts/P4.2.md 8.1): the static layout of the moved fixed RAM, read from the build's symbols (replaces check (2) of t2:p21-layout). Builds no machine.
-// Checks: every cluster of src/include/ln_ram.inc lies in slot 7 ($E000-$FFFF) and does not overlap another; the keep-clear spans stay clear (the user characters $F180-$F4FF except the 21 at UDG_TABLE, the hole $F000-$F00F,
+// Checks: every cluster of src/include/ln_ram.inc lies in slot 7 ($E000-$FFFF) and does not overlap another; the keep-clear spans stay clear (the user characters $F180-$F227 (P6.1: $F228-$F4A7 are the line buffers, $F4A8-$F4FF the store's scratch), the 21 at UDG_TABLE, the hole $F000-$F00F,
 // the gate cells $F500-$F504, ATTR_ADDR $E800-$EAFF, the stack $F800-$FFFF); the page-sensitive clusters are aligned (RAM_VM on a page; SYM_COUNTS..SESS_SAVE+22 in one page); the sysvars end at SYSVARS_BASE + 602.
 // Planted-failure controls: a cluster moved into a keep-clear span, or onto another cluster, is reported by the same checker.
 import { pathToFileURL } from 'node:url';
@@ -11,12 +11,15 @@ const hex = (v) => '$' + v.toString(16).toUpperCase();
 export const OLD = [[0x8000, 602, 'SYSVARS_BASE'], [0xB600, 238, 'RAM_VM'], [0xB792, 22, 'RAM_VM2'], [0xB800, 382, 'RAM_SYM'], [0xB9E9, 23, 'RAM_FOR'], [0xBA00, 61, 'RAM_CMP'], [0xBD9F, 66, 'RAM_DEC'], [0xBE70, 98, 'RAM_SHELL'], [0xF228, 384, 'RAM_BUFS'], [0xF3A8, 32, 'RAM_FN']];
 // the bytecode area's top limit is an address EQU that equals RAM_VM's old base by coincidence ($B600): it is a limit of the unmoved bytecode area, not a cell
 // P4.4b: the operand stack's bounds left RAM_VM for the paged stack at $DC00-$DFFF (checked by name in check() below), so they do not move with the cluster
+// P6.1 (plan review H3, named change): the line buffers are Leap's own span $F228-$F4A7 at new offsets inside it (EDIT_LINE_BUF 256, DETOK_BUF 256, STR_FUNC_POOL 128) and TOKEN_BUF (258 B) has its own cluster RAM_TOKEN: those three names are not cell-offset checks any more
 const EXEMPT = new Set(['V2_CODE_LIMIT', 'VM_STACK_TOP', 'VM_STACK_FLOOR']);
+const NEW_PLACE = { DETOK_BUF: ['RAM_BUFS', 256], STR_FUNC_POOL: ['RAM_BUFS', 512], TOKEN_BUF: ['RAM_TOKEN', 0] };   // still checked, against their new place (cluster base + offset)
 export function checkMoves(L, B, S) {
   const bad = []; let n = 0;
   for (const [name, v] of L) {
     const b = B.get(name); if (b === undefined) continue;
     if (EXEMPT.has(name)) continue;
+    if (NEW_PLACE[name]) { n++; const [base, off] = NEW_PLACE[name]; if (b !== S(base) + off) bad.push(`${name}: build $${b.toString(16)}, wanted ${base} + ${off} = $${(S(base) + off).toString(16)}`); continue; }
     const c = OLD.find(([lo, size]) => v >= lo && v < lo + size); if (!c) continue;
     n++; if (b - v !== S(c[2]) - c[0]) bad.push(`${name}: Leap $${v.toString(16)}, build $${b.toString(16)}, the cluster ${c[2]} moved by ${S(c[2]) - c[0]}`);
   }
@@ -24,9 +27,9 @@ export function checkMoves(L, B, S) {
 }
 export function check(S) {
   const bad = [];
-  const C = [['SYSVARS', 'SYSVARS_BASE', 602], ['RAM_VM', 'RAM_VM', 238], ['RAM_VM2', 'RAM_VM2', 22], ['RAM_SYM', 'RAM_SYM', 382], ['RAM_FOR', 'RAM_FOR', 23], ['RAM_CMP', 'RAM_CMP', 61], ['RAM_DEC', 'RAM_DEC', 66], ['RAM_SHELL', 'RAM_SHELL', 98], ['RAM_BUFS', 'RAM_BUFS', 384], ['RAM_FN', 'RAM_FN', 32]]
+  const C = [['SYSVARS', 'SYSVARS_BASE', 602], ['RAM_VM', 'RAM_VM', 238], ['RAM_VM2', 'RAM_VM2', 22], ['RAM_SYM', 'RAM_SYM', 382], ['RAM_FOR', 'RAM_FOR', 23], ['RAM_CMP', 'RAM_CMP', 61], ['RAM_DEC', 'RAM_DEC', 66], ['RAM_SHELL', 'RAM_SHELL', 98], ['RAM_BUFS', 'RAM_BUFS', 640], ['RAM_FN', 'RAM_FN', 32], ['RAM_TOKEN', 'RAM_TOKEN', 258], ['SRC_SCR', 'SRC_SCR', 48]]
     .map(([id, name, size]) => ({ id, lo: S(name), size })).map((c) => ({ ...c, hi: c.lo + c.size - 1 }));
-  const keep = [['the hole', 0xF000, 0xF00F], ['the label table', 0xF100, 0xF17F], ['the user characters', 0xF180, 0xF4FF], ['the gate cells', 0xF500, 0xF504], ['the P3 cells and F5_TCH', 0xF505, 0xF73F], ['ATTR_ADDR', S('ATTR_ADDR'), S('ATTR_ADDR') + 767], ['the stack', 0xF800, 0xFFFF], ['the manager cells and bitmap', 0xE25A, 0xE2FF], ['the logical map', 0xE300, 0xE3FF], ['the string temporaries', 0xE400, 0xE7FF], ['the descriptor cache', 0xEB00, 0xEB7F]];
+  const keep = [['the hole', 0xF000, 0xF00F], ['the label table', 0xF100, 0xF17F], ['the user characters', 0xF180, 0xF227], ['the gate cells', 0xF500, 0xF504], ['the P3 cells and F5_TCH', 0xF505, 0xF73F], ['ATTR_ADDR', S('ATTR_ADDR'), S('ATTR_ADDR') + 767], ['the stack', 0xF800, 0xFFFF], ['the manager cells and bitmap', 0xE25A, 0xE2FF], ['the logical map', 0xE300, 0xE3FF], ['the string temporaries', 0xE400, 0xE7FF], ['the descriptor cache', 0xEB00, 0xEB7F]];
   for (const c of C) {
     if (c.lo === undefined || Number.isNaN(c.lo)) { bad.push(`${c.id}: no symbol`); continue; }
     if (c.lo < 0xE000 || c.hi > 0xFFFF) bad.push(`${c.id} ${hex(c.lo)}-${hex(c.hi)} is not in slot 7`);

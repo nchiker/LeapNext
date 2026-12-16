@@ -67,7 +67,7 @@ SYSVARS_RETURN_ORG EQU $
 ; The original row/column cursor bytes were write-only after editing became a
 ; linear-buffer operation. EDIT_BUF_OFFSET is the sole cursor authority now.
 EDIT_BUF_OFFSET:     DEFS 2           ; 2 bytes ($5D02-$5D03)
-EDIT_LINE_BUF_LEN   EQU 128
+EDIT_LINE_BUF_LEN   EQU 256            ; P6.1: 255 characters + the NUL (was 128: 127)
 ; Shared by the interactive editor and runtime string-function pool. Chunk 7
 ; stays mapped during EXROM editor/string calls; see the upper-RAM assertions
 ; beside UDG_TABLE for the complete packed layout and stack margin.
@@ -312,7 +312,7 @@ EDIT_CONTENT_LEN:    DEFS 1           ; 1 byte — scratch result of scanning
 ; unreferenced. They were removed in the RAM audit.
 
 ; ---- basic/ working storage ----
-TOKEN_BUF:           DEFS 130         ; 130 bytes — 2-byte length prefix + up
+SCRATCH_130:         DEFS 130         ; P6.1: was TOKEN_BUF (it moved to RAM_TOKEN, 258 B, include/ln_ram.inc); STATUS_BUF, EDIT_LABEL_COPY and MULTI_STMT_BUF stay on these 130 bytes. 130 bytes — 2-byte length prefix + up
                                  ; to 127 content bytes + $0D terminator,
                                  ; matching EDIT_LINE_BUF's max content
                                  ; (EDIT_LINE_BUF_LEN-1); see
@@ -411,7 +411,7 @@ HILITE_ROW:          DEFS 1           ; 1 byte — which row
                                  ; simpler and safer than trying to
                                  ; keep it alive across those calls via
                                  ; push/pop juggling
-DETOK_BUF            EQU RAM_BUFS + $80         ; 128 bytes, follows EDIT_LINE_BUF
+DETOK_BUF            EQU RAM_BUFS + EDIT_LINE_BUF_LEN         ; P6.1: 256 bytes, follows EDIT_LINE_BUF
                                  ; — scratch for converting one stored
                                  ; (tokenized) statement back into a
                                  ; null-terminated display string when
@@ -541,7 +541,7 @@ FIND_REMAINING:      DEFS 2           ; 2 bytes — BASIC_FIND_STATEMENT_AT_
 ; Status construction happens during redraw/check/storage, after that copy is
 ; complete (or before tokenization for an immediate storage command), so this
 ; transient buffer can safely reuse its first 32 bytes.
-STATUS_BUF           EQU TOKEN_BUF
+STATUS_BUF           EQU SCRATCH_130
                                  ; text ("LINE n/m" or "NEW LINE")
 STATUS_WRITE_PTR:    DEFS 2           ; 2 bytes — current write position
                                  ; within STATUS_BUF while assembling
@@ -1002,7 +1002,7 @@ DELETE_END:          DEFS 2           ; 2 bytes — same reasoning, for the
 ; EDIT and LOAD are recognized before the command-line tokenizer runs. Their
 ; retained label/filename copy is dead before control can fall through to
 ; BASIC_TOKENIZE_LINE, so it shares the same command-phase storage too.
-EDIT_LABEL_COPY      EQU TOKEN_BUF
+EDIT_LABEL_COPY      EQU SCRATCH_130
                                  ; copy of the parsed label name,
                                  ; capped at 31 chars + null terminator
                                  ; (same silently-truncate convention
@@ -1275,7 +1275,7 @@ MULTI_SEG_BOUNDARY_CHAR:DEFS 1           ; 1 byte — which character
 ; Execution/checking only sees statements after MEM_LINE_STORE copied the
 ; tokenizer output into the dynamic program area. Reuse TOKEN_BUF's full
 ; 128-byte payload capacity rather than reserving a second line-sized buffer.
-MULTI_STMT_BUF       EQU TOKEN_BUF
+MULTI_STMT_BUF       EQU SCRATCH_130
                                  ; colon-separated segment's own copy,
                                  ; synthetically $0D-terminated so the
                                  ; existing, completely unmodified
@@ -1288,10 +1288,10 @@ MULTI_STMT_BUF       EQU TOKEN_BUF
                                  ; what a person could have typed on
                                  ; one line in the first place
 
-    ASSERT STATUS_BUF == TOKEN_BUF
-    ASSERT EDIT_LABEL_COPY == TOKEN_BUF
-    ASSERT MULTI_STMT_BUF == TOKEN_BUF
-    ASSERT EDIT_LINE_BUF_LEN <= 128
+    ASSERT STATUS_BUF == SCRATCH_130
+    ASSERT EDIT_LABEL_COPY == SCRATCH_130
+    ASSERT MULTI_STMT_BUF == SCRATCH_130
+    ASSERT EDIT_LINE_BUF_LEN <= 256 && TOKEN_BUF_LEN == EDIT_LINE_BUF_LEN + 2
 
 ; ---- built-in function calls in expressions (ABS(x), SGN(x), MOD(x,y), ...) ----
     IFNDEF V2_COMPACT_SYSVARS
@@ -2451,7 +2451,7 @@ UDG_TABLE            EQU $F180
     ASSERT UDG_TABLE + UDG_COUNT * 8 == UDG_RUN_END               ; P4.2: against ln_ram.inc (was the literal $F228): the 21 characters end where Leap's buffers began
     ASSERT RAM_BUFS == UDG_RUN_END || RAM_BUFS + RAM_BUFS_SIZE <= UDG_TABLE || RAM_BUFS >= UDG_RESERVED_END   ; P4.2: the buffers are Leap's (step 2) or outside the user-character run $F180-$F4FF
     ASSERT EDIT_LINE_BUF + EDIT_LINE_BUF_LEN == DETOK_BUF
-    ASSERT DETOK_BUF + 128 == STR_FUNC_POOL                       ; P4.2: was the literal $F328
+    ASSERT DETOK_BUF + 256 == STR_FUNC_POOL                       ; P4.2: was the literal $F328
     ASSERT MACHINE_STACK_FLOOR <= $FF00   ; P4.2: was the literal $F600; the stack's floor is ln_ram.inc's
 BLOCK_GFX_SCRATCH:   DEFS 8           ; 8 bytes, through $B351
 
@@ -2667,7 +2667,7 @@ STR_FUNC_POOL_SLOTS EQU 4
 ; bytes; placing this at the former bottom of stack headroom still leaves
 ; fixed upper-RAM state and module window remain below the genuine stack
 ; headroom at `$F600-$FEFF` (2,304 bytes below SP=$FF00).
-STR_FUNC_POOL        EQU RAM_BUFS + $100
+STR_FUNC_POOL        EQU RAM_BUFS + 2 * EDIT_LINE_BUF_LEN   ; P6.1: after the two 256 B line buffers
     ASSERT 128 == (STR_FUNC_POOL_SLOTS * 32)
     ASSERT STR_FUNC_POOL + 128 == RAM_BUFS + RAM_BUFS_SIZE        ; P4.2: was the literal $F3A8: the pool ends the buffer cluster
     ASSERT STR_FUNC_POOL + 128 <= $FF00

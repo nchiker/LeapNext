@@ -46,8 +46,11 @@ RAM_DEC             EQU $F0AF     ; the decompiler end cell and the array-size s
 RAM_DEC_SIZE        EQU 66
 RAM_SHELL           EQU $F010     ; shell, file-command, redraw and status cells, VM_RUN_SP (98 B)
 RAM_SHELL_SIZE      EQU 98
-RAM_BUFS            EQU $EE7E     ; EDIT_LINE_BUF, DETOK_BUF, STR_FUNC_POOL (3 x 128 B, contiguous; Leap: $F228, inside the user-character run). P4.2 step 5
-RAM_BUFS_SIZE       EQU 384
+RAM_BUFS            EQU $F228     ; P6.1 (plan review H3): EDIT_LINE_BUF 256, DETOK_BUF 256, STR_FUNC_POOL 128 (640 B, contiguous, Leap's own $F228 span; was $EE7E x 384 B at P4.2 step 5). $F4A8-$F4FF spare
+RAM_BUFS_SIZE       EQU 640
+RAM_TOKEN           EQU $EE7E     ; P6.1: TOKEN_BUF (the record LOAD builds: 2 + 255 + CR = 258 B), where the three 128 B buffers were
+TOKEN_BUF           EQU RAM_TOKEN
+TOKEN_BUF_LEN       EQU 258
 RAM_FN              EQU $EB80     ; DEF FN cells, INSTR_POS, EXTENSION_ARG0-3 (32 B; Leap: $F3A8). P4.2 step 5
 RAM_FN_SIZE         EQU 32
 
@@ -81,6 +84,31 @@ MGR_E_CLAIM_CSP     EQU $2088
 MGR_E_RELEASE       EQU $208B
 MGR_E_FREE          EQU $208E
 MGR_E_FILL          EQU $2091
+; ---- P6.1 (docs/parts/P6.1.md; plan review H3, L1, L2): the source blocks. The cells sit in RAM_MGR's spare run $E266-$E279 (the manager's init clears them: 0 blocks = nothing held; a bank number is read only while SRC_NBLK is not 0).
+; The chain is the owner list of a source bank (holder 3): SRC_NBLK is the authority (P5.1 H1), the manager's claim raises it and its release lowers it.
+SRC_NBLK            EQU RAM_MGR + 12      ; 1: source blocks held (the first claim raises MGR_FLOOR by the editor's share, the last release lowers it)
+SRC_HEAD            EQU RAM_MGR + 13      ; 1: the first block's bank (read only when SRC_NBLK is not 0)
+SRC_TAIL            EQU RAM_MGR + 14      ; 1: the last block's bank
+    ; SRC_LINES (RAM_MGR + 15, 2 B: records in all blocks, at most 32,767) is in ln_srcapi.inc
+CHUNK_BLK           EQU RAM_MGR + 17      ; 1: the compile reader's block
+SRC_CUR_BLK         EQU RAM_MGR + 18      ; 1: the iterator's block ...
+SRC_CUR_PTR         EQU RAM_MGR + 19      ; 2: ... the window address of the record it returns next ($6008 up)
+SRC_CUR_LEFT        EQU RAM_MGR + 21      ; 2: RESERVED, unused (code review L6): the records left in that block
+SRC_CUR_IDX         EQU RAM_MGR + 23      ; 2: ... the index of that record
+SRC_MAX_LINES       EQU 32767             ; LEX_LINE is 15 bits (plan review L3)
+SRC_WIN             EQU $6000             ; slot 3: the block shown over it; the 8-byte header, then the records from SRC_REC
+SRC_REC             EQU $6008
+SRC_CAP             EQU 8184              ; the record area of a block
+SRC_MERGE_MAX       EQU SRC_CAP - 258     ; plan review H1: adjacent blocks never sum to this or less
+MGR_H_SRC           EQU 3
+MGR_E_CLAIM_SRC     EQU $20C4             ; A = the bank, carry = refused (free banks not above FILL's 4)
+MGR_E_RELEASE_ONE   EQU $20C7             ; A = a source bank: free it; the last one lowers the floor
+; the line store's entries, in bank 2 (the names bank): bank 4's gap held 1,126 B, the store is about 1,300 B (docs/parts/P6.1.md section 4, "As built"): the overflow rule of P6_first_question Q2.
+    INCLUDE "include/ln_srcapi.inc"           ; BANK_SRC and the SRC_E_ entries (self-contained, shared with bank 6)
+SRC_SCR             EQU $F4A8             ; 48: the line store's scratch (slot 7, spare run $F4A8-$F4FF of the plan review H3)
+SRC_SCR_SIZE        EQU 48
+    ASSERT SRC_LINES == RAM_MGR + 15
+    ASSERT SRC_CUR_IDX + 2 <= MGR_BITMAP && SRC_SCR + SRC_SCR_SIZE <= UDG_RESERVED_END && SRC_SCR == RAM_BUFS + RAM_BUFS_SIZE
 
 ; ---- P5.4 (docs/parts/P5.4.md 1.1, 1.2): strings. RAM_STRTMP: the four string temporaries (4 x 256 B: [len][content], reserved since P4.2). RAM_HEAP: the string heap's cells (bank 0 and HOME): the bump pointer
 ; (a data address, 0 = no page), the free list heads of the five classes (16, 32, 64, 128, 256 B; a data address each, 0 = empty) and STR_EMPTY, the one zero byte an empty string reads as. ARR_B_RESET zeroes them.
@@ -154,8 +182,9 @@ WIN_LIVE            EQU 1             ; 0 = P4.3a (dormant: the windows stay sto
     ASSERT RAM_FOR + RAM_FOR_SIZE <= RAM_VM2
     ASSERT RAM_VM2 + RAM_VM2_SIZE <= RAM_VM
     ASSERT RAM_VM + RAM_VM_SIZE <= RAM_SYM
-    ASSERT RAM_SYM + RAM_SYM_SIZE <= RAM_BUFS
-    ASSERT RAM_BUFS + RAM_BUFS_SIZE <= RAM_SHELL
+    ASSERT RAM_SYM + RAM_SYM_SIZE <= RAM_TOKEN
+    ASSERT RAM_TOKEN + TOKEN_BUF_LEN <= RAM_SHELL
+    ASSERT RAM_BUFS == UDG_RUN_END && RAM_BUFS + RAM_BUFS_SIZE <= UDG_RESERVED_END   ; P6.1: the line buffers sit in Leap's own span, after the 21 user characters
     ASSERT RAM_SHELL + RAM_SHELL_SIZE <= RAM_CMP
     ASSERT RAM_CMP + RAM_CMP_SIZE <= RAM_DEC
     ASSERT RAM_DEC + RAM_DEC_SIZE <= $F100

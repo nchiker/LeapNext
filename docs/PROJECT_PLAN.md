@@ -104,7 +104,7 @@ exist only because of memory.
 | P5.5 | Numbers | F | P5.4 | 1.4K bank 1 (owner D1; 1,369 B built) | build `f49b69681e3f` | 2,192 pass, 0 fail | **done 2026-12-15**: Opus code review applied (exhaustive accuracy proof of the hot binades: worst `ASN` 9.536e-10, `LN` 9.199e-10, limit 1e-9); `docs/parts/P5.5.md` 17 |
 | P5.6 | Speed check | L | P5.5 | none | build `f49b69681e3f` | speed 13/13 PASS | **done 2026-12-15**: all rows inside PLAN 6.1 P5-P6 limits; `docs/parts/P5.6.md`. Phase 5 end: Pi 400 checks 7 of 7 passed and the owner's typed test (T6) done on `f49b69681e3f` (2026-12-15); phase 6 runbook `docs/RUNBOOK_P6.md` |
 | P6.0 | Window spike | L | P5.6 | none | no ROM change | GO (conditional: lever 2 fall-back planned in P6.2) | **done 2026-12-15**: `docs/parts/P6.0.md`, check `P6.0.review.md` PASS WITH FIXES (applied) |
-| P6.1 | Source blocks | F | P6.0 | 1K bank 4 | - | - | not started |
+| P6.1 | Source blocks | F | P6.0 | 1K bank 4 (the store 1,349 B in bank 2 by ruling; bank 4 964 B FF run left; HOME net -216 B) | HOME `4fe811ca288a` | 2,190 pass, 0 fail, 15 skip; speed 13/13 | **done 2026-12-15**: `docs/parts/P6.1.md` "As built"; Opus plan and code reviews, bank-2 and cursor rulings applied; compile rows -7.05 / -8.68 points (explained); not tried on a Pi 400 |
 | P6.2 | Compile space | F | P6.1, P6.0 go | 1.5K banks 2-3 | - | - | not started |
 | P6.3 | Code banks | F | P6.2 | 0.5K + 0.1K slot 0 | - | - | not started |
 | P6.4 | Spill | F | P6.3 | 0.4K | - | - | not started |

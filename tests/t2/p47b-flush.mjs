@@ -2,6 +2,7 @@
 // The ring is filled as the redraw's poll fills it (its cells are written while the editor waits); the key that wakes the editor is older than none of them and is taken first.
 import { pathToFileURL } from 'node:url';
 import { fileKit, typeKeys, runFrames, peek, poke } from '../../tools/machine.mjs';
+import { fullProgram } from '../lib/p61.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -19,7 +20,7 @@ export default async function run(ctx) {
       poke(m, S('KQ_W'), [(w + codes.length) & 255]);
     };
     const ch = (s) => [...Buffer.from(s, 'latin1')];
-    const buf = () => { const b = Buffer.from(peek(m, S('EDIT_LINE_BUF'), 128)); return b.subarray(0, b.indexOf(0)).toString('latin1'); };
+    const buf = () => { const b = Buffer.from(peek(m, S('EDIT_LINE_BUF'), 256)); return b.subarray(0, b.indexOf(0)).toString('latin1'); };
     const empty = () => peek(m, S('KQ_R'))[0] === peek(m, S('KQ_W'))[0];
     const row23 = () => (F.rows()[23] ?? '').trim();
     return { m, F, keys, queue, ch, buf, empty, row23 };
@@ -45,15 +46,15 @@ export default async function run(ctx) {
   e = session(); e.queue([...e.ch('AVE'), 13, ...e.ch('xy')]); e.keys(e.ch('S'));
   want('the message waits (not dismissed by a queued key)', e.row23(), 'SYNTAX ERROR'); want('ring empty at the message', e.empty(), true);
   e.keys([32]); want('nothing typed before the message comes back', e.buf(), '');
-  // PROGRAM FULL by UP (110 characters on line 2; 3 B free)
+  // PROGRAM FULL by DOWN (P6.1: every block the manager gives is in the chain, the first exactly full; tests/lib/p61.mjs fullProgram)
   e = session();
-  e.F.setProgram(['g'.repeat(127), 'f'.repeat(110), ...Array.from({ length: 69 }, () => 'g'.repeat(127))]);
-  e.keys([S('KEY_PAGE_DOWN')]); e.keys([S('KEY_PAGE_UP')]); e.keys([S('KEY_CURSOR_DOWN')]); e.keys([S('KEY_CURSOR_DOWN')]);
-  want('at line 2', e.buf(), 'f'.repeat(110));
-  e.queue([...e.ch('zzzz'), S('KEY_CURSOR_UP'), ...e.ch('xy')]); e.keys(e.ch('z'));
-  want('PROGRAM FULL by UP', e.row23(), 'PROGRAM FULL'); want('ring empty at PROGRAM FULL', e.empty(), true);
-  e.keys([32]); want('keys behind PROGRAM FULL are dropped; the line is kept', e.buf(), `zzzzz${'f'.repeat(110)}`);
-  notes.push('poisoned ring at cold start; queued keys in order; dropped behind RUN, NEW, LIST, before SYNTAX ERROR and PROGRAM FULL by UP');
+  e.F.setProgram(fullProgram(), { stay: true });
+  e.keys([S('KEY_PAGE_DOWN')]); e.keys([S('KEY_PAGE_UP')]);
+  want('at line 1', e.buf(), 'f'.repeat(50));
+  e.queue([...e.ch('zzzz'), S('KEY_CURSOR_DOWN'), ...e.ch('xy')]); e.keys(e.ch('z'));
+  want('PROGRAM FULL by DOWN', e.row23(), 'PROGRAM FULL'); want('ring empty at PROGRAM FULL', e.empty(), true);
+  e.keys([32]); want('keys behind PROGRAM FULL are dropped; the line is kept', e.buf(), `zzzzz${'f'.repeat(50)}`);
+  notes.push('poisoned ring at cold start; queued keys in order; dropped behind RUN, NEW, LIST, before SYNTAX ERROR and PROGRAM FULL by DOWN');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

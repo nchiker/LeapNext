@@ -1,4 +1,4 @@
-// P3.3 t1:p33-banks-watched (code review L1, plan review item 24; P4.4 adds bank 3, the compiler): no instruction of bank 3, bank 4 or bank 5 starts at a fetch-watched address of tools/watched-addresses.json in $2000-$3FFF (the 17 addresses),
+// P3.3 t1:p33-banks-watched (code review L1, plan review item 24; P4.4 adds bank 3, the compiler; P6.1 (bank-2 ruling) adds banks 0, 1 and 2): no instruction of banks 0-5 starts at a fetch-watched address of tools/watched-addresses.json in $2000-$3FFF (the 17 addresses),
 // read from the listings out/build/banks/{4,5}/bank.lst by the scan of t1:p25-bank6-watched (copied here) (bank 6 has its own unit). Bank 4 ended at $258F after P3.3 and ends higher after P3.4 (the pixel code, across the watched
 // $25C8, $25D4, $263E and, after the P3.4 fixes, $2AAD and $2AB0: operand bytes, no instruction start). P3.4 code review L5: the scan also refuses a CB/ED/DD/FD-prefixed instruction one byte below a
 // watched address (bus.fetch runs for the second opcode byte too). Plants of both kinds at $25C8 must be caught (the end address is reported).
@@ -27,7 +27,7 @@ export default async function run(ctx) {
   const wl = JSON.parse(Buffer.from(ctx.file('tools/watched-addresses.json')).toString('utf8')).entries.map((e) => e.addr).filter((a) => a >= 0x2000 && a <= 0x3FFF);
   const watched = [...new Set(wl)].sort((a, b) => a - b);
   if (watched.length !== 17) bad.push(`${watched.length} watched addresses in $2000-$3FFF, expected 17`);
-  for (const bank of [3, 4, 5]) {
+  for (const bank of [0, 1, 2, 3, 4, 5]) {
     const lst = Buffer.from(ctx.file(`out/build/banks/${bank}/bank.lst`)).toString('latin1');
     const r = scan(lst, watched);
     if (r.hits.length) bad.push(`bank ${bank}: an instruction starts at a watched address: ${r.hits.join(', ')}`);

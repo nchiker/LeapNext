@@ -253,7 +253,6 @@ FA_SHOW: ld hl,(ARR_MA)                     ; HL = the next record's window addr
         call MAP_DATA
         pop hl
         ret
-        DS 1                                 ; pad (unreachable): no instruction on the watched fetch addresses $2AAD, $2AB0
 FA_STEP: ld a,(ARR_STRIDE)                         ; past one record (DE kept)
         ld c,a
         ld b,0

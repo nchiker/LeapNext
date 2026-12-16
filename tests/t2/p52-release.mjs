@@ -13,7 +13,7 @@ export default async function run(ctx) {
     const held = (what, want) => {
       const got = k.byte('MGR_DATA_N'), why = k.rebuild();
       if (got !== want) bad.push(`${memory} ${what}: ${got} data banks, want ${want}`);
-      if (k.byte('MGR_FREE_CNT') !== free0 - want) bad.push(`${memory} ${what}: ${k.byte('MGR_FREE_CNT')} free of ${free0}`);
+      if (k.byte('MGR_FREE_CNT') !== free0 - want - k.byte('SRC_NBLK')) bad.push(`${memory} ${what}: ${k.byte('MGR_FREE_CNT')} free of ${free0} (data ${want}, source blocks ${k.byte('SRC_NBLK')})`);
       if (why.length) bad.push(`${memory} ${what}: ${why[0]}`);
     };
     const arrays = () => { F.type('RUN'); F.dismiss(); key(SY.get('KEY_PAGE_DOWN')); };
@@ -23,7 +23,7 @@ export default async function run(ctx) {
     arrays(); held('after RUN again', 7);
     key(...Buffer.from('x = 1'), 13); held('after an edit', 0);
     arrays(); held('before the delete', 7);
-    key(SY.get('KEY_PAGE_UP')); key(SY.get('KEY_DELETE_LINE')); held('after a line delete (the session stays)', 7);
+    key(SY.get('KEY_PAGE_UP')); key(SY.get('KEY_DELETE_LINE')); held('after a line delete (P6.1 D7: it ends the session, the arrays go)', 0);
     key(SY.get('KEY_UNDO')); held('after its undo', 0);
     if (!editorText(m).some((r) => r.startsWith('DIM a(10000)'))) bad.push(`${memory}: the undo did not put the line back`);
     key(SY.get('KEY_PAGE_DOWN'));
@@ -41,7 +41,7 @@ export default async function run(ctx) {
     notes.push(`${memory}: ${free0} banks free before and after`);
     ctx.release(m);
   }
-  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : `edit, undo, LOAD, NEW, RUN and CLEAR give the data banks back, a line delete keeps them (${notes.join('; ')})` };
+  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : `edit, undo, LOAD, NEW, RUN and CLEAR give the data banks back, a line delete gives them back too (P6.1 D7) (${notes.join('; ')})` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p52-release');

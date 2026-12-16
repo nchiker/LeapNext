@@ -49,6 +49,9 @@ B4_E_ATTR       EQU $203A    ; B row, C col -> A = the stock-layout attribute of
 B4_E_KQINIT     EQU $3FD8
 ; P4.10: a compile error's view and line number (banks/ln_edview.inc).
 B4_E_ERRVIEW    EQU $3FC9
+; P6.1 (bank-2 ruling): the cursor routines that moved from the shell (banks/ln_edview.inc): the entries grow down from B4_E_ERRVIEW.
+B4_E_SETIDX     EQU $3FC3    ; V2_SET_EDIT_FROM_INDEX: the cursor to line CUR_EDIT_INDEX (clamped), its text into EDIT_LINE_BUF
+B4_E_LOADEDIT   EQU $3FC6    ; V2_LOAD_EDIT
 B4_E_ERRLINE    EQU $3FCC
 ; P4.7c: the status row and LIST (banks/ln_edview.inc).
 B4_E_UNDOSAVE   EQU $3FCF
@@ -155,11 +158,11 @@ F5_TCH      EQU $F5C0        ; fixed RAM: the touched-cell bits, one per cell (u
 UNDO_OK     EQU F5_TCH + 0   ; UNDO_ON = a copy is held
 UNDO_INDEX  EQU F5_TCH + 1   ; its line index
 UNDO_REC    EQU F5_TCH + 3   ; the record: [length:2][text][CR]
-UNDO_MAX    EQU 130
+UNDO_MAX    EQU 258          ; P6.1: a 255-character line is a 258 B record (2 + 255 + CR)
 UNDO_ON     EQU $A5
-DEF_INDEX   EQU F5_TCH + 136
-DEF_NAME    EQU F5_TCH + 138
-DEF_LEN     EQU F5_TCH + 140
+DEF_INDEX   EQU F5_TCH + 264   ; P6.1: were +136/+138/+140, moved up past the 258 B record
+DEF_NAME    EQU F5_TCH + 266
+DEF_LEN     EQU F5_TCH + 268
     ASSERT F5_TCH >= $E000   ; fixed RAM: chunk 1 and bank 4 both use these cells
     ASSERT UNDO_REC + UNDO_MAX <= DEF_INDEX && DEF_LEN < F5_TCH + 384
 EDIR_UNDO   EQU 12

@@ -12,7 +12,7 @@ export default async function run(ctx) {
   // one character per cell: 0 black, K keyword, S string, R rem text ('.' a space)
   const inks = (row, n) => { const w = chipWide(m), t = editorText(m)[row] ?? ''; return Array.from({ length: n }, (_, c) => ((t[c] ?? ' ') === ' ' ? '.' : '0KSR'[w.cell(row, c).ink] ?? '?')).join(''); };
   const long = `print "${'aaaa '.repeat(14)}" + "b" : x = 1`;
-  F.setProgram(['print "a b" : y = 2', 'rem say "hi" 12', long, 'if y then print 1 : if y then print 2 : if y then print 3 : rem z', 'end']);
+  F.setProgram(['print "a b" : y = 2', 'rem say "hi" 12', long, 'if y then print 1 : if y then print 2 : if y then print 3 : rem z', 'end'], { stay: true });
   keys([2, 2, 2, 2, 2, 2]);                             // two of the lines take two rows                                   // the cursor on the last line: the others are settled
   want('a string', inks(0, 19), 'KKKKK.SS.SS.0.0.0.0'.slice(0, 19));
   want('REM and its text', inks(1, 15), 'KKK.RRR.RRRR.RR');

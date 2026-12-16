@@ -102,11 +102,13 @@ KTAB_MEM_FILL_ZERO  EQU MEM_FILL_ZERO
     INCLUDE "rom/ln_arr.asm"                 ; P5.2: arrays in the data space (the chunk 1 half; the 1-D paths are in the VM core)
     INCLUDE "rom/ln_str.asm"                 ; P5.4: strings: the heap's address layer, STR_STORE, INSTR (chunk 1; bank 0 has the allocator)
 ; P4.4 step 4: the shell and the typed file commands (were the EXROM). The KTAB_ names are these files' own, as above.
+    IFNDEF V2_PRODUCTION            ; P6.1 (D10): the pool line store is not in the production build
 KTAB_MEM_LINE_DELETE_RANGE EQU MEM_LINE_DELETE_RANGE
 KTAB_MEM_LINE_FIRST  EQU MEM_LINE_FIRST
 KTAB_MEM_LINE_NEXT   EQU MEM_LINE_NEXT
 KTAB_MEM_LINE_STORE  EQU MEM_LINE_STORE
 KTAB_MEM_LINE_INSERT EQU MEM_LINE_INSERT
+    ENDIF
 KTAB_IO_READ_KEY     EQU IO_READ_KEY
 KTAB_GFX_CLS         EQU GFX_CLS
 KTAB_GFX_CLS_ATTR    EQU GFX_CLS_ATTR
