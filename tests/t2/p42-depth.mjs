@@ -21,10 +21,12 @@ export default async function run(ctx) {
   const track = { onMachine: (m) => { const orig = m.stepInstruction.bind(m), st = m.cpu.state; m.stepInstruction = () => { orig(); if (st.sp < minSp) minSp = st.sp; }; } };
   const go = (n, t) => { runs++; return runCase(env, depthProgram(n), 'run', t ? track : {}).t3r; };
   // P4.4b: the control stack has its own region ($A000 to the tables), so the maximum is far above Leap's; the bisect's upper bound is raised, and the measured maximum may not fall below the 739 frames of PLAN 5.1
-  const max = depthMax((n) => go(n), 600, 1600);
+  // P6.4 (plan review L8): the maximum is the spill's cap; t2:p64-depth owns the bisect and the pin. Here two probes check it (N_CAP returns, N_CAP + 1 gives error 6) and the comparison with Leap stays at Leap's own n.
+  const N_CAP = 10602, max = N_CAP;   // a copy of the pin in t2:p64-depth, whose bisect finds it (empty program, one parameter, 16 spill banks); keep the two equal
+  { const a = go(max, true), b = go(max + 1); if (a.ve !== 0 || a.msg) bad.push(`n=${max} (N_CAP) did not return normally: ve ${a.ve} ${a.msg}`); if (b.ve !== 6) bad.push(`n=${max + 1} did not end in error 6: ve ${b.ve}`); }
   // P4.3 plan review M4: the pool is 9,216 B (Leap's 9,211 B + 5): the maximum must be at least Leap's and is recorded; a higher one (class L) is compared at Leap's own maximum and one above that
   if (max < rec.depth.max) bad.push(`the recursion maximum is n=${max}, below Leap's n=${rec.depth.max}`);
-  if (max !== 1178) bad.push(`the recursion maximum is n=${max}, P6.3 measures n=1178 (the call frame is 4 B, not 3: [T_CALL][ret lo][ret hi][ret bank]; the review's figure was about 1,177; P5.4: 1276; P4.4b: 1266; the string tables now carry 3-byte locators, not 32-byte records) (15,360 B of region less the tables, 13 B a frame)`);
+  // (the old pin of 1178, P6.3, is gone: with the spill the maximum is N_CAP)
   const cmpMax = Math.min(max, rec.depth.max);
   const at = go(cmpMax, true), above = go(cmpMax + 1);
   for (const [tag, want, got, n] of [['at the maximum', rec.depth.at, at, cmpMax], ['one above', rec.depth.above, above, cmpMax + 1]]) {

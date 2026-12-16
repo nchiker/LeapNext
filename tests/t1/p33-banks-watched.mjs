@@ -41,13 +41,13 @@ export default async function run(ctx) {
   // addresses come from home.sym; the listing lines outside it are not scanned)
   {
     const sym = (n) => { const m = new RegExp(`^${n}: EQU 0x([0-9A-Fa-f]+)`, 'm').exec(Buffer.from(ctx.file('out/build/home.sym')).toString('utf8')); if (!m) throw new Error(`no symbol ${n}`); return parseInt(m[1], 16); };
-    const lo = sym('VM_JMP3'), hi = sym('V2_CODE_HOME') + 16;
+    const lo = sym('VM_JMP3'), hi = sym('V2_SPILL_EXIT') + 16;   // P6.4: the spill's HOME stubs follow V2_CODE_HOME, V2_SPILL_EXIT is the last
     const text = Buffer.from(ctx.file('out/build/home.lst')).toString('latin1').split('\n').filter((raw) => { const m = /^\s*\d+\+*\s*([0-9A-F]{4})\s/.exec(raw.slice(0, 200)); if (!m) return false; const a = parseInt(m[1], 16); return a >= lo && a < hi; }).join('\n');
     const r = scan(text, watched);
     if (r.count < 50) bad.push(`HOME chunk 1: only ${r.count} instruction starts in $${lo.toString(16)}-$${hi.toString(16)}`);
     if (r.hits.length) bad.push(`HOME chunk 1: an instruction starts at a watched address: ${r.hits.join(', ')}`);
     if (scan(text + '\n9999 25C8 00           nop\n', watched).hits.length === 0) bad.push('HOME chunk 1: the plant at $25C8 was not caught');
-    notes.push(`HOME chunk 1 (VM_JMP3..V2_CODE_HOME, $${lo.toString(16)}-$${hi.toString(16)}): ${r.count} instruction starts, none at a watched address`);
+    notes.push(`HOME chunk 1 (VM_JMP3..V2_SPILL_EXIT, $${lo.toString(16)}-$${hi.toString(16)}): ${r.count} instruction starts, none at a watched address`);
   }
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join('; ') : notes.join('; ') };
 }

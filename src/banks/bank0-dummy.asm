@@ -18,6 +18,7 @@ OTHER EQU 1                                              ; the other test bank (
     INCLUDE "banks/ln_chime.inc"                         ; P5.3b: the boot chime (moved from HOME)
     INCLUDE "banks/ln_heap.inc"                          ; P5.4: the string heap and INSTR
     INCLUDE "banks/ln_codechain.inc"                     ; P6.3: the code banks (claim; release walk), after all other code so that nothing shifts
+    INCLUDE "banks/ln_spill.inc"                         ; P6.4: the control stack's spill (entries at the fixed SPILL_E_* addresses), last
     DS $4000 - $, $FF                                    ; the rest of the 8K bank is $FF
     ASSERT $ <= $4000                                    ; code past $3FFF would be cut off by SAVEBIN if the trailing DS were dropped (bank template rule)
     SAVEBIN "bank.bin", $2000, $2000

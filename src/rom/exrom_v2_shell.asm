@@ -702,7 +702,7 @@ V2_COMPILE_RUN:
     ld e,a
     call MAP_S4
     call KTAB_VM_RUN
-    call CHIP_IDLE               ; P5.2 (note 1.4): an array access leaves a data pair in slots 2-3; the editor needs the pool pair
+    call V2_SPILL_EXIT           ; P6.4: the spill banks go back, then CHIP_IDLE (was call CHIP_IDLE here). P5.2 (note 1.4): an array access leaves a data pair in slots 2-3; the editor needs the pool pair
     call MAP_POOL
     ld a,(VM_ERROR_CODE)
     or a

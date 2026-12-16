@@ -68,13 +68,14 @@ VM_CALL3:
     cp   c
     ld   a, c
     call nz, VM_FAR_C
+.alloc:                          ; P6.4: SPILL_CALL retries here (B = the return bank, the pushed return address, VM_IP and the shown bank as they are)
     ld   hl, (VM_CSP)
     ld   de, -4
     add  hl, de
     ld   de, (RT_LIMIT)
     or   a
     sbc  hl, de
-    jp   c, VM_ERR_CALL_STACK_OVERFLOW
+    jp   c, SPILL_CALL
     add  hl, de                      ; HL = the new frame
     ld   (VM_CSP), hl
     ld   (hl), T_CALL
@@ -112,7 +113,7 @@ VM_RET3:
     jp   nz, .far
     jp   (iy)
 .far:
-    call VM_FAR_C
+    jp   SPILL_FAR                   ; P6.4: a return to bank $FE is a refill (the magic test comes before VM_FAR_C); the jp (iy) below is not reached
     jp   (iy)
 .other:
     cp   T_FOR
@@ -128,3 +129,47 @@ V2_CODE_HOME:
     ld   (WIN_CODE), a
     call CHIP_IDLE
     jp   MAP_P4
+
+; P6.4 (docs/parts/P6.4.md, plan review D-N2): the spill's HOME side, after V2_CODE_HOME so that no existing chunk-1 instruction moves. Bank 0 holds the engine (banks/ln_spill.inc);
+; the three entries are fixed (SPILL_E_*). SPILL_OUT keeps BC and the machine stack; carry = refused (nothing changed) -> error 6 as before; carry clear = a block was spilled -> the push is retried.
+SPILL_CALL:                          ; VM_CALL3's full-stack branch
+    rst  $30
+    DB   0
+    DW   SPILL_E_OUT
+    jp   c, VM_ERR_CALL_STACK_OVERFLOW
+    jp   VM_CALL3.alloc
+SPILL_FOR:                           ; OP_FOR_INIT's full-stack branch (C = the loop variable)
+    rst  $30
+    DB   0
+    DW   SPILL_E_OUT
+    jp   c, VM_ERR_CALL_STACK_OVERFLOW
+    jp   OP_FOR_INIT.fresh
+SPILL_PSP:                           ; VM_PARAM_SAVE_PUSH's full-stack branch (HL and DE are on the machine stack)
+    rst  $30
+    DB   0
+    DW   SPILL_E_OUT
+    jr   c, .err
+    jp   VM_PARAM_SAVE_PUSH.retry
+.err:
+    pop  hl
+    pop  de
+    jp   VM_ERR_CALL_STACK_OVERFLOW
+SPILL_FAR:                           ; VM_RET3.far: A = the return bank, VM_IP set. Magic first: WIN_CODE must never hold $FE
+    cp   SPILL_MAGIC
+    jr   z, SPILL_RET
+    call VM_FAR_C
+    jp   (iy)
+SPILL_RET:                           ; the oldest RAM frame returned: refill from the newest block; A = the real return bank, VM_IP the real return
+    rst  $30
+    DB   0
+    DW   SPILL_E_IN
+    jp   SPILL_FAR
+; V2_SPILL_EXIT: the shell's VM exit (replaces the call CHIP_IDLE after KTAB_VM_RUN): the spill banks go back (end, error and BREAK all pass here)
+V2_SPILL_EXIT:
+    ld   a, (SPILL_NB)
+    or   a
+    jp   z, CHIP_IDLE
+    rst  $30
+    DB   0
+    DW   SPILL_E_FREE
+    jp   CHIP_IDLE

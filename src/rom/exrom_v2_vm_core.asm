@@ -1219,6 +1219,7 @@ VM_CS_UNWIND:
 VM_PARAM_SAVE_PUSH:
         push de
         push hl
+.retry:                         ; P6.4: SPILL_PSP retries here (HL and DE still on the machine stack)
         ld a,9
         call VM_CS_ALLOC
         jr c,.fail
@@ -1233,9 +1234,8 @@ VM_PARAM_SAVE_PUSH:
         ldir
         ret
 .fail:
-        pop hl
-        pop de
-        jp VM_ERR_CALL_STACK_OVERFLOW
+        jp SPILL_PSP            ; P6.4: was pop hl / pop de / jp VM_ERR_CALL_STACK_OVERFLOW (5 B); the same three instructions run in SPILL_PSP on a refusal
+        DS 2,$FF
 
 ; VM_PARAM_SAVE_POP -- input: HL = destination SYMTAB record address (3
 ; bytes), DE = destination dedicated FLOATTAB record address (5 bytes).
@@ -2380,7 +2380,7 @@ OP_FOR_INIT:
 .fresh:
         ld a,VM_FOR_FRAME_LEN
         call VM_CS_ALLOC        ; HL = new frame (C survives)
-        jp c,VM_ERR_CALL_STACK_OVERFLOW
+        jp c,SPILL_FOR          ; P6.4: the full stack spills a block (carry again = error 6) and retries at .fresh
         ld (VM_FOR_FRM),hl
         ld (hl),T_FOR
         inc hl

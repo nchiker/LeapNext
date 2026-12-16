@@ -213,6 +213,21 @@ WIN_LIVE            EQU 1             ; 0 = P4.3a (dormant: the windows stay sto
     ASSERT $F100 < UDG_TABLE        ; the label table sits below the user characters
     ASSERT ATTR_ADDR == $E800 && (ATTR_ADDR & $3FF) == 0   ; P3.6: the 768 B attribute copy, 1K-aligned (hardware.inc has the same check)
     ASSERT UDG_RUN_END == UDG_TABLE + UDG_COUNT * 8
+; ---- P6.4 (docs/parts/P6.4.md; plan review D-N1..D-N8): the control stack spills to claimed banks. Two cells in RAM_VM's free run (+$1D..+$1F; the cold clear covers them: no init). SPILL_NB is the authority (0 = none held).
+SPILL_TOP           EQU RAM_VM + $1D      ; 1: the newest block's bank (read only while SPILL_NB is not 0)
+SPILL_NB            EQU RAM_VM + $1E      ; 1: the blocks held (at most SPILL_MAX); released at the VM exit
+SPILL_MAX           EQU 16                ; PLAN 11 item 7, ruled by the plan review (D3): a runaway holds at most 16 banks (about 9H bytes of frames)
+SPILL_MAGIC         EQU $FE               ; the return bank of a stub frame (never a bank number; WIN_CODE never holds it)
+SPILL_WIN           EQU $6000             ; slot 3: the block shown while it is written or read; header [prev:1][len:2][real return:3], the frames from SPILL_WIN + SPILL_HDR
+SPILL_HDR           EQU 6
+T_FOR_LEN           EQU 12                ; the frame sizes (VM_FOR_FRAME_LEN, T_CALL, T_PARAM); bank 0's engine reads them
+T_CALL_LEN          EQU 4
+T_PARAM_LEN         EQU 9
+SPILL_E_BASE        EQU $2DC3             ; the three bank-0 entries (JP SPILL_OUT / SPILL_IN / SPILL_FREE), straight after bank 0's last code: HOME names them, and nothing before them moves
+SPILL_E_OUT         EQU SPILL_E_BASE
+SPILL_E_IN          EQU SPILL_E_BASE + 3
+SPILL_E_FREE        EQU SPILL_E_BASE + 6
+    ASSERT SPILL_NB == SPILL_TOP + 1 && SPILL_NB < RAM_VM + $20 && (RUN_TOP - RUN_BASE) / 2 + SPILL_HDR <= $2000   ; S_max = H / 2 always fits one block, so the engine needs no 8,176 clamp
     ENDIF
 
 B1_E_NUM EQU $207F

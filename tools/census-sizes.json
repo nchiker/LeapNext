@@ -27,6 +27,7 @@
   "UDG_RUN_END": "end of the 21 user characters at UDG_TABLE (P4.2: ln_ram.inc)",
   "UDG_RESERVED_END": "end of the span PLAN 1.4 reserves for user characters ($F180-$F4FF) (P4.2: ln_ram.inc)",
   "MACHINE_STACK_FLOOR": "the lowest address the machine stack may reach (P4.2: ln_ram.inc)",
+  "SPILL_WIN": "P6.4: the spill block shown in slot 3 ($6000; header, then the frames): an address in the window, not a cell [R ln_ram.inc P6.4]",
   "SRC_REC": "the first record of a source block shown in slot 3 (SRC_WIN + 8): an address in the window, not a cell [R ln_ram.inc P6.1]",
   "SRC_WIN": "the slot-3 window a source block is shown in ($6000): an address, not a cell [R ln_ram.inc P6.1]",
   "SRC_MAX_LINES": "the line-count cap 32,767 (LEX_LINE is 15 bits): a number, not a cell [R ln_ram.inc P6.1]",
@@ -87,6 +88,16 @@
   "HIST_BUF": {
    "size": 190,
    "why": "the command history's entries, HIST_SIZE [R ln_ram.inc, P4.7b]; the last cell below the machine stack"
+  },
+  "VM_CSP": {
+   "size": 2,
+   "why": "the control stack pointer, 2 B [R v2_layout.inc]; bank 0's spill engine names the same cell SPILL_CSP (P6.4: bank 0 cannot see HOME's name)",
+   "union": "vm-csp"
+  },
+  "SPILL_CSP": {
+   "size": 2,
+   "why": "the same cell as VM_CSP (P6.4, banks/ln_spill.inc)",
+   "union": "vm-csp"
   },
   "STMT_IDENT_NAME_BUF": {
    "size": 32,

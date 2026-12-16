@@ -169,7 +169,8 @@ export async function selftest() {
     need(over('proc-fib.run', 1.0, sh63), 'proc-fib 1.0 point is over 0.75');
     need(!over('proc-call.run', 0.9, sh63) && over('proc-call.run', 1.2, sh63), 'proc-call 0.9 is inside 1, 1.2 is over');
     const sh64 = C.PART_SHARE['P6.4'];
-    need(C.shareOfRow(sh64, { id: 'proc-call.run', cls: 'loops' }) === 2 && C.shareOfRow(sh64, { id: 'proc-fib.run', cls: 'loops' }) === 1.5 && C.shareOfRow(sh64, { id: 'compile-long.compile', cls: 'compile' }) === 0 && C.shareOfRow(sh64, { id: 'int-for.run', cls: 'loops' }) === 0.1, 'the shares of P6.4');
+    need(C.shareOfRow(sh64, { id: 'proc-call.run', cls: 'loops' }) === 0.5 && C.shareOfRow(sh64, { id: 'proc-fib.run', cls: 'loops' }) === 0.5 && C.shareOfRow(sh64, { id: 'compile-long.compile', cls: 'compile' }) === 0 && C.shareOfRow(sh64, { id: 'int-for.run', cls: 'loops' }) === 0.1, 'the shares of P6.4');
+    need(!over('proc-fib.run', 0.4, sh64) && over('proc-fib.run', 0.6, sh64), 'P6.4 (D-N7): proc-fib 0.4 point is inside 0.5, 0.6 is over');
     // (b) a compile share: P6.2 is 0.35
     const sh62 = C.PART_SHARE['P6.2'];
     need(C.shareOfRow(sh62, { id: 'compile-long.compile', cls: 'compile' }) === 0.35 && C.shareOfRow(sh62, { id: 'compile-sum', cls: 'compile' }) === 0.35, 'the compile share of P6.2');

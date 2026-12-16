@@ -743,7 +743,7 @@ export const chipColour = (m, n) => [...m.added.video.colour(n)];
 // ---- P5.1: what the memory manager's units share (docs/parts/P5.1.md section 7). The entries are called as P5 code calls them: CALL FARCALL / DB 0 / DW MGR_E_x from a stub in stock RAM.
 // `rebuild` is the independent oracle: the free set computed from the owners' lists (the shim's copy bank, the window cells, the statement cells, the two ends of the map), compared with the live bitmap, the count cell and the unused entries.
 export const MGR_STUB = 0xF940;
-export const MGR_ENTRY = { init: 'MGR_E_INIT', stmt: 'MGR_E_CLAIM_STMT', data: 'MGR_E_CLAIM_DATA', csp: 'MGR_E_CLAIM_CSP', release: 'MGR_E_RELEASE', free: 'MGR_E_FREE', code: 'MGR_E_CLAIM_CODE', relcode: 'MGR_E_RELEASE_CODE' };   // P6.3: the code-bank claim and the chain release
+export const MGR_ENTRY = { init: 'MGR_E_INIT', stmt: 'MGR_E_CLAIM_STMT', data: 'MGR_E_CLAIM_DATA', csp: 'MGR_E_CLAIM_CSP', release: 'MGR_E_RELEASE', free: 'MGR_E_FREE', code: 'MGR_E_CLAIM_CODE', relcode: 'MGR_E_RELEASE_CODE', spillout: 'SPILL_E_OUT', spillin: 'SPILL_E_IN', spillfree: 'SPILL_E_FREE' };   // P6.3: the code-bank claim and the chain release
 
 export function mgrKit(m, SY) {
   const S = (n) => { const v = SY.get(n); if (v === undefined) throw new Error(`no symbol ${n}`); return v; };
@@ -778,6 +778,10 @@ function mgrKitOn(m, S, K) {
     if (SY_has('CODE_NB')) {   // P6.3: the code chain is an owner list: from the head bank (WIN_CODE's, which is not claimed) CODE_NB links of the trailers at $9FFC, each a claimed bank
       let b = byte('CODE_HEAD'); const nb = byte('CODE_NB');
       for (let i = 0; i < nb; i++) { const nx = bankBytes(m, b)[0x1FFC]; if (nx === 0xFF) { list.push(F); break; } list.push(nx); b = nx; }
+    }
+    if (SY_has('SPILL_NB')) {   // P6.4: the spill chain is an owner list: SPILL_NB blocks, newest first from SPILL_TOP, each header's first byte (the bank's first byte, $6000) the next older block; a bank that is not fitted marks a broken chain
+      let b = byte('SPILL_TOP'); const nb = byte('SPILL_NB');
+      for (let i = 0; i < nb; i++) { if (b >= F) { list.push(F); break; } list.push(b); b = bankBytes(m, b)[0]; }
     }
     return { F, list, n, used, cells: { n, d, c } };
   };
