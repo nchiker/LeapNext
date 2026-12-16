@@ -107,6 +107,7 @@ exist only because of memory.
 | P6.1 | Source blocks | F | P6.0 | 1K bank 4 (the store 1,349 B in bank 2 by ruling; bank 4 964 B FF run left; HOME net -216 B) | HOME `4fe811ca288a` | 2,190 pass, 0 fail, 15 skip; speed 13/13 | **done 2026-12-15**: `docs/parts/P6.1.md` "As built"; Opus plan and code reviews, bank-2 and cursor rulings applied; compile rows -7.05 / -8.68 points (explained); not tried on a Pi 400 |
 | P6.2 | Compile space | F | P6.1, P6.0 go | 1.5K banks 2-3 | - | - | not started |
 | P6.3 | Code banks | F | P6.2 | 0.5K + 0.1K slot 0 | - | - | not started |
+| P6.2b | WIDE ids (4,032/4,095 capacity; ce1, ce39) | F | P6.4 | HOME cap 120 B | - | - | not started; split out of P6.2 by Opus (`P6.2_plan_review.md`); needs its own note and plan review; order: after P6.4, before P6.5 |
 | P6.4 | Spill | F | P6.3 | 0.4K | - | - | not started |
 | P6.5 | `ELSEIF` | F | P6.4 | 0.2K bank 2 | - | - | not started |
 | P6.6 | Session file, warm start | F | P6.5 | 1K | - | - | not started |
