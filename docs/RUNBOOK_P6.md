@@ -191,6 +191,7 @@ H3: stop.
 - **Accept:** compile and run cases, including chains of `ELSEIF`/`ELSE`/`ENDIF`.
 - **Review focus:** plan: grammar; code: fix-up chains of `ELSEIF`/`ELSE`/`ENDIF`.
 - **Carried:** `t2:p23-registry` and `tools/p23-reserved-cases.json` (the word leaves the reserved list).
+- **Requirements (Fable review `P6_owner_items_fable_review.md`, followed by the owner 2026-12-16):** at least 212 block-`IF` levels (evaluate threading the open IF slots through the 3-byte placeholders with one head cell first; about 318 levels); `ELSEIF` arms compiled in a loop (a 500-arm chain compiles and runs); class N ends here; one T2 unit pinning the brackets, IF and FOR maxima. P6.4 review M-3 is the first step if bank 0 changes.
 
 ### P6.6 Session file and warm start (F; PLAN budget 1K)
 - **Build:** `SAVE ... ALL` (`NAME.LNS`: program text plus a session image (run tables, data-space contents, Array Store)
@@ -199,6 +200,7 @@ H3: stop.
 - **Review focus:** plan: format; code: validation.
 - **Needs:** every memory format final (P6.1-P6.4 done). A disk write by the ROM on `c:` is the product's feature; a test
   that writes uses the simulator's card only (hard stop: no host disk write).
+- **Requirements (Fable review, followed):** set a boot budget first (suggested 90 frames; the owner confirms; the note states P6.6's own boot cost, aim 2 frames or less); `LOAD` releases the code chain, compile banks and run data banks at `FP_RESET` in bank 6 (about 12 B; one T2 unit); P6.4 review M-3 at the latest here.
 - **Carried:** the string heap pages and `.ARR` format are inside the image; the layout id must cover them
   (`docs/parts/P5.4.md`, `P5.3.md`). The `:delete "c:..."` gap noted in STATUS (Pi test files were removed by `rm`) is a
   separate item, not P6.
