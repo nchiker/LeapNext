@@ -18,6 +18,9 @@ CR_PCOL     EQU $43          ; P3.3: palette data (red, green, blue, then the ne
 ; P7.1 (docs/parts/P7.1.md): the motion registers [D HW docs/SCLD2_REGISTERS.md]
 CR_SHOWN    EQU $46          ; picture shown (latched at line 39)
 CR_DRAWN    EQU $47          ; picture drawn
+CR_SPRSEL   EQU $60          ; P7.2: sprite record select (n)
+CR_SPRDAT   EQU $61          ; record bytes: x, y (16 bit), shape, flags; reads and writes step
+CR_BG       EQU $63          ; the background colour of the touch pass
 CR_MOTCTL   EQU $64          ; bit 0 sprites shown, bit 1 go, bit 2 "with flip"
 CR_FRAME    EQU $65          ; frame counter
 CR_LINELO   EQU $66          ; line, low byte (reading it holds $67)
@@ -91,7 +94,7 @@ B5_E_BLOCK      EQU $201C    ; S5_A0..A3 x0,y0,x1,y1
 B5_E_FRAME      EQU $201F
 B5_E_INVERT     EQU $2022
 B5_E_CPLOT      EQU $2025    ; S5_A0 x, S5_A1 y
-B5_E_MOTION     EQU $202B    ; P7.1: A = 0 exit (B = VM_ERROR_CODE), 1 PICTURE (S5_A0 d, S5_A1 s), 2 FLIP, 3 CAMERA (S5_A0 x, S5_A1 y); carry = range error
+B5_E_MOTION     EQU $202B    ; P7.1: A = 0 exit (B = VM_ERROR_CODE), 1 PICTURE (S5_A0 d, S5_A1 s), 2 FLIP, 3 CAMERA (S5_A0 x, S5_A1 y), 4-10 sprites (banks/ln_motion.inc); carry = range error
 B5_E_COPY       EQU $2028    ; S5_A0..A3 x0,y0,x1,y1, S5_A4 tx, S5_A5 ty
 ; The status row's colours (the values of graphics.asm's ATTR_STATUS_BAR and ATTR_SWATCH_*; the EXROM no longer writes them).
 TXT_ATTR_BAR    EQU $07      ; PAPER 0, INK 7

@@ -62,8 +62,7 @@ B4_INIT:
     out (CH_DAT),a
     xor a
     ld (TXT_PALDIRTY),a
-    ld (MOT_USED),a                         ; P7.1
-    ld (MOT_WIDE),a
+    call B4_MOTCLR                          ; P7.1
     call B4_CELLS                           ; TXT_MODE 2, TXT_COLS 32, TXT_ROWS 24 and the colour cells (the caller sets the final mode)
     SELR CR_LINK
     xor a
@@ -119,9 +118,19 @@ B4_MODE:
     ld (TXT_COLS),a
     ld a,d
     ld (TXT_ROWS),a
-    xor a                                   ; P7.1: a mode write resets the chip's motion state
-    ld (MOT_USED),a
-    ld (MOT_WIDE),a
+; falls into B4_MOTCLR: P7.1, a mode write resets the chip's motion state (MOT_USED, MOT_WIDE, the held touch bits). A = 0. Keeps BC, HL.
+B4_MOTCLR:
+    push bc
+    push hl
+    ld hl,RAM_MOT
+    ld b,RAM_MOT_SIZE
+    xor a
+.clr:
+    ld (hl),a
+    inc hl
+    djnz .clr
+    pop hl
+    pop bc
     ret
 
 ; GFX_SET_MODE's hook (every return to the editor, P4.7a: the editor runs in mode 4, 64 x 24): the colour cells and the print path back to their defaults; if the chip is in another
@@ -847,7 +856,7 @@ B4_WCELLP:
 ; Two colour sources: the narrow path (TXT_X = 0: the 3-bit attribute, Leap's attribute clash emulated by PX_SYNC / PX_WALK) and the chip's own point rule (TXT_X set: mode 2 with an
 ; 8-bit INK or PAPER, and every pixel of modes 3-6: TXT_INK8, no recolour of the cell).
 ; ============================================================================
-P36_PAD EQU 57                              ; P4.9: 53 -> 57; P4.7c: 7 -> 53; P3.6: pad before the pixel code (retuned so no instruction starts at a fetch-watched address; t1:p33-banks-watched)
+P36_PAD EQU 53                              ; P7.2: 57 -> 53 (B4_MOTCLR +4 B); P4.9: 53 -> 57; P4.7c: 7 -> 53; P3.6: pad before the pixel code (retuned so no instruction starts at a fetch-watched address; t1:p33-banks-watched)
     IF P36_PAD > 0
     DS P36_PAD, $FF
     ENDIF

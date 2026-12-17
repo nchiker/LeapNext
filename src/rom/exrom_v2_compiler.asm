@@ -3374,6 +3374,27 @@ COMPILE_FLIP:
         rst $20
         ret
 
+; P7.2: SPRITE n,x,y,s[,f]. The opcode always takes five values: f left out is pushed as 0.
+COMPILE_SPRITE:
+        rst $08                 ; consume SPRITE
+        ld b,4
+        call COMPILE_ARGS
+        call CHK_ERR
+        ld a,(TOK_TYPE)
+        cp TOK_COMMA
+        jr z,.five
+        ld de,0
+        call COMPILE_INT_LITERAL
+        jr .emit
+.five:
+        rst $08
+        call COMPILE_EXPR
+        call CHK_ERR
+.emit:
+        ld a,OPC_SPRITE
+        rst $20
+        ret
+
 ; COMPILE_CLEAR — CLEAR, no arguments (R10.7).
     IFNDEF V2_PRODUCTION          ; RC: production places it in the low-ROM padding (rom/v2_lowrom_fill.asm)
 COMPILE_CLEAR:
@@ -4089,7 +4110,7 @@ COMPILE_STATEMENT_LIST:
         ; so a handler's ret comes back to it (the same 2 B of Z80 stack a call used). The paths that go back to .loop or leave the list drop that return first.
         ; A = the token on entry to the handler (and B, D for the fixed-argument words). A token over 77 is a word of P3-P12 with no handler yet: error NOT_YET_CODE. Tokens that start no statement: error 64.
         ld a,(TOK_TYPE)
-        cp 81
+        cp 86
         jr nc,.not_yet
         ld hl,STMT_TABLE
         add a,a
@@ -4206,7 +4227,7 @@ COMPILE_STATEMENT_LIST:
         ret c
         jp ERR_UNEXPECTED_TOKEN
 
-; P6.5 e: STMT_TABLE -- the handler of each token that can start a statement, by token value (0-80); .bad = the token starts no statement. A new word adds its row here.
+; P6.5 e: STMT_TABLE -- the handler of each token that can start a statement, by token value (0-85); .bad = the token starts no statement. A new word adds its row here.
 STMT_TABLE:
         DW COMPILE_STATEMENT_LIST.end, COMPILE_STATEMENT_LIST.ident_stmt, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.colon, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad   ; tokens 0-5
         DW COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad   ; tokens 6-11
@@ -4222,7 +4243,8 @@ STMT_TABLE:
         DW COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, ($81<<8)|OPC_MODE, COMPILE_PALETTE, ($83<<8)|OPC_CIRCLE, ($82<<8)|OPC_FILL   ; tokens 66-71
         DW ($84<<8)|OPC_BLOCK, ($84<<8)|OPC_FRAME, ($84<<8)|OPC_INVERT, ($82<<8)|OPC_CPLOT, COMPILE_COPY, COMPILE_STATEMENT_LIST.end   ; tokens 72-77
         DW ($82<<8)|OPC_PICTURE, COMPILE_FLIP, ($82<<8)|OPC_CAMERA   ; tokens 78-80 (P7.1)
-        ASSERT $ - STMT_TABLE == 162
+        DW COMPILE_SPRITE, ($83<<8)|OPC_MOVE, ($81<<8)|OPC_SHOW, ($81<<8)|OPC_HIDE, ($83<<8)|OPC_GRAB   ; tokens 81-85 (P7.2)
+        ASSERT $ - STMT_TABLE == 172
 
 ; COMPILE_PROGRAM — the top-level entry point. Primes the first token,
 ; compiles the whole program via COMPILE_STATEMENT_LIST (which must stop

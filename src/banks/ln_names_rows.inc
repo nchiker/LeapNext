@@ -65,11 +65,11 @@ G_F:
     DB 0
 G_G:
     DB 4|$00, "GOTO", 13   ; built
-    DB 4|$10, "GRAB", 85   ; P7.2
+    DB 4|$00, "GRAB", 85   ; P7.2
     DB 0
 G_H:
-    DB 4|$10, "HIDE", 84   ; P7.2
-    DB 3|$30, "HIT", 2, 42, $00   ; P7.2
+    DB 4|$00, "HIDE", 84   ; P7.2
+    DB 3|$20, "HIT", 2, 42, $00   ; P7.2
     DB 0
 G_I:
     DB 2|$00, "IF", 14   ; built
@@ -99,7 +99,7 @@ G_M:
     DB 3|$20, "MOD", 2, 2, $00   ; built
     DB 3|$20, "MID", 3, 28, $81   ; built
     DB 4|$00, "MODE", 68   ; P3.3
-    DB 4|$10, "MOVE", 82   ; P7.2
+    DB 4|$00, "MOVE", 82   ; P7.2
     DB 7|$10, "MEMCOPY", 95   ; P10.3
     DB 8|$30, "MAXSPEED", 0, 47, $00   ; P10.2
     DB 0
@@ -150,8 +150,8 @@ G_S:
     DB 3|$20, "SQR", 1, 20, $00   ; built
     DB 3|$20, "SIN", 1, 24, $00   ; built
     DB 5|$20, "STICK", 1, 31, $00   ; built
-    DB 6|$10, "SPRITE", 81   ; P7.2
-    DB 4|$10, "SHOW", 83   ; P7.2
+    DB 6|$00, "SPRITE", 81   ; P7.2
+    DB 4|$00, "SHOW", 83   ; P7.2
     DB 5|$50, "SPEED", 92   ; P10.2
     DB 6|$10, "SELECT", 97   ; P12.2
     DB 5|$30, "SPEED", 0, 46, $00   ; P10.2
@@ -161,7 +161,7 @@ G_T:
     DB 4|$00, "THEN", 15   ; built
     DB 3|$00, "TAB", 63   ; built
     DB 3|$20, "TAN", 1, 27, $00   ; built
-    DB 5|$30, "TOUCH", 1, 41, $00   ; P7.2
+    DB 5|$20, "TOUCH", 1, 41, $00   ; P7.2
     DB 0
 G_U:
     DB 3|$20, "USR", 1, 9, $00   ; built

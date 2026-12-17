@@ -10,7 +10,9 @@ const T5 = ['arr-num', 'arr-str', 'compile-long', 'float-arith', 'float-step', '
 const LIFTED_W = ['manual:app.cerr.ce1', 'manual:app.cerr.ce39'];
 // P6.5: the two cases that use ELSEIF stopped at compile error 2 in the stage-0 build (an unknown word) and compile now (class X)
 const LIFTED_X = ['corpus:if.elseif_kw', 'corpus:ns.elseif'];
-const LIFTED = [...LIFTED_W, ...LIFTED_X];
+// P7.2 (OD17): a lone HIDE n (the cell-sprite form) and HIT(1,2) stopped at a compile error in the stage-0 build and compile now (class G)
+const LIFTED_G = ['corpus:pkg.sprite.badslot', 'corpus:ns.hit', 'manual:app.verr.ve19'];
+const LIFTED = [...LIFTED_W, ...LIFTED_X, ...LIFTED_G];
 export default async function run(ctx) {
   const rec = JSON.parse(Buffer.from(ctx.file(SHA_FILE)).toString('utf8'));
   const { shas, skipped } = narrowShas(ctx);
@@ -24,6 +26,6 @@ export default async function run(ctx) {
   for (const id of Object.keys(shas)) if (!(id in rec.shas) && !LIFTED.includes(id)) bad.push(`${id}: compiles now but is not on the list`);
   for (const id of LIFTED) if (!(id in shas)) bad.push(`${id}: a lifted case no longer compiles in one bank`);
   if (skipped !== rec.skipped - LIFTED.length) bad.push(`${skipped} cases without a one-bank bytecode, the list has ${rec.skipped} less the ${LIFTED.length} lifted`);
-  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} difference(s): ${bad.slice(0, 3).join(' | ')}` : `${rec.count} entries (${rec.count - T5.length} cases + ${T5.length} programs) compile to the stage-0 code; the 4 lifted cases (ce1, ce39, and the two ELSEIF cases) compile now; ${skipped} cases give no one-bank bytecode (as recorded less the 2)` };
+  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} difference(s): ${bad.slice(0, 3).join(' | ')}` : `${rec.count} entries (${rec.count - T5.length} cases + ${T5.length} programs) compile to the stage-0 code; the ${LIFTED.length} lifted cases (ce1, ce39, the two ELSEIF cases and the three P7.2 sprite cases) compile now; ${skipped} cases give no one-bank bytecode (as recorded less the lifted)` };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p62b-wide-narrow');

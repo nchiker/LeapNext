@@ -912,7 +912,7 @@
    "cls": "KW",
    "tok": 81,
    "sym": "TOK_KW_SPRITE",
-   "ny": true,
+   "ny": false,
    "part": "P7.2"
   },
   {
@@ -920,7 +920,7 @@
    "cls": "KW",
    "tok": 82,
    "sym": "TOK_KW_MOVE",
-   "ny": true,
+   "ny": false,
    "part": "P7.2"
   },
   {
@@ -928,7 +928,7 @@
    "cls": "KW",
    "tok": 83,
    "sym": "TOK_KW_SHOW",
-   "ny": true,
+   "ny": false,
    "part": "P7.2"
   },
   {
@@ -936,7 +936,7 @@
    "cls": "KW",
    "tok": 84,
    "sym": "TOK_KW_HIDE",
-   "ny": true,
+   "ny": false,
    "part": "P7.2"
   },
   {
@@ -944,7 +944,7 @@
    "cls": "KW",
    "tok": 85,
    "sym": "TOK_KW_GRAB",
-   "ny": true,
+   "ny": false,
    "part": "P7.2"
   },
   {
@@ -1146,7 +1146,7 @@
    "argc": 1,
    "idx": 41,
    "argtype": 0,
-   "ny": true,
+   "ny": false,
    "part": "P7.2"
   },
   {
@@ -1155,7 +1155,7 @@
    "argc": 2,
    "idx": 42,
    "argtype": 0,
-   "ny": true,
+   "ny": false,
    "part": "P7.2"
   },
   {

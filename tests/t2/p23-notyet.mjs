@@ -12,10 +12,10 @@ import { standalone } from '../lib/standalone.mjs';
 // P3.5: CIRCLE FILL BLOCK FRAME INVERT CPLOT are built (t2:p35-programs); the cases that used them use the still reserved GRAB, HIDE, MOVE, CBEEP.
 // P6.5: ELSEIF is built (t2:p65-elseif); its row here, IF x THEN ELSEIF y, keeps its shape with a still reserved word (HIDE)
 const ERR = [
-  [['GRAB 1,2,3'], 0], [['a = KEY(1)'], 0], [['HIDE 1'], 0], [['PRINT SPEED'], 0], [['FOR move = 1 TO 2', 'NEXT move'], 0], [['IF x THEN HIDE y'], 0], [['a$ = FLINE$(1)'], 0],
-  [['INK 1', 'PRINT 1', 'MOVE 1,1,1'], 2], [['PRINT 1', 'PRINT OPEN("abc","b")'], 1], [['PRINT 1', 'x = TOUCH(1)'], 1], [['PRINT 1', 'FOR i = 1 TO 3', 'CBEEP 1,1,1'], 2],
-  [['IF 1 = 1 THEN', 'SHOW 0,1,1', 'ENDIF'], 1], [['CALL p(1)', 'END', 'PROC p(v):', 'CBEEP 1,2,3', 'ENDP'], 3], [['PRINT 1', 'LPRINT 2', 'CIRCLE 1,1,1'], 1],   // the last: ce 32, an earlier error line wins
-  [['PRINT hit(1,2)'], 0], [['PRINT 1', 'ULAPLUS 1', 'CIRCLE 1,1,1'], 1],                                                     // ce 2 at line 1, before the CIRCLE
+  [['CBEEP 1,2,3'], 0], [['a = KEY(1)'], 0], [['CBEEP 1'], 0], [['PRINT SPEED'], 0], [['FOR cbeep = 1 TO 2', 'NEXT cbeep'], 0], [['IF x THEN CBEEP y'], 0], [['a$ = FLINE$(1)'], 0],
+  [['INK 1', 'PRINT 1', 'CBEEP 1,1,1'], 2], [['PRINT 1', 'PRINT OPEN("abc","b")'], 1], [['PRINT 1', 'x = KEY(1)'], 1], [['PRINT 1', 'FOR i = 1 TO 3', 'CBEEP 1,1,1'], 2],
+  [['IF 1 = 1 THEN', 'CBEEP 0,1,1', 'ENDIF'], 1], [['CALL p(1)', 'END', 'PROC p(v):', 'CBEEP 1,2,3', 'ENDP'], 3], [['PRINT 1', 'LPRINT 2', 'CIRCLE 1,1,1'], 1],   // the last: ce 32, an earlier error line wins
+  [['PRINT key(2)'], 0], [['PRINT 1', 'ULAPLUS 1', 'CIRCLE 1,1,1'], 1],                                                     // ce 2 at line 1, before the CIRCLE
 ];
 const CODE = new Map([[JSON.stringify(['PRINT 1', 'LPRINT 2', 'CIRCLE 1,1,1']), 32], [JSON.stringify(['PRINT 1', 'ULAPLUS 1', 'CIRCLE 1,1,1']), 2]]);
 const OK = [
@@ -50,11 +50,11 @@ export default async function run(ctx) {
     const S = ctx.syms('build-exrom', 'build-home'), iok = S.get('IO_READ_KEY'), m = ctx.machine('full', { images: 'build' });
     const type = (s) => { typeKeys(m, S, [...Buffer.from(s, 'latin1'), 13], { maxInstr: 200_000_000 }); if (runUntil(m, [iok], { maxInstr: 200_000_000 }).status !== 'HIT') throw new Error(`no key wait after ${s}`); };
     if (runUntil(m, [iok], { maxInstr: 80_000_000 }).status !== 'HIT') throw new Error('boot did not reach IO_READ_KEY');
-    type(':GRAB 1,2,3');
+    type(':CBEEP 1,2,3');
     const ce = peek(m, S.get('COMPILE_ERROR_CODE'))[0], text = chipText(m).join('\n'), end = peek(m, S.get('PROG_END'), 2), start = S.get('PROG_AREA_START');
-    if (ce !== 72) problems.push(`typed :GRAB 1,2,3: compile error ${ce}, not 72`);
-    if (!/NOT YET/.test(text)) problems.push('typed :GRAB 1,2,3: the screen does not show NOT YET');
-    if ((end[0] | (end[1] << 8)) !== start) problems.push('typed :GRAB 1,2,3: the immediate statement was stored');
+    if (ce !== 72) problems.push(`typed :CBEEP 1,2,3: compile error ${ce}, not 72`);
+    if (!/NOT YET/.test(text)) problems.push('typed :CBEEP 1,2,3: the screen does not show NOT YET');
+    if ((end[0] | (end[1] << 8)) !== start) problems.push('typed :CBEEP 1,2,3: the immediate statement was stored');
     typeKeys(m, S, [32], { maxInstr: 200_000_000 }); runUntil(m, [iok], { maxInstr: 200_000_000 });   // the first key after a message only dismisses it
     type(':PRINT 7*6');
     if (!chipText(m).some((r) => r.trim() === '42')) problems.push('after NOT YET at the prompt, :PRINT 7*6 does not run (the session is not clean)');

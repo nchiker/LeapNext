@@ -37,5 +37,12 @@ export function shownWrites(k) {
 // Mutants. The wait for line 40 removed: in bank 5 the only `cp 40 / jr c` is that loop.
 function find(banks, pat) { const hits = []; const lo = 5 * 8192, hi = lo + 8192; for (let i = lo; i < hi - pat.length; i++) if (pat.every((b, j) => b === null || banks[i + j] === b)) hits.push(i); if (hits.length !== 1) throw new Error(`mutant pattern found ${hits.length} times`); return hits[0]; }
 export const noLineWait = (banks) => { const at = find(banks, [0xFE, 40, 0x38, null]); banks[at + 2] = 0; banks[at + 3] = 0; };
+// P7.2 mutants. "go" never taken off before a record is written (.gooff's $64 write removed).
+export const noGoOff = (banks) => { const at = find(banks, [0x57, 0xE6, 5, 0x4F, 0x3E, 0x64, 0xD3, 0x27, 0x79, 0xD3, 0x2F]); banks[at + 9] = 0; banks[at + 10] = 0; };
+// MOVE and HIDE drop the sprite layer's bit (.keepgo's and 5 -> and 4).
+export const hideLayer = (banks) => { const at = find(banks, [0x7A, 0xE6, 5, 0xF6, 2]); banks[at + 2] = 4; };
+// P7.2: the shapes in video memory; the palette-independent screen pixel of mode-2 picture point (x, y), sprites painted.
+export const SHAPES = 48 * 8192;
+export const shape = (k, s) => k.v.ram.slice(SHAPES + s * 256, SHAPES + (s + 1) * 256);
 // MOT_WIDE never set: ld a,1 / ld (MOT_WIDE),a in .draw.
 export const noMotWide = (banks) => { const at = find(banks, [0x3E, 1, 0x32, 0xD1, 0xEB]); banks.fill(0, at + 2, at + 5); };

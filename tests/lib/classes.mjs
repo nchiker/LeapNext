@@ -44,6 +44,11 @@ function numTrimmed(base, w) {
 }
 
 export const CLASSES = [
+  // P7.2 (OD17): the picture and sprite words are keywords now. Leap's cell sprites (GRAB slot,row,col,w,h; SHOW and MOVE slot,row,col; HIDE slot) are gone, and SHOW, MOVE, HIDE, GRAB, SPRITE are no longer free names.
+  { id: 'G', name: 'cell sprites replaced', ends: 'permanent', tiers: ['t3c', 't3r'],
+    reason: 'class G (cell sprites replaced, P7.2, OD17): SPRITE, MOVE, SHOW, HIDE and GRAB are the chip\'s sprite statements; Leap\'s package forms stop at compile error 64 or run with the new meaning (HIDE n and MOVE n,x,y), and a program that used one of the words as a name (PROC show) no longer compiles; HIT( and TOUCH( are built functions, where the oracle stopped at compile error 64',
+    detect: (text) => /(^|:|\bPROC\s|\bCALL\s)\s*(SPRITE|MOVE|SHOW|HIDE|GRAB)(?![A-Za-z0-9_$])/im.test(strip([text])) || /(?<![A-Za-z0-9_])(HIT|TOUCH)\s*\(/i.test(strip([text])),
+    fields: (f) => ['ce', 'stop', 'line', 'bytecode', 'status', 've', 'msg'].includes(f) || SCREEN_FIELDS(f) },
   // P6.5 part c (OD21): number display. Detector exact: every row is the oracle's row with its number tokens trimmed (see numTrimmed); the screen fields of such a case follow the row field. Anything else stays a failure.
   { id: 'Z', name: 'number display trimmed', ends: 'permanent', tiers: ['t3r'],
     reason: 'class Z (number display, P6.5 part c, OD21): Leap prints a number with four decimals always (3.5000, 65535.0000, -0.0000); LeapNext drops the trailing zeros of the fraction and a bare "." (3.5, 65535) and prints 0 for a value that rounds to zero (rounding unchanged); the LeapNext row equals the oracle row with every number token trimmed by that rule, and the pixels and attributes of the screen follow the row',

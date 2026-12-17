@@ -5,7 +5,7 @@ import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
   const bad = [], notes = [];
-  const OK4 =  new Set([0x41, 0x42, 0x43, 0x45, 0x4A, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x46, 0x47, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B]), OK5 = new Set([...OK4]);   // P3.5: bank 5 holds the shared pixel include (src/banks/ln_px.inc, as bank 4: the selects $41-$57), so it takes bank 4's set; never $32
+  const OK4 =  new Set([0x41, 0x42, 0x43, 0x45, 0x4A, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x46, 0x47, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B]), OK5 = new Set([...OK4, 0x60, 0x61, 0x63]);   // P7.2: the sprite registers $60 $61 $63 (bank 5 only)   // P3.5: bank 5 holds the shared pixel include (src/banks/ln_px.inc, as bank 4: the selects $41-$57), so it takes bank 4's set; never $32
   const scan = (img, ok, what) => {
     let sites = 0; const wrong = [];
     for (let i = 2; i < img.length - 1; i++) if (img[i] === 0xD3 && img[i + 1] === 0x27) { sites++; if (img[i - 2] !== 0x3E || !ok.has(img[i - 1])) wrong.push(`${what} +$${i.toString(16)}: ${img[i - 2] === 0x3E ? '$' + img[i - 1].toString(16) : 'not ld a,n'}`); }

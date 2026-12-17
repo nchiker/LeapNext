@@ -1,5 +1,6 @@
-; LeapNext P7.1 (docs/parts/P7.1.md): command bank 5, pictures: PICTURE, FLIP, CAMERA and the exit reset. One entry, B5_E_MOTION.
-; A = 0 exit (B = VM_ERROR_CODE), 1 PICTURE, 2 FLIP, 3 CAMERA. Carry set = a value out of range (the caller raises error 14; nothing was written to the chip).
+; LeapNext P7.1/P7.2 (docs/parts/P7.1.md): command bank 5, pictures and sprites, and the exit reset. One entry, B5_E_MOTION.
+; A = 0 exit (B = VM_ERROR_CODE), 1 PICTURE, 2 FLIP, 3 CAMERA, 4 SPRITE, 5 MOVE, 6 SHOW, 7 HIDE, 8 GRAB (the values in S5_A0..; 4 and 6: E = the print attribute), 9 TOUCH (E = n), 10 HIT (E = n, D = m); 9 and 10 answer in L.
+; Carry set = a value out of range (the caller raises error 14; nothing was written to the chip).
 ; Registers are selected by constant and the data port used at once (R5); the ISR puts CH_SEL back.
 B5_MOTION:
     or a
@@ -7,6 +8,9 @@ B5_MOTION:
     ld c,a
     ld a,1
     ld (MOT_USED),a
+    ld a,c
+    cp 4
+    jp nc,.p72
     dec c
     jr z,.picture
     dec c
@@ -93,6 +97,251 @@ B5_MOTION:
     call .draw
 .break:
     or a
+    ret
+; P7.2 (note 5.3): sprites. Protocol of every record change: "go" off, write the record, $64 with "go" back on; a latch in between takes no half record.
+.p72:
+    sub 4
+    jr z,.sprite
+    dec a
+    jp z,.move
+    dec a
+    jp z,.show
+    dec a
+    jp z,.hide
+    dec a
+    jp z,.grab
+    dec a
+    jp z,.touch
+; HIT(n,m): question $84 on the records as written; 1 only when both are shown and pixels overlap.
+    ld a,e
+    or d
+    cp 64                                   ; both below 64 (a power of two)
+    jp nc,.range
+    IDLE
+    SELR CR_PIDX
+    xor a
+    out (CH_DAT),a
+    SELR CR_PDAT
+    ld a,e
+    out (CH_DAT),a
+    ld a,d
+    out (CH_DAT),a
+    SELR CR_CMD
+    ld a,$84
+    out (CH_DAT),a
+    call .answers
+    in a,(CH_DAT)
+    ld l,a
+    in a,(CH_DAT)
+    cp 3
+    jr z,.hit1
+    ld l,0
+.hit1:
+    or a
+    ret
+; SPRITE n,x,y,s,f: visible, layer on.
+.sprite:
+    call .num
+    jp nc,.range
+    ld a,(S5_A0+7)
+    ld hl,S5_A0+9
+    or (hl)
+    jp nz,.range                            ; s or f above 255, or negative
+    ld a,(S5_A0+8)
+    cp 4
+    jp nc,.range
+    call .gooff
+    call .place
+    ld a,(S5_A0+6)
+    out (CH_DAT),a                          ; shape
+    ld a,(S5_A0+8)
+    add a,a
+    inc a                                   ; flags: visible, mirrored (1), upside down (2)
+    out (CH_DAT),a
+    jr .showgo
+.show:
+    call .num
+    jp nc,.range
+    call .gooff
+    call .flags
+    ld a,c
+    or 1
+    out (CH_DAT),a
+.showgo:
+    ld a,(TXT_PAPER8)                       ; $63 := the colour the paper is painted with (BRIGHT: 8-15 for 0-7)
+    cp 8
+    jr nc,.bg
+    bit 6,e
+    jr z,.bg
+    or 8
+.bg:
+    ld c,a
+    SELR CR_BG
+    ld a,c
+    out (CH_DAT),a
+    ld a,d
+    and 4                                   ; "with flip" as it was
+    or 3                                    ; shown, go
+    jr .ctl
+.move:
+    call .num
+    jp nc,.range
+    call .gooff
+    call .place
+    jr .keepgo
+.hide:
+    call .num
+    jp nc,.range
+    call .gooff
+    call .flags
+    ld a,c
+    and $FE
+    out (CH_DAT),a
+.keepgo:
+    ld a,d
+    and 5                                   ; the layer and "with flip" as they were
+    or 2                                    ; go
+.ctl:
+    ld c,a
+    SELR CR_MOTCTL
+    ld a,c
+    out (CH_DAT),a
+    or a
+    ret
+; Carry set = S5_A0 is a sprite number (0-63).
+.num:
+    ld hl,(S5_A0)
+    ld a,h
+    or a
+    ret nz                                  ; no carry
+    ld a,l
+    cp 64
+    ret
+; D = $64 as it was; "go" off; the record pointer at sprite S5_A0, the data register selected. Destroys AF, C.
+.gooff:
+    SELR CR_MOTCTL
+    in a,(CH_DAT)
+    ld d,a
+    and 5
+    ld c,a
+    SELR CR_MOTCTL
+    ld a,c
+    out (CH_DAT),a
+.select:
+    SELR CR_SPRSEL
+    ld a,(S5_A0)
+    out (CH_DAT),a
+    SELR CR_SPRDAT
+    ret
+; The record's x and y from S5_A1, S5_A2. Destroys AF, B, HL.
+.place:
+    ld hl,S5_A0+2
+    ld b,4
+.pl:
+    ld a,(hl)
+    out (CH_DAT),a
+    inc hl
+    djnz .pl
+    ret
+; C = the record's flags (byte 5); the pointer back at byte 5 (a read steps it). Destroys AF, B.
+.flags:
+    call .skip5
+    in a,(CH_DAT)
+    ld c,a
+    call .select
+.skip5:
+    ld b,5
+.sk:
+    in a,(CH_DAT)
+    djnz .sk
+    ret
+; GRAB s,x,y: command 11 (shape s from 16 x 16 pixels at x,y of the drawn picture).
+.grab:
+    ld a,(S5_A0+1)
+    or a
+    jp nz,.range
+    IDLE
+    SELR CR_PIDX
+    xor a
+    out (CH_DAT),a
+    SELR CR_PDAT
+    call .place                             ; parameters 0-3: x, y
+    SELR CR_PIDX
+    ld a,8
+    out (CH_DAT),a
+    SELR CR_PDAT
+    ld a,(S5_A0)
+    out (CH_DAT),a
+    SELR CR_CMD
+    ld a,11
+    out (CH_DAT),a
+    or a
+    ret
+; TOUCH(n): question $83 clears all the chip's bits, so they are OR-ed into MOT_TOUCH; sprite n's two bits are told and cleared.
+.touch:
+    ld a,e
+    cp 64
+    jp nc,.range
+    IDLE
+    SELR CR_CMD
+    ld a,$83
+    out (CH_DAT),a
+    call .answers
+    ld hl,MOT_TOUCH
+    ld b,16
+.or:
+    in a,(CH_DAT)
+    or (hl)
+    ld (hl),a
+    inc hl
+    djnz .or
+    ld a,e
+    and 7
+    inc a
+    ld b,a
+    ld a,$80
+.bit:
+    rlca
+    djnz .bit
+    ld c,a                                  ; the mask
+    ld a,e
+    rrca
+    rrca
+    rrca
+    and 7
+    ld e,a
+    ld d,0
+    ld hl,MOT_TOUCH
+    add hl,de
+    call .told                              ; carry: touched a sprite
+    ld a,0
+    adc a,a
+    ld b,a
+    ld e,8
+    add hl,de
+    call .told                              ; carry: touched the picture
+    jr nc,.tdone
+    set 1,b
+.tdone:
+    ld l,b
+    or a
+    ret
+; The bit C of (HL): carry = it was set; cleared. Destroys AF.
+.told:
+    ld a,c
+    and (hl)
+    ret z                                   ; no carry
+    xor (hl)
+    ld (hl),a
+    scf
+    ret
+; After a question: not busy, then the answer pointer at 0 and the answer data selected.
+.answers:
+    IDLE
+    SELR CR_AIDX
+    xor a
+    out (CH_DAT),a
+    SELR CR_ADAT
     ret
 ; $64 &= 3. Destroys AF.
 .ctlplain:

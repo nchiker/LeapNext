@@ -36,10 +36,14 @@ VM_OP_TABLE2:
         dw OP_PICTURE                   ; 88 (P7.1)
         dw OP_FLIP                      ; 89
         dw OP_CAMERA                    ; 90
+        dw OP_SPRITE                    ; 91 (P7.2)
+        dw OP_MOVE                      ; 92
+        dw OP_SHOW                      ; 93
+        dw OP_HIDE                      ; 94
+        dw OP_GRAB                      ; 95
         dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
         dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
-        dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
-        dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
+        dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
         dw ARR_OP_LOADN                 ; 106 (P5.2) a(i,j[,k[,l]])
         dw ARR_OP_STOREN                ; 107
         dw ARR_OP_DIMN                  ; 108
@@ -126,6 +130,55 @@ BUILTIN_FN_FRAMES:
 VM_ERR_MODE:
         ld a,12
         jp VM_ERR_COMMON
+
+; P7.2: SPRITE n,x,y,s,f (the compiler pushes f = 0 when it is left out)  MOVE n,x,y  SHOW n  HIDE n  GRAB s,x,y. SPRITE and SHOW hand bank 5 the print attribute in E (its BRIGHT).
+OP_SPRITE:
+        ld b,5
+        call GFX5_ARGS
+        ld e,a
+        ld a,4
+        jr OP_MOTION
+OP_MOVE:
+        ld b,3
+        call GFX5_ARGS
+        ld a,5
+        jr OP_MOTION
+OP_SHOW:
+        ld b,1
+        call GFX5_ARGS
+        ld e,a
+        ld a,6
+        jr OP_MOTION
+OP_HIDE:
+        ld b,1
+        call GFX5_ARGS
+        ld a,7
+        jr OP_MOTION
+OP_GRAB:
+        ld b,3
+        call GFX5_ARGS
+        ld a,8
+        jr OP_MOTION
+; TOUCH(n) and HIT(n,m): a value above 255 (negative included) is error 14 here, 64-255 in bank 5.
+BUILTIN_FN_TOUCH:
+        call VM_POP8
+        ld e,a
+        ld a,9
+        jr MOT_ASK
+BUILTIN_FN_HIT:
+        call VM_POP8                    ; m
+        push af
+        call VM_POP8                    ; n
+        pop de                          ; D = m
+        ld e,a
+        ld a,10
+MOT_ASK:
+        rst $30
+        DB 5
+        DW B5_E_MOTION
+        jp c,VM_ERR_RANGE14
+        ld h,0
+        jp VM_PUSH_INT
 
 ; PALETTE c,r,g,b: each 0-255, else run-time error 14. The compiler pushed c, r, g, b; they pop in the other order.
 OP_PALETTE:

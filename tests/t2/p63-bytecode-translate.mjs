@@ -39,8 +39,10 @@ export const EXCUSED = [
   'manual:pkg.shapes.2', 'manual:pkg.graphics.1', 'manual:pkg.graphics.2', 'manual:prog.primes.1',
   'manual:prog.fib.2', 'manual:prog.sort.1', 'manual:prog.sort.2', 'manual:prog.binary.1',
   'manual:app.verr.ve10', 'manual:app.verr.ve11', 'manual:app.verr.ve64', 'manual:app.verr.ve12',
-  'manual:app.chars.3'];
-export const EXCUSED_COUNT = 93;
+  'manual:app.chars.3',
+  // P7.2 (OD17, class G): a lone HIDE n is the chip's sprite statement now (opcode 94), Leap's was its package call
+  'corpus:pkg.sprite.badslot', 'manual:app.verr.ve19'];
+export const EXCUSED_COUNT = 95;
 export const PIN_COMPARED = 762;   // (2) the cases compared on both sides (Leap compiled, LeapNext compiled in one bank): 669 walk equal, 93 are the excused ones above
 
 // walk(L, N, baseLeap, bank): baseLeap is 0 (Leap's operand is the bytecode offset itself) -> { ok, why }

@@ -3890,6 +3890,10 @@ STR_BANKS_FN:  db "BANKS"
 STR_BANKS_FN_LEN: equ $-STR_BANKS_FN
 STR_FRAMES_FN:  db "FRAMES"
 STR_FRAMES_FN_LEN: equ $-STR_FRAMES_FN
+STR_TOUCH_FN:  db "TOUCH"
+STR_TOUCH_FN_LEN: equ $-STR_TOUCH_FN
+STR_HIT_FN:    db "HIT"
+STR_HIT_FN_LEN: equ $-STR_HIT_FN
 STR_MID_FN:    db "MID$"
 STR_MID_FN_LEN: equ $-STR_MID_FN
 
@@ -3993,6 +3997,10 @@ DECOMP_BUILTIN_FN_TABLE:
         db STR_BANKS_FN_LEN, 0, 0
         dw STR_FRAMES_FN            ; 40 FRAMES() (P7.1)
         db STR_FRAMES_FN_LEN, 0, 0
+        dw STR_TOUCH_FN             ; 41 TOUCH(n) (P7.2)
+        db STR_TOUCH_FN_LEN, 1, 0
+        dw STR_HIT_FN               ; 42 HIT(n,m)
+        db STR_HIT_FN_LEN, 2, 0
 
 STR_GOTO:      db "GOTO "
 STR_GOTO_LEN:  equ $-STR_GOTO

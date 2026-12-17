@@ -382,3 +382,4 @@ specific problem (RUNBOOK section 3).
 - 2026-12-17 P6.2b (step 1) closed: stage 0 `3708aab` (M-3, spill entries at `$3FF6/$3FF9/$3FFC`), stage A `0e7103e`, pin removal `c3bc58a`, test split `6c41c4d`, stage B `2403443`, review fixes `77c57ac`; reference `ref-p62b`; build `660db9370e6e`; 2,260 pass; Opus reviews `docs/parts/P6.2b_{plan,pins,size,code}_review.md`. Not tried on a Pi 400.
 2026-12-17 step 2 (P6.5) closed: a ELSEIF fe97873, b LOAD release 5c354b4, c number display 0cbfb33, d LIST probe, e size picks 913937b (bank 3 free 1,134 -> 2,044 B), g pads 233673b, fixes 77595a6, ref-p65 ff243ba
 2026-12-17 | P7.1 | built (step 3) | 2,274 pass, 1 fail (`t4:p35-sel-isr` SIGKILL under `--jobs 8` load; PASS alone, 6.0 min); build --selftest PASS | code review, T5 at step close. Not tried on a Pi 400.
+2026-12-17 | P7.2 | built (step 3) | 2,266 pass, 0 fail, 14 skip; then 6 pass after a test tightening; T5 13/13 | code review. Not tried on a Pi 400.
