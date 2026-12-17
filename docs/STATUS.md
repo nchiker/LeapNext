@@ -1,4 +1,4 @@
-# LeapNext status (2026-12-16)
+# LeapNext status (2026-12-17)
 
 Keep this file to one page (OD20). At each close, replace what changed; do not add blocks. Everything older is in
 `docs/STATUS_HISTORY.md`, which also takes the part-log lines.
@@ -6,19 +6,17 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 ## Now
 | Item | Value |
 |---|---|
-| Last closed part | P6.4 Spill: code `3d07205`, speed reference `ref-p64` (`5590fe6`) |
-| In progress | **Step 1, P6.2b WIDE ids.** Stage 0 committed (`3708aab`, build `408694378ed8`). Stage A (compiler side) is being built by another session and is uncommitted |
-| Last full run | stage 0: 198 pass, 0 fail, 2,038 unchanged; speed 13/13, +0 ticks against `ref-p64` |
+| Last closed step | **Step 1, P6.2b WIDE ids** (4,032/4,095 names, ce1/ce39, class W): stage 0 `3708aab`, stage A `0e7103e`, P2.1 pins removed `c3bc58a` (free run below the shim 2,295 B), test split `6c41c4d`, stage B `2403443`, review fixes `77c57ac`; reference `ref-p62b`; build `660db9370e6e` |
+| In progress | Nothing. Step 2 (P6.5 `ELSEIF`, `LOAD` release, number display, `LIST` fix, compiler size review) is next |
+| Last full run | 2,260 pass, 0 fail, 0 skip. Speed 13/13 inside PLAN 6.1; boot 82.26 frames. Bank 0 grew 1,547 B of a 1,600 B cap |
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 has been tried on a Pi 400 |
 
 ## Next
-1. Commit stage A, then pause.
-2. **Remove the P2.1 address pins** (RUNBOOK 12.3), before any VM stage of P6.2b.
-3. The remaining stages in `docs/parts/P6.2b.md`, then step 2. The steps are in PLAN 5.3; how they run is in RUNBOOK 12.
+1. **Step 2** (PLAN 5.3, RUNBOOK 12.5): P6.5 `ELSEIF` (at least 212 `IF` levels, 500-arm chain), `LOAD` release at `FP_RESET`, number display and `LIST` fix (each its own commit), compiler size review, then the compile-bank budget.
+2. At step 2's close: the HOME budget (2,295 B free now) and the two temporary slot-0 pads (116 B unused) are renewed or ended.
 
 ## Blockers
-- None for stage A.
-- The pin removal waits for the owner's word in the session that builds it.
+- None.
 
 ## Owner decisions open
 1. Offered improvements not yet picked: `docs/IMPROVEMENTS.md`.
@@ -41,3 +39,5 @@ Use is allowed only under RUNBOOK 3. Full entries are in `docs/STATUS_HISTORY.md
 |---|---|---|
 | 2026-12-16 | P6.2 | speed ruling asked for by the owner, followed (`docs/parts/P6.2_fable_ruling.md`) |
 | 2026-12-16 | P6 | review of five owner items, followed (`docs/parts/P6_owner_items_fable_review.md`) |
+
+Fable was authorised by the owner (2026-12-17) for P6.2b stage B if Opus could not resolve an issue; not used.
