@@ -500,7 +500,7 @@ tests and review focus; where a level differs, the one here counts. How a step r
 | Step | Parts | Level | Opus plan review covers |
 |---|---|---|---|
 | **1** | P6.2b: stage A, then **remove the P2.1 address pins**, then the other stages | F | done (`P6.2b_plan_review.md`); the pin removal is level C |
-| **2** | P6.5 `ELSEIF`, plus the `LOAD` release at `FP_RESET` (taken out of P6.6) the number display (section 2, OD21) and the `LIST` fix; **the compiler size review** (RUNBOOK 12.5); then the compile-bank budget below | C | - |
+| **2** | P6.5 `ELSEIF`, plus the `LOAD` release at `FP_RESET` (taken out of P6.6), the number display (section 2, OD21) and the `LIST` fix; **the compiler size review** (RUNBOOK 12.5); then the compile-bank budget below | C | - |
 | **3** | P7.1 pictures, P7.2 sprites | F | the latch and interrupt timing |
 | **4** | P8.1 file words, P8.2 picture files, P8.3 handles | F | the file format and handle ownership |
 | **5** | P9.1 web, P9.2 link | C | - |
