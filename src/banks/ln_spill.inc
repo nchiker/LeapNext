@@ -209,10 +209,3 @@ SPILL_FREE:
     ld   (SPILL_NB), a
     ret
 
-; P6.4 review M-3 (P6.2b stage 0): the three entries HOME names are a top-down block at the very top of bank 0 ($3FF6 / $3FF9 / $3FFC, one $FF byte after: t0 wants entry = $2010 + 3k), so code below grows freely and nothing ever moves again. A later HOME-visible entry goes below it ($3FF3, ...), with ASSERT $ <= its address.
-    ASSERT $ <= SPILL_E_BASE
-    DS SPILL_E_BASE - $, $FF
-E_SPILL_OUT:  JP SPILL_OUT
-E_SPILL_IN:   JP SPILL_IN
-E_SPILL_FREE: JP SPILL_FREE
-    ASSERT E_SPILL_OUT == SPILL_E_OUT && E_SPILL_IN == SPILL_E_IN && E_SPILL_FREE == SPILL_E_FREE && $ == $3FFF

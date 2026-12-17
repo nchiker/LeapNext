@@ -4204,9 +4204,18 @@ COMPILE_NEXT:
         ld a,55        ; QUAL shrink: inlined EMIT_OP_FOR_POP
         rst $20
         pop hl                    ; the frame being closed
-        ld de,CSTK_FRAME_LEN
+        ld de,CSTK_FRAME_LEN-1
         add hl,de
+        ld a,(hl)                 ; P6.2b S2: the loop variable's h; a wide loop is a PAIR of run-time frames, so it gets a second FOR_POP (EXIT FOR and the FOR skip target the first)
+        inc hl
         ld (CSTK_SP),hl           ; pop it
+        or a
+        jr z,.one_pop
+        push hl
+        ld a,55
+        rst $20
+        pop hl
+.one_pop:
         ld de,V2_SOURCE_END
         or a
         sbc hl,de

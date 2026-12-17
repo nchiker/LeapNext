@@ -98,13 +98,71 @@ export function ffCensus(text) {
   return hits;
 }
 
+
+// S4 (size review, finding H1): the TRANSITIVE reach of every HOME routine that bank-0 code calls directly. Bank 0 runs in slot 1, so only HOME below $2000 is mapped: a direct callee, and everything it can reach by
+// CALL / JP / JR / DJNZ / RST (not $30: the gate) or by falling through its end, must stay below $2000 -- the only ways out are FARCALL (a gate call) and GATE_ERR (the error exit). EQU aliases are not routine ends.
+// Returns the violations as text: "root -> ... -> target @addr".
+const BANK0_OK = new Set(['FARCALL', 'GATE_ERR']);
+export function bank0Reach(bank0Text, homeText, symMap) {
+  const bodies = new Map(), order = [];
+  let top = '';
+  for (const raw of homeText.split('\n')) {
+    if (!LINE.test(raw)) continue;
+    let src = raw.slice(24);
+    const lab = /^([A-Za-z_][A-Za-z0-9_]*):/.exec(src);
+    const isEqu = /\bequ\b/i.test(src);
+    if (lab && !isEqu) { top = lab[1]; if (!bodies.has(top)) { bodies.set(top, []); order.push(top); } }
+    const semi = src.indexOf(';'); if (semi >= 0) src = src.slice(0, semi);
+    if (isEqu) continue;
+    if (top && src.trim() && !/^\s*(ASSERT|IF|IFDEF|ELSE|ENDIF|DS|DB|DW|ORG|INCLUDE|DEFINE|DUP|EDUP)\b/i.test(src.replace(/^[A-Za-z_.][A-Za-z0-9_.]*:/, ''))) bodies.get(top).push(src.replace(/^[A-Za-z_.][A-Za-z0-9_.]*:\s*/, ''));
+  }
+  const edge = (src) => /^\s*(call|jp|jr|djnz)\s+(?:(?:nz|z|nc|c|po|pe|p|m),\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*$/i.exec(src)?.[2];
+  const succ = (n) => {
+    const body = bodies.get(n) ?? [], out = new Set();
+    for (const src of body) { const t = edge(src); if (t && t !== n && !/^(nz|z|nc|c)$/i.test(t)) out.add(t); }
+    const last = body.filter((x) => /^\s*[a-z]/i.test(x)).slice(-1)[0] ?? '';
+    if (!/^\s*(jp|jr)\s+[A-Za-z_.(]|^\s*ret\s*$|^\s*jp\s+\(/i.test(last) && order.indexOf(n) + 1 < order.length) out.add(order[order.indexOf(n) + 1]);
+    return out;
+  };
+  // the roots: names bank-0 code calls or jumps to that are HOME symbols (not defined in bank 0)
+  const roots = new Set();
+  for (const raw of bank0Text.split('\n')) {
+    if (!LINE.test(raw)) continue;
+    let src = raw.slice(24); const semi = src.indexOf(';'); if (semi >= 0) src = src.slice(0, semi);
+    const t = edge(src.replace(/^[A-Za-z_.][A-Za-z0-9_.]*:\s*/, ''));
+    if (t && symMap.has(t) && symMap.get(t) < 0x4000 && !new RegExp(`^${t}:`, 'm').test(bank0Text.split('\n').map((l) => l.slice(24)).join('\n'))) roots.add(t);
+  }
+  const viol = [];
+  const slot1 = (a) => a >= 0x2000 && a < 0x4000;   // slot 1: what bank 0 hides (RAM and the lower slots are unaffected)
+  const owner = (r) => { if (bodies.has(r)) return r; const a = symMap.get(r); let best = null; for (const b of bodies.keys()) { const x = symMap.get(b); if (x !== undefined && x <= a && (best === null || x > symMap.get(best))) best = b; } return best; };   // an EQU alias (VM_SYM_ADDR16 = VM_SYM_ADDR + 3) walks its routine
+  for (const r0 of [...roots].sort()) {
+    if (BANK0_OK.has(r0)) continue;
+    const r = owner(r0);
+    const seen = new Map([[r, null]]), queue = [r];
+    if (slot1(symMap.get(r0) ?? 0)) { viol.push(`${r0} @${symMap.get(r0).toString(16)} (called directly)`); continue; }
+    while (queue.length) {
+      const n = queue.shift();
+      for (const t of succ(n)) {
+        const a = symMap.get(t);
+        if (BANK0_OK.has(t) || seen.has(t) || a === undefined) continue;
+        seen.set(t, n);
+        if (slot1(a)) { const path = [t]; for (let x = n; x; x = seen.get(x)) path.unshift(x); viol.push(`${path.join(' -> ')} @${a.toString(16)}`); continue; }
+        queue.push(t);
+      }
+    }
+  }
+  return { roots: [...roots].sort(), viol };
+}
+
 const FROZEN = {
   "banks/0/bank.lst|ARR_B_BIND.put|ARR_B_LOCATOR": 1,
   "banks/0/bank.lst|ARR_B_DIM.zeroed|ARR_B_LOCATOR": 1,
   "banks/0/bank.lst|ARR_B_FIND.sym|ARR_B_LOCATOR": 1,
-  "banks/0/bank.lst|ARR_B_LOAD|ARR_B_LOCATOR": 1,
+  "banks/0/bank.lst|ARR_B_LOAD.hl|ARR_B_LOCATOR": 1,
   "banks/0/bank.lst|ARR_B_LOCATOR|ARR_B_LOCATOR": 1,
   "banks/0/bank.lst|ARR_B_OWN|ARR_B_LOCATOR": 1,
+  "banks/0/bank.lst|W_ARR.sf|VM_FLOAT_ADDR": 1,
+  "banks/0/bank.lst|W_STORE_N_CORE.f|VM_FLOAT_ADDR": 1,
   "banks/3/bank.lst|COMPILE_ARRAY_ASSIGN|ARRSYM_LOOKUP": 1,
   "banks/3/bank.lst|COMPILE_ASSIGN_CONTINUED.len_ok|CSYM_FIND_OR_CREATE": 1,
   "banks/3/bank.lst|COMPILE_ASSIGN_CONTINUED.wide_store|EMIT_WIDE": 1,
@@ -132,7 +190,7 @@ const FROZEN = {
   "banks/3/bank.lst|COMPILE_NEXT.have_var|CSTK_FRAME_LEN": 1,
   "banks/3/bank.lst|COMPILE_NEXT.have_var|CSYM_FIND_OR_CREATE": 1,
   "banks/3/bank.lst|COMPILE_NEXT.no_exits|CSTK_FRAME_LEN": 1,
-  "banks/3/bank.lst|COMPILE_NEXT.no_exits|FOR_LOOP_VAR_INDEX": 1,
+  "banks/3/bank.lst|COMPILE_NEXT.one_pop|FOR_LOOP_VAR_INDEX": 1,
   "banks/3/bank.lst|COMPILE_NEXT|CSTK_FRAME_LEN": 1,
   "banks/3/bank.lst|COMPILE_PROC.have_colon|EMIT_PARAM_OP": 1,
   "banks/3/bank.lst|COMPILE_PROC.have_colon|PROC_PARAM_HI_TMP": 2,
@@ -180,7 +238,6 @@ const FROZEN = {
   "home.lst|BUILTIN_FN_STR.str_done|VM_PUSH_STR_RESULT": 1,
   "home.lst|BUILTIN_FN_VAL|VM_STR_ADDR": 1,
   "home.lst|INPUT_STR_DONE.nb|RT_STR_COUNT": 1,
-  "home.lst|INPUT_STR_DONE.nb|STR_STORE": 1,
   "home.lst|OP_ADD_VAR_VAR.var|VM_SYM_ADDR": 1,
   "home.lst|OP_CMP_VAR_JMPZ|VM_SYM_ADDR": 1,
   "home.lst|OP_FOR_INIT.fresh|VM_STORE_VAR_BY_INDEX": 1,
@@ -189,7 +246,6 @@ const FROZEN = {
   "home.lst|OP_FOR_NEXT.calc_add|VM_STORE_VAR_BY_INDEX": 1,
   "home.lst|OP_FOR_NEXT.general|VM_FIND_FOR": 1,
   "home.lst|OP_FOR_NEXT|VM_SYM_ADDR": 1,
-  "home.lst|OP_INPUT_NUM.done|VM_STORE_VAR_BY_INDEX": 1,
   "home.lst|OP_LOAD_VAR|VM_SYM_ADDR": 1,
   "home.lst|OP_PARAM_BIND|VM_FLOAT_ADDR": 1,
   "home.lst|OP_PARAM_BIND|VM_SYM_ADDR": 1,
@@ -215,8 +271,6 @@ const FROZEN = {
   "home.lst|V2_SESSION_UNDO|SYM_BLOCK_LEN": 1,
   "home.lst|V2_SESSION_UNDO|SYM_COUNTS_H": 1,
   "home.lst|VM_ADD_VAR|VM_SYM_ADDR": 1,
-  "home.lst|VM_CARVE_PTRS|RT_NUM_COUNT": 1,
-  "home.lst|VM_CARVE_PTRS|RT_STR_COUNT": 1,
   "home.lst|VM_CARVE_PTRS|VM_CARVE_PTRS": 1,
   "home.lst|VM_CARVE_TABLES|VM_CARVE_PTRS": 1,
   "home.lst|VM_FIND_FOR|VM_FIND_FOR": 1,
@@ -231,10 +285,8 @@ const FROZEN = {
   "home.lst|VM_FOR_LOAD_VA|VM_SYM_ADDR": 1,
   "home.lst|VM_FOR_PAST.calc|VM_FLOAT_PUSH_OPERAND": 1,
   "home.lst|VM_FOR_POP5_AT.float|VM_FLOAT_ADDR": 1,
-  "home.lst|VM_INIT_SESSION.k0|SESS_SAVE_OFS": 1,
-  "home.lst|VM_INIT_SESSION.move|SESS_SAVE": 1,
-  "home.lst|VM_INIT_SESSION.move|SESS_SAVE_OFS": 1,
-  "home.lst|VM_INIT_SESSION|VM_CARVE_PTRS": 1,
+  "home.lst|VM_INPUT_STORE_N|VM_STORE_VAR_BY_INDEX": 1,
+  "home.lst|VM_INPUT_STORE_S|STR_STORE": 1,
   "home.lst|VM_NUM_TO_TEXT.float|VM_FLOAT_ADDR": 1,
   "home.lst|VM_NUM_TO_TEXT.positive|VM_FLOAT_PUSH_OPERAND": 1,
   "home.lst|VM_NUM_TO_TEXT.push_positive|VM_FLOAT_PUSH_OPERAND": 1,
@@ -256,10 +308,12 @@ const FROZEN = {
   "home.lst|VM_STR_POP_COMPARE|VM_STR_ADDR": 1,
   "home.lst|VM_SYM_ADDR|VM_SYM_ADDR": 1
 };
+// P6.2b stage B (as built): bank 0 gained ARR_B_LOAD.hl (the wide scratch-entry entry), W_ARR.sf / W_STORE_N_CORE.f (float address by id16: VM_FLOAT_ADDR+3); HOME lost VM_CARVE_PTRS / VM_INIT_SESSION
+// bodies to bank 0 (stubs now: W_CARVE / W_SESSION read the counts) and gained the INPUT store stubs; COMPILE_NEXT.one_pop is the second FOR_POP of a wide NEXT (S2).
 const FROZEN_CALLEES = {
  "OP_LOAD_VAR": [
   "D:VM_PUSH@HOME VM_SYM_ADDR@HOME",
-  "C1:VM_ERR_STACK_OVERFLOW"
+  "C1:VM_ERR_COMMON"
  ],
  "OP_STORE_VAR": [
   "D:F:VM_STORE_VAR_LOOP@HOME",
@@ -267,7 +321,7 @@ const FROZEN_CALLEES = {
  ],
  "OP_PUSH_I16": [
   "D:PUSH_INT_CONTINUE@HOME",
-  "C1:VM_ERR_STACK_OVERFLOW"
+  "C1:VM_ERR_COMMON"
  ],
  "OP_STORE_STR_VAR": [
   "D:STR_STORE@chunk1",
@@ -279,7 +333,7 @@ const FROZEN_CALLEES = {
  ],
  "OP_FOR_NEXT": [
   "D:MATH_COMPARE16@HOME VM_CALC_ADD_STUB@HOME VM_ERR_CALL_STACK_UNDERFLOW@chunk1 VM_FIND_FOR@HOME VM_FLOAT_PUSH_OPERAND@HOME VM_FLOAT_PUSH_RAW@HOME VM_FLOAT_STORE_RESULT@HOME VM_FN_FAR@chunk1 VM_FN_NEAR@chunk1 VM_FOR_LOAD_VA@HOME VM_FOR_PAST@HOME VM_FOR_VAR@HOME VM_STORE_VAR_BY_INDEX@HOME VM_SYM_ADDR@HOME",
-  "C1:CALC_INT_TO_FP CALC_SP_TO_NEXT_FREE_PTR VM_ERR_CALL_STACK_UNDERFLOW VM_ERR_COMMON VM_ERR_STACK_OVERFLOW VM_FN_FAR VM_FN_NEAR"  // OD20 step 1: VM_TEMP_PICK now lies at $1FC1 (slot 0), no longer chunk 1
+  "C1:CALC_INT_TO_FP CALC_SP_TO_NEXT_FREE_PTR VM_ERR_CALL_STACK_UNDERFLOW VM_ERR_COMMON VM_ERR_STACK_OVERFLOW VM_FN_FAR VM_FN_NEAR"
  ],
  "OP_PARAM_BIND": [
   "D:VM_FLOAT_ADDR@HOME VM_PARAM_SAVE_PUSH@HOME VM_STORE_VAR_LOOP@HOME VM_SYM_ADDR@HOME",
@@ -290,16 +344,16 @@ const FROZEN_CALLEES = {
   "C1:VM_ERR_ARRAY_BOUNDS VM_ERR_CALL_STACK_UNDERFLOW"
  ],
  "OP_INPUT_NUM": [
-  "D:IO_READ_KEY@HOME NUM_PARSE_CALC@HOME NUM_PUSH_CALC@HOME VM_COMPUTE_PRINT_ATTR@HOME VM_STORE_VAR_BY_INDEX@HOME",
-  "C1:CALC_FP_TO_INT CALC_INT_TO_FP VM_ERR_COMMON VM_ERR_STACK_OVERFLOW"  // OD20 step 1: regions re-read after the P2.1 pads left
+  "D:IO_READ_KEY@HOME NUM_PARSE_CALC@HOME NUM_PUSH_CALC@HOME VM_COMPUTE_PRINT_ATTR@HOME VM_INPUT_STORE_N@HOME",
+  "C1:CALC_FP_TO_INT CALC_INT_TO_FP VM_ERR_COMMON VM_ERR_STACK_OVERFLOW"
  ],
  "OP_INPUT_STR": [
   "D:INPUT_STR_DONE@chunk1 IO_READ_KEY@HOME VM_ADVANCE_OUTPUT_ROW@HOME VM_COMPUTE_PRINT_ATTR@HOME VM_STR_ALLOC_TEMP@HOME",
-  "C1:INPUT_STR_DONE STR_VAR VM_ERR_STACK_OVERFLOW"  // OD20 step 1: regions re-read after the P2.1 pads left
+  "C1:INPUT_STR_DONE STR_VAR VM_ERR_STACK_OVERFLOW"
  ],
  "OP_ARR_LOAD": [
   "D:ARR_LOAD1@HOME VM_ERR_ARRAY_TYPE@chunk1",
-  "C1:ARR_GEN1 ARR_LOADF ARR_LOADF_SMALL VM_ERR_ARRAY_BOUNDS VM_ERR_ARRAY_TYPE VM_ERR_STACK_OVERFLOW"
+  "C1:ARR_GEN1 ARR_LOADF ARR_LOADF_SMALL VM_ERR_ARRAY_BOUNDS VM_ERR_ARRAY_TYPE VM_ERR_COMMON"
  ],
  "OP_ARR_STORE": [
   "D:ARR_GEN_STORE@HOME ARR_REMAP_A@HOME ARR_STOREI@HOME ARR_STORE_NONINT@chunk1 VM_ERR_ARRAY_BOUNDS@chunk1 VM_ERR_ARRAY_TYPE@chunk1",
@@ -307,7 +361,7 @@ const FROZEN_CALLEES = {
  ],
  "OP_STRARR_LOAD": [
   "D:ARR_SELEM@HOME PUSH_STR_CONTINUE@HOME VM_ERR_ARRAY_TYPE@chunk1 VM_STR_ALLOC_TEMP@HOME",
-  "C1:ARR_GEN1 STR_VAR VM_ERR_ARRAY_BOUNDS VM_ERR_ARRAY_TYPE VM_ERR_STACK_OVERFLOW"  // OD20 step 1: regions re-read after the P2.1 pads left
+  "C1:ARR_GEN1 STR_VAR VM_ERR_ARRAY_BOUNDS VM_ERR_ARRAY_TYPE VM_ERR_STACK_OVERFLOW"
  ],
  "OP_STRARR_STORE": [
   "D:STRARR_STORE_V@chunk1",
@@ -331,9 +385,10 @@ const FROZEN_CALLEES = {
  ],
  "ARR_OP_DIMN": [
   "D:ACACHE_GET@HOME PUSH_INT_CONTINUE@HOME",
-  "C1:VM_ERR_ARRAY_BOUNDS VM_ERR_STACK_OVERFLOW"
+  "C1:VM_ERR_ARRAY_BOUNDS VM_ERR_COMMON"
  ]
 };
+// stage B: VM_ERR_STACK_OVERFLOW now lies in slot 0 (the region walk ends at VM_ERR_COMMON, chunk 1); OP_INPUT_NUM calls VM_INPUT_STORE_N (the wide-target test).
 const FROZEN_FF = [];
 
 const parseSym = (t) => { const m = new Map(); for (const l of t.split('\n')) { const x = /^([A-Za-z_][A-Za-z0-9_.]*):\s*EQU\s+0x([0-9A-Fa-f]+)/.exec(l); if (x && !m.has(x[1])) m.set(x[1], parseInt(x[2], 16)); } return m; };
@@ -346,6 +401,10 @@ export default async function run(ctx) {
   // OD20 step 1 (review M3): every HOME routine that bank-0 code can reach directly ENDS below $2000 (its end = the next top-level symbol), so none is cut by the slot-1 boundary
   { const starts = [...symMap.entries()].filter(([n]) => !n.includes('.')).map(([, a]) => a).sort((x, y) => x - y);
     for (const t of callees.reach) { const a = symMap.get(t); if (a === undefined || a >= 0x2000) continue; const end = starts.find((x) => x > a) ?? 0x4000; if (end > 0x2000) bad.push(`HOME routine ${t} (${a.toString(16)}) ends at $${end.toString(16)}, past $2000: a bank-0 caller would run bank-0 bytes`); } }
+  // S4: the transitive reach of every direct HOME callee of bank 0 (the review's H1): no path leaves slot 0 but through FARCALL or GATE_ERR
+  const b0 = Buffer.from(ctx.file('out/build/banks/0/bank.lst')).toString('latin1'), br = bank0Reach(b0, home, symMap);
+  if (!process.env.P62B_DUMP) for (const v of br.viol) bad.push(`bank 0 reaches chunk 1 / bank-0 bytes: ${v}`);
+  if (br.roots.length < 8) bad.push(`only ${br.roots.length} direct HOME callees of bank 0 found (the scan is broken)`);
   const ff = [...new Set(LISTINGS.flatMap((f) => ffCensus(Buffer.from(ctx.file(f)).toString('latin1')).map((h) => `${f.replace('out/build/', '')}|${h}`)))].sort();
   if (process.env.P62B_DUMP) { console.log('FROZEN=' + JSON.stringify(got)); console.log('CALLEES=' + JSON.stringify(callees)); console.log('FF=' + JSON.stringify(ff)); return { pass: true, detail: 'dumped' }; }
   const keys = new Set([...Object.keys(got), ...Object.keys(FROZEN)]);
@@ -361,6 +420,13 @@ export default async function run(ctx) {
     if (h2 < 0) bad.push('control: OP_LOAD_VAR not found');
     else { const planted = [...lines.slice(0, h2 + 1), '  99999+ 0000 00                  call STR_VAR', ...lines.slice(h2 + 1)].join('\n');
       if (!(calleeMap(planted, symMap).OP_LOAD_VAR ?? []).join(' ').includes('STR_VAR@chunk1')) bad.push('control: a planted call of STR_VAR in OP_LOAD_VAR was not seen'); } }
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join(' | ') : `${Object.keys(FROZEN).length} (listing, label, symbol) groups of ${SYMS.length} id/count symbols, the callee map of ${HANDLERS.length} handlers and ${FROZEN_FF.length} $FF-compare line(s) equal the frozen census; planted extras are seen` };
+  // planted fault: a bank-0 call of a routine whose tail jumps into chunk 1 is seen (VM_ERR_STACK_OVERFLOW is chunk 1)
+  { const planted = b0 + '\n  99999+ 0000 00                  call VM_ERR_STACK_OVERFLOW\n';
+    if (symMap.has('VM_ERR_STACK_OVERFLOW') && symMap.get('VM_ERR_STACK_OVERFLOW') >= 0x2000 && bank0Reach(planted, home, symMap).viol.length <= br.viol.length) bad.push('control: a planted bank-0 call into chunk 1 was not seen');
+    // and a planted jump inside a HOME routine that bank 0 calls
+    const lines = home.split('\n'), r0 = br.roots.find((r) => symMap.get(r) < 0x2000), at = lines.findIndex((l) => new RegExp(`^\\s*\\d+\\+* [0-9A-F]{4}\\s+${r0}:`).test(l));
+    if (at >= 0) { const hp = [...lines.slice(0, at + 1), '  99999+ 0000 00                  jp VM_ERR_STACK_OVERFLOW', ...lines.slice(at + 1)].join('\n');
+      if (bank0Reach(b0, hp, symMap).viol.length <= br.viol.length) bad.push(`control: a planted jump into chunk 1 inside ${r0} was not seen`); } }
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join(' | ') : `${br.roots.length} direct HOME callees of bank 0 reach nothing at or above $2000 but through FARCALL / GATE_ERR; ${Object.keys(FROZEN).length} (listing, label, symbol) groups of ${SYMS.length} id/count symbols, the callee map of ${HANDLERS.length} handlers and ${FROZEN_FF.length} $FF-compare line(s) equal the frozen census; planted extras are seen` };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't1:p62b-id-sites');

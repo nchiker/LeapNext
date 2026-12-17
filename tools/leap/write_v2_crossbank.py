@@ -128,6 +128,23 @@ NAMES = (
     # P4.7b: bank 4's editor pages through the shell's own routines, and its key poll reads the repeat period
     "V2_NAV_COMMIT",
     "KBD_REPPER",
+    # P6.2b stage B: bank 0's wide-id code (banks/ln_wide.inc) calls HOME below $2000 directly, and the rest through a nested far call
+    "VM_POP",
+    "VM_SYM_ADDR16",
+    "VM_FLOAT_ADDR",
+    "VM_FLOAT_ADDR16",
+    "VM_CS_ALLOC",
+    "MATH_COMPARE16",
+    "VM_FOR_POP5_AT",
+    "VM_FLOAT_PUSH_RAW",
+    "VM_CALC_CLASSIFY",
+    "CALC_INT_TO_FP",
+    "VM_STR_ALLOC_TEMP",
+    "STR_TO_TEMP",
+    "STR_VAR_W",
+    "ARR_MULTI_GO",
+    "VM_INPUT_TARGET_TMP",
+    "TAG_STR",
 )
 # P2.4: names exported under another name. FRAMES is a sysvars.inc label that the EXROM defines itself, so exporting it as FRAMES would be a duplicate label there.
 # P2.5: the program store and the three scratch buffers, for bank 6 (the same names are sysvars.inc labels in the EXROM, so they go out under LN_).

@@ -9,7 +9,7 @@ VM_OP_EXT_COUNT EQU 31                  ; the opcodes 78 up to the highest built
 VM_OP_EXT:
         sub 78
         cp VM_OP_EXT_COUNT
-        jp nc,VM_ERR_ILLEGAL_OPCODE
+        jp nc,VM_OP_EXT_W               ; P6.2b: 109-119 are the wide opcodes (OP_WIDE), the rest is illegal
         add a,a
         ld l,a
         ld h,0

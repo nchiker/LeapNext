@@ -10,7 +10,7 @@ import { parseListing } from './t0.mjs';
 
 export const BANK_COMPILE = 3;
 export const ENTRIES = ['LEX_NEXT_TOKEN', 'EMIT_BYTE', 'COMPILE_1ARG_STMT', 'COMPILER_INIT', 'COMPILER_INIT_SESSION_X', 'COMPILE_PROGRAM_X', 'CHUNK_REFILL', 'SYM_RESET_RELEASE', 'NAME_CMP_FOLD', 'B3_ERRLINE'];   // P6.2: three entries go through the exit stub / the release (the stub names)
-export const RST_ALLOW = { 0x08: 107, 0x20: 110 };   // P6.2b stage A: +1 RST $08 (the wide string read's token step) and +11 RST $20 (EMIT_WIDE 3, the wide DIM, DIM$ and FOR/NEXT tails, EMIT_WARR 4); P6.3 (106 / 99): block-IF recursion lost one RST $08 (the ELSE and ENDIF patch tails merged); +6 RST $20 (PLACEHOLDER_24 3 not 2, the far jump 4, NEXT's bank byte)
+export const RST_ALLOW = { 0x08: 107, 0x20: 111 };   // P6.2b stage A: +1 RST $08 (the wide string read's token step) and +11 RST $20 (EMIT_WIDE 3, the wide DIM, DIM$ and FOR/NEXT tails, EMIT_WARR 4); P6.3 (106 / 99): block-IF recursion lost one RST $08 (the ELSE and ENDIF patch tails merged); +6 RST $20 (PLACEHOLDER_24 3 not 2, the far jump 4, NEXT's bank byte); P6.2b stage B: +1 RST $20 (the second FOR_POP of a wide NEXT)
 // P4.4-2: the shell is HOME code, so HOME also gate-calls the shell's entries; the three slot-0 vector entries stay vector-only.
 export const HOME_GATE_ENTRIES = ['COMPILER_INIT', 'COMPILER_INIT_SESSION_X', 'COMPILE_PROGRAM_X', 'CHUNK_REFILL', 'SYM_RESET_RELEASE', 'NAME_CMP_FOLD', 'B3_ERRLINE'];
 const SLOT = (k) => 0x2010 + 3 * k;
@@ -58,7 +58,7 @@ export function checkCompileBank(b) {
 const GONE = /^(V2_EXROM_\S*|BANK_PAGE_EXROM\S*|BANK_EXROM_DEPTH)$/;
 // P4.4b: $C000-$DFFF is now the top of the run tables ($DC00) and the paged operand stack ($DC00-$DFFF). The only instructions that may name an address there are
 // these, in HOME, by their exact text and value, and at most this many times each; a literal, another name, another listing or one more site still fails.
-export const RUN_REGION_SITES = [['ld hl,VM_STACK_TOP', 0xDFFF, 1], ['ld hl,RUN_TOP', 0xDC00, 3], ['ld de,RUN_TOP', 0xDC00, 1]];
+export const RUN_REGION_SITES = [['ld hl,VM_STACK_TOP', 0xDFFF, 1], ['ld hl,RUN_TOP', 0xDC00, 3], ['ld de,RUN_TOP', 0xDC00, 1], ['ld hl,RUN_TOP', 0xDC00, 2, 'bank 0']];   // 4th field: the listing (default HOME). P6.2b stage B (size review L1): bank 0's carve and session move name the top of the run region twice (banks/ln_wide.inc)
 export function checkNoExrom(b) {
   const bad = [], used = new Map();
   const lists = [['HOME', b.homeLst], ['EXROM', b.exromLst], ...(b.bankLsts ?? []).map((t, i) => [`bank ${i}`, t])];
@@ -70,7 +70,7 @@ export function checkNoExrom(b) {
       if (at1 !== null) {
         const nn = word(l, at1);
         if (nn >= 0xC000 && nn <= 0xDFFF) {
-          const text1 = l.src.replace(/;.*$/, '').trim().replace(/\s+/g, ' '), site = name === 'HOME' && RUN_REGION_SITES.find(([t, v]) => t === text1 && v === nn);
+          const text1 = l.src.replace(/;.*$/, '').trim().replace(/\s+/g, ' '), site = RUN_REGION_SITES.find(([t, v, , w]) => t === text1 && v === nn && (w ?? 'HOME') === name);
           if (site) used.set(site, (used.get(site) ?? 0) + 1);
           if (!site || used.get(site) > site[2]) bad.push(`${where} names ${hex(nn)}, in the old EXROM range`);
         }

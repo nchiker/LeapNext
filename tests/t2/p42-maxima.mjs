@@ -12,6 +12,9 @@ import { standalone } from '../lib/standalone.mjs';
 const LIFTED = { 'strs.180': ['x'], 'all.100': ['1', 'x'] };
 // P6.1 (named change): the 676-line program of all.max no longer fills the program pool (Leap: compile error 62 NOMEM at line 112; the source is in blocks now, 8 KB each, 200K and more), so it compiles and runs: the three values it prints.
 const LIFTED_CE = { 'all.max': ['5', 'x', '0'] };
+// P6.2b stage B (OD21 / D10; plan review D-W7; class W): the two cases whose Leap outcome is compile error 1 / 39 (the 252nd number, the 256th array). Wide ids compile and run them: nums.252 prints its value;
+// arrs.256 DIMs 256 arrays of one element and runs into error 10 at the assignment to a255(1), exactly the outcome of arrs.255 (a DIM of 1 holds the element 0 only). The oracle record and tests/lib/p42-cases.mjs stay locked.
+const LIFTED_CE1 = { 'nums.252': { ce: 1, ve: 0, rows: ['6'], msgNull: true }, 'arrs.256': { ce: 39, ve: 10, rows: [], msgMatch: /RUNTIME ERROR 10/ } };
 
 export default async function run(ctx) {
   const bad = [], text = Buffer.from(ctx.file('out/baseline/p42.json')), sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -26,7 +29,7 @@ export default async function run(ctx) {
     if (!want) { bad.push(`${k.id}: not recorded`); continue; }
     const got = runCase(env, k, 'run').t3r;
     if (got.ve !== 0) rtErr++;
-    if (got.ce !== 0) ceErr++;
+    if (got.ce !== 0 || LIFTED_CE1[k.id]) ceErr++;   // P6.2b: the recorded compile error of a lifted case still counts as a limit that is reached (Leap's)
     let res = compare('t3r', k, want, got, `t2:p42-maxima:${k.id}`, []);
     if (LIFTED[k.id]) {
       const rows = got.rows.slice(0, LIFTED[k.id].length).map((r) => r.trim());
@@ -36,6 +39,11 @@ export default async function run(ctx) {
     if (LIFTED_CE[k.id]) {
       const rows = got.rows.slice(0, LIFTED_CE[k.id].length).map((r) => r.trim());
       if (want.ce !== 62 || got.status !== 'OK' || got.ce !== 0 || got.ve !== 0 || got.msg || String(rows) !== String(LIFTED_CE[k.id])) bad.push(`${k.id}: lifted outcome wrong (Leap ce ${want.ce}; got ce ${got.ce} ve ${got.ve} rows ${rows})`);
+      else { lifted.push(k.id); res = { pass: true }; }
+    }
+    if (LIFTED_CE1[k.id]) {
+      const L = LIFTED_CE1[k.id], rows = got.rows.slice(0, L.rows.length).map((r) => r.trim());
+      if (want.ce !== L.ce || got.ce !== 0 || got.ve !== L.ve || (L.msgNull ? !!got.msg : !L.msgMatch.test(String(got.msg ?? ''))) || String(rows) !== String(L.rows) || (L.ve === 0 && got.status !== 'OK')) bad.push(`${k.id}: lifted outcome wrong (Leap ce ${want.ce}; got status ${got.status} ce ${got.ce} ve ${got.ve} msg ${got.msg} rows ${rows})`);
       else { lifted.push(k.id); res = { pass: true }; }
     }
     if (k.id === 'free' && !res.pass) {   // P5.2 (owner ruling Q1) and P5.5: FREE() is the free data space, the real figure (P6.1: 442,336 once the program has a block: 458,720 less the block and the floor's bank; a float); P4.3 class L, then P5.3: FREE(1) is FREE()'s figure (P6.1: +434,912 on Leap's 7,424); the digits move the rows and the screen hash and nothing else
@@ -48,7 +56,7 @@ export default async function run(ctx) {
     if (k.id === 'arrs.255') ctl = compare('t3r', k, { ...want, ve: (want.ve + 1) & 255 }, got, 'control', []);
   }
   if (ctl === null || ctl.pass) bad.push('control: a changed error code was not detected');
-  if (lifted.length !== Object.keys(LIFTED).length + Object.keys(LIFTED_CE).length) bad.push(`lifted outcomes met: ${lifted.join(' ') || 'none'}, expected ${[...Object.keys(LIFTED), ...Object.keys(LIFTED_CE)].join(' ')}`);
+  if (lifted.length !== Object.keys(LIFTED).length + Object.keys(LIFTED_CE).length + Object.keys(LIFTED_CE1).length) bad.push(`lifted outcomes met: ${lifted.join(' ') || 'none'}, expected ${[...Object.keys(LIFTED), ...Object.keys(LIFTED_CE), ...Object.keys(LIFTED_CE1)].join(' ')}`);
   if (rtErr < 1 || ceErr < 1) bad.push(`no limit was reached (run-time errors ${rtErr}, compile errors ${ceErr})`);
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 3).join(' | ') : `${seen.length} maxima programs equal Leap's recorded outcomes (${seen.join(' ')}), apart from the free program (${classL || 'none'}) and the outcomes P4.4b lifted from OUT OF MEMORY to a normal run (${lifted.join(' ')})` };
 }

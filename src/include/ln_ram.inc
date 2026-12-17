@@ -227,6 +227,32 @@ SPILL_E_BASE        EQU $3FF6             ; the three bank-0 entries (JP SPILL_O
 SPILL_E_OUT         EQU SPILL_E_BASE
 SPILL_E_IN          EQU SPILL_E_BASE + 3
 SPILL_E_FREE        EQU SPILL_E_BASE + 6
+; P6.2b stage B (docs/parts/P6.2b.md 3.2; plan review L7): the wide-id entries, a top-down block below the spill's three ($2010 + 3k each). HOME names them.
+WIDE_E_SESSION      EQU $3FF3             ; VM_INIT_SESSION's carve and move (carry = refused)
+WIDE_E_CARVE        EQU $3FF0             ; VM_CARVE_PTRS (carry = refused)
+WIDE_E_WIDE         EQU $3FED             ; OP_WIDE: the eleven wide opcodes (carry set = HOME finishes, A = what)
+WIDE_E_IN           EQU $3FEA             ; INPUT's store into a wide target (C = 0 number, 1 string)
+WIDE_E_BASE         EQU WIDE_E_IN
+H_MIN               EQU 1100              ; P6.2b (plan review D4): the carve refuses (error 64) when RT_BOT - RT_LIMIT would be below it, so every runnable program keeps 755 levels or more
+W_ID                EQU $EBA2             ; 2: the wide id16 of the opcode in hand [lo][h] (RAM_FOR's spare tail: nothing at run time reads it)
+W_P                 EQU $EBA4             ; 2: a saved value
+W_Q                 EQU $EBA6             ; 1: its tag
+W_C                 EQU $EBA7             ; 1: the array op's class (bit 0 store, bit 1 string)
+WIDE_H              EQU RAM_SYM + $1D     ; 1: the dead P5.2 cell ARR2_SWAPPED: h of a wide INPUT target / a wide array DIM or locator in hand (0 = none); cleared by VM_INIT_REGS
+ARR_IDH             EQU WIDE_H            ; (the same cell: a wide DIM never overlaps a wide INPUT)
+; HOME's run-table cells and counts as bank 0 sees them (include/v2_layout.inc, which bank 0 does not include; rom/exrom_v2_vm_core.asm ASSERTs every one)
+WC_CNT              EQU RAM_SYM           ; the count low bytes (+ kind); the high bytes are 5 below
+WC_SYMTAB           EQU RAM_SYM + $0D
+WC_FLOATTAB         EQU RAM_SYM + $0F
+WC_STRTAB           EQU RAM_SYM + $11
+WC_ARRPTR           EQU RAM_SYM + $13
+WC_STRARRPTR        EQU RAM_SYM + $15
+WC_NUMCNT           EQU RAM_SYM + $17
+WC_STRCNT           EQU RAM_SYM + $18
+WC_CSP              EQU RAM_SYM + $19
+WC_SAVE             EQU RAM_SYM + $34     ; SESS_SAVE
+WC_SAVE_OFS         EQU $34
+WARR_ENT            EQU $EBA8             ; 14 B: the scratch descriptor entry of a wide array access (RAM_FOR's spare tail: FOR_FRAME_ADDR_TMP is its first 2 B); 8-aligned, as ARR_ELEMADDR's `or 7` needs
     ASSERT SPILL_NB == SPILL_TOP + 1 && SPILL_NB < RAM_VM + $20 && (RUN_TOP - RUN_BASE) / 2 + SPILL_HDR <= $2000   ; S_max = H / 2 always fits one block, so the engine needs no 8,176 clamp
     ENDIF
 

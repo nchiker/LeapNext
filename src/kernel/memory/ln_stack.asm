@@ -5,7 +5,7 @@ VM_PUSH_PAGE:
         dec h
         ld a,h
         cp HIGH VM_STACK_FLOOR
-        jp c,VM_ERR_STACK_OVERFLOW
+        jp c,VM_ERR_SO_G          ; P6.2b S3: through GATE_ERR (a bank-0 caller is shown)
         ld l,$FC                 ; the page's highest entry
         ld (VM_SP),hl
         jp VM_PUSH.store
@@ -14,7 +14,7 @@ VM_PUSH_PAGE:
 VM_POP_PAGE:
         ld a,h
         cp HIGH VM_STACK_TOP     ; below it: CF set, ZF clear
-        jp z,VM_ERR_STACK_UNDERFLOW
+        jp z,VM_ERR_SU_G
         inc h                    ; (CF kept, ZF clear)
         ld l,0
         jp VM_POP.read

@@ -712,19 +712,19 @@ Information only (P6.2 has no verdict of its own; the numbers are checked agains
 <!-- T5:part:P6.2b:begin -->
 | part | column | benchmark | class | Leap frames | LN frames | delta | limit | result | delta vs P3.7 (ticks) | delta vs P3.7 (%) | delta vs P3.7 (points of Leap) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| P6.2b | P5-P6 | `int-for.run` | loops | 248.99 | 237.93 | -4.44% | +8.01% | info: PASS | -4526984 | -3.895% | -3.873 |
-| P6.2b | P5-P6 | `int-goto.run` | loops | 262.30 | 251.77 | -4.01% | +8.01% | info: PASS | -4313832 | -3.521% | -3.503 |
-| P6.2b | P5-P6 | `proc-call.run` | loops | 74.64 | 69.65 | -6.69% | +8.01% | info: PASS | -1119648 | -3.311% | -3.195 |
-| P6.2b | P5-P6 | `proc-fib.run` | loops | 177.93 | 172.81 | -2.88% | +8.01% | info: PASS | -1523800 | -1.844% | -1.824 |
-| P6.2b | P5-P6 | `float-arith.run` | float | 166.15 | 158.51 | -4.60% | +5.01% | info: PASS | -2680040 | -3.476% | -3.436 |
-| P6.2b | P5-P6 | `float-step.run` | float | 214.38 | 203.46 | -5.09% | +5.01% | info: PASS | -4350848 | -4.356% | -4.323 |
-| P6.2b | P5-P6 | `str-concat.run` | strings | 76.08 | 69.34 | -8.86% | +10.01% | info: PASS | -1980328 | -5.734% | -5.544 |
-| P6.2b | P5-P6 | `str-slice.run` | strings | 73.05 | 69.35 | -5.06% | +10.01% | info: PASS | -558680 | -1.687% | -1.629 |
-| P6.2b | P5-P6 | `arr-num.run` | arrays | 80.45 | 77.17 | -4.07% | +10.01% | info: PASS | -343208 | -0.938% | -0.909 |
-| P6.2b | P5-P6 | `arr-str.run` | arrays | 57.83 | 52.93 | -8.47% | +10.01% | info: PASS | -1025344 | -3.963% | -3.777 |
-| P6.2b | P5-P6 | `print-scroll.run` | print | 507.43 | 93.54 | -81.57% | +0.01% | info: PASS | -187472 | -0.425% | -0.079 |
-| P6.2b | P5-P6 | `compile-long.compile` | compile | 255.44 | 96.56 | -62.20% | +25.01% | info: PASS | -6173512 | -11.985% | -5.148 |
-| P6.2b | P5-P6 | `compile-sum` | compile | 317.35 | 121.79 | -61.62% | +25.01% | info: PASS | -9709664 | -14.515% | -6.517 |
+| P6.2b | P5-P6 | `int-for.run` | loops | 248.99 | 237.95 | -4.43% | +8.01% | info: PASS | -4515104 | -3.884% | -3.862 |
+| P6.2b | P5-P6 | `int-goto.run` | loops | 262.30 | 251.80 | -4.00% | +8.01% | info: PASS | -4301952 | -3.511% | -3.493 |
+| P6.2b | P5-P6 | `proc-call.run` | loops | 74.64 | 69.67 | -6.66% | +8.01% | info: PASS | -1108152 | -3.277% | -3.162 |
+| P6.2b | P5-P6 | `proc-fib.run` | loops | 177.93 | 172.84 | -2.86% | +8.01% | info: PASS | -1510912 | -1.828% | -1.809 |
+| P6.2b | P5-P6 | `float-arith.run` | float | 166.15 | 158.53 | -4.59% | +5.01% | info: PASS | -2668160 | -3.461% | -3.420 |
+| P6.2b | P5-P6 | `float-step.run` | float | 214.38 | 203.49 | -5.08% | +5.01% | info: PASS | -4338968 | -4.344% | -4.311 |
+| P6.2b | P5-P6 | `str-concat.run` | strings | 76.08 | 69.37 | -8.82% | +10.01% | info: PASS | -1968560 | -5.700% | -5.511 |
+| P6.2b | P5-P6 | `str-slice.run` | strings | 73.05 | 69.38 | -5.03% | +10.01% | info: PASS | -547104 | -1.652% | -1.595 |
+| P6.2b | P5-P6 | `arr-num.run` | arrays | 80.45 | 77.20 | -4.04% | +10.01% | info: PASS | -330704 | -0.904% | -0.876 |
+| P6.2b | P5-P6 | `arr-str.run` | arrays | 57.83 | 52.96 | -8.43% | +10.01% | info: PASS | -1012840 | -3.914% | -3.730 |
+| P6.2b | P5-P6 | `print-scroll.run` | print | 507.43 | 93.57 | -81.56% | +0.01% | info: PASS | -175208 | -0.397% | -0.074 |
+| P6.2b | P5-P6 | `compile-long.compile` | compile | 255.44 | 96.58 | -62.19% | +25.01% | info: PASS | -6164232 | -11.967% | -5.140 |
+| P6.2b | P5-P6 | `compile-sum` | compile | 317.35 | 121.82 | -61.61% | +25.01% | info: PASS | -9697368 | -14.497% | -6.508 |
 
 Information only (P6.2b has no verdict of its own; the numbers are checked against the `P5-P6` limits for reading).
 

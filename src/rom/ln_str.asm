@@ -55,6 +55,7 @@ STR_VAR:
     add hl,de
     ld de,(RT_STRTAB_PTR)
     add hl,de                   ; HL = the locator
+.l:                      ; P6.2b: (alias STR_VAR_L) STR_VAR_W (rom/exrom_v2_vm_core.asm) enters here with HL = a locator and AF pushed
     ld e,(hl)
     inc hl
     ld a,(hl)
@@ -228,7 +229,7 @@ INPUT_STR_DONE:
     ld b,a                      ; B = the temporary's index
     ld (hl),c
     ld a,(VM_INPUT_TARGET_TMP)
-    call STR_STORE
+    call VM_INPUT_STORE_S       ; P6.2b: a wide target (WIDE_H) is bank 0's store
     jp OP_INPUT_STR.end
 
 ; INSTR(a$, b$) (fn_index 33): the position (from 1) of the first b$ in a$, 0 if there is none, 1 for an empty b$.

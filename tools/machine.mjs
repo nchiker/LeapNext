@@ -356,6 +356,9 @@ export function addedRamHashExcept(m, bank) {
   if (!mem) throw new Error('addedRamHashExcept: no added memory on this machine');
   return createHash('sha256').update(mem.ram.subarray(0, bank * 0x2000)).update(mem.ram.subarray((bank + 1) * 0x2000)).digest('hex');
 }
+// P6.2b: a copy of all added RAM and its restore, for a unit that runs one routine many times from the same state (t4:p62b-isr): a wide array store writes a data bank, which a copy of the CPU's RAM view does not hold.
+export function addedRamSave(m) { return Uint8Array.from(m.added.memory.ram); }
+export function addedRamLoad(m, copy) { m.added.memory.ram.set(copy); }
 // The door counters (the invariant's "doors seen = 0").
 export function doorCounts(m) {
   const a = m.added;

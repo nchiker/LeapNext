@@ -188,7 +188,8 @@
   },
   "FOR_FRAME_ADDR_TMP": {
    "size": 23,
-   "why": "2 B used; 23 kept (RAM_FOR, P4.2 plan 1.4)"
+   "why": "2 B used; 23 kept (RAM_FOR, P4.2 plan 1.4)",
+   "union": "for-tail"
   },
   "STRSYM_COUNT": {
    "size": 1,
@@ -222,6 +223,136 @@
   "DETOK_BUF": {
    "size": 256,
    "why": "the second of the three line buffers in RAM_BUFS (EDIT_LINE_BUF 256, DETOK_BUF 256, STR_FUNC_POOL 128) [R sysvars.inc P6.1]"
+  },
+  "W_ID": {
+   "size": 2,
+   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (23 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
+   "union": "for-tail"
+  },
+  "W_P": {
+   "size": 2,
+   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (23 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
+   "union": "for-tail"
+  },
+  "W_Q": {
+   "size": 1,
+   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (23 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
+   "union": "for-tail"
+  },
+  "W_C": {
+   "size": 1,
+   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (23 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
+   "union": "for-tail"
+  },
+  "WARR_ENT": {
+   "size": 14,
+   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (23 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
+   "union": "for-tail"
+  },
+  "WC_SYMTAB": {
+   "size": 2,
+   "why": "P6.2b stage B: bank 0 names the cell it cannot see by HOME's name (include/ln_ram.inc WC_*); the same cell as RT_SYMTAB_PTR",
+   "union": "u-wc_symtab"
+  },
+  "RT_SYMTAB_PTR": {
+   "size": 2,
+   "why": "a run-table pointer, 2 B [R v2_layout.inc]",
+   "union": "u-wc_symtab"
+  },
+  "WC_FLOATTAB": {
+   "size": 2,
+   "why": "P6.2b stage B: bank 0 names the cell it cannot see by HOME's name (include/ln_ram.inc WC_*); the same cell as RT_FLOATTAB_PTR",
+   "union": "u-wc_floattab"
+  },
+  "RT_FLOATTAB_PTR": {
+   "size": 2,
+   "why": "a run-table pointer, 2 B [R v2_layout.inc]",
+   "union": "u-wc_floattab"
+  },
+  "WC_STRTAB": {
+   "size": 2,
+   "why": "P6.2b stage B: bank 0 names the cell it cannot see by HOME's name (include/ln_ram.inc WC_*); the same cell as RT_STRTAB_PTR",
+   "union": "u-wc_strtab"
+  },
+  "RT_STRTAB_PTR": {
+   "size": 2,
+   "why": "a run-table pointer, 2 B [R v2_layout.inc]",
+   "union": "u-wc_strtab"
+  },
+  "WC_ARRPTR": {
+   "size": 2,
+   "why": "P6.2b stage B: bank 0 names the cell it cannot see by HOME's name (include/ln_ram.inc WC_*); the same cell as RT_ARRPTR_PTR",
+   "union": "u-wc_arrptr"
+  },
+  "RT_ARRPTR_PTR": {
+   "size": 2,
+   "why": "a run-table pointer, 2 B [R v2_layout.inc]",
+   "union": "u-wc_arrptr"
+  },
+  "WC_STRARRPTR": {
+   "size": 2,
+   "why": "P6.2b stage B: bank 0 names the cell it cannot see by HOME's name (include/ln_ram.inc WC_*); the same cell as RT_STRARRPTR_PTR",
+   "union": "u-wc_strarrptr"
+  },
+  "RT_STRARRPTR_PTR": {
+   "size": 2,
+   "why": "a run-table pointer, 2 B [R v2_layout.inc]",
+   "union": "u-wc_strarrptr"
+  },
+  "WC_NUMCNT": {
+   "size": 1,
+   "why": "P6.2b stage B: bank 0 names the cell it cannot see by HOME's name (include/ln_ram.inc WC_*); the same cell as RT_NUM_COUNT",
+   "union": "u-wc_numcnt"
+  },
+  "RT_NUM_COUNT": {
+   "size": 1,
+   "why": "a run count, 1 B [R v2_layout.inc]",
+   "union": "u-wc_numcnt"
+  },
+  "WC_STRCNT": {
+   "size": 1,
+   "why": "P6.2b stage B: bank 0 names the cell it cannot see by HOME's name (include/ln_ram.inc WC_*); the same cell as RT_STR_COUNT",
+   "union": "u-wc_strcnt"
+  },
+  "RT_STR_COUNT": {
+   "size": 1,
+   "why": "a run count, 1 B [R v2_layout.inc]",
+   "union": "u-wc_strcnt"
+  },
+  "WC_CSP": {
+   "size": 2,
+   "why": "P6.2b stage B: bank 0 names the cell it cannot see by HOME's name (include/ln_ram.inc WC_*); the same cell as VM_CSP (bank 0's W_CARVE sets the control stack to the carve's RT_BOT)",
+   "union": "vm-csp"
+  },
+  "WIDE_H": {
+   "size": 1,
+   "why": "P6.2b: the dead P5.2 cell ARR2_SWAPPED, reused (h of a wide target); the same cell",
+   "union": "u-wide-h"
+  },
+  "ARR2_SWAPPED": {
+   "size": 1,
+   "why": "the P5.2 cell, 1 B [R v2_layout.inc]",
+   "union": "u-wide-h"
+  },
+  "ARR_IDH": {
+   "size": 1,
+   "why": "alias of WIDE_H (the same cell)",
+   "union": "u-wide-h"
+  },
+  "WC_CNT": {
+   "size": 1,
+   "why": "P6.2b stage B: bank 0 names the cell it cannot see by HOME's name (include/ln_ram.inc WC_*); the same cell as SYM_COUNTS (the count low bytes)",
+   "union": "sym-counts"
+  },
+  "WC_SAVE": {
+   "size": 23,
+   "why": "P6.2b stage B: bank 0 names the cell it cannot see by HOME's name (include/ln_ram.inc WC_*); the same cell as SESS_SAVE",
+   "union": "u-wc-save"
+  },
+  "SESS_SAVE": {
+   "size": 23,
+   "why": "the session's saved counts and bases [R v2_layout.inc]",
+   "union": "u-wc-save"
   }
  }
 }

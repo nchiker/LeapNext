@@ -1,4 +1,4 @@
-ARR_PADA EQU 3                  ; P6.2 pads (retuned against t1:p33-banks-watched): before the DIM commit routine, and after the compile-space walker
+ARR_PADA EQU 0                  ; P6.2 pads (retuned against t1:p33-banks-watched): before the DIM commit routine, and after the compile-space walker
 CSW_PAD EQU 16
 ; LeapNext P5.2 (docs/parts/P5.2.md 1.3, 1.5): bank 0's half of the arrays: DIM's claim, zero and publish, and the descriptor cache load. Entered through the
 ; table at ln_mgr.inc (ARR_E_DIM, ARR_E_LOAD). MAP_DATA and MEM_FILL_ZERO are slot 0. Neither leaves a pool pair shown: the VM's exit restores it (note 1.4).
@@ -11,7 +11,8 @@ ARR_B_LOCATOR:
     ld hl,(RAM_SYM + $15)       ; RT_STRARRPTR_PTR
 .tab:
     ld e,c
-    ld d,0
+    ld a,(ARR_IDH)              ; P6.2b: the id's high byte (0 for every narrow id; a wide DIM / bind / load sets it around the call)
+    ld d,a
     add hl,de
     add hl,de
     add hl,de
@@ -90,6 +91,10 @@ ARR_B_DIMW:
     xor a
     ld (AS_BAD),a
     call ARR_B_DIM
+    push af
+    xor a
+    ld (ARR_IDH),a              ; P6.2b: a wide DIM's id high byte (set by OP_WIDE) is done with
+    pop af
     ret nc
     ld a,(AS_BAD)
     add a,64
@@ -303,6 +308,9 @@ ARR_B_DIM:
     inc hl
     pop af
     ld (hl),a
+    ld a,(ARR_IDH)
+    or a
+    ret nz                      ; P6.2b S7/L2: a wide DIM never touches the LRU table (carry is clear)
     ld hl,RAM_ACACHE
     ld d,8
 .drop:
@@ -489,6 +497,7 @@ ARR_B_FREE:
 ; The entry is built from a copy of the descriptor in ARR_DESC (DIM's scratch).
 ARR_B_LOAD:
     ld h,HIGH RAM_ACACHE
+.hl:                  ; P6.2b: (alias ARR_B_LOAD_HL) bank 0's wide access builds its scratch entry (WARR_ENT) here: HL = the entry, ARR_IDH = the id's high byte
     push hl                     ; the entry
     ld (hl),c
     inc l
@@ -528,6 +537,7 @@ ARR_B_LOAD:
     ld hl,(ARR_DESC+10)
     ld a,(ARR_DESC+12)
     call ARR_B_BANK             ; E = L, HL = the data's window address
+    DS 13,0                     ; P6.2b stage B: NOPs (DIM only; 52 T), so that no instruction starts at the watched $25C8 / $25D4 (t1:p33-banks-watched; the stage-B code before this routine moved it)
     pop af
     pop bc
     ex (sp),hl                  ; HL = the entry, the window address on the stack
@@ -733,9 +743,8 @@ ARR_B_BIND:
     ld a,(hl)
     ld (AS_IDX),a
     inc hl
-    ld a,(hl)                   ; P6.2b: the index is 2 bytes; a wide array (h >= 1) is bound by stage B's ARR_B_LOCATOR16, until then it is skipped
-    or a
-    jr nz,.next
+    ld a,(hl)                   ; P6.2b: the index is 2 bytes; its h is ARR_IDH while this record is bound (ARR_B_LOCATOR adds it; cleared at .next)
+    ld (ARR_IDH),a
     inc hl
     inc hl
     inc hl
@@ -792,6 +801,8 @@ ARR_B_BIND:
     ld (AS_BAD),a
 .unmap:
 .next:
+    xor a
+    ld (ARR_IDH),a
     pop de
     pop hl
     call CSW_NEXT
@@ -828,9 +839,8 @@ ARR_B_FIND:
     ld a,(hl)                   ; the index lo
     push af
     inc hl
-    ld a,(hl)                   ; P6.2b: its h; a wide array is skipped until stage B's ARR_B_LOCATOR16
-    or a
-    jr nz,.wide_idx
+    ld a,(hl)                   ; P6.2b: its h (ARR_IDH for the locator below)
+    ld (ARR_IDH),a
     inc hl
     inc hl
     inc hl
@@ -847,6 +857,8 @@ ARR_B_FIND:
     ld a,(AS_KIND)
     ld b,a
     call ARR_B_LOCATOR
+    xor a
+    ld (ARR_IDH),a
     ld e,(hl)
     inc hl
     ld d,(hl)
@@ -859,14 +871,14 @@ ARR_B_FIND:
     jr z,.store                 ; not DIM'd in the session
     ld a,d
     jr .copy
-.wide_idx:
-    pop af
 .other:
     pop de
     pop hl
     call CSW_NEXT
     jp nc,.sym
 .store:
+    xor a
+    ld (ARR_IDH),a
     call CHIP_IDLE
     call MAP_POOL
     call ARR_LIM_ALL

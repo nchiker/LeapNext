@@ -27,3 +27,18 @@ export function programShas(ctx, names) {
   }
   return out;
 }
+
+// ---- stage B (docs/parts/P6.2b.md 6.1): what the wide-id units share ----
+import { session } from './p53.mjs';
+export const fill = (n, pre = 'v') => Array.from({ length: n }, (_, i) => `${pre}${i} = ${i}`);
+export const sfill = (n, pre = 'a') => Array.from({ length: n }, (_, i) => `${pre}${i}$ = "s${i}"`);
+export const dimfill = (n, size = 5, pre = 'q') => Array.from({ length: n }, (_, i) => `DIM ${pre}${i}(${size})`);
+// one program on a fresh session: the screen rows, the compile and run-time error codes, then the optional immediate statements (each: its rows)
+export function wide(ctx, lines, imm = []) {
+  const s = session(ctx);
+  s.F.setProgram(lines);
+  const rows = s.run(), ce = s.byte('COMPILE_ERROR_CODE'), ve = s.byte('VM_ERROR_CODE'), out = imm.map((l) => s.out(l));
+  return { s, rows, ce, ve, out };
+}
+// the last rows of a screen, trimmed, as one string
+export const tail = (rows, n = 1) => rows.slice(-n).map((r) => r.trim()).join('|');

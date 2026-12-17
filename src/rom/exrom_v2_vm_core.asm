@@ -643,7 +643,7 @@ VM_INIT_REGS:
         ld (VM_HALTED),a
         ld (VM_OUTPUT_ROW),a    ; R8.5 -- PRINT/LPRINT's own output cursor;
         ld (VM_OUTPUT_COL),a
-        ld (ARR2_SWAPPED),a     ; dead since P5.2 (no reader); kept: pinned routine
+        ld (ARR2_SWAPPED),a     ; = WIDE_H (below): the dead P5.2 cell now clears the wide-target h at every VM_INIT / VM_INIT_SESSION (an error between a wide DIM or INPUT's first byte and its store leaves it set)
         ret
 
 ; RC (session variables): VM_INIT_SESSION -- an immediate statement in a session. The arena, segment 2
@@ -651,88 +651,85 @@ VM_INIT_REGS:
 ; grown, each table's existing slots moved to its new base (lowest table first: every base only moves
 ; down, so each move is an ascending LDIR onto free or already-moved space) and only the new slots and
 ; the temporaries zeroed. Old counts and bases come from SESS_SAVE (taken before the compile).
+; P6.2b stage B: the carve and the move are bank 0's (banks/ln_wide.inc W_SESSION), because the counts are 16-bit ((lo, h) pairs, SESS_SAVE_H holds the old h);
+; carry = the tables do not fit above RT_LIMIT + H_MIN: error 64 as before. The old body (91 + 100 B) left a hole here: the wide-id glue below fills it, and the pad after it keeps VM_RUN where it was.
 VM_INIT_SESSION:
         ld (VM_RUN_SP),sp
         call VM_INIT_REGS
-        call VM_CARVE_PTRS              ; the new bases
-        ld hl,VM_CARVE_DESC+24          ; the SYMTAB descriptor (the lowest table) first
-        ld b,5
-.move:
-        push bc
-        push hl
-        ld a,(hl)                       ; the count cell's low byte (SYM_COUNTS + kind)
-        add a,SESS_SAVE_OFS
-        ld e,a
-        ld d,SESS_SAVE >> 8
-        ld a,(de)                       ; A = the old count
-        inc hl
-        inc hl
-        inc hl
-        ld c,(hl)                       ; C = bytes per slot
-        inc hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)                       ; DE = this table's pointer cell
-        ld b,a
-        ld hl,0
+        rst $30
+        DB 0
+        DW WIDE_E_SESSION
+        ret nc
+        jp VM_ERR_ARRAY_SPACE
+
+; ---------------------------------------------------------------------------
+; P6.2b stage B (docs/parts/P6.2b.md 3.2, 3.4): the wide-id glue. Slot 0, in the hole the carve and the session move left. Every routine here is
+; reached by a jp or call from HOME; none is called from bank 0 (bank 0 calls HOME through FARCALL, or direct only for pure slot-0 routines).
+; ---------------------------------------------------------------------------
+OP_INPUT_NUM_GO:    equ OP_INPUT_NUM.go
+OP_INPUT_STR_GO:    equ OP_INPUT_STR.go
+ARR_MULTI_GO:       equ ARR_MULTI.go
+ARR_DIM_GO:         equ ARR_DIM.go
+STR_VAR_L:          equ STR_VAR.l
+VM_SYM_ADDR16:      equ VM_SYM_ADDR + 3     ; HL = id16 -> HL = RT_SYMTAB + 3 x id16 (the entry after `ld l,a / ld h,0`)
+VM_FLOAT_ADDR16:    equ VM_FLOAT_ADDR + 3   ; HL = id16 -> HL = RT_FLOATTAB + 5 x id16
+
+; VM_OP_EXT_W: VM_OP_EXT's out-of-range exit (A = opcode - 78): the eleven cold wide opcodes 109-119 are OP_WIDE, all else is illegal.
+VM_OP_EXT_W:
+        cp 31 + 11
+        jp nc,VM_ERR_ILLEGAL_OPCODE
+OP_WIDE:                        ; bank 0 reads the opcode at VM_IP - 1 and its operands. Carry clear: done. Carry set: A = 0 skip (OP_JMP), 1 FOR_NEXT's branch, 2 DIM, 3 DIM$, 4 INPUT n, 5 INPUT n$ (their operands are read, the narrow routine runs from its post-operand label)
+        rst $30
+        DB 0
+        DW WIDE_E_WIDE
+        jr c,.alt
+        jp (iy)
+.alt:
         or a
-        jr z,.k0
-        push de
-        ld e,c
-        ld d,h
-.mul:
-        add hl,de
-        djnz .mul                       ; HL = the bytes to keep
-        pop de
-.k0:
-        push hl                         ; keep
-        ex de,hl                        ; HL = pointer cell
-        ld e,(hl)
-        inc hl
-        ld d,(hl)                       ; DE = new base
-        ld a,l
-        add a,SESS_SAVE_OFS-1
-        ld l,a
-        ld a,(hl)
-        inc hl
-        ld h,(hl)
-        ld l,a                          ; HL = old base
-        pop bc                          ; BC = keep
-        ld a,b
-        or c
-        jr z,.k1
-        ldir                            ; DE -> the first slot to zero
-.k1:
-        pop hl                          ; this descriptor
-        push hl
-        push de                         ; the first byte to zero
-        ld a,l
-        cp VM_CARVE_DESC & $FF
-        ld de,RUN_TOP                   ; the highest table ends at the top of the run region
-        jr z,.top
-        dec hl
-        ld d,(hl)
-        dec hl
-        ld e,(hl)                       ; DE = the pointer cell of the table above (descriptor 6 lower)
-        ex de,hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)                       ; DE = its new base
-.top:
-        ex de,hl
-        pop de
+        jp z,OP_JMP
+        dec a
+        jp z,OP_FOR_NEXT.branch
+        dec a
+        ld c,2
+        jr z,.dim
+        dec a
+        ld c,3
+        jr z,.dim
+        dec a
+        jp z,OP_INPUT_NUM_GO
+        jp OP_INPUT_STR_GO
+.dim:
+        ld a,(ARR_N)
+        jp ARR_DIM_GO
+
+; INPUT's two stores: a narrow target is the narrow store, a wide one (WIDE_H set) is bank 0's (C = 0 number, 1 string; B = the source of a string)
+VM_INPUT_STORE_N:
+        ld c,a
+        ld a,(WIDE_H)
         or a
-        sbc hl,de                       ; HL = the bytes to zero (0 when the table did not grow)
-        ld b,h
-        ld c,l
-        ex de,hl
-        call nz,MEM_FILL_ZERO           ; the new slots and the temporaries
-        pop hl
-        ld de,-6
-        add hl,de                       ; the next table up
-        pop bc
-        djnz .move
+        ld a,c
+        jp z,VM_STORE_VAR_BY_INDEX
+        ld c,0
+        jr VM_INPUT_STORE_W
+VM_INPUT_STORE_S:
+        ld c,a
+        ld a,(WIDE_H)
+        or a
+        ld a,c
+        jp z,STR_STORE
+        ld c,1
+VM_INPUT_STORE_W:
+        rst $30
+        DB 0
+        DW WIDE_E_IN
         ret
+
+STR_VAR_W:                      ; HL = a variable's locator (not its index) -> HL = its record, slot 2 showing its bank: STR_VAR's tail
+        push af
+        jp STR_VAR_L
+        ASSERT $ <= $0E40                     ; the first hole (the old session move)
+        DS $0E40 - $, $FF
+
 
 
 ; ---------------------------------------------------------------------------
@@ -768,80 +765,25 @@ VM_CARVE_TABLES:
         ex de,hl                ; HL = block start
         jp MEM_FILL_ZERO
 ; VM_CARVE_PTRS -- size and place the run-time tables for the current symbol counts (bases, RT_BOT,
-; VM_CSP); the contents are not touched.
+; VM_CSP); the contents are not touched. P6.2b stage B: bank 0 (banks/ln_wide.inc W_CARVE; 16-bit counts, the holes of a wide page, H_MIN); carry = refused: error 64.
 VM_CARVE_PTRS:
-        ld a,(CSYM_COUNT)
-        ld (RT_NUM_COUNT),a
-        ld a,(STRSYM_COUNT)
-        ld (RT_STR_COUNT),a
-        ld hl,RUN_TOP
-        ld (RT_BOT),hl
-        ld hl,VM_CARVE_DESC
-        ld b,5
-.table:
-        push bc
-        ld e,(hl)
-        inc hl
-        ld d,(hl)               ; DE = address of this table's count cell
-        inc hl
-        ld a,(de)
-        add a,(hl)              ; + the number of temp slots
-        inc hl
-        ld c,(hl)               ; C = bytes per slot
-        inc hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)               ; DE = this table's pointer cell
-        inc hl
-        push hl                 ; next descriptor
-        push de
-        ld b,a                  ; B = slots
-        ld hl,0
-        ld d,0
-        ld e,c
-        or a
-        jr z,.mulend            ; (a table can be empty: 0 symbols)
-.mul:
-        add hl,de               ; HL = slots * bytes-per-slot
-        djnz .mul
-.mulend:
-        ex de,hl                ; DE = size
-        ld hl,(RT_BOT)
-        or a
-        sbc hl,de               ; HL = new base
-        ld (RT_BOT),hl
-        pop de                  ; DE = pointer cell
-        ex de,hl
-        ld (hl),e
-        inc hl
-        ld (hl),d               ; pointer cell = new base
-        pop hl                  ; next descriptor
-        pop bc
-        djnz .table
-        ld hl,(RT_BOT)
-        ld de,(RT_LIMIT)
-        or a
-        sbc hl,de
-        jp c,VM_ERR_ARRAY_SPACE ; the block does not fit
-        ld hl,(RT_BOT)
-        ld (VM_CSP),hl          ; R10.7 P4: control stack starts empty at the
-        ret
-VM_CARVE_DESC:
-        dw STRARRSYM_COUNT
-        db 0, 3                 ; P5.2: an array's slot is a 24-bit locator
-        dw RT_STRARRPTR_PTR
-        dw ARRSYM_COUNT
-        db 0, 3
-        dw RT_ARRPTR_PTR
-        dw STRSYM_COUNT
-        db 0, 3                 ; P5.4: a string variable's slot is a 3-byte locator (the heap, banks/ln_heap.inc); the four temporaries are RAM_STRTMP (no slot)
-        dw RT_STRTAB_PTR
-        dw CSYM_COUNT
-        db FLOATTAB_TEMP_COUNT, 5
-        dw RT_FLOATTAB_PTR
-        dw CSYM_COUNT
-        db 0, 3
-        dw RT_SYMTAB_PTR
+        rst $30
+        DB 0
+        DW WIDE_E_CARVE
+        ret nc
+        jp VM_ERR_ARRAY_SPACE
+
+; ---------------------------------------------------------------------------
+; P6.2b stage B (S3, size review H1): the paged stack's error exits for bank-0 callers. VM_PUSH_PAGE / VM_POP_PAGE jump here instead of into chunk 1 (which is bank 0's own code while a wide
+; opcode runs); a narrow overflow gets the same code through GATE_ERR (VM_RUN_SP, the same VM_ERR_COMMON).
+VM_ERR_SO_G:
+        ld a,2
+        jp GATE_ERR
+VM_ERR_SU_G:
+        ld a,3
+        jp GATE_ERR
+        ASSERT $ <= $0ECC                               ; the glue must fit the hole
+        DS $0ECC - $, $FF               ; (not a Leap pin: the layout is free since OD20 step 1; the pad keeps VM_RUN and every later address where the profiles, the watched-address pads and the $1A45 gate have them)
 
 
 ; ---------------------------------------------------------------------------
@@ -1774,6 +1716,7 @@ OP_INPUT_NUM:                   ; RC (Q-15/Q-16): the typed text ('-' first, dig
         ld (VM_INPUT_TARGET_TMP),a
         inc hl
         ld (VM_IP),hl
+.go:                ; P6.2b: OP_WIDE enters here (a local label: the global alias OP_INPUT_NUM_GO is an EQU in the glue) for a wide target (VM_INPUT_TARGET_TMP = its lo, WIDE_H = its h, VM_IP past the operands)
         xor a
         ld (VM_INPUT_COUNT),a
 .loop:
@@ -1838,7 +1781,7 @@ OP_INPUT_NUM:                   ; RC (Q-15/Q-16): the typed text ('-' first, dig
         call NUM_PARSE_CALC
         call NUM_PUSH_CALC
         ld a,(VM_INPUT_TARGET_TMP)
-        call VM_STORE_VAR_BY_INDEX   ; INT or FLOAT
+        call VM_INPUT_STORE_N        ; INT or FLOAT; P6.2b: a wide target (WIDE_H) is bank 0's store
         jr OP_INPUT_STR.end
 
 OP_INPUT_STR:
@@ -1847,6 +1790,7 @@ OP_INPUT_STR:
         ld (VM_INPUT_TARGET_TMP),a
         inc hl
         ld (VM_IP),hl
+.go:                ; P6.2b: as OP_INPUT_NUM.go
         call VM_STR_ALLOC_TEMP      ; P5.4: typed into a temporary (INPUT_STR_DONE derives its index; STR_STORE writes the variable at ENTER): HL -> its record
         inc hl                      ; HL -> content start
         ld (VM_INPUT_STR_PTR),hl
@@ -3583,7 +3527,7 @@ OP_TAB:
 ; EXROM_OUT/IN needed, unlike OP_CALL_EXT's package-window case).
 OP_CLEAR:
         call MEM_CLEAR_V2
-        call VM_CS_UNWIND        ; RC (Q-21): drop the FOR frames above the innermost CALL/PARAM frame
+        call VM_CS_UNWIND          ; RC (Q-21): drop the FOR frames above the innermost CALL/PARAM frame
         jr nc,.keep              ; (a FOR loop around CLEAR then ends at its NEXT: error 7, as a
         ld hl,(RT_BOT)           ; cleared loop variable does on the Spectrum; it looped forever)
 .keep:

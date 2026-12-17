@@ -211,6 +211,7 @@ ARR_MULTI:
     ld b,2
     call ACACHE_GET
     ld (ARR_ENT),hl
+.go:                   ; P6.2b: (alias ARR_MULTI_GO in the glue) bank 0's wide array access enters here (a FARCALL: it returns through ARR_ELEMADDR's ret) with ARR_ENT = its scratch entry and ARR_N = the subscripts
     ld hl,0
     ld (ARR_LIN),hl
     ld (ARR_STRIDE+1),hl
@@ -302,6 +303,7 @@ ARR_DIM:
     inc hl
     ld (VM_IP),hl
     ld (ARR_N),a
+.go:                     ; P6.2b: (alias ARR_DIM_GO) OP_WIDE's DIM enters here (A = the dimensions or the width, C = the kind, ARR_ID, WIDE_H and VM_IP set by bank 0)
     ld b,a
     ld hl,ARR_DESC
     ld (hl),c                   ; the kind
