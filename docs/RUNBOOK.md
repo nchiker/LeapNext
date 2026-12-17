@@ -393,8 +393,10 @@ reasons have passed. The pins now make each changed routine jump out to chunk 1.
 1. Make the same changes. Keep the alignment pads, `$0055`, `$0100` and `SHIM_END`.
 2. Retire only the `$0CD5-$2009` part of `t2:p21-layout` check (3). Any other check that names an old address reads it from
    the symbol file instead.
-3. Check which instruction starts at `$1A45`, the one watched address in the moved code that is still live
-   (`tools/watched-addresses.json`).
+3. **Keep any instruction from starting at `$1A45`**, the one watched address in the moved code that is still live
+   (`tools/watched-addresses.json`). In the trial build one does (`cp '-'`); in `3708aab` none does. No check caught it: T0, T2
+   and T3 all passed. A fetch there can change command scratch byte 0 from 1 or 3 to 4. Move it with a small pad, and add a
+   check that fails if it comes back.
 4. Full run with T1 and T4, then T5. The build must be tick-identical to `ref-p64`.
 5. Opus code review. It also says whether the 120 B HOME cap of P6.2b, set for the pinned ROM, should change.
 
