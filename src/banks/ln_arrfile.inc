@@ -206,6 +206,7 @@ FA_SETUP:                                    ; the records: ARR_LIN = the count,
         ld (AF_NMAX),a
         pop de
         ret
+        DS 1,0                               ; pad (never run, after the ret): keeps FA_CHUNK's `or h` and `ld a,l` off the watched $2AAD, $2AB0 (t1:p25-bank6-watched; P6.5 b-pad)
 ; FA_CHUNK: B = min(records left, AF_NMAX), Z = none; DE = their bytes. FA_SETUP sets AF_NMAX = the records that fit 256 bytes.
 FA_CHUNK:
         ld a,(AF_NMAX)
