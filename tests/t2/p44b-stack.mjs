@@ -22,7 +22,7 @@ export default async function run(ctx) {
   };
   go('ints', ['PRINT ' + nest(30, '1')], String(value(30, 1)));
   // P6.1 (a line holds 255 characters): 28 levels (the lines were 257 and 263 characters with 29 and 32 levels; ints 30); still over the 85 entries of one page, which the unit asserts
-  go('floats', ['PRINT (1.5*2.5)+(' + nest(28, '2.5*3.5') + ')'], (3.75 + value(28, 8.75)).toFixed(4));
+  go('floats', ['PRINT (1.5*2.5)+(' + nest(28, '2.5*3.5') + ')'], String(+(3.75 + value(28, 8.75)).toFixed(4)));   // P6.5 c: the display drops trailing zeros (4.75)
   go('strings', ['a$="a"', 'b$="b"', 'PRINT a$+"x"+CHR$(64+(' + nest(20, 'LEN(b$+"yz")') + '))'], 'ax' + String.fromCharCode(64 + value(20, 3)), false);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `deeper than one page: ${notes.join('; ')}; the float temporary at the bottom survives; the string one at a shallower depth` };
 }

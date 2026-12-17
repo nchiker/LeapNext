@@ -10,6 +10,7 @@
     DEFINE V2_COMPACT_SYSVARS
     INCLUDE "include/sysvars.inc"                       ; UDG_TABLE (ln_ram.inc checks it)
     INCLUDE "include/ln_names.inc"
+    INCLUDE "include/v2_layout.inc"                     ; P6.5 e: SESS_VALID, SESS_CODE_END (B3_ERRLINE_X)
     ORG $2000
     DB "LN", 1, BANK_NUMBER, BUILD_ID_HI, BUILD_ID_LO   ; bank header: signature, format 1, bank number, build id (2 bytes)
     ASSERT BANK_NUMBER == BANK_NAMES                    ; HOME's far calls name this bank by BANK_NAMES
@@ -25,11 +26,14 @@ E_SRC_PUT:  JP SRC_X_PUT
 E_SRC_INS:  JP SRC_X_INS
 E_SRC_DEL:  JP SRC_X_DEL
 E_SRC_FREE: JP SRC_X_FREE
+E_ERRLINE: JP B3_ERRLINE_X                              ; P6.5 e: bank 3's B3_ERRLINE far-calls it
+    ASSERT E_ERRLINE == ERRLINE_X_ADDR
     ASSERT E_SRC_GET == SRC_E_GET && E_SRC_NEXT == SRC_E_NEXT && E_SRC_PUT == SRC_E_PUT && E_SRC_INS == SRC_E_INS && E_SRC_DEL == SRC_E_DEL && E_SRC_FREE == SRC_E_FREE
     DS $2030 - $, $FF
     INCLUDE "banks/ln_names_code.inc"
     INCLUDE "banks/ln_names_rows.inc"
     INCLUDE "banks/ln_src.inc"
+    INCLUDE "banks/ln_errline.inc"                       ; P6.5 e
     ASSERT $ <= $4000
     DS $4000 - $, $FF                                    ; the rest of the 8K bank is $FF
     SAVEBIN "bank.bin", $2000, $2000

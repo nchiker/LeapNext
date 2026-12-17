@@ -9,5 +9,6 @@ SRC_E_PUT           EQU $201C             ; DE = index (SRC_LINES = append), HL 
 SRC_E_INS           EQU $201F             ; DE = index (SRC_LINES = append), HL = text -> insert before it; carry = refused
 SRC_E_DEL           EQU $2022             ; DE = index -> carry = no such record
 SRC_E_FREE          EQU $2025             ; every block back to the manager (NEW, the start of a LOAD)
+ERRLINE_X_ADDR      EQU $2028             ; P6.5 e: bank 2's entry to B3_ERRLINE_X (banks/ln_errline.inc), the run-time error line search moved out of bank 3; bank 3's B3_ERRLINE far-calls it
 SRC_LINES           EQU $E269             ; 2: records in all blocks (RAM_MGR + 15; at most 32,767)
     ENDIF

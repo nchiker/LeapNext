@@ -56,9 +56,34 @@ HASH_MIN:       equ 48                  ; the index is built when the log reache
 CSTK_LIMIT:     equ $6000               ; the compile stack's lowest byte (D3: the pool's slot-3 half; 819 frames of 10 B since P6.2b)
     ASSERT CS_LOG0 == $4180 && (CSTK_LIMIT & $FF) == 0
 
-CS_PAD: equ 4
-CS_PAD2: equ 66
-CS_PAD3: equ 17
+; P6.5 e: the eight watched-address pads of bank 3, in address order (PADV_1..PADV_8; PADV_6..8 are in exrom_v2_compiler.asm). Overridable by -DPADV_n=k for the offline search; these are the built values, found by one offline search over all eight (docs/parts/P6.5.md, As built (e); 119 B of pads before, 12 B now, searched again after the EXPECT error-path fix; HOME VM_CALL3 ($35CA) is avoided too (t2:p64-exhaust watches its fetches from before the compile)).
+    IFNDEF PADV_1
+    DEFINE PADV_1 0
+    ENDIF
+    IFNDEF PADV_2
+    DEFINE PADV_2 2
+    ENDIF
+    IFNDEF PADV_3
+    DEFINE PADV_3 0
+    ENDIF
+    IFNDEF PADV_4
+    DEFINE PADV_4 2
+    ENDIF
+    IFNDEF PADV_5
+    DEFINE PADV_5 0
+    ENDIF
+    IFNDEF PADV_6
+    DEFINE PADV_6 0
+    ENDIF
+    IFNDEF PADV_7
+    DEFINE PADV_7 5
+    ENDIF
+    IFNDEF PADV_8
+    DEFINE PADV_8 3
+    ENDIF
+CS_PAD: equ PADV_1
+CS_PAD2: equ PADV_3
+CS_PAD3: equ PADV_5
         IF CS_PAD > 0
         DS CS_PAD, 0
         ENDIF
@@ -353,7 +378,9 @@ SYM_NAME_AT:
 ;   found    : carry clear, A = index, HL = record start (slot 2 shows its bank)
 ;   not found: carry set,   A = next index for this kind
 ; Preserves B and C. Destroys: DE.
-        DS 6,$FF            ; P6.5: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
+        IF PADV_2 > 0
+         DS PADV_2,$FF       ; P6.5: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
+        ENDIF
 SYM_FIND:
         ld (SS_NAME),hl
         ld a,b
@@ -482,7 +509,9 @@ SYM_FIND:
 ; SYM_ADD -- after a not-found SYM_FIND: A = next index, C = kind, B = name length, E = size of the extra fields (zero-filled); the name pointer is still in SS_NAME.
 ;   success: carry clear, A = index, HL -> the extra bytes (slot 2 shows the record's bank)
 ;   failure: carry set,   A = the compile error code to raise (the kind's cap error, or 62 = compile memory exhausted); nothing changed
-        DS 9,$FF            ; P6.5: as the pad before SYM_FIND (t1:p33-banks-watched)
+        IF PADV_4 > 0
+         DS PADV_4,$FF       ; P6.5: as the pad before SYM_FIND (t1:p33-banks-watched)
+        ENDIF
 SYM_ADD:
         push de                 ; E = extra size
         ld l,c

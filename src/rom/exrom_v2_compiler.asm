@@ -1348,9 +1348,7 @@ CHUNK_REFILL:
 ; character work), same B/C separation this file's own COMPILE_EXT_
 ; CALL-family code already relies on elsewhere.
 LEX_CLASSIFY_KEYWORD:
-        ld hl,(TOK_NAME)
-        ld a,(TOK_LEN)
-        ld b,a
+        call TOK_NAME_LOAD
         call FARCALL             ; P2.3: the one name table is in bank 2
         db BANK_NAMES
         dw NAME_KW_ADDR          ; In HL = text, B = length. Out: carry + A = token ($FF = NOT YET)
@@ -1388,7 +1386,43 @@ CHK_ERR:
         inc sp                  ; drop our own return address (A and the flags survive)
         ret
 
-        DS 9,$FF            ; P4.8 (12 -> 9 at P6.1): keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
+; P6.5 e: the two name loads (each was 7 B at 10 / 9 sites). Out: HL = the name, A = B = its length. Nothing else changes (no flags).
+STMT_NAME_LOAD:
+        ld hl,(STMT_IDENT_NAME_PTR)
+        ld a,(STMT_IDENT_NAME_LEN)
+        ld b,a
+        ret
+TOK_NAME_LOAD:
+        ld hl,(TOK_NAME)
+        ld a,(TOK_LEN)
+        ld b,a
+        ret
+
+; P6.5 e: EXPECT -- "the current token must be X, else compile error N". Replaces the 5-instruction shape ld a,(TOK_TYPE) / cp X / jr z / ld a,N / jp COMPILE_RAISE_ERROR (and the rst $08 after it).
+; Called as   CALL EXPECT / DB token, error | $80 (consume)   The record is the 2 bytes after the call. Keeps BC, DE and HL.
+; Match: A = the token, Z set, carry clear (as the cp it replaces); returns after the record. With bit 7 of the error byte set the token is consumed (a tail jump to LEX_NEXT_TOKEN, as the rst $08 did).
+; No match: A = N, the flags of the cp (NZ), and the error is raised from the CALLER's level: the jump to COMPILE_RAISE_ERROR returns to the caller's caller, as the jp it replaces did.
+EXPECT:
+        ex (sp),hl              ; HL = the record, the caller's HL on the stack top
+        ld a,(TOK_TYPE)
+        cp (hl)
+        jr nz,.err
+        inc hl
+        bit 7,(hl)              ; Z = do not consume (the carry stays clear)
+        inc hl
+        ex (sp),hl              ; HL back, the stack top = the return address past the record
+        ret z
+        jp LEX_NEXT_TOKEN       ; (returns to the code after the record)
+.err:
+        inc hl
+        ld a,(hl)
+        res 7,a                 ; no flag change
+        pop hl                  ; the caller's HL; the return address into the record is already gone (the ex (sp),hl above)
+        jp COMPILE_RAISE_ERROR
+
+        IF PADV_6 > 0
+         DS PADV_6,$FF       ; P4.8 (12 -> 9 at P6.1): keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
+        ENDIF
 ; P4.8 LM_NOTE: record the bytes emitted since the last line end: one byte, 255 meaning "255 more, the same line". A record
 ; that would meet the code is compile error 55 and is not written. Destroys AF, DE, HL.
         IFDEF V2_PRODUCTION
@@ -1438,79 +1472,12 @@ LM_NOTE:
         ret
         ENDIF
 
-; P4.8 B3_E_ERRLINE: after a run-time error. Out: carry clear, HL = the index of the stored line whose code holds VM_IP - 1;
-; carry set = leave the cursor (BREAK, no session, a stale map, or the code is not the stored program's). Destroys AF, BC, DE, HL.
+; P4.8 B3_E_ERRLINE: after a run-time error. P6.5 e: the routine itself (B3_ERRLINE_X) lives in bank 2 (banks/ln_errline.inc, entry ERRLINE_X_ADDR); this is the fixed entry.
+; FARCALL_BACK hands back AF and HL, so the carry and HL out are kept.
 B3_ERRLINE:
-        ld a,(RAM_VM + $83)       ; VM_ERROR_CODE
-        cp 66                    ; BREAK is not an error
-        jr z,.none
-        ld a,(SESS_VALID)
-        or a
-        jr z,.none
-        ld a,(LM_OK)
-        or a
-        jr z,.none
-        ld hl,(RAM_VM)           ; VM_IP
-        dec hl
-        ld a,h
-        cp $80
-        jr c,.none               ; P6.3 (M2): VM_IP-1 below the window (a PROC body at $8000 that overflowed at entry): never read $7FFF
-        call CHIP_IDLE           ; slot 4 shows the running bank (WIN_CODE: every borrower puts it back; a hit writes nothing)
-        ld a,(WIN_CODE)
-        ld e,a
-        push hl
-        call MAP_S4
-        pop hl
-        ld a,(CODE_TRAILER + 1)  ; its place in the chain (M6: "never ran" is decided by chain position, not by the bank number)
-        ld b,a
-        ld a,(SESS_CODE_IDX)
-        cp b
-        jr c,.none               ; a later bank than the program's end: a session statement that never ran
-        jr nz,.prog
-        ld de,(SESS_CODE_END)
-        dec de                   ; the program's HALT: VM_IP just past it = an immediate statement that never ran (error 64)
-        or a
-        sbc hl,de
-        jr nc,.none
-        add hl,de
-.prog:
-        ld de,V2_CODE_BASE
-        or a
-        sbc hl,de
-        ex de,hl                 ; DE = the failing byte's offset in its bank
-        ld hl,CODE_MAP_TOP
-        ld bc,(CODE_TRAILER + 2) ; BC = the line (the bank's first line, then one for each map record that does not say "more")
-.line:
-        ld a,h
-        cp $81
-        jr c,.found              ; (a safety: the map never reaches the code)
-.go:
-        dec hl
-        ld a,d
-        or a
-        jr nz,.sub
-        ld a,e
-        cp (hl)
-        jr c,.found              ; the offset is inside this line's bytes
-.sub:
-        ld a,e
-        sub (hl)
-        ld e,a
-        jr nc,.next
-        dec d
-.next:
-        ld a,(hl)
-        inc a
-        jr z,.line               ; 255: the same line goes on
-        inc bc
-        jr .line
-.found:
-        ld h,b
-        ld l,c
-        or a
-        ret
-.none:
-        scf
+        call FARCALL
+        DB BANK_NAMES
+        DW ERRLINE_X_ADDR
         ret
 
 ; EMIT_BYTE (rst $20) -- In: A = the byte. Preserves A, BC and DE (destroys HL, F); the
@@ -1808,7 +1775,9 @@ CODE_CLOSE:
         ld (CMP_END),hl         ; a stale relational end in the old bank must not match the new bank's first bytes
         ret
 
-        DS 4,$FF             ; P4.4 (7 -> 4 at P6.1): keeps later instructions off watched fetch addresses in bank 3 (T1 t1:p33-banks-watched)
+        IF PADV_7 > 0
+         DS PADV_7,$FF        ; P4.4 (7 -> 4 at P6.1): keeps later instructions off watched fetch addresses in bank 3 (T1 t1:p33-banks-watched)
+        ENDIF
 
 ; ===========================================================================
 ; EXPRESSION COMPILER (real symbol resolution via CSYM_FIND_OR_CREATE, not
@@ -1917,7 +1886,9 @@ COMPILE_RELATIONAL:
         cp TOK_NE
         jr z,.do_ne
         ret
-        DS 4,$FF             ; P4.4, P4.8 (1 -> 4): keeps a later instruction off a watched fetch address (T1 t1:p33-banks-watched)
+        IF PADV_8 > 0
+         DS PADV_8,$FF        ; P4.4, P4.8 (1 -> 4): keeps a later instruction off a watched fetch address (T1 t1:p33-banks-watched)
+        ENDIF
 .do_lt:
         ld a,10                  ; CMP_LT
         jr .emit
@@ -2047,11 +2018,9 @@ COMPILE_FACTOR:
 .paren:
         rst $08
         call COMPILE_EXPR
-        ld a,(TOK_TYPE)         ; R10.9 2D (defect D3): ')' is now required
-        cp TOK_RPAREN
-        jp z,LEX_NEXT_TOKEN     ; consume ')'
-        ld a,66                 ; expected ')' to close a parenthesised expression
-        jp COMPILE_RAISE_ERROR
+        call EXPECT             ; R10.9 2D (defect D3): ')' is now required
+        DB TOK_RPAREN, 66|$80   ; consume ')'; else: expected ')' to close a parenthesised expression
+        ret
 .number:
         call COMPILE_NUMBER_LITERAL
         rst $08
@@ -2122,9 +2091,7 @@ COMPILE_FACTOR:
         jr z,.peek
         cp '('
         jr nz,.scalar
-        ld hl,(TOK_NAME)
-        ld a,(TOK_LEN)
-        ld b,a
+        call TOK_NAME_LOAD
         call ARRSYM_LOOKUP
         jp nc,COMPILE_ARR_READ_COMMON
 .scalar:
@@ -2141,13 +2108,8 @@ COMPILE_FACTOR:
         ld d,a
         ld c,b
         rst $08                   ; consume the function name
-        ld a,(TOK_TYPE)
-        cp TOK_LPAREN
-        jr z,.fn_have_lparen
-        ld a,29                    ; expected '(' after a built-in
-        jp COMPILE_RAISE_ERROR
-.fn_have_lparen:
-        rst $08                     ; consume '('
+        call EXPECT
+        DB TOK_LPAREN, 29|$80   ; expected '(' after a built-in | consume '('
         ld a,d
         cp 25                        ; FREE: "FREE()" or "FREE(n)" (P5.5)
         jr nz,.fn_not_free
@@ -2191,22 +2153,12 @@ COMPILE_FACTOR:
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         dec c
         jr z,.fn_rparen
-        ld a,(TOK_TYPE)
-        cp TOK_COMMA
-        jr z,.fn_have_comma
-        ld a,30                     ; expected ',' between a built-in
-        jp COMPILE_RAISE_ERROR
-.fn_have_comma:
-        rst $08
+        call EXPECT
+        DB TOK_COMMA, 30|$80   ; expected ',' between a built-in
         jr .fn_arg_loop
 .fn_rparen:
-        ld a,(TOK_TYPE)
-        cp TOK_RPAREN
-        jr z,.fn_have_rparen
-        ld a,31                      ; expected ')' to close a built-in
-        jp COMPILE_RAISE_ERROR
-.fn_have_rparen:
-        rst $08                        ; consume ')'
+        call EXPECT
+        DB TOK_RPAREN, 31|$80   ; expected ')' to close a built-in | consume ')'
         ld a,39        ; QUAL shrink: inlined EMIT_OP_CALL_FN
         rst $20
         ld a,d
@@ -2221,19 +2173,11 @@ COMPILE_FACTOR:
 ; emits and that it's an expression factor, not a statement.
 .udf_call:
         rst $08                 ; consume FN
-        ld a,(TOK_TYPE)
-        cp TOK_IDENT
-        jr z,.udf_have_name
-        ld a,50                  ; expected a function name (shared with
-        jp COMPILE_RAISE_ERROR                   ; DEF FN's own identical error)
-.udf_have_name:
+        call EXPECT
+        DB TOK_IDENT, 50   ; expected a function name (shared with DEF FN's own identical error)
         call STASH_IDENT_AND_PEEK
-        cp TOK_LPAREN
-        jr z,.udf_have_lparen
-        ld a,51                  ; expected '(' after a name
-        jp COMPILE_RAISE_ERROR
-.udf_have_lparen:
-        rst $08                 ; consume '('
+        call EXPECT
+        DB TOK_LPAREN, 51|$80   ; expected '(' after a name | consume '('
         ; Because compiling the argument expression can itself
         ; recursively compile a NESTED "FN othername(...)" call using the
         ; SAME shared STMT_IDENT_NAME_PTR/LEN scratch cells, park this
@@ -2254,20 +2198,13 @@ COMPILE_FACTOR:
         ; restored as a whole-buffer block copy (see below).
         call COMPILE_EXPR_KEEPNAME ; argument -> VM operand stack (stashed name preserved)
         call CHK_ERR           ; RC shrink: return if a compile error is pending
-        ld a,(TOK_TYPE)
-        cp TOK_RPAREN
-        jr z,.udf_have_rparen
-        ld a,53                  ; expected ')'
-        jp COMPILE_RAISE_ERROR
-.udf_have_rparen:
-        rst $08                 ; consume ')'
+        call EXPECT
+        DB TOK_RPAREN, 53|$80   ; expected ')' | consume ')'
         ld a,53        ; QUAL shrink: inlined EMIT_OP_CALL_UDF
         rst $20
         call EMIT_PLACEHOLDER_24   ; HL = patch address
         ex de,hl                 ; DE = the operand slot just emitted
-        ld hl,(STMT_IDENT_NAME_PTR)
-        ld a,(STMT_IDENT_NAME_LEN)
-        ld b,a
+        call STMT_NAME_LOAD
         jp LABEL_REF             ; defined: patched now; else threaded on the chain
 
 ; ===========================================================================
@@ -2305,12 +2242,8 @@ COMPILE_FACTOR:
 COMPILE_ARR_READ_COMMON:
         ld b,a
         rst $08                     ; consume the array name, fetch next
-        ld a,(TOK_TYPE)
-        cp TOK_LPAREN
-        jr z,.have_lparen
-        ld a,40
-        jp COMPILE_RAISE_ERROR
-.have_lparen:
+        call EXPECT
+        DB TOK_LPAREN, 40
         call COMPILE_SUBSCRIPTS
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         rst $08                       ; consume ')'
@@ -2416,9 +2349,7 @@ COMPILE_SUBSCRIPTS:
 ; zero-padded text field. 60 bytes of pure padding recovered, real-
 ; measured via a direct before/after size comparison.
 BUILTIN_FN_FIND:               ; input: TOK_NAME/TOK_LEN. Output: carry + A = fn_index, B = argcount, E = argtype; carry clear = no
-        ld hl,(TOK_NAME)
-        ld a,(TOK_LEN)
-        ld b,a
+        call TOK_NAME_LOAD
         call FARCALL             ; P2.3: bank 2
         db BANK_NAMES
         dw NAME_FN_ADDR
@@ -2673,13 +2604,8 @@ COMPILE_DIM:
         ; mechanism already uses.
         call STASH_IDENT_NAME
         rst $08                   ; consume the name, fetch next
-        ld a,(TOK_TYPE)
-        cp TOK_LPAREN
-        jr z,.have_lparen
-        ld a,33
-        jp COMPILE_RAISE_ERROR
-.have_lparen:
-        rst $08                   ; consume '('
+        call EXPECT
+        DB TOK_LPAREN, 33|$80   ; consume '('
         ; P5.2: 1-4 sizes, each an expression, pushed in order; OP_DIM pops them last first
         ld b,0                    ; dimensions compiled so far
 .size:
@@ -2709,9 +2635,7 @@ COMPILE_DIM:
         xor a
         ld (ARR_SIZE_TMP+1),a
         push bc
-        ld hl,(STMT_IDENT_NAME_PTR)   ; the safe copy (see .have_ident)
-        ld a,(STMT_IDENT_NAME_LEN)
-        ld b,a
+        call STMT_NAME_LOAD   ; the safe copy (see .have_ident)
         call ARRSYM_FIND_OR_CREATE    ; A = the new index; redeclared 38, table full 39
         pop bc
         ld c,a
@@ -2786,13 +2710,8 @@ COMPILE_DIM_STR:
         ; since it also parses an optional comma-width argument).
         call STASH_IDENT_NAME
         rst $08                   ; consume the array name, fetch next
-        ld a,(TOK_TYPE)
-        cp TOK_LPAREN
-        jr z,.have_lparen
-        ld a,33
-        jp COMPILE_RAISE_ERROR
-.have_lparen:
-        rst $08                   ; consume '('
+        call EXPECT
+        DB TOK_LPAREN, 33|$80   ; consume '('
         call COMPILE_DIM_SIZE     ; P5.2: the count is an expression
         call CHK_ERR
         ld a,STRARR_DEFAULT_WIDTH
@@ -2831,9 +2750,7 @@ COMPILE_DIM_STR:
         rst $08                    ; consume ')'
         ld hl,1                    ; the symbol's extra bytes: [1][0][width]
         ld (STRARR_SIZE_TMP),hl
-        ld hl,(STMT_IDENT_NAME_PTR)   ; the safe copy (see this routine's
-        ld a,(STMT_IDENT_NAME_LEN)    ; own top-of-routine comment)
-        ld b,a
+        call STMT_NAME_LOAD   ; the safe copy (see this routine's own top-of-routine comment)
         call STRARRSYM_FIND_OR_CREATE
         ld c,a                     ; the index, before the COMPILE_ERROR_CODE check
         call CHK_ERR
@@ -2876,9 +2793,7 @@ ERR_UNEXPECTED_TOKEN:    ld a,64 : jp COMPILE_RAISE_ERROR              ; R10.9 2
 ; "identifier already consumed, don't re-fetch" contract that routine
 ; itself follows.
 COMPILE_ARRAY_ASSIGN:
-        ld hl,(STMT_IDENT_NAME_PTR)
-        ld a,(STMT_IDENT_NAME_LEN)
-        ld b,a
+        call STMT_NAME_LOAD
         call ARRSYM_LOOKUP
         jr nc,.found
         ld a,42
@@ -2982,22 +2897,11 @@ COMPILE_ARR_ASSIGN_COMMON:
 ; earlier examples (e.g. unary minus's own "(0-X)" rendering).
 COMPILE_DIMN:
         rst $08                   ; consume DIMN
-        ld a,(TOK_TYPE)
-        cp TOK_LPAREN
-        jr z,.have_lparen
-        ld a,46                    ; expected '(' after DIMN
-        jp COMPILE_RAISE_ERROR
-.have_lparen:
-        rst $08                     ; consume '('
-        ld a,(TOK_TYPE)
-        cp TOK_IDENT
-        jr z,.have_ident
-        ld a,47                     ; DIMN's argument must be a DIM'd
-        jp COMPILE_RAISE_ERROR                      ; array name
-.have_ident:
-        ld hl,(TOK_NAME)
-        ld a,(TOK_LEN)
-        ld b,a
+        call EXPECT
+        DB TOK_LPAREN, 46|$80   ; expected '(' after DIMN | consume '('
+        call EXPECT
+        DB TOK_IDENT, 47   ; DIMN's argument must be a DIM'd array name
+        call TOK_NAME_LOAD
         call ARRSYM_LOOKUP
         jr nc,.have_size
         ld a,47                     ; not a DIM'd array (same code --
@@ -3005,13 +2909,8 @@ COMPILE_DIMN:
 .have_size:
         ld b,a                      ; the array index (ARRSYM_LOOKUP)
         rst $08                     ; consume the array name
-        ld a,(TOK_TYPE)
-        cp TOK_RPAREN
-        jr z,.have_rparen
-        ld a,48                      ; expected ')' to close DIMN
-        jp COMPILE_RAISE_ERROR
-.have_rparen:
-        rst $08                       ; consume ')'
+        call EXPECT
+        DB TOK_RPAREN, 48|$80   ; expected ')' to close DIMN | consume ')'
         ld a,108                      ; P5.2: the first dimension's size is a run-time value
         jp EMIT_ARR_OPERAND
 
@@ -3289,9 +3188,7 @@ COMPILE_STR_IDENT_STMT:
 ; needs to see whether '(' follows the name, which only the dispatcher's
 ; existing lookahead already has in hand.
 COMPILE_STR_ASSIGN_CONTINUED:
-        ld hl,(STMT_IDENT_NAME_PTR)
-        ld a,(STMT_IDENT_NAME_LEN)
-        ld b,a
+        call STMT_NAME_LOAD
         call STRSYM_FIND_OR_CREATE
         ld c,a
         ld a,(TOK_TYPE)
@@ -3322,9 +3219,7 @@ COMPILE_STR_ASSIGN_CONTINUED:
 ; PTR/LEN describe the array name (already consumed); TOK_TYPE is
 ; already TOK_LPAREN.
 COMPILE_STRARR_ASSIGN:
-        ld hl,(STMT_IDENT_NAME_PTR)
-        ld a,(STMT_IDENT_NAME_LEN)
-        ld b,a
+        call STMT_NAME_LOAD
         call STRARRSYM_LOOKUP
         jr nc,.found
         ld a,42
@@ -3353,9 +3248,7 @@ COMPILE_STRARR_ASSIGN:
 ; later (forward reference).
 COMPILE_BRANCH_TARGET:
         ex de,hl                 ; DE = the operand slot just emitted
-        ld hl,(TOK_NAME)
-        ld a,(TOK_LEN)
-        ld b,a
+        call TOK_NAME_LOAD
         call LABEL_REF           ; defined: patched now; else threaded on the chain
         rst $08          ; consume the label identifier
         ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
@@ -3401,41 +3294,9 @@ COMPILE_1ARG_STMT:
         rst $20
         ret                      ; RC shrink: tail call through the RST (was jp EMIT_BYTE)
 
-COMPILE_BORDER:
-        ld a,24        ; QUAL shrink: the opcode of EMIT_OP_BORDER
-        jr COMPILE_1ARG_STMT
-
-COMPILE_INK:
-        ld a,25        ; QUAL shrink: the opcode of EMIT_OP_INK
-        jr COMPILE_1ARG_STMT
-
-COMPILE_PAPER:
-        ld a,26        ; QUAL shrink: the opcode of EMIT_OP_PAPER
-        jr COMPILE_1ARG_STMT
-
 ; COMPILE_FLASH/BRIGHT/OVER/INVERSE — same 1-arg shape as COMPILE_INK/
 ; PAPER above (R10.7 attribute setters, R10.25 class B).
-COMPILE_FLASH:
-        ld a,37        ; QUAL shrink: the opcode of EMIT_OP_FLASH
-        jr COMPILE_1ARG_STMT
-
-COMPILE_BRIGHT:
-        ld a,38        ; QUAL shrink: the opcode of EMIT_OP_BRIGHT
-        jr COMPILE_1ARG_STMT
-
-COMPILE_OVER:
-        ld a,58        ; QUAL shrink: the opcode of EMIT_OP_OVER
-        jr COMPILE_1ARG_STMT
-
-COMPILE_INVERSE:
-        ld a,59        ; QUAL shrink: the opcode of EMIT_OP_INVERSE
-        jr COMPILE_1ARG_STMT
-
 ; COMPILE_TAB — TAB <expr>, one numeric argument (R10.7).
-COMPILE_TAB:
-        ld a,61        ; QUAL shrink: the opcode of EMIT_OP_TAB
-        jr COMPILE_1ARG_STMT
-
 ; COMPILE_AT — AT <expr>,<expr>, same 2-arg comma shape as COMPILE_PLOT.
 COMPILE_AT:
         rst $08                 ; consume AT
@@ -3446,10 +3307,6 @@ COMPILE_AT:
         ret                      ; RC shrink: tail call through the RST (was jp EMIT_BYTE)
 
 ; P3.3: MODE <n> (one argument) and PALETTE <c>,<r>,<g>,<b> (four, the 2-argument ULAplus form is a syntax error 22 at its missing comma).
-COMPILE_MODE:
-        ld a,OPC_MODE
-        jp COMPILE_1ARG_STMT
-
 COMPILE_PALETTE:
         rst $08                 ; consume PALETTE
         call COMPILE_EXPR       ; entry
@@ -3471,13 +3328,8 @@ COMPILE_ARGS:
         call CHK_ERR
         dec b
         ret z
-        ld a,(TOK_TYPE)
-        cp TOK_COMMA
-        jr z,.comma
-        ld a,28
-        jp COMPILE_RAISE_ERROR
-.comma:
-        rst $08
+        call EXPECT
+        DB TOK_COMMA, 28|$80
         jr COMPILE_ARGS
 ; D = the opcode, B = the number of arguments: the whole statement.
 COMPILE_NARG:
@@ -3489,29 +3341,7 @@ COMPILE_NARG:
         ld a,d
         rst $20
         ret
-COMPILE_CIRCLE:
-        ld d,OPC_CIRCLE
-        ld b,3
-        jr COMPILE_NARG
-COMPILE_FILL:
-        ld d,OPC_FILL
-        ld b,2
-        jr COMPILE_NARG
-COMPILE_BLOCK:
-        ld d,OPC_BLOCK
-        jr COMPILE_4ARGS
-COMPILE_FRAME:
-        ld d,OPC_FRAME
-        jr COMPILE_4ARGS
-COMPILE_INVERT:
-        ld d,OPC_INVERT
-COMPILE_4ARGS:
-        ld b,4
-        jr COMPILE_NARG
-COMPILE_CPLOT:
-        ld d,OPC_CPLOT
-        ld b,2
-        jr COMPILE_NARG
+; P6.5 e: BORDER INK PAPER FLASH BRIGHT OVER INVERSE TAB MODE CIRCLE FILL CPLOT BLOCK FRAME INVERT have no routine of their own: their STMT_TABLE words hold ($80 + argument count) << 8 | opcode, and the dispatch sends them to COMPILE_NARG.
 COMPILE_COPY:
         rst $08                 ; consume COPY
         ld a,(TOK_TYPE)
@@ -3522,13 +3352,8 @@ COMPILE_COPY:
         ld b,4
         call COMPILE_ARGS
         call CHK_ERR
-        ld a,(TOK_TYPE)
-        cp TOK_KW_TO
-        jr z,.to
-        ld a,24                 ; expected TO (LINE's code)
-        jp COMPILE_RAISE_ERROR
-.to:
-        rst $08
+        call EXPECT
+        DB TOK_KW_TO, 24|$80   ; expected TO (LINE's code)
         ld b,2
         call COMPILE_ARGS
         call CHK_ERR
@@ -3556,13 +3381,8 @@ COMPILE_CLEAR:
 ; COMPILE_EXPR, so its own `ret` returns straight to THIS routine's
 ; caller). Shared by every 2-arg comma-separated statement compiler.
 COMPILE_EXPECT_COMMA_EXPR:
-        ld a,(TOK_TYPE)
-        cp TOK_COMMA
-        jr z,.have_comma
-        ld a,22
-        jp COMPILE_RAISE_ERROR
-.have_comma:
-        rst $08
+        call EXPECT
+        DB TOK_COMMA, 22|$80
         jp COMPILE_EXPR
 
 ; STUDY (shrink): <KEYWORD> <expr>,<expr>.  HL = the emit routine for the opcode (as COMPILE_1ARG_STMT).
@@ -3608,29 +3428,14 @@ COMPILE_PLOT:
 COMPILE_LINE:
         rst $08                 ; consume LINE
         call COMPILE_EXPR       ; x0
-        ld a,(TOK_TYPE)
-        cp TOK_COMMA
-        jr z,.have_comma1
-        ld a,23                  ; expected ',' after LINE's x0
-        jp COMPILE_RAISE_ERROR
-.have_comma1:
-        rst $08                 ; consume ','
+        call EXPECT
+        DB TOK_COMMA, 23|$80   ; expected ',' after LINE's x0 | consume ','
         call COMPILE_EXPR       ; y0
-        ld a,(TOK_TYPE)
-        cp TOK_KW_TO
-        jr z,.have_to
-        ld a,24                  ; expected TO in LINE
-        jp COMPILE_RAISE_ERROR
-.have_to:
-        rst $08                 ; consume TO
+        call EXPECT
+        DB TOK_KW_TO, 24|$80   ; expected TO in LINE | consume TO
         call COMPILE_EXPR       ; x1
-        ld a,(TOK_TYPE)
-        cp TOK_COMMA
-        jr z,.have_comma2
-        ld a,25                  ; expected ',' after LINE's x1
-        jp COMPILE_RAISE_ERROR
-.have_comma2:
-        rst $08                 ; consume ','
+        call EXPECT
+        DB TOK_COMMA, 25|$80   ; expected ',' after LINE's x1 | consume ','
         call COMPILE_EXPR       ; y1
         ld a,28        ; QUAL shrink: inlined EMIT_OP_LINE (tail)
         rst $20
@@ -3761,12 +3566,8 @@ COMPILE_GOTO:
         ld a,6        ; QUAL shrink: inlined EMIT_OP_JMP
         rst $20
         call EMIT_PLACEHOLDER_24   ; HL = patch address
-        ld a,(TOK_TYPE)
-        cp TOK_IDENT
-        jr z,.have_target
-        ld a,12                 ; expected a label name after GOTO
-        jp COMPILE_RAISE_ERROR
-.have_target:
+        call EXPECT
+        DB TOK_IDENT, 12   ; expected a label name after GOTO
         jp COMPILE_BRANCH_TARGET
 
 ; COMPILE_IF — IF <expr> THEN GOTO <label>  (block IF/ENDIF is out of R3's
@@ -3835,12 +3636,8 @@ COMPILE_IF:
                                     ; COMPILE_IF_BLOCK's own header)
 .have_goto:
         rst $08                 ; consume GOTO
-        ld a,(TOK_TYPE)
-        cp TOK_IDENT
-        jr z,.have_target
-        ld a,12
-        jp COMPILE_RAISE_ERROR
-.have_target:
+        call EXPECT
+        DB TOK_IDENT, 12
     IFDEF V2_PRODUCTION
         call COMPILE_FUSE_GOTO  ; 5.4 (EXROM): NC = the CMP_JMPZ now jumps to the label, HL = its operand
         jp nc,COMPILE_BRANCH_TARGET   ; (no JMP, nothing to skip)
@@ -4013,15 +3810,9 @@ COMPILE_FOR:
         inc hl
         ld (hl),d
         rst $08                 ; consume FOR
-        ld a,(TOK_TYPE)
-        cp TOK_IDENT
-        jr z,.have_var
-        ld a,10                  ; expected a loop variable
-        jp COMPILE_RAISE_ERROR
-.have_var:
-        ld hl,(TOK_NAME)
-        ld a,(TOK_LEN)
-        ld b,a
+        call EXPECT
+        DB TOK_IDENT, 10   ; expected a loop variable
+        call TOK_NAME_LOAD
         call CSYM_FIND_OR_CREATE
         ld (FOR_LOOP_VAR_INDEX),a
         ld hl,(FOR_FRAME_ADDR_TMP)
@@ -4037,13 +3828,8 @@ COMPILE_FOR:
 .have_assign:
         rst $08                 ; consume '='
         call COMPILE_EXPR       ; initial value -> VM operand stack
-        ld a,(TOK_TYPE)
-        cp TOK_KW_TO
-        jr z,.have_to
-        ld a,11                  ; expected TO
-        jp COMPILE_RAISE_ERROR
-.have_to:
-        rst $08                 ; consume TO
+        call EXPECT
+        DB TOK_KW_TO, 11|$80   ; expected TO | consume TO
         call COMPILE_EXPR       ; limit value -> VM operand stack
         ld a,(TOK_TYPE)
         cp TOK_KW_STEP
@@ -4102,12 +3888,8 @@ COMPILE_FOR:
 
 COMPILE_EXIT_FOR:
         rst $08                 ; consume EXIT
-        ld a,(TOK_TYPE)
-        cp TOK_KW_FOR
-        jr z,.have_for
-        ld a,44
-        jp COMPILE_RAISE_ERROR
-.have_for:
+        call EXPECT
+        DB TOK_KW_FOR, 44
         call CSTK_TOP            ; innermost open FOR frame
         jr nz,.record
         ld a,63                  ; EXIT FOR with no FOR open
@@ -4157,9 +3939,7 @@ COMPILE_NEXT:
         ld b,(hl)                ; B = its h (P6.2b)
         jr .bare                 ; token fetch/emits below preserve BC)
 .have_var:
-        ld hl,(TOK_NAME)
-        ld a,(TOK_LEN)
-        ld b,a
+        call TOK_NAME_LOAD
         call CSYM_FIND_OR_CREATE   ; A = this NEXT's own referenced var index
         ld c,a
         ; post-R9: verify this NEXT's variable matches the innermost open
@@ -4293,225 +4073,51 @@ COMPILE_STATEMENT_LIST:
         call COMPILE_STACK_CHECK
         ret c
 .loop:
+        ; P6.5 e: a 2-byte table, one word per token 0-77 (was a chain of cp / jp z, about 340 B). Each handler is entered as if called from here: .after_stmt is pushed,
+        ; so a handler's ret comes back to it (the same 2 B of Z80 stack a call used). The paths that go back to .loop or leave the list drop that return first.
+        ; A = the token on entry to the handler (and B, D for the fixed-argument words). A token over 77 is a word of P3-P12 with no handler yet: error NOT_YET_CODE. Tokens that start no statement: error 64.
         ld a,(TOK_TYPE)
-        cp TOK_COLON
-        jp z,.skip_separator
-        cp TOK_EOF
-        jp z,.done
-        cp TOK_KW_ENDP
-        jp z,.done
-        cp TOK_KW_ELSE            ; R8.5 Group 3 -- a block IF's own
-        jp z,.done                  ; ELSE/ENDIF is exactly the same
-        cp TOK_KW_ELSEIF
-        jp z,.done
-        cp TOK_KW_ENDIF              ; "closing keyword ends the nested
-        jp z,.done                    ; statement list" shape ENDP
-                                        ; already established for PROC
-        cp TOK_KW_GOTO
-        jp z,.goto                ; jp, not jr -- R7's new dispatch clauses
-                                    ; below pushed these existing handler
-                                    ; bodies out of jr's +-127 range (a real
-                                    ; assembler error caught at build time,
-                                    ; not a runtime bug, but the same
-                                    ; underlying lesson STATEMENT_COMPILER_
-                                    ; SPIKE-era code already learned once:
-                                    ; jp is the safe default for a branch
-                                    ; whose target's distance isn't fixed
-                                    ; for the file's whole lifetime)
-        cp TOK_KW_IF
-        jp z,.if
-        cp TOK_KW_FOR
-        jp z,.for
-        cp TOK_KW_NEXT
-        jp z,.next_stmt
-        cp TOK_KW_PROC
-        jp z,.proc
-        cp TOK_KW_CALL
-        jp z,.call_stmt
-        cp TOK_KW_DEF
-        jp z,.def_fn
-        cp TOK_KW_CLS
-        jp z,.cls
-        cp TOK_KW_BORDER
-        jp z,.border
-        cp TOK_KW_INK
-        jp z,.ink
-        cp TOK_KW_PAPER
-        jp z,.paper
-        cp TOK_KW_PLOT
-        jp z,.plot
-        cp TOK_KW_LINE
-        jp z,.line
-        cp TOK_KW_BEEP
-        jp z,.beep
-        cp TOK_KW_SOUND
-        jp z,.sound
-        cp TOK_KW_POKE
-        jp z,.poke
-        cp TOK_KW_PAUSE
-        jp z,.pause
-        cp TOK_KW_RANDOMISE
-        jp z,.randomise
-        cp TOK_KW_PRINT
-        jp z,.print
-        cp TOK_KW_LPRINT
-        jp z,.lprint
-        cp TOK_KW_END
-        jp z,.end_stmt
-        cp TOK_KW_STOP
-        jp z,.end_stmt
-        cp TOK_KW_REM
-        jp z,.rem
-        cp TOK_KW_DIM
-        jp z,.dim
-        cp TOK_KW_INPUT
-        jp z,.input
-        cp TOK_KW_EXIT
-        jp z,.exit_for
-        cp TOK_KW_FLASH
-        jp z,.flash
-        cp TOK_KW_BRIGHT
-        jp z,.bright
-        cp TOK_KW_OVER
-        jp z,.over
-        cp TOK_KW_INVERSE
-        jp z,.inverse
-        cp TOK_KW_AT
-        jp z,.at
-        cp TOK_KW_TAB
-        jp z,.tab
-        cp TOK_KW_CLEAR
-        jp z,.clear
-        cp TOK_KW_OUT
-        jp z,.out
-        cp TOK_IDENT
-        jp z,.ident_stmt
-        cp TOK_STR_IDENT
-        jp z,.str_ident_stmt
-        cp TOK_KW_MODE           ; P3.3
-        jp z,.mode
-        cp TOK_KW_PALETTE
-        jp z,.palette
-        cp TOK_KW_CIRCLE         ; P3.5
-        jp z,.circle
-        cp TOK_KW_FILL
-        jp z,.fill
-        cp TOK_KW_BLOCK
-        jp z,.block
-        cp TOK_KW_FRAME
-        jp z,.frame
-        cp TOK_KW_INVERT
-        jp z,.invert
-        cp TOK_KW_CPLOT
-        jp z,.cplot
-        cp TOK_KW_COPY
-        jp z,.copy
-        cp TOK_NEW_FIRST         ; P2.3: the words of P3-P12 (68 up), one table
-        jr c,.not_new
-        ld a,NOT_YET_CODE        ; no handler is filled in yet (P2.3): each part adds its own cp TOK_x / jr z above this line
-        jp COMPILE_RAISE_ERROR                  ; a tail jump to COMPILE_RAISE_ERROR: returns to the caller of this routine, as ERR_UNEXPECTED_TOKEN does
-.not_new:
-        jp ERR_UNEXPECTED_TOKEN   ; R10.9 2D (defect D3): anything else is not a
-                                   ; statement. It used to end compilation
-                                   ; "cleanly" and silently drop the rest of
-                                   ; the program.
+        cp 78
+        jr nc,.not_yet
+        ld hl,STMT_TABLE
+        add a,a
+        ld e,a
+        ld d,0
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld hl,.after_stmt
+        push hl
+        ld hl,COMPILE_NARG
+        bit 7,d                  ; bit 15 set is not an address (a routine is below $4000): D = $80 + the argument count, E = the opcode (the fixed-argument statements, no routine of their own)
+        jr z,.routine
+        res 7,d
+        ld b,d
+        ld d,e                   ; COMPILE_NARG: B = the argument count, D = the opcode
+        jr .go
+.routine:
+        ex de,hl
+.go:
+        ld a,(TOK_TYPE)
+        jp (hl)
+.not_yet:
+        ld a,NOT_YET_CODE        ; no handler is filled in yet (P2.3): each part adds its table word (STMT_TABLE) and its token's row
+        jp COMPILE_RAISE_ERROR   ; a tail jump to COMPILE_RAISE_ERROR: returns to the caller of this routine, as ERR_UNEXPECTED_TOKEN does
+.bad:
+        pop hl                   ; R10.9 2D (defect D3): anything else is not a statement. It used to end compilation "cleanly" and silently drop the rest of the program.
+        jp ERR_UNEXPECTED_TOKEN
+.colon:
+        pop hl
 .skip_separator:
         rst $08
         jp .loop
-.cls:
-        call COMPILE_CLS
-        jp .after_stmt
-.border:
-        call COMPILE_BORDER
-        jp .after_stmt
-.ink:
-        call COMPILE_INK
-        jp .after_stmt
-.paper:
-        call COMPILE_PAPER
-        jp .after_stmt
-.flash:
-        call COMPILE_FLASH
-        jp .after_stmt
-.bright:
-        call COMPILE_BRIGHT
-        jp .after_stmt
-.over:
-        call COMPILE_OVER
-        jp .after_stmt
-.inverse:
-        call COMPILE_INVERSE
-        jp .after_stmt
-.at:
-        call COMPILE_AT
-        jp .after_stmt
-.tab:
-        call COMPILE_TAB
-        jp .after_stmt
-.clear:
-        call COMPILE_CLEAR
-        jp .after_stmt
-.out:
-        call COMPILE_OUT
-        jp .after_stmt
-.mode:
-        call COMPILE_MODE
-        jp .after_stmt
-.palette:
-        call COMPILE_PALETTE
-        jp .after_stmt
-.circle:
-        call COMPILE_CIRCLE
-        jp .after_stmt
-.fill:
-        call COMPILE_FILL
-        jp .after_stmt
-.block:
-        call COMPILE_BLOCK
-        jp .after_stmt
-.frame:
-        call COMPILE_FRAME
-        jp .after_stmt
-.invert:
-        call COMPILE_INVERT
-        jp .after_stmt
-.cplot:
-        call COMPILE_CPLOT
-        jp .after_stmt
-.copy:
-        call COMPILE_COPY
-        jp .after_stmt
-.plot:
-        call COMPILE_PLOT
-        jp .after_stmt
-.line:
-        call COMPILE_LINE
-        jp .after_stmt
-.beep:
-        call COMPILE_BEEP
-        jp .after_stmt
-.sound:
-        call COMPILE_SOUND
-        jp .after_stmt
-.poke:
-        call COMPILE_POKE
-        jp .after_stmt
-.pause:
-        call COMPILE_PAUSE
-        jp .after_stmt
-.randomise:
-        call COMPILE_RANDOMISE
-        jp .after_stmt
-.print:
-        call COMPILE_PRINT
-        jp .after_stmt
-.lprint:
-        call COMPILE_LPRINT
-        jp .after_stmt
+.end:                           ; EOF, ENDP, ELSE, ELSEIF, ENDIF: the list ends here WITHOUT consuming it (R8.5 Group 3: a block IF's own ELSE/ENDIF are the same shape as ENDP for a PROC)
+        pop hl
+        ret
 .end_stmt:
         rst $08                 ; consume END/STOP
-        call EMIT_OP_HALT
-        jp .after_stmt
+        jp EMIT_OP_HALT         ; (returns to .after_stmt)
 .rem:
         ; REM is a pure comment -- everything to the end of this
         ; statement is discarded, matching basic/basic.asm's own
@@ -4523,6 +4129,7 @@ COMPILE_STATEMENT_LIST:
         ; "decompiled text is a valid, not byte-identical, re-
         ; rendering" bar -- a REM's own comment text was never
         ; semantically meaningful to begin with).
+        pop hl
         ld hl,(SRC_PTR)
 .rem_scan:
         ld a,(hl)
@@ -4536,22 +4143,7 @@ COMPILE_STATEMENT_LIST:
         jr .rem_scan
 .rem_done:
         ld (SRC_PTR),hl
-        rst $08
-        jp .loop                 ; R10.9 2D: not .after_stmt -- a comment that ends at
-                                  ; an LF is followed by the next line's first token
-                                  ; with no ':' between them
-.str_ident_stmt:
-        call COMPILE_STR_IDENT_STMT
-        jr .after_stmt
-.dim:
-        call COMPILE_DIM
-        jr .after_stmt
-.input:
-        call COMPILE_INPUT
-        jr .after_stmt
-.exit_for:
-        call COMPILE_EXIT_FOR
-        jr .after_stmt
+        jr .skip_separator       ; R10.9 2D: not .after_stmt -- a comment that ends at an LF is followed by the next line's first token with no ':' between them
 .ident_stmt:
         ; P2.1: there is no package registry. An identifier that starts a statement
         ; is a label definition (`name:`) or an assignment (`name = ...`), looked up as
@@ -4561,51 +4153,25 @@ COMPILE_STATEMENT_LIST:
         ; extensions, which took priority over a variable name. P2.3 adds its own
         ; registry of words at this point.)
         ; genuine one-token lookahead: save this identifier's name, then
-        ; fetch the NEXT token. If it's ':', this was a label definition —
+        ; fetch the NEXT token. If it's ':', this was a label definition --
         ; the ':' is consumed as an ordinary TOK_COLON here, not specially
         ; by the lexer, so an expression-internal identifier immediately
         ; followed by a statement-separator ':' is never affected (this
         ; lookahead only ever runs at genuine statement start). Otherwise,
         ; the peeked token IS the token COMPILE_ASSIGN_CONTINUED needs as
-        ; "whatever follows the target identifier" — no re-fetch needed.
+        ; "whatever follows the target identifier" -- no re-fetch needed.
         call STASH_IDENT_AND_PEEK
         cp TOK_COLON
-        jr z,.label
-        call COMPILE_ASSIGN_CONTINUED
-        jr .after_stmt
-.label:
+        jp nz,COMPILE_ASSIGN_CONTINUED   ; (returns to .after_stmt)
+        pop hl                   ; a label: no statement return
         ld a,(LEX_LINE+1)        ; STUDY: a line end is also a TOK_COLON (the lexer's record
         bit LEX_NEWLINE_PENDING,a ; separator) -- an identifier alone on its line is NOT a label
         jp nz,ERR_UNEXPECTED_TOKEN ; definition (that needs a real ':'); it used to be accepted silently,
                                    ; so a mistyped or unsupported command word did nothing
-        ld hl,(STMT_IDENT_NAME_PTR)
-        ld a,(STMT_IDENT_NAME_LEN)
-        ld b,a
+        call STMT_NAME_LOAD
         call LABEL_DEFINE
         call CHK_ERR           ; RC shrink: return if a compile error is pending
-        rst $08                    ; consume the ':', fetch the next
-                                    ; statement's first token
-        jp .loop
-.goto:
-        call COMPILE_GOTO
-        jr .after_stmt
-.if:
-        call COMPILE_IF
-        jr .after_stmt
-.for:
-        call COMPILE_FOR
-        jr .after_stmt
-.next_stmt:
-        call COMPILE_NEXT
-        jr .after_stmt
-.proc:
-        call COMPILE_PROC
-        jr .after_stmt
-.call_stmt:
-        call COMPILE_CALL_STMT
-        jr .after_stmt
-.def_fn:
-        call COMPILE_DEF_FN
+        jr .skip_separator       ; consume the ':', fetch the next statement's first token
 .after_stmt:
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         ld a,(TOK_TYPE)
@@ -4627,8 +4193,23 @@ COMPILE_STATEMENT_LIST:
         cp 2
         ret c
         jp ERR_UNEXPECTED_TOKEN
-.done:
-        ret
+
+; P6.5 e: STMT_TABLE -- the handler of each token that can start a statement, by token value (0-77); .bad = the token starts no statement. A new word adds its row here.
+STMT_TABLE:
+        DW COMPILE_STATEMENT_LIST.end, COMPILE_STATEMENT_LIST.ident_stmt, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.colon, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad   ; tokens 0-5
+        DW COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad   ; tokens 6-11
+        DW COMPILE_STATEMENT_LIST.bad, COMPILE_GOTO, COMPILE_IF, COMPILE_STATEMENT_LIST.bad, COMPILE_FOR, COMPILE_STATEMENT_LIST.bad   ; tokens 12-17
+        DW COMPILE_NEXT, COMPILE_STATEMENT_LIST.bad, COMPILE_PROC, COMPILE_STATEMENT_LIST.end, COMPILE_CALL_STMT, COMPILE_STATEMENT_LIST.bad   ; tokens 18-23
+        DW COMPILE_STR_IDENT_STMT, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_CLS, ($81<<8)|24, ($81<<8)|25   ; tokens 24-29
+        DW ($81<<8)|26, COMPILE_PLOT, COMPILE_LINE, COMPILE_BEEP, COMPILE_SOUND, COMPILE_POKE   ; tokens 30-35
+        DW COMPILE_PAUSE, COMPILE_RANDOMISE, COMPILE_PRINT, COMPILE_LPRINT, COMPILE_STATEMENT_LIST.end_stmt, COMPILE_STATEMENT_LIST.end_stmt   ; tokens 36-41
+        DW COMPILE_STATEMENT_LIST.rem, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad   ; tokens 42-47
+        DW COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.end, COMPILE_STATEMENT_LIST.end, COMPILE_DIM, COMPILE_INPUT   ; tokens 48-53
+        DW COMPILE_STATEMENT_LIST.bad, COMPILE_EXIT_FOR, COMPILE_DEF_FN, COMPILE_STATEMENT_LIST.bad, ($81<<8)|37, ($81<<8)|38   ; tokens 54-59
+        DW ($81<<8)|58, ($81<<8)|59, COMPILE_AT, ($81<<8)|61, COMPILE_CLEAR, COMPILE_OUT   ; tokens 60-65
+        DW COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, ($81<<8)|OPC_MODE, COMPILE_PALETTE, ($83<<8)|OPC_CIRCLE, ($82<<8)|OPC_FILL   ; tokens 66-71
+        DW ($84<<8)|OPC_BLOCK, ($84<<8)|OPC_FRAME, ($84<<8)|OPC_INVERT, ($82<<8)|OPC_CPLOT, COMPILE_COPY, COMPILE_STATEMENT_LIST.end   ; tokens 72-77
+        ASSERT $ - STMT_TABLE == 156
 
 ; COMPILE_PROGRAM — the top-level entry point. Primes the first token,
 ; compiles the whole program via COMPILE_STATEMENT_LIST (which must stop
@@ -4707,12 +4288,8 @@ COMPILE_PROGRAM:
 
 COMPILE_PROC:
         rst $08                 ; consume PROC
-        ld a,(TOK_TYPE)
-        cp TOK_IDENT
-        jr z,.have_name
-        ld a,17                  ; expected a procedure name
-        jp COMPILE_RAISE_ERROR
-.have_name:
+        call EXPECT
+        DB TOK_IDENT, 17   ; expected a procedure name
         call STASH_IDENT_NAME
         rst $08                 ; consume the procedure name
         ld a,6        ; QUAL shrink: inlined EMIT_OP_JMP
@@ -4720,46 +4297,24 @@ COMPILE_PROC:
         call EMIT_PLACEHOLDER_24   ; HL = patch address for the skip-over
         ld (PROC_SKIP_PATCH_TMP),hl
         ld (PROC_SKIP_BANK),a
-        ld a,(TOK_TYPE)
-        cp TOK_LPAREN
-        jr z,.have_lparen
-        ld a,18                  ; expected '(' after procedure name
-        jp COMPILE_RAISE_ERROR
-.have_lparen:
-        rst $08                 ; consume '('
-        ld a,(TOK_TYPE)
-        cp TOK_IDENT
-        jr z,.have_param
-        ld a,19                  ; expected a parameter name
-        jp COMPILE_RAISE_ERROR
-.have_param:
-        ld hl,(TOK_NAME)
-        ld a,(TOK_LEN)
-        ld b,a
+        call EXPECT
+        DB TOK_LPAREN, 18|$80   ; expected '(' after procedure name | consume '('
+        call EXPECT
+        DB TOK_IDENT, 19   ; expected a parameter name
+        call TOK_NAME_LOAD
         call CSYM_FIND_OR_CREATE
         ld (PROC_PARAM_INDEX_TMP),a
         ld a,b
         ld (PROC_PARAM_HI_TMP),a  ; P6.2b: the parameter's h
         rst $08                 ; consume the parameter name
-        ld a,(TOK_TYPE)
-        cp TOK_RPAREN
-        jr z,.have_rparen
-        ld a,20                  ; expected ')' after the parameter
-        jp COMPILE_RAISE_ERROR
-.have_rparen:
-        rst $08                 ; consume ')'
-        ld a,(TOK_TYPE)
-        cp TOK_COLON
-        jr z,.have_colon
-        ld a,21                  ; expected ':' before the procedure body
-        jp COMPILE_RAISE_ERROR
-.have_colon:
+        call EXPECT
+        DB TOK_RPAREN, 20|$80   ; expected ')' after the parameter | consume ')'
+        call EXPECT
+        DB TOK_COLON, 21   ; expected ':' before the procedure body
         ; define the CALL-entry label HERE — at the bytecode position that
         ; consumes the caller's pushed argument — not at PROC's own
         ; position (where the skip-JMP lives, never a valid call target).
-        ld hl,(STMT_IDENT_NAME_PTR)
-        ld a,(STMT_IDENT_NAME_LEN)
-        ld b,a
+        call STMT_NAME_LOAD
         call LABEL_DEFINE
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         ; post-R9 PROC/DEF-FN recursion-safety correction (docs/
@@ -4791,12 +4346,8 @@ COMPILE_PROC:
         pop hl
         ld (PROC_SKIP_PATCH_TMP),hl
         call CHK_ERR           ; RC shrink: return if a compile error is pending
-        ld a,(TOK_TYPE)
-        cp TOK_KW_ENDP
-        jr z,.have_endp
-        ld a,16                  ; unterminated PROC (hit EOF, not ENDP)
-        jp COMPILE_RAISE_ERROR
-.have_endp:
+        call EXPECT
+        DB TOK_KW_ENDP, 16   ; unterminated PROC (hit EOF, not ENDP)
         ld a,57        ; QUAL shrink: inlined EMIT_OP_PARAM_UNBIND
         call EMIT_PARAM_OP
         ld a,16        ; QUAL shrink: inlined EMIT_OP_RET
@@ -4861,36 +4412,21 @@ COMPILE_EXPR_KEEPNAME:
 ; rather than awkwardly parameterized, since it's small.
 COMPILE_CALL_STMT:
         rst $08                 ; consume CALL
-        ld a,(TOK_TYPE)
-        cp TOK_IDENT
-        jr z,.have_name
-        ld a,13                  ; expected a procedure name after CALL
-        jp COMPILE_RAISE_ERROR
-.have_name:
+        call EXPECT
+        DB TOK_IDENT, 13   ; expected a procedure name after CALL
         call STASH_IDENT_AND_PEEK
-        cp TOK_LPAREN
-        jr z,.have_lparen
-        ld a,14                  ; expected '(' after the procedure name
-        jp COMPILE_RAISE_ERROR
-.have_lparen:
-        rst $08                 ; consume '('
+        call EXPECT
+        DB TOK_LPAREN, 14|$80   ; expected '(' after the procedure name | consume '('
         call COMPILE_EXPR_KEEPNAME ; argument -> pushed onto the VM operand stack. STUDY: a nested
                                    ; "FN f(x)" in the argument re-stashes STMT_IDENT_NAME_* (it used
                                    ; to leave "f" there, so the CALL was emitted for the wrong name)
-        ld a,(TOK_TYPE)
-        cp TOK_RPAREN
-        jr z,.have_rparen
-        ld a,15                  ; expected ')' after the argument
-        jp COMPILE_RAISE_ERROR
-.have_rparen:
-        rst $08                 ; consume ')'
+        call EXPECT
+        DB TOK_RPAREN, 15|$80   ; expected ')' after the argument | consume ')'
         ld a,15        ; QUAL shrink: inlined EMIT_OP_CALL
         rst $20
         call EMIT_PLACEHOLDER_24   ; HL = patch address
         ex de,hl                 ; DE = the operand slot just emitted
-        ld hl,(STMT_IDENT_NAME_PTR)
-        ld a,(STMT_IDENT_NAME_LEN)
-        ld b,a
+        call STMT_NAME_LOAD
         jp LABEL_REF             ; defined: patched now; else threaded on the chain
 
 ; ===========================================================================
@@ -4907,19 +4443,10 @@ COMPILE_CALL_STMT:
 ; ===========================================================================
 COMPILE_DEF_FN:
         rst $08                 ; consume DEF
-        ld a,(TOK_TYPE)
-        cp TOK_KW_FN
-        jr z,.have_fn
-        ld a,49                  ; expected FN after DEF
-        jp COMPILE_RAISE_ERROR
-.have_fn:
-        rst $08                 ; consume FN
-        ld a,(TOK_TYPE)
-        cp TOK_IDENT
-        jr z,.have_name
-        ld a,50                  ; expected a function name
-        jp COMPILE_RAISE_ERROR
-.have_name:
+        call EXPECT
+        DB TOK_KW_FN, 49|$80   ; expected FN after DEF | consume FN
+        call EXPECT
+        DB TOK_IDENT, 50   ; expected a function name
         call STASH_IDENT_NAME
         rst $08                 ; consume the function name
         ld a,52        ; QUAL shrink: inlined EMIT_OP_JMP_DEFFN
@@ -4927,46 +4454,24 @@ COMPILE_DEF_FN:
         call EMIT_PLACEHOLDER_24   ; HL = patch address for the skip-over
         ld (PROC_SKIP_PATCH_TMP),hl
         ld (PROC_SKIP_BANK),a
-        ld a,(TOK_TYPE)
-        cp TOK_LPAREN
-        jr z,.have_lparen
-        ld a,51                  ; expected '(' after a name
-        jp COMPILE_RAISE_ERROR
-.have_lparen:
-        rst $08                 ; consume '('
-        ld a,(TOK_TYPE)
-        cp TOK_IDENT
-        jr z,.have_param
-        ld a,52                  ; expected a parameter name
-        jp COMPILE_RAISE_ERROR
-.have_param:
-        ld hl,(TOK_NAME)
-        ld a,(TOK_LEN)
-        ld b,a
+        call EXPECT
+        DB TOK_LPAREN, 51|$80   ; expected '(' after a name | consume '('
+        call EXPECT
+        DB TOK_IDENT, 52   ; expected a parameter name
+        call TOK_NAME_LOAD
         call CSYM_FIND_OR_CREATE
         ld (PROC_PARAM_INDEX_TMP),a
         ld a,b
         ld (PROC_PARAM_HI_TMP),a  ; P6.2b: the parameter's h
         rst $08                 ; consume the parameter name
-        ld a,(TOK_TYPE)
-        cp TOK_RPAREN
-        jr z,.have_rparen
-        ld a,53                  ; expected ')'
-        jp COMPILE_RAISE_ERROR
-.have_rparen:
-        rst $08                 ; consume ')'
-        ld a,(TOK_TYPE)
-        cp TOK_ASSIGN
-        jr z,.have_assign
-        ld a,54                  ; expected '=' before body
-        jp COMPILE_RAISE_ERROR
-.have_assign:
+        call EXPECT
+        DB TOK_RPAREN, 53|$80   ; expected ')' | consume ')'
+        call EXPECT
+        DB TOK_ASSIGN, 54   ; expected '=' before body
         ; define the CALL-entry label HERE -- at the PARAM_BIND position,
         ; the real call target -- same convention COMPILE_PROC's own
         ; identical comment already established.
-        ld hl,(STMT_IDENT_NAME_PTR)
-        ld a,(STMT_IDENT_NAME_LEN)
-        ld b,a
+        call STMT_NAME_LOAD
         call LABEL_DEFINE
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         ld a,56        ; QUAL shrink: inlined EMIT_OP_PARAM_BIND
