@@ -10,6 +10,8 @@ const K_CASES = new Set(['corpus:arr.dim_var', 'corpus:arr.dim_2d', 'corpus:arr.
 const K_FLOAT = new Set(['corpus:arr.float_value', 'corpus:arr.promoted_value', 'corpus:mem.float_store', 'manual:app.verr.ve11']);
 // P5.4: class S is these cases only
 const S_CASES = new Set(['corpus:str.instr', 'corpus:lit.str.32', 'manual:app.cerr.ce70', 'corpus:str.concat_cap', 'corpus:print.wrap', 'manual:con.str.1']);
+// P7.2: class G is these cases only (the old forms and the words used as names, as found at step 3)
+const G_CASES = new Set(['corpus:proc.fn_arg2', 'corpus:pkg.sprite.cycle', 'corpus:pkg.sprite.badslot', 'corpus:pkg.sprite.move_restore', 'corpus:ns.hit', 'manual:kw.grab.1', 'manual:kw.hide.1', 'manual:kw.move.1', 'manual:kw.show.1', 'manual:pkg.sprite.1', 'manual:pkg.sprite.2', 'manual:pkg.sprite.3', 'manual:prog.ship.1', 'manual:app.verr.ve15.g', 'manual:app.verr.ve16', 'manual:app.verr.ve17', 'manual:app.verr.ve18', 'manual:app.verr.ve19', 'manual:app.verr.ve20']);
 const strip = (lines) => lines.join('\n').replace(/"[^"]*"/g, '""');
 const word = (text, names) => new RegExp(`(?<![A-Za-z0-9_])(${names})(?![A-Za-z0-9_$])`, 'i').test(text);
 const shows = (base) => (base.rows ?? []).slice(0, 23).some((r) => String(r).trim() !== '');   // the oracle's screen has text in rows 0-22
@@ -47,7 +49,7 @@ export const CLASSES = [
   // P7.2 (OD17): the picture and sprite words are keywords now. Leap's cell sprites (GRAB slot,row,col,w,h; SHOW and MOVE slot,row,col; HIDE slot) are gone, and SHOW, MOVE, HIDE, GRAB, SPRITE are no longer free names.
   { id: 'G', name: 'cell sprites replaced', ends: 'permanent', tiers: ['t3c', 't3r'],
     reason: 'class G (cell sprites replaced, P7.2, OD17): SPRITE, MOVE, SHOW, HIDE and GRAB are the chip\'s sprite statements; Leap\'s package forms stop at compile error 64 or run with the new meaning (HIDE n and MOVE n,x,y), and a program that used one of the words as a name (PROC show) no longer compiles; HIT( and TOUCH( are built functions, where the oracle stopped at compile error 64',
-    detect: (text) => /(^|:|\bPROC\s|\bCALL\s)\s*(SPRITE|MOVE|SHOW|HIDE|GRAB)(?![A-Za-z0-9_$])/im.test(strip([text])) || /(?<![A-Za-z0-9_])(HIT|TOUCH)\s*\(/i.test(strip([text])),
+    detect: (text, base, witness) => G_CASES.has(witness?.id) && (/(^|:|\bPROC\s|\bCALL\s)\s*(SPRITE|MOVE|SHOW|HIDE|GRAB)(?![A-Za-z0-9_$])/im.test(strip([text])) || /(?<![A-Za-z0-9_])(HIT|TOUCH)\s*\(/i.test(strip([text]))),
     fields: (f) => ['ce', 'stop', 'line', 'bytecode', 'status', 've', 'msg'].includes(f) || SCREEN_FIELDS(f) },
   // P6.5 part c (OD21): number display. Detector exact: every row is the oracle's row with its number tokens trimmed (see numTrimmed); the screen fields of such a case follow the row field. Anything else stays a failure.
   { id: 'Z', name: 'number display trimmed', ends: 'permanent', tiers: ['t3r'],

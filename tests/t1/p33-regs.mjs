@@ -5,7 +5,7 @@ import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
   const bad = [], notes = [];
-  const OK4 =  new Set([0x41, 0x42, 0x43, 0x45, 0x4A, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x46, 0x47, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B]), OK5 = new Set([...OK4, 0x60, 0x61, 0x63]);   // P7.2: the sprite registers $60 $61 $63 (bank 5 only)   // P3.5: bank 5 holds the shared pixel include (src/banks/ln_px.inc, as bank 4: the selects $41-$57), so it takes bank 4's set; never $32
+  const OK4 =  new Set([0x41, 0x42, 0x43, 0x45, 0x4A, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x47]), OK5 = new Set([...OK4, 0x46, 0x60, 0x61, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B]);   // P7: bank 4 only switches the drawn picture ($47); the other motion registers are bank 5's ($62 is never written)   // P3.5: bank 5 holds the shared pixel include (src/banks/ln_px.inc, as bank 4: the selects $41-$57), so it takes bank 4's set; never $32
   const scan = (img, ok, what) => {
     let sites = 0; const wrong = [];
     for (let i = 2; i < img.length - 1; i++) if (img[i] === 0xD3 && img[i + 1] === 0x27) { sites++; if (img[i - 2] !== 0x3E || !ok.has(img[i - 1])) wrong.push(`${what} +$${i.toString(16)}: ${img[i - 2] === 0x3E ? '$' + img[i - 1].toString(16) : 'not ld a,n'}`); }
@@ -21,7 +21,7 @@ export default async function run(ctx) {
   const plant = Uint8Array.from(b5);
   for (let i = 2; i < plant.length; i++) if (plant[i] === 0xD3 && plant[i + 1] === 0x27 && plant[i - 2] === 0x3E) { plant[i - 1] = 0x32; break; }
   if (scan(plant, OK5, 'plant').wrong.length !== 1) bad.push('a select of $32 planted in bank 5 was not flagged');
-  notes.push(`${a.sites} register selects in bank 5 and ${b.sites} in bank 4 (both only from the set $41 $42 $43 $45 $4A $50-$57: bank 5 holds the shared pixel include), no $32, no out (c); a planted $32 is flagged`);
+  notes.push(`${a.sites} register selects in bank 5 and ${b.sites} in bank 4 (bank 4: $41 $42 $43 $45 $47 $4A $50-$57; bank 5, which holds the shared pixel include, also $46 $60 $61 $63-$6B), no $32, no out (c); a planted $32 is flagged`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

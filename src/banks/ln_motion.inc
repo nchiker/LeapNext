@@ -89,13 +89,11 @@ B5_MOTION:
     SELR CR_SHOWN
     ld a,d
     out (CH_DAT),a
-    call .wait
-    jr nz,.break                            ; BREAK: the drawn picture is left as it is
+    call .wait                              ; BREAK too: the drawing moves on, so nothing after FLIP draws on the queued picture (the exit sets drawn := shown)
 .only:
     ld a,d
     xor 1
     call .draw
-.break:
     or a
     ret
 ; P7.2 (note 5.3): sprites. Protocol of every record change: "go" off, write the record, $64 with "go" back on; a latch in between takes no half record.
@@ -408,7 +406,7 @@ B5_MOTION:
     in a,(CH_DAT)
     ld c,a
     IDLE                                    ; R8
-    SELR CR_DRAWN
+    SELR CR_DRAWN                           ; not through .draw: MOT_WIDE stays as it is (only messages follow, and they write a cell before they read the copy)
     ld a,c
     out (CH_DAT),a
     SELR CR_MOTCTL

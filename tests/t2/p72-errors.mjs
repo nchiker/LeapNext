@@ -17,10 +17,14 @@ export default async function run(ctx) {
     const got = runCase(env, { id: 'p72', set: 'p72', lines: [line], keys: [], maxi: 60_000_000, packages: [], post_lost: false, tags: [] }, 'compile').t3c.ce;
     if (ce === 2 ? got === 0 : got !== ce) bad.push(`${line}: compile error ${got}, want ${ce}`);
   }
-  const lines = ['SPRITE 1, 2, 3, 4, 1', 'MOVE 1, 2, 3', 'SHOW 1 : HIDE 1', 'GRAB 1, 0, 0', 'PRINT TOUCH(1) + HIT(1, 2)'];
+  // the old cell form MOVE slot,row,col runs with the new meaning: sprite 0 to x = 9, y = 2
+  const m = kit(ctx); m.program(['MOVE 0, 9, 2']); m.run();
+  const moved = [...m.v.sprite(0)].slice(0, 4).join();
+  if (m.cell('VM_ERROR_CODE')[0] !== 0 || moved !== '9,0,2,0') bad.push(`MOVE 0, 9, 2: error ${m.cell('VM_ERROR_CODE')[0]}, record ${moved}`);
+  const lines = ['SPRITE 1, 2, 3, 4, 1', 'MOVE 1, 2, 3', 'SHOW 1 : HIDE 1', 'GRAB 1, 0, 0', 'PRINT TOUCH(1) + HIT(1, 2)', 'PICTURE 0, 1 : FLIP', 'CAMERA 4, 5 : PRINT FRAMES()'];
   const k = kit(ctx); k.program(lines); k.type('LIST');
   const got = editorText(k.m).slice(0, lines.length).map((r) => r.trim().toUpperCase());
   if (got.join('|') !== lines.join('|')) bad.push(`LIST shows ${got.join(' / ')}`);
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : 'run error 14 on every range with nothing written; compile errors 64 and 28; LIST' };
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : 'run error 14 on every range with nothing written; compile errors 64 and 28; MOVE 0,9,2 moves sprite 0; LIST of the P7 words' };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p72-errors');

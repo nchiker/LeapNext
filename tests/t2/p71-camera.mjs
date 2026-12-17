@@ -1,7 +1,7 @@
 // P7.1 t2:p71-camera: the offset registers after CAMERA (negative and wrapping values), error 15 at 65536, and both halves always together while CAMERA runs every frame. (Wrap and the fixed band are the chip's.)
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
-import { kit } from '../lib/p71.mjs';
+import { kit, noCameraGuard } from '../lib/p71.mjs';
 
 export default async function run(ctx) {
   const bad = [];
@@ -11,16 +11,22 @@ export default async function run(ctx) {
   }
   const e = kit(ctx); e.program(['CAMERA 65536, 0']); e.go(); e.wait();
   if (e.cell('VM_ERROR_CODE')[0] !== 15) bad.push(`CAMERA 65536: error ${e.cell('VM_ERROR_CODE')[0]}`);
-  let values = 0;
-  for (const speed of [1, 8]) {
-    const k = kit(ctx); k.program(['FOR i = 1 TO 3000', 'j = MOD(i, 300) * 100', 'CAMERA j, j', 'NEXT i', 'INPUT a$']);
+  let values = 0, torn = 0;
+  const FRAMES_SEEN = 400;   // the window between the two offset writes is a small part of a pass: a few hundred frames are needed for the mutant to tear
+  const play = (speed, patch) => {
+    const k = kit(ctx, { patch }); k.program(['FOR i = 1 TO 30000', 'CAMERA i, i', 'NEXT i', 'INPUT a$']);
     k.m.setSpeed(speed); k.go();
-    const seen = k.frames(100, () => [k.v.offset.x, k.v.offset.y]);
-    const half = seen.filter(([x, y]) => x !== y);
+    const seen = k.frames(FRAMES_SEEN, () => [k.v.offset.x, k.v.offset.y]);
+    return { seen, half: seen.filter(([x, y]) => x !== y) };
+  };
+  for (const speed of [1, 8]) {
+    torn += play(speed, noCameraGuard).half.length;
+    const { seen, half } = play(speed);
     values += new Set(seen.map(([x]) => x)).size;
     if (half.length) bad.push(`${speed}x: ${half.length} frames with half an offset, first ${half[0]}`);
   }
+  if (!torn) bad.push('the mutant without the CAMERA guard passes');
   if (values < 40) bad.push(`only ${values} different offsets seen`);
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join('; ') : `offsets exact, 65536 is error 15, ${values} frame values with x = y` };
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join('; ') : `offsets exact, 65536 is error 15, ${values} frame values with x = y; the mutant without the guard tears ${torn} frames` };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p71-camera');

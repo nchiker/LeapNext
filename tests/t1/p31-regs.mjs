@@ -8,7 +8,7 @@ const cellOf = (img, row, col) => Array.from({ length: 8 }, (_, k) => { const y 
 
 export default async function run(ctx) {
   const bad = [], notes = [];
-  const OK = new Set([0x41, 0x42, 0x43, 0x45, 0x4A, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x46, 0x47, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B]);   // P7.1: the motion registers; P3.3: $42/$43, the palette (bank 4 restores it, bank 5 writes it: t1:p33-regs)
+  const OK = new Set([0x41, 0x42, 0x43, 0x45, 0x4A, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x47]);   // P7.1: $47 only (the drawn picture; the other motion registers are bank 5's); P3.3: $42/$43, the palette (bank 4 restores it, bank 5 writes it: t1:p33-regs)
   const scan = (img, from, to, what) => {   // every out ($27),a must follow ld a,n with n in OK
     let sites = 0; const wrong = [];
     for (let i = from + 2; i < to - 1; i++) if (img[i] === 0xD3 && img[i + 1] === 0x27) { sites++; if (img[i - 2] !== 0x3E || !OK.has(img[i - 1])) wrong.push(`${what} +$${i.toString(16)}: ${img[i - 2] === 0x3E ? '$' + img[i - 1].toString(16) : 'not ld a,n'}`); }
@@ -22,7 +22,7 @@ export default async function run(ctx) {
   const plant = Uint8Array.from(bank);
   for (let i = 2; i < plant.length; i++) if (plant[i] === 0xD3 && plant[i + 1] === 0x27 && plant[i - 2] === 0x3E) { plant[i - 1] = 0x32; break; }
   if (scan(plant, 0, plant.length, 'plant').wrong.length !== 1) bad.push('a select of $32 planted in bank 4 was not flagged');
-  notes.push(`${a.sites} register selects in bank 4 and ${b.sites} in the slot-0 text code, each ld a,n with n one of $41 $45 $4A $50-$57 (never $32); a planted $32 is flagged`);
+  notes.push(`${a.sites} register selects in bank 4 and ${b.sites} in the slot-0 text code, each ld a,n with n one of $41 $42 $43 $45 $47 $4A $50-$57 (never $32); a planted $32 is flagged`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

@@ -43,7 +43,7 @@ export const EXCUSED = [
   // P7.2 (OD17, class G): a lone HIDE n is the chip's sprite statement now (opcode 94), Leap's was its package call
   'corpus:pkg.sprite.badslot', 'manual:app.verr.ve19'];
 export const EXCUSED_COUNT = 95;
-export const PIN_COMPARED = 762;   // (2) the cases compared on both sides (Leap compiled, LeapNext compiled in one bank): 669 walk equal, 93 are the excused ones above
+export const PIN_COMPARED = 762;   // (2) the cases compared on both sides (Leap compiled, LeapNext compiled in one bank): 669 walk equal, 93 the excused ones when the floor was set (95 now)
 
 // walk(L, N, baseLeap, bank): baseLeap is 0 (Leap's operand is the bytecode offset itself) -> { ok, why }
 export function walk(L, N, baseLeap, bank) {
