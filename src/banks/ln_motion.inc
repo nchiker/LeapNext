@@ -370,11 +370,17 @@ B5_MOTION:
     ld a,1
     ld (MOT_WIDE),a
     ret
-; After a $46 write: wait for the frame counter to change, then for line 40 or later (the latch is at line 39, so no write made after this joins that frame). Z = done; NZ = BREAK. Destroys AF, HL.
+; After a $46 write: wait until the latch of that write is behind us (it is at line 39; no write made after this joins that frame). Z = done; NZ = BREAK. Destroys AF, HL.
+; Fast test (the line read after the write): below 39 (and not 256 or later), the write was made before line 39 of this frame, or in an earlier frame whose line 39 is at the latest this frame's: only line 40 is waited for. Strictly below:
+; a write at line 39 latches a frame later. $67 is tested as lines 256-261 read 0-5 in $66. Else: the frame counter ($65, read first, before the line) changes, then line 40 or later.
 .wait:
     SELR CR_FRAME
     in a,(CH_DAT)                           ; read after the write (an engine stall on it counts)
     ld l,a
+    call .ln
+    jr nz,.frame
+    cp LATCH_LINE
+    jr c,.line
 .frame:
     ld a,(VM_HALTED)
     or a
@@ -387,18 +393,22 @@ B5_MOTION:
     ld a,(VM_HALTED)
     or a
     ret nz
-    SELR CR_LINELO
-    in a,(CH_DAT)
-    ld l,a
-    SELR CR_LINEHI
-    in a,(CH_DAT)
-    or a
+    call .ln
     jr nz,.done
-    ld a,l
-    cp 40
+    cp LATCH_LINE+1
     jr c,.line
 .done:
     xor a
+    ret
+; A = the raster line's low byte, NZ if the line is 256 or later (reading $66 holds $67). Destroys AF, H.
+.ln:
+    SELR CR_LINELO
+    in a,(CH_DAT)
+    ld h,a
+    SELR CR_LINEHI
+    in a,(CH_DAT)
+    or a
+    ld a,h
     ret
 ; The program's exit (end, STOP, error, BREAK): drawn := shown so the messages are seen, "with flip" off; on an error or BREAK the sprite layer and "go" off too.
 .exit:

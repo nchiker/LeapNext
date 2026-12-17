@@ -34,6 +34,45 @@ export function shownWrites(k) {
   watchOuts(k.m, (port, value) => { if ((port & 255) === 0x27) sel = value; else if ((port & 255) === 0x2F && sel === 0x46) lines.push(k.reg(0x66) | (k.reg(0x67) << 8)); });
   return lines;
 }
+// P7.1 (faster FLIP wait): every $46 write and the $47 write that follows it (FLIP's .draw), in frames and lines of the chip. A $46 write is latched at line 39 of its
+// frame when made before that line, else of the next frame. {line, frames: frames from the write to the $47, back: the line of the $47, early: the $47 came before the latch}.
+// onShown(write) is called at each $46 write (the BREAK test sets VM_HALTED there). A PICTURE writes $47 first, so only FLIP programs are read.
+const LINE = 1792, FRAME = 262 * LINE;   // vendor/hw-core core/scld2.js:89
+export function flipLog(k, onShown = null) {
+  const out = []; let sel = 0, w = null;
+  const tick = () => k.m.bus.ticks - k.m.bus.frameStart;
+  watchOuts(k.m, (port, value) => {
+    if ((port & 255) === 0x27) sel = value;
+    else if ((port & 255) === 0x2F && sel === 0x46) { w = { frame: k.reg(0x65), t: tick(), value }; onShown?.({ line: Math.floor(w.t / LINE) % 262, value }); }
+    else if ((port & 255) === 0x2F && sel === 0x47 && w) {
+      const frames = (k.reg(0x65) - w.frame) & 255, t = tick(), latch = (w.t < 39 * LINE ? 0 : FRAME) + 39 * LINE;
+      out.push({ line: Math.floor(w.t / LINE) % 262, frames, back: Math.floor(t / LINE) % 262, early: frames * FRAME + t < latch, value: w.value, drawn: value }); w = null;
+    }
+  });
+  return out;
+}
+export const band = (line) => (line < 39 ? '0-38' : line === 39 ? '39' : line < 256 ? '40-255' : '256-261');
+export const bands = (log) => log.reduce((h, x) => { h[band(x.line)] = (h[band(x.line)] ?? 0) + 1; return h; }, {});
+// A FLIP loop whose pass length sweeps over more than a frame, so the $46 write lands in every band; each pass draws block b (1-12) and runs `verb` (b is in it) right after the FLIP.
+export const sweep = (verb = '', n = 300, base = 30) => ['FLIP', `FOR i = 0 TO ${n - 1}`, 'b = i - INT(i / 12) * 12 + 1', 'CLS', 'BLOCK b * 8, 0, b * 8 + 3, 3',
+  'FOR q = 0 TO i - INT(i / 7) * 7 : NEXT q', `FOR j = 1 TO ${base} + i / 2 : NEXT j`, verb ? `FLIP : ${verb}` : 'FLIP', 'NEXT i', 'INPUT a$'];
+// Samples every frame until the loop's n flips are logged (at most 6,000 frames).
+export function untilFlips(k, log, n, sample) { const out = []; for (let i = 0; i < 6000 && log.length < n; i++) { runFrames(k.m, 1); out.push(sample()); } return out; }
+// Runs a sweep and samples every frame until the loop ends: a frame showing block b must have the motion value of the pass before (value(k) = b - 1, or 12 when b is 1; 0 on the first).
+export function playSweep(k, verb, value, speed = 1, base = 30) {
+  k.program(sweep(verb, 300, base));
+  if (speed !== 1) k.m.setSpeed(speed);
+  const log = flipLog(k);
+  k.go();
+  const seen = untilFlips(k, log, 300, () => [k.v.mode === 2 ? blocks(k, k.v.shown) : [], value(k)]).filter(([b]) => b.length === 1);
+  const wrong = seen.filter(([[b], x]) => (b === 1 ? x !== 12 && x !== 0 : x !== b - 1)).map(([[b], x]) => `picture ${b} with ${x}`);
+  return { flips: log.length, pictures: new Set(seen.map(([b]) => b[0])).size, wrong, log };
+}
+// Mutants of the fast test (cp 39 / jr c, the only one in bank 5): always fast; no test of $67; 40 for 39.
+const fastAt = (banks) => find(banks, [0x20, null, 0xFE, 39, 0x38, null]);
+export const fastAlways = (banks) => { banks[fastAt(banks) + 4] = 0x18; };
+export const noHighCheck = (banks) => { const at = fastAt(banks); banks[at] = 0; banks[at + 1] = 0; };
+export const fastAt40 = (banks) => { banks[fastAt(banks) + 3] = 40; };
 // Mutants. The wait for line 40 removed: in bank 5 the only `cp 40 / jr c` is that loop.
 function find(banks, pat) { const hits = []; const lo = 5 * 8192, hi = lo + 8192; for (let i = lo; i < hi - pat.length; i++) if (pat.every((b, j) => b === null || banks[i + j] === b)) hits.push(i); if (hits.length !== 1) throw new Error(`mutant pattern found ${hits.length} times`); return hits[0]; }
 export const noLineWait = (banks) => { const at = find(banks, [0xFE, 40, 0x38, null]); banks[at + 2] = 0; banks[at + 3] = 0; };

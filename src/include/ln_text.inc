@@ -25,6 +25,7 @@ CR_MOTCTL   EQU $64          ; bit 0 sprites shown, bit 1 go, bit 2 "with flip"
 CR_FRAME    EQU $65          ; frame counter
 CR_LINELO   EQU $66          ; line, low byte (reading it holds $67)
 CR_LINEHI   EQU $67
+LATCH_LINE  EQU 39           ; [D SCLD2_REGISTERS.md:458] a $46 write before this line counts in its frame; at or after it, in the next
 CR_CAMXL    EQU $68          ; camera x lo, hi, y lo, hi ($68-$6B)
 CR_CAMXH    EQU $69
 CR_CAMYL    EQU $6A
