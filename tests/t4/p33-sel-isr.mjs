@@ -8,7 +8,19 @@ import { pathToFileURL } from 'node:url';
 import { textKit, chipWide, chipState, chipColour, selected, nativeKey, poke } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
-export default async function run(ctx) {
+// RUNBOOK 12.4 (P6.2b step 1): the unit is split by operation into the shards below, which run side by side under --jobs. Each operation (its base pass, injections and control) is in exactly one shard, so the shards together run exactly the cases the single unit ran; the assertions, the mutant ISR and the control are unchanged. Proof: docs/parts/P6.2b.md 'Step 1: test split'.
+const SHARDS = {
+  'p33-sel-isr-mode6': [0],
+  'p33-sel-isr-palette': [1],
+  'p33-sel-isr-wideprint': [2],
+  'p33-sel-isr-editor': [3],
+  'p33-sel-isr-statusbar': [4],
+};
+const NOPS = 5;
+{ const all = Object.values(SHARDS).flat().sort((a, b) => a - b); if (all.length !== NOPS || all.some((v, i) => v !== i)) throw new Error('the shards do not cover every operation exactly once'); }
+export function cases() { return Object.keys(SHARDS); }
+
+export async function run(ctx, id) {
   const bad = [], notes = [], S = (n) => ctx.sym('build-home', n);
   const home = ctx.file('out/build/leapnext-0.rom'), bank = ctx.file('out/build/banks/4/bank.bin'), bank5 = ctx.file('out/build/banks/5/bank.bin');
   const GS = S('GATE_START'), GE = S('GATE_END'), NKS = S('NK_SAMPLE');
@@ -34,7 +46,8 @@ export default async function run(ctx) {
   const isPair = (b0, b1) => (b0 === 0xDB && b1 === 0x2F) || (b0 === 0xD3 && (b1 === 0x2F || b1 === 0x27)) || (b0 === 0xED && (b1 === 0xA3 || b1 === 0xB2 || b1 === 0xB3 || b1 === 0xA2));   // P3.6 code review L4: ED B0 (LDIR) is a memory instruction, not a port access: counting it let the attribute-copy clear fill the control samples
   const byteAt = (pc) => (pc < 0x2000 ? home[pc] : bank[pc - 0x2000]), byteAt5 = (pc) => (pc < 0x2000 ? home[pc] : bank5[pc - 0x2000]);
   let gateRun = 0;
-  for (const [name, op, stride, setup, mustStep = 1] of OPS) {
+  if (OPS.length !== NOPS) throw new Error('NOPS is out of date');
+  for (const [name, op, stride, setup, mustStep = 1] of OPS.filter((_, i) => SHARDS[id].includes(i))) {
     const sites = [];
     const pass = (at, leave) => {
       const { m, K } = fresh(leave, setup); let k = 0, injected = false;
@@ -78,4 +91,4 @@ export default async function run(ctx) {
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') + '; G1: no gate instruction ran inside the ISR' };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't4:p33-sel-isr');
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await standalone((ctx) => run(ctx, process.argv[2]), `t4:${process.argv[2]}`);

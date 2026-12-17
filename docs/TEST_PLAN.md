@@ -164,3 +164,4 @@ controls each exemption.
 - **Measured:** `--all --jobs 4` 887 s, 2113/0/0 (the earlier record was 1,440.7 s, STATUS). Alone: `p31-sel-isr` 95 -> 62 s,
   `p32-sel-isr` 261 -> 156 s. The six sel-isr units give the same verdict, detail (boundary and control counts) and footprint.
 - Not done: splitting units, narrowing the harness hash.
+- **P6.2b step 1 (RUNBOOK 12.4):** `p32-`, `p33-` and `p34-sel-isr` are split by operation into 5, 5 and 3 list units (`t4:p3N-sel-isr-<shard>`), with the same cases (4,579, 4,967 and 1,915 passes) and controls; proof in `docs/parts/P6.2b.md`, check script `tools/p62b-split-check.mjs`.
