@@ -31,13 +31,13 @@ Nothing in these two trees was changed, built or run:
 | SIM1-SIM6 | survey 03's proposed simulator changes. None is needed | section 8 |
 | R1-R9 | interrupt and switch rules | 1.8 |
 | B1-B3 | compatibility breaks | 1.7 |
-| OD1-OD19 | owner decisions | 0.2 |
+| OD1-OD21 | owner decisions | 0.2 |
 | P0.1 ... P12.n | parts | 5.1 |
 | T0-T6, T3c, T3r | test tiers. T3c = compile parity, T3r = run parity | 7.1 |
 | Q-nn, N-n, D11-DISP (a big-float display defect, fixed in Leap) | ids from LP's defect register and decision reviews; each use names its LP file | LP `docs/V2_DEFECT_REGISTER.md` |
 | F / C / L | review levels: full, code-only, light | 5.0 |
 
-## 0.2 Owner decisions (OD1-OD18 on 2026-12-10, OD19 on 2026-12-11, OD20 on 2026-12-16)
+## 0.2 Owner decisions (OD1-OD18 on 2026-12-10, OD19 on 2026-12-11, OD20 and OD21 on 2026-12-16)
 | # | Decision |
 |---|---|
 | OD1 | LeapNext is a replacement ROM for the Hardware-IDE machine. It is used in the lab and on the Pi 400 |
@@ -60,6 +60,7 @@ Nothing in these two trees was changed, built or run:
 | OD18 | **Not approved:** H2, H3 and H4. They are optional and not needed now |
 | OD19 | **Memory manager** (`docs/MEMORY_MANAGER_STUDY.md`, design A; owner, 2026-12-11): P5.1 is **one owner of the non-fixed bank pool**, with an owner and a lifetime for every claim, a reserve floor, and statement-time claims. FILL's four scratch banks become a claim, released on error and `BREAK`; this replaces the fixed banks `$18`-2..-5 of O1 and O5. P4.2 keeps **Leap's one 15K carve** for the run tables and the control stack (no run-time arena). The sub-bank string heap is **deferred**; its spike comes before P5.4. P4 caps string temporaries at **4** (Leap's own count) so the 768 B attribute copy stays at `$E800`; FILL's touched-cell table may leave fixed RAM. The far-call ceiling applies to FILL at normal speed only, and FILL works in all modes. **Below 512K LeapNext refuses to boot, with a message** (minimum 512K, O5) |
 | OD20 | **One complete release, in fewer steps** (2026-12-16). Every planned feature stays. The parts left after P6.4 are done as the 13 steps of 5.3, with one release at the end (P11 and P12.8 merge into step 13). The P2.1 address pins are removed in step 1. Speed stops only on the limits against Leap in 6.1; per-part shares and the caps against `ref-p37` are reported, not enforced. One Opus code review a step, with a plan review only for memory layout, file formats, interrupts or error handling. STATUS is one page |
+| OD21 | **Results of existing programs may change, and limits without a technical reason go** (2026-12-16). Keeping Leap's output is no longer a reason to leave an improvement out. T3 stays as it is: a chosen difference is listed in `expected_diffs.json` with this decision as its reason; an unlisted one is still a failure. **Approved:** (a) step 2: whole numbers without decimals, and other decimals without trailing zeros (`3.5`); (b) step 7: one-line `IF ... THEN statement`, DELETE in `INPUT`, `INPUT` into an array element, `DIM` with any whole-number size that fits, eight float temporaries, `_` in names, `^`, and `INT` rounding down (`INT(-3.5)` = -4). `DIV` and `MOD` stay as they are. Line numbers, `LET`, `GOSUB`/`RETURN` and `READ`/`DATA` stay out |
 
 ---
 
@@ -255,7 +256,7 @@ halts.
 | Glyphs `[ \ ] ^ \` { \| } ~` (LP Q-26) | **already in v2.1.0** [R V2_DEFECT_REGISTER.md:48; V2_1_RELEASE_STATUS.md:73] | present | kept |
 | Bare `NEXT` | **already in V2** [R V2_FEATURE_MATRIX.md:27] | present | kept |
 | Big-float display (LP D11-DISP: fractions above 32,767 and values above 2^32) | **fixed in Leap** [R LP V2_DEFECT_REGISTER.md:59] | present | kept |
-| Whole-number display (`PRINT 65535` shows `65535`, not `65535.0000`) | an optional rule in Leap's own review [R LP V2_OWNER_DECISIONS_REVIEW.md:277-278]; a P5.5 trial cost 19 B of bank 0 and 0 B of HOME [M P5.5.md 11] | a choice, not a technical limit | **add, step 2 of 5.3** (owner, 2026-12-16; replaces the ruling of 2026-12-11). Every float whose four printed decimals are all zero prints without them, in `PRINT` and `STR$` |
+| Whole-number display (`PRINT 65535` shows `65535`, not `65535.0000`) | an optional rule in Leap's own review [R LP V2_OWNER_DECISIONS_REVIEW.md:277-278]; a P5.5 trial cost 19 B of bank 0 and 0 B of HOME [M P5.5.md 11] | a choice, not a technical limit | **add, step 2 of 5.3** (owner, 2026-12-16; replaces the ruling of 2026-12-11). Every float whose four printed decimals are all zero prints without them, in `PRINT` and `STR$`; other floats lose their trailing zeros (`3.5`, OD21). 119 recorded screens hold such a number [M] |
 | Multi-dimensional arrays | "archived ... purely for HOME ROM budget" [R CURRENT_LIMITATIONS.md:99-103] | cut for room | **add**, 1-4 dims, P5.2 |
 | Run-time `DIM` size; float array elements | fixed allocation; `DIM AS FLOAT` deferred [R V2_LANGUAGE_SPEC.md:111] | memory / room | **add**, P5.2-P5.3 |
 | Strings over 31 characters | deferred heap [R V2_LANGUAGE_SPEC.md:100-105] | memory / room | **add**, up to 255, P5.4 |
@@ -263,9 +264,13 @@ halts.
 | `PROC`/`DEF FN` with several parameters and locals | `PROC` "downgraded ... ROM budget" [R V2_LANGUAGE_SPEC.md:82-96]; one parameter [R R10_8_GAP_ANALYSIS.md:99] | cut for room | **add** (OD17), P12.5 |
 | `INPUT "prompt"; v` | **already in Leap**: `INPUT "N? "; n` and the `,` form compile and run [M baseline `corpus:input.prompt`, `input.prompt_comma`; R LP V2_LANGUAGE_REFERENCE.md section 5]. The older R10_8_GAP_ANALYSIS.md:99 (compile error 43) is out of date | present | kept; P12.6 has nothing to build. Several variables in one `INPUT` stay out (Leap's one-variable design) |
 | Operand nesting of about 40 | 124-byte operand stack [R LP R9_CUTOVER_LEDGER.md:178] | memory | **lift**: 1K stack, built at P4.4b (340 entries; a program reaches about 97 before the compiler's nesting guard, error 66) |
-| Line numbers, `LET`, `GOSUB`/`RETURN`, one-line `IF ... THEN stmt`, string slicing, `PRINT AT` items, `CONTINUE`, `USR "a"`, `CLEAR` RAMTOP | language design [R V2_LANGUAGE_REFERENCE.md:190; 04_concepts.md:156-182] | deliberate | stay out |
+| One-line `IF ... THEN stmt` | Leap: "deferred; an optional item, not built" [R LP V2_1_2_RELEASE_STATUS.md:125], estimated at 40-60 B [R LP V2_FEATURE_COST_STUDY.md:128]. PLAN had called it deliberate, wrongly | not built in Leap | **add**, step 7 (OD21). If the token after `THEN` is not a line end, the body runs to the end of that line |
+| DELETE in `INPUT`; `INPUT a(1)`; `DIM` with a float whole-number size; eight float temporaries (4 today); `_` in names | no reason recorded for the first, second and last; `docs/IMPROVEMENTS.md` for the other two | not technical | **add**, step 7 (OD21) |
+| `INT` rounds down | Leap truncates toward zero [R LP V2_LANGUAGE_REFERENCE.md section 6] | a choice | **change**, step 7 (OD21) |
+| Line numbers, `LET`, `GOSUB`/`RETURN`, string slicing, `PRINT AT` items, `CONTINUE`, `USR "a"`, `CLEAR` RAMTOP | language design [R V2_LANGUAGE_REFERENCE.md:190; 04_concepts.md:156-182] | deliberate | stay out |
 | `READ`/`DATA`/`RESTORE`, `MERGE` | "explicitly rejected" [R V2_LANGUAGE_SPEC.md:114-118] | deliberate | stay out |
-| `^`, hex and exponent literals, `DRAW`, `SCREEN$`, `VAL$` | listed as by design, no room evidence found [R V2_LANGUAGE_REFERENCE.md:32,190; R10_8_GAP_ANALYSIS.md:106] | deliberate | stay out |
+| `^` | listed as by design, no room evidence found [R V2_LANGUAGE_REFERENCE.md:32]; `EXP` and `LN` exist since P5.5 | not technical | **add**, step 7 (OD21) |
+| Hex and exponent literals, `DRAW`, `SCREEN$`, `VAL$` | listed as by design, no room evidence found [R V2_LANGUAGE_REFERENCE.md:32,190; R10_8_GAP_ANALYSIS.md:106] | deliberate | stay out |
 
 **Stock names reused with new meanings (OD5).** This is a **deliberate exception** to OD4. None of them uses line
 numbers or `#` streams.
@@ -495,12 +500,12 @@ tests and review focus; where a level differs, the one here counts. How a step r
 | Step | Parts | Level | Opus plan review covers |
 |---|---|---|---|
 | **1** | P6.2b: stage A, then **remove the P2.1 address pins**, then the other stages | F | done (`P6.2b_plan_review.md`); the pin removal is level C |
-| **2** | P6.5 `ELSEIF`, plus the `LOAD` release at `FP_RESET` (taken out of P6.6) and the whole-number display (section 2); then the compile-bank budget below | C | - |
+| **2** | P6.5 `ELSEIF`, plus the `LOAD` release at `FP_RESET` (taken out of P6.6) and the number display (section 2, OD21); **the compiler size review** (RUNBOOK 12.5); then the compile-bank budget below | C | - |
 | **3** | P7.1 pictures, P7.2 sprites | F | the latch and interrupt timing |
 | **4** | P8.1 file words, P8.2 picture files, P8.3 handles | F | the file format and handle ownership |
 | **5** | P9.1 web, P9.2 link | C | - |
 | **6** | P10.1 sound, P10.2 speed words, P10.3 keys, `REG`, `MEMCOPY` | F | the error, `BREAK` and `NEW` paths |
-| **7** | P12.1 `REPEAT` and named `EXIT`, P12.2 `SELECT ON` (P12.6 is already in Leap) | C | - |
+| **7** | P12.1 `REPEAT` and named `EXIT`, P12.2 `SELECT ON` (P12.6 is already in Leap), and the step-7 items of OD21 | C | - |
 | **8** | P12.3 `WHEN ERROR` | F | all of it |
 | **9** | P12.5 several parameters and locals | F | the frame layout |
 | **10** | P12.4 `PLAY` | C | - |

@@ -45,6 +45,7 @@ exist only because of memory.
 | OD10 | Sonnet builds; Haiku does routine work; Opus reviews each part's plan and code (levels F/C/L in PLAN 5.0). Above Opus needs the owner, **except Fable** after the runbook has started, for one problem Opus has called "cannot reasonably fix" in writing (each use recorded in `STATUS.md`) | 5.0 |
 | OD17 | **H1 APPROVED** (do it after P3, P11 at the latest). **Breaks accepted:** B1-B3, old cell-sprite and hi-colour `MODE 1` programs, and words that become reserved. **P12 scope approved** as listed in PLAN 5.1. **`INPUT "prompt"; v`** (one variable): recommended and approved. **The 20 corpus `post` memory-safety checks** become T2 units (P4.2: `crash.*`, which check that the program store is kept; P5.2: `mem.oob_*`, `dim.big.*`; P5.3: `mem.float_store`; P5.4: `mem.strarr_*`, `dim.bigstr.*`), not dropped | 0.2, 1.7, 2, 5.1, 7.2, 8 |
 | OD18 | **H2, H3 and H4 NOT approved** (optional, not needed now) | 8 |
+| OD21 | **Results of existing programs may change; limits without a technical reason go** (2026-12-16). The items and their steps are in PLAN 0.2 | 2, 5.3 |
 
 ## 4. Parts (status table)
 - Source: PLAN 5.1 (goals, budgets, tests) and 5.2 (P0 steps). Design notes: `docs/parts/Pn.m.md`; P0.1, P0.2, P0.2b,
