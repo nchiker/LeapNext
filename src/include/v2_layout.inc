@@ -85,7 +85,8 @@ SYM_K_ARR       equ 2
 SYM_K_SARR      equ 3
 SYM_K_LAB       equ 4
 
-SYM_COUNTS:     equ RAM_SYM   ; 5 bytes, one count per kind
+SYM_NAME_OFS:   equ 8                 ; P6.2b: the name's offset in a record [rec_len][kind][namelen][index:2][next:3][name][extra] (bank 0's walker reads it as a literal: rom/ln_arr.asm asserts it)
+SYM_COUNTS:     equ RAM_SYM   ; 5 bytes, one count per kind (the LOW byte; the high bytes are SYM_COUNTS_H below)
 SYM_NREC:       equ RAM_SYM + $05   ; 2: records in the log (P6.2: the compile space, rom/exrom_v2_symtab.asm)
 SYM_END_V:      equ RAM_SYM + $07   ; 3: [lo][hi][L] -> the log's terminating 0 byte (L = map index of its compile bank)
 SYM_HASHON:     equ RAM_SYM + $0A   ; 1: nonzero = the hash index is built (inside the 23-B SESS_SAVE block)
@@ -128,9 +129,18 @@ SESS_VALID:       equ RAM_SYM + $2A   ; 1: nonzero while a session exists
 SESS_CODE_END:    equ RAM_SYM + $2B   ; 2: first byte after the session program's bytecode
 CSTK_SP:          equ RAM_SYM + $2D   ; 2: P6.2 the compile stack pointer (was SESS_ARENA_BASE); empty = V2_SOURCE_END
 ; ($B82F-$B830 were SA_AE, SAVE ... ALL's ARRAYS_END cell: unused since P2.1, not reused)
-SESS_SAVE:        equ RAM_SYM + $31   ; 23: copy of SYM_COUNTS..RT_STRARRPTR_PTR ($B800..$B816) taken before an
-                              ; immediate statement is compiled (old counts at +kind, old bases at +$0D..)
+; P6.2b stage A (docs/parts/P6.2b.md 3.1, Q12): the count HIGH bytes, one per kind, are the 5 bytes just BEFORE RAM_SYM (the tail of RAM_VM, which grew to 256 B), so that the block copied to SESS_SAVE is ONE
+; contiguous 28 B run [SYM_COUNTS_H (5) | SYM_COUNTS .. RT_STRARRPTR_PTR (23)] and the three block copies (shell x2, v2_session_undo) change only their operands (23 -> 28, 0 HOME bytes).
+; Numbers and strings: the count is (lo, h) with lo wrapping at 252 (the id is h x 256 + lo, lo 0..251); arrays, string arrays and labels: a plain 16-bit count (lo, h). The label kind's high byte is written but never read.
+SYM_COUNTS_H:     equ RAM_SYM - 5     ; 5: one count high byte per kind (SYM_COUNTS_H + kind)
+SYM_ID_NEW:       equ RAM_VM + 238     ; 2: [lo][h] of the id SYM_ADD has just assigned (the compiler only; RAM_VM's tail, P6.2b)
+SESS_SAVE_H:      equ RAM_SYM + $2F   ; 5: the saved copy of SYM_COUNTS_H (the 2 spare bytes at $2F-$30 and 3 of the old tail spare)
+SESS_SAVE:        equ RAM_SYM + $34   ; 23: copy of SYM_COUNTS..RT_STRARRPTR_PTR taken before an
+                              ; immediate statement is compiled (old counts at +kind, old bases at +$0D..); SESS_SAVE_H..SESS_SAVE+22 is one 28 B run
 SESS_SAVE_OFS     equ SESS_SAVE - SYM_COUNTS
+SYM_BLOCK_LEN     equ 28              ; the length of the block copy (SYM_COUNTS_H -> SESS_SAVE_H)
+    ASSERT SESS_SAVE_H + 5 == SESS_SAVE && SYM_COUNTS_H + 5 == SYM_COUNTS && SYM_COUNTS_H + 5 == RAM_VM + RAM_VM_SIZE
+    ASSERT SESS_SAVE_H >= CSTK_SP + 2 && (SYM_COUNTS & $FF) == 0 && (SYM_COUNTS_H >> 8) == (RAM_VM >> 8)
 HASH_N:           equ SESS_SAVE + 23   ; 2: P6.2 records linked into the hash (outside the block: a stale index is HASH_N != SYM_NREC)
 ASV_CHECK:        equ HASH_N + 2           ; 1: nonzero = ARR_RUN_CHECK (compare only)
 ; ($B84B was SA_BUILT, SAVE/VERIFY's session-laid-out flag: unused since P2.1, not reused)

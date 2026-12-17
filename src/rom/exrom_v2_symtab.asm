@@ -8,7 +8,7 @@
 ; table bank. Spike: tools/spikes/tagged_symtab_spike.asm (docs/R10_7_
 ; WORKSPACE_MANAGER_FEASIBILITY.md s15).
 ;
-;   record = [rec_len:1][kind:1][namelen:1][index:1][name:namelen][extra:n]
+;   record = [rec_len:1][kind:1][namelen:1][index:2][next:3][name:namelen][extra:n]   (P6.2b: index = [lo][h]; name at +SYM_NAME_OFS = 8)
 ;   table  = records..., terminated by a 0 byte; SYM_END_V -> that 0 byte
 ;   kind   : 0 numeric scalar, 1 string scalar, 2 numeric array,
 ;            3 string array, 4 label/PROC/FN (P2b)
@@ -23,8 +23,8 @@
 ; any line-store change resets it (V2_CLEAR_ARRAYS). After an undo the 0 byte at SYM_END_V is rewritten only by the next
 ; compile (CS_REPAIR): a reader outside a compile stops at SYM_END_V, not at a 0 byte.
 ;
-; Per-kind caps (SYM_CAPS) are only the one-byte operand limit (255 per kind, less
-; the temp slots); a 0 cap means "memory-limited only".
+; P6.2b: ids are 16-bit. Numbers and strings: the k-th name is (h = k div 252, lo = k mod 252), id16 = h x 256 + lo, at most 4,032 (cap = count (0,16)); arrays and string arrays: id = k, at most 4,095
+; (cap = count (255,15)). SYM_CAPS holds [cap lo][cap h][error code] per kind, compared with the kind's count (lo in SYM_COUNTS, h in SYM_COUNTS_H); a 0 cap h means "memory-limited only".
 ; ============================================================================
 ; (SYM_K_*, SYM_COUNTS, SYM_BASE_V, SYM_END_V, SYM_LIMIT_V, SS_NAME and the
 ; *_COUNT aliases are defined in include/v2_layout.inc so vm_core can see them.)
@@ -34,11 +34,11 @@
 ; one-byte symbol operand (255 per kind) less the round-robin temp slots that
 ; follow the numeric (float temps) and string (string temps) variables.
 SYM_CAPS:
-        db 255-FLOATTAB_TEMP_COUNT, 1
-        db 255-STRTAB_TEMP_COUNT, 1
-        db 255, 39
-        db 255, 39
-        db 0, 0
+        db 0, 16, 1             ; numbers: count (0, 16) = 16 x 252 = 4,032 names
+        db 0, 16, 1             ; strings
+        db 255, 15, 39          ; arrays: count 4,095 = $FFF (id $FFF stays unused, P6.2 ruling; the census answer is in P6.2b.md)
+        db 255, 15, 39          ; string arrays
+        db 0, 0, 0              ; labels: none
 
 ; ---------------------------------------------------------------------------
 ; P6.2 stage A: the compile space (docs/parts/P6.2.md). The records live in compile banks shown in
@@ -53,12 +53,12 @@ SYM_CAPS:
 CS_TOP:         equ $6000
 HASH_MASK:      equ HASH_BUCKETS - 1
 HASH_MIN:       equ 48                  ; the index is built when the log reaches this many records
-CSTK_LIMIT:     equ $6000               ; the compile stack's lowest byte (D3: the pool's slot-3 half, 1,170 frames)
+CSTK_LIMIT:     equ $6000               ; the compile stack's lowest byte (D3: the pool's slot-3 half; 819 frames of 10 B since P6.2b)
     ASSERT CS_LOG0 == $4180 && (CSTK_LIMIT & $FF) == 0
 
 CS_PAD: equ 4
-CS_PAD2: equ 61
-CS_PAD3: equ 0
+CS_PAD2: equ 66
+CS_PAD3: equ 17
         IF CS_PAD > 0
         DS CS_PAD, 0
         ENDIF
@@ -66,11 +66,11 @@ CS_PAD3: equ 0
 
 ; SYM_RESET -- empty table, counts zeroed. Destroys: AF, BC, DE, HL. Flags kept (V2_STORE_EDIT's PROGRAM FULL carry).
 SYM_RESET:
-        ld hl,SYM_COUNTS
-        ld de,SYM_COUNTS+1
-        ld bc,6
+        ld hl,SYM_COUNTS_H
+        ld de,SYM_COUNTS_H+1
+        ld bc,11
         ld (hl),b
-        ldir                    ; the counts and SYM_NREC := 0 (BC = 0)
+        ldir                    ; the count high bytes (5), the counts (5) and SYM_NREC (2) := 0 (BC = 0): one contiguous run
         ld h,b
         ld l,c
         ld (HASH_N),hl
@@ -225,7 +225,7 @@ HASH_LINK:
         ld c,(hl)               ; kind
         inc hl
         ld b,(hl)               ; name length
-        ld de,5
+        ld de,SYM_NAME_OFS-2
         add hl,de               ; -> the name
         call CS_HASH
         pop bc                  ; B = L
@@ -248,7 +248,8 @@ HASH_LINK:
         inc hl
         inc hl
         inc hl
-        inc hl                  ; next
+        inc hl
+        inc hl                  ; next (P6.2b: the index is 2 bytes)
         ld (hl),e
         inc hl
         ld (hl),c
@@ -338,7 +339,7 @@ SYM_MATCH:
 SYM_NAME_AT:
         push hl
         push de
-        ld de,5
+        ld de,SYM_NAME_OFS-2
         add hl,de
         ld de,(SS_NAME)
         push bc
@@ -387,8 +388,8 @@ SYM_FIND:
         push hl                 ; rec+2 (P6.2 L1: the compare inline, no call/ret of SYM_NAME_AT)
         push de                 ; D = logical bank, E = rec_len
         push bc
-        ld de,5
-        add hl,de               ; rec+7: the name
+        ld de,SYM_NAME_OFS-2
+        add hl,de               ; rec+8: the name
         ld de,(SS_NAME)
         call NAME_CMP_FOLD
         pop bc
@@ -405,8 +406,11 @@ SYM_FIND:
         jr nc,.lin
         inc h
         jr .lin
-.hit:   inc hl                  ; P6.2 L2: direct hit exit; rec+3 = the index
+.hit:   inc hl                  ; P6.2 L2: direct hit exit; rec+3 = the index [lo][h] (P6.2b: D = h)
         ld a,(hl)
+        inc hl
+        ld d,(hl)
+        dec hl
         dec hl
         dec hl
         dec hl                  ; HL = record start
@@ -444,6 +448,7 @@ SYM_FIND:
         inc hl
         inc hl
         inc hl
+        inc hl                  ; next (P6.2b: the index is 2 bytes)
         ld e,(hl)
         inc hl
         ld d,(hl)
@@ -455,7 +460,9 @@ SYM_FIND:
         inc hl
         inc hl
         inc hl
-        ld a,(hl)               ; index
+        ld a,(hl)               ; index lo
+        inc hl
+        ld d,(hl)               ; P6.2b: D = the index's h
         pop hl
         or a                    ; carry clear
         ret
@@ -476,30 +483,44 @@ SYM_FIND:
 ;   failure: carry set,   A = the compile error code to raise (the kind's cap error, or 62 = compile memory exhausted); nothing changed
 SYM_ADD:
         push de                 ; E = extra size
-        push af                 ; count
         ld l,c
         ld h,0
+        ld d,h
+        ld e,c
         add hl,hl
+        add hl,de               ; 3 x kind
         ld de,SYM_CAPS
         add hl,de
-        ld e,(hl)               ; cap (0 = none)
+        ld e,(hl)               ; cap lo
         inc hl
-        ld d,(hl)               ; error code
-        pop af
-        ld h,a                  ; H = count
-        ld a,e
+        ld d,(hl)               ; cap h (0 = none)
+        inc hl
+        ld a,(hl)               ; error code
+        push af
+        ld a,d
         or a
         jr z,.capok
-        cp h
+        ld a,LOW SYM_COUNTS_H
+        add a,c
+        ld l,a
+        ld h,HIGH SYM_COUNTS_H
+        ld a,(hl)               ; the count's h
+        cp d
         jr nz,.capok
-        ld a,d
+        ld l,c
+        ld h,HIGH SYM_COUNTS
+        ld a,(hl)               ; the count's lo
+        cp e
+        jr nz,.capok
+        pop af                  ; A = the cap's error code
         pop de
         scf
         ret
 .capok:
+        pop af
         pop de                  ; E = extra size
         ld a,b
-        add a,7
+        add a,SYM_NAME_OFS
         add a,e
         ld d,a                  ; D = rec_len
         push de
@@ -534,19 +555,11 @@ SYM_ADD:
         inc hl
         ld (hl),b
         inc hl
-        push hl
-        ld hl,SYM_COUNTS
-        ld d,0
-        push de
-        ld e,c
-        add hl,de
-        ld a,(hl)
-        inc (hl)
-        pop de                  ; E = extra
-        pop hl
-        ld (hl),a               ; index
+        call SYM_TAKE_ID        ; P6.2b: A = the new id's lo, D = its h (both also in SYM_ID_NEW); the kind's count moves on. Keeps BC, E, HL
+        ld (hl),a               ; index lo
         inc hl
-        push af                 ; index
+        ld (hl),d               ; index h
+        inc hl
         xor a
         ld (hl),a               ; next = none
         inc hl
@@ -578,9 +591,7 @@ SYM_ADD:
         inc hl
         ld (SYM_NREC),hl
         pop de                  ; -> extras
-        pop af                  ; index
         pop hl                  ; the record
-        push af
         push de
         ld a,(SYM_HASHON)
         or a
@@ -605,24 +616,78 @@ SYM_ADD:
         call CS_SHOW
 .done:
         pop hl                  ; -> extras
-        pop af                  ; index
+        ld de,(SYM_ID_NEW)      ; E = the id's lo, D = its h
+        ld a,e
         or a
+        ret
+
+; SYM_TAKE_ID -- C = kind. Out: A = the new id's lo, D = its h, both also in SYM_ID_NEW; the kind's count moves to the next id: numbers and strings wrap the lo at 252 (h + 1), the others at 256.
+; Keeps BC, E, HL (the caller's record cursor); destroys F. (An id's lo is never 252..255 for a number or string: those are the temporaries' one-byte indexes.)
+SYM_TAKE_ID:
+        push hl
+        ld a,LOW SYM_COUNTS_H
+        add a,c
+        ld l,a
+        ld h,HIGH SYM_COUNTS_H
+        ld d,(hl)               ; the id's h
+        ld a,LOW SYM_COUNTS
+        add a,c
+        ld l,a
+        ld h,HIGH SYM_COUNTS
+        ld a,(hl)               ; the id's lo
+        push af
+        ld (SYM_ID_NEW),a
+        ld a,d
+        ld (SYM_ID_NEW+1),a
+        ld a,(hl)
+        inc a                   ; the next lo
+        ld (hl),a
+        ld a,c
+        cp 2
+        jr nc,.plain
+        ld a,(hl)
+        cp 252
+        jr nz,.out              ; numbers, strings: below 252
+        ld (hl),0
+        jr .carry
+.plain:
+        ld a,(hl)
+        or a
+        jr nz,.out              ; 256 wraps to 0: h + 1
+.carry:
+        ld a,LOW SYM_COUNTS_H
+        add a,c
+        ld l,a
+        ld h,HIGH SYM_COUNTS_H
+        inc (hl)
+.out:
+        pop af
+        pop hl
         ret
 
         IF CS_PAD3 > 0
         DS CS_PAD3, 0           ; P6.2 pad (never executed: the routine before ends in a RET)
         ENDIF
 ; SYM_FOC -- find-or-create a symbol with no extra fields. HL = name, B =
-; length, C = kind. Out: A = index. Table full: the error is raised and A = 0
-; (the contract CSYM/STRSYM_FIND_OR_CREATE always had).
+; length, C = kind. Out: A = the id's lo, B = its h (0 for a one-byte id), CARRY SET iff h >= 1 (a WIDE id: the caller emits a wide opcode; P6.2b).
+; Table full: the error is raised and A = 0 (the contract CSYM/STRSYM_FIND_OR_CREATE always had), carry clear.
 SYM_FOC:
         call SYM_FIND
-        ret nc
+        jr nc,.have
         ld e,0
         call SYM_ADD
-        ret nc
+        jr c,.full
+.have:
+        ld b,d                  ; B = h
+        inc d
+        dec d
+        ret z                   ; h = 0: carry is still clear (SYM_FIND / SYM_ADD return it clear)
+        scf
+        ret
+.full:
         call COMPILE_RAISE_ERROR
         xor a
+        ld b,a
         ret
 
 ; CSYM_FIND_OR_CREATE / STRSYM_FIND_OR_CREATE -- HL = name pointer, B = name
@@ -646,20 +711,23 @@ ARRSYM_FIND_OR_CREATE:
         ld e,2
         call SYM_ADD
         jp c,COMPILE_RAISE_ERROR
+        push de                 ; D = the id's h (P6.2b)
         ld de,(ARR_SIZE_TMP)
         ld (hl),e
         inc hl
         ld (hl),d
+        pop de                  ; D = h
         ret
 
 ; ARRSYM_LOOKUP -- HL = name, B = length. Not found: carry set. Found:
-; carry clear, A = index, DE = ARR_SIZE_TMP = its size, C = SYM_K_ARR.
+; carry clear, A = index lo, DE = ARR_SIZE_TMP = its size, C = SYM_K_ARR + 16 x the id's h (P6.2b: the h rides in C's high nibble; the callers' subscript loop keeps BC and E).
 ARRSYM_LOOKUP:
         ld c,SYM_K_ARR
         call SYM_FIND
         ret c
+        call SYM_HI_TO_C        ; C = kind | h << 4 (A kept)
         push af
-        ld de,7
+        ld de,SYM_NAME_OFS
         add hl,de
         ld e,b
         ld d,0
@@ -670,6 +738,19 @@ ARRSYM_LOOKUP:
         ld (ARR_SIZE_TMP),de
         pop af
         or a
+        ret
+
+; SYM_HI_TO_C -- after a found SYM_FIND: C = kind, D = the id's h (0..15): C := C | h << 4. Keeps A, B; destroys DE, F. (An array id's h is at most 15.)
+SYM_HI_TO_C:
+        ld e,a
+        ld a,d
+        rlca
+        rlca
+        rlca
+        rlca
+        or c
+        ld c,a
+        ld a,e
         ret
 
 ; STRARRSYM_FIND_OR_CREATE -- as ARRSYM_FIND_OR_CREATE for a string array (STRARR_SIZE_TMP =
@@ -685,6 +766,7 @@ STRARRSYM_FIND_OR_CREATE:
         call SYM_ADD
         jp c,COMPILE_RAISE_ERROR
         push af                 ; A = the new index must survive the width load
+        push de                 ; D = the id's h (P6.2b)
         ld de,(STRARR_SIZE_TMP)
         ld (hl),e
         inc hl
@@ -692,6 +774,7 @@ STRARRSYM_FIND_OR_CREATE:
         inc hl
         ld a,(STRARR_WIDTH_TMP)
         ld (hl),a
+        pop de                  ; D = h
         pop af
         ret
 
@@ -701,8 +784,9 @@ STRARRSYM_LOOKUP:
         ld c,SYM_K_SARR
         call SYM_FIND
         ret c
+        call SYM_HI_TO_C        ; P6.2b: C = SYM_K_SARR | h << 4
         push af
-        ld de,7
+        ld de,SYM_NAME_OFS
         add hl,de
         ld e,b
         ld d,0
@@ -742,7 +826,7 @@ LABEL_REF:
         pop de
         jp COMPILE_RAISE_ERROR                 ; QUAL shrink: rst $30  ; A = the error code
 .have:
-        ld de,7
+        ld de,SYM_NAME_OFS
         add hl,de
         ld e,b
         ld d,0
@@ -805,7 +889,7 @@ LABEL_DEFINE:
         jr c,.full
         jr .set
 .have:
-        ld de,7
+        ld de,SYM_NAME_OFS
         add hl,de
         ld e,b
         ld d,0
@@ -898,13 +982,13 @@ LABEL_CHECK_ALL:
         jr .rec
 
 ; ---------------------------------------------------------------------------
-; Compile stack: 7-byte frames that grow DOWN from V2_SOURCE_END in the pool's slot-3 half (never a
+; Compile stack: 10-byte frames (P6.2b) that grow DOWN from V2_SOURCE_END in the pool's slot-3 half (never a
 ; compile bank: no window is involved). The innermost frame is at (CSTK_SP); no frame is open when
 ; CSTK_SP == V2_SOURCE_END. P6.2 (D3): the cap is CSTK_LIMIT = $6000, 1,170 frames. Used for the FOR
 ; loops currently being compiled:
 ;   frame = [var_index:1][top:3][exit_chain_head:3][source line:2]   (P6.3: a code address is [lo][hi][bank])
 ; ---------------------------------------------------------------------------
-CSTK_FRAME_LEN: equ 9           ; P6.3: [var][top:3][exit chain head:3][source line:2]; the line is at frame+7
+CSTK_FRAME_LEN: equ 10          ; P6.3: [var][top:3][exit chain head:3][source line:2]; the line is at frame+7. P6.2b: + [var h] at frame+9 (10 B, 819 frames)
 
 ; CSTK_PUSH -- open a frame. Out: carry clear, HL = the new frame; carry set
 ; (error 62 raised) when the stack is full.

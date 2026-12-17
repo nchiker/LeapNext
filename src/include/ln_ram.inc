@@ -22,8 +22,8 @@ MACHINE_STACK_FLOOR EQU $F800     ; the lowest address the machine stack may rea
 
 ; ---- the cluster bases (step 2 of the build order: today's values; the moves change these EQUs only) ----
 SYSVARS_BASE        EQU $E000     ; system variables, ISR state, float/string/array/session cells (602 B)
-RAM_VM              EQU $EC00     ; VM cells (238 B; on a page. The operand stack left it at P4.4b: +$04..+$07 are RT_BOT and RT_LIMIT, +$0D..+$0F and +$1B..+$1F are the code cells below; +$10..+$1A are DS_NEXT and ACACHE_ORDER, +$20.. the array scratch)
-RAM_VM_SIZE         EQU 238
+RAM_VM              EQU $EC00     ; VM cells (256 B since P6.2b: +$FB..+$FF are SYM_COUNTS_H, the count high bytes of v2_layout.inc; 238 B before; on a page. The operand stack left it at P4.4b: +$04..+$07 are RT_BOT and RT_LIMIT, +$0D..+$0F and +$1B..+$1F are the code cells below; +$10..+$1A are DS_NEXT and ACACHE_ORDER, +$20.. the array scratch)
+RAM_VM_SIZE         EQU 256
 ; P4.8 (docs/parts/P4.8.md): the line map of the stored program's bytecode, one byte a line, growing down from V2_CODE_LIMIT.
 LM_PTR              EQU RAM_VM + $08     ; 2: the map's lowest byte = the bytecode's limit
 LM_START            EQU RAM_VM + $0A     ; 2: where the line being compiled starts

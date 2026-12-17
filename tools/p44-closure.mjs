@@ -10,7 +10,7 @@ import { parseListing } from './t0.mjs';
 
 export const BANK_COMPILE = 3;
 export const ENTRIES = ['LEX_NEXT_TOKEN', 'EMIT_BYTE', 'COMPILE_1ARG_STMT', 'COMPILER_INIT', 'COMPILER_INIT_SESSION_X', 'COMPILE_PROGRAM_X', 'CHUNK_REFILL', 'SYM_RESET_RELEASE', 'NAME_CMP_FOLD', 'B3_ERRLINE'];   // P6.2: three entries go through the exit stub / the release (the stub names)
-export const RST_ALLOW = { 0x08: 106, 0x20: 99 };   // P6.3: block-IF recursion lost one RST $08 (the ELSE and ENDIF patch tails merged); +6 RST $20 (PLACEHOLDER_24 3 not 2, the far jump 4, NEXT's bank byte)
+export const RST_ALLOW = { 0x08: 107, 0x20: 110 };   // P6.2b stage A: +1 RST $08 (the wide string read's token step) and +11 RST $20 (EMIT_WIDE 3, the wide DIM, DIM$ and FOR/NEXT tails, EMIT_WARR 4); P6.3 (106 / 99): block-IF recursion lost one RST $08 (the ELSE and ENDIF patch tails merged); +6 RST $20 (PLACEHOLDER_24 3 not 2, the far jump 4, NEXT's bank byte)
 // P4.4-2: the shell is HOME code, so HOME also gate-calls the shell's entries; the three slot-0 vector entries stay vector-only.
 export const HOME_GATE_ENTRIES = ['COMPILER_INIT', 'COMPILER_INIT_SESSION_X', 'COMPILE_PROGRAM_X', 'CHUNK_REFILL', 'SYM_RESET_RELEASE', 'NAME_CMP_FOLD', 'B3_ERRLINE'];
 const SLOT = (k) => 0x2010 + 3 * k;

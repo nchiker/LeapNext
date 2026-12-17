@@ -15,3 +15,16 @@ B3_E_ERRLINE            EQU B3_E_BASE + 27     ; P4.8: B3_ERRLINE
 B3_E_END                EQU B3_E_BASE + 30
 B3_GATE_STACK           EQU 4                 ; bytes a CALL FARCALL into bank 3 leaves on the stack above a direct CALL (old bank word, FARCALL_BACK); COMPILE_STACK_CHECK adds them back
 B3_CODE                 EQU $2030             ; above the watched addresses $2000-$202D (header, table)
+; P6.2b stage A (docs/parts/P6.2b.md 3.2): the cold WIDE opcodes the compiler emits for an id with h >= 1 (operand id16 = [lo][h]). They are NOT in a VM table yet (stage B): a program that reaches one stops with the illegal-opcode error.
+; Not OPC_*: the registry (tools/names.json, t2:p23-registry) allocates OPC_ numbers; these are 109-119 by the plan review's ruling (D-W5), counted by name there.
+OPW_LOAD_N              EQU 109   ; id16 (narrow twin LOAD_VAR 3)
+OPW_STORE_N             EQU 110   ; id16 (STORE_VAR 4)
+OPW_LOAD_S              EQU 111   ; id16 (PUSH_I16 id of a string variable)
+OPW_STORE_S             EQU 112   ; id16 (STORE_STR_VAR 18)
+OPW_FOR_INIT            EQU 113   ; id16, skip:3 (FOR_INIT 13)
+OPW_FOR_NEXT            EQU 114   ; id16, branch:3 (FOR_NEXT 14)
+OPW_PARAM_BIND          EQU 115   ; id16 (PARAM_BIND 56)
+OPW_PARAM_UNBIND        EQU 116   ; id16 (PARAM_UNBIND 57)
+OPW_INPUT_N             EQU 117   ; id16 (INPUT_NUM 50)
+OPW_INPUT_S             EQU 118   ; id16 (INPUT_STR 51)
+OPW_ARR                 EQU 119   ; sub, id16 [, dims | width]: sub 0..8 = ARR_LOAD, ARR_STORE, STRARR_LOAD, STRARR_STORE, DIM (dims), DIM_STR (width), ARR_LOADN (dims), ARR_STOREN (dims), DIMN

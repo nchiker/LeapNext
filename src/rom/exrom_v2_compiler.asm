@@ -257,6 +257,7 @@ PROC_SKIP_PATCH_TMP: equ RAM_CMP + $2F   ; COMPILE_PROC scratch (2 bytes): the
 PROC_PARAM_INDEX_TMP: equ RAM_CMP + $31  ; COMPILE_PROC scratch (1 byte): the
                                    ; procedure's single parameter's symbol
                                    ; index, saved across the body compile
+PROC_PARAM_HI_TMP:   equ RAM_CMP + $32   ; P6.2b: its id's h (0 for a one-byte id); EMIT_PARAM_OP reads the pair with one LD BC
 
 ; --- R5 addition: string variables. A SEPARATE compile-time name table
 ; from CSYMTAB above — "A" (numeric) and "A$" (string) are different
@@ -2311,7 +2312,9 @@ COMPILE_ARR_READ_COMMON:
         call COMPILE_SUBSCRIPTS
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         rst $08                       ; consume ')'
-        dec c
+        ld a,c
+        and 3                         ; P6.2b: C = 1 (a string array) or 2, + 16 x the id's h
+        dec a
         jr z,.emit_str
         dec e
         ld a,48        ; QUAL shrink: inlined EMIT_OP_ARR_LOAD
@@ -2320,21 +2323,62 @@ COMPILE_ARR_READ_COMMON:
         jr EMIT_ARRN_OPERAND
 .emit_str:
         ld a,65        ; QUAL shrink: inlined EMIT_OP_STRARR_LOAD
-; EMIT_ARR_OPERAND -- P5.2: A = the opcode (48/49/65/66), B = the array index.
+; EMIT_ARR_OPERAND -- P5.2: A = the opcode (48/49/65/66), B = the array index lo, C's high nibble = its h (P6.2b: h >= 1 emits WARR).
 EMIT_ARR_OPERAND:
+        ld d,a
+        ld a,c
+        and $F0
+        ld a,d
+        jr nz,EMIT_WARR
         rst $20
         ld a,b
         rst $20
         ret
-; EMIT_ARRN_OPERAND -- A = 106/107, B = the array index, E = dimensions - 1.
+; EMIT_ARRN_OPERAND -- A = 106/107, B = the array index lo, C's high nibble = its h, E = dimensions - 1.
 EMIT_ARRN_OPERAND:
+        ld d,a
+        ld a,c
+        and $F0
+        ld a,d
+        jr z,.n
+        call EMIT_WARR
+        jr .dims
+.n:
         rst $20
         ld a,b
         rst $20
+.dims:
         ld a,e
         inc a
         rst $20
         ret
+; EMIT_WARR -- P6.2b: A = a narrow array opcode (WARR_OPS), B = the id's lo, C's high nibble = its h: emits [OPW_ARR][sub][lo][h], sub = the opcode's place in WARR_OPS. Keeps B, C, E; destroys AF, D, HL.
+EMIT_WARR:
+        ld hl,WARR_OPS
+        ld d,0
+.find:
+        cp (hl)
+        inc hl
+        jr z,.got
+        inc d
+        jr .find
+.got:
+        ld a,OPW_ARR
+        rst $20
+        ld a,d
+        rst $20
+        ld a,b
+        rst $20
+        ld a,c
+        rrca
+        rrca
+        rrca
+        rrca
+        and $0F
+        rst $20
+        ret
+WARR_OPS:
+        db 48, 49, 65, 66, 63, 64, 106, 107, 108   ; WARR sub 0..8: ARR_LOAD, ARR_STORE, STRARR_LOAD, STRARR_STORE, DIM, DIM_STR, ARR_LOADN, ARR_STOREN, DIMN
 
 ; COMPILE_SUBSCRIPTS -- P5.2: TOK is '(' and E = the array's declared dimensions: compiles exactly that many subscripts, TOK left at ')'; else error 41.
 ; Keeps BC and E (the recursion through COMPILE_EXPR rides the stack). Destroys AF, D, HL.
@@ -2447,11 +2491,22 @@ COMPILE_IDENT_LOAD:
         ld b,a
         call CSYM_FIND_OR_CREATE
         ld c,a
+        jr c,.wide               ; P6.2b: an id with h >= 1 (B = h): the wide opcode
         ld a,3        ; QUAL shrink: inlined EMIT_BYTE_OP_LOAD_VAR
         rst $20
         ld a,c
         rst $20
         ret                      ; RC shrink: tail call through the RST (was jp EMIT_BYTE)
+.wide:
+        ld a,OPW_LOAD_N
+; EMIT_WIDE -- A = a wide opcode (109-118), C = the id's lo, B = its h: emits [op][lo][h] (P6.2b). Keeps BC, DE; destroys AF, HL.
+EMIT_WIDE:
+        rst $20
+        ld a,c
+        rst $20
+        ld a,b
+        rst $20
+        ret
 
 ; STASH_IDENT_NAME -- copies the CURRENT identifier token (TOK_NAME/
 ; TOK_LEN) into the fixed STMT_IDENT_NAME_BUF/STMT_IDENT_NAME_PTR/LEN
@@ -2553,6 +2608,9 @@ COMPILE_ASSIGN_CONTINUED:
         call COMPILE_EXPR       ; symbol lookups use C, so it rides the stack
         pop hl
         pop bc
+        inc b
+        dec b
+        jr nz,.wide_store       ; P6.2b: a wide target (B = h) is never fused
         call COMPILE_FUSE_ADD   ; 5.4 (EXROM): v = v + k / v - k / v + w, one opcode that stores (NC)
         ret nc
     ELSE
@@ -2564,6 +2622,9 @@ COMPILE_ASSIGN_CONTINUED:
         ld a,c
         rst $20
         ret                      ; RC shrink: tail call through the RST (was jp EMIT_BYTE)
+.wide_store:
+        ld a,OPW_STORE_N
+        jp EMIT_WIDE
 
 
 ; ===========================================================================
@@ -2588,7 +2649,7 @@ COMPILE_DIM:
         cp TOK_IDENT
         jr z,.have_ident
         cp TOK_STR_IDENT          ; Dynamic Data Phase 2 -- DIM A$(n[,w])
-        jr z,COMPILE_DIM_STR
+        jp z,COMPILE_DIM_STR
         ld a,32
         jp COMPILE_RAISE_ERROR
 .have_ident:
@@ -2651,9 +2712,24 @@ COMPILE_DIM:
         pop bc
         ld c,a
         call CHK_ERR
+        inc d                     ; P6.2b: D = the new array id's h
+        dec d
+        jr nz,.wide_dim
         ld a,63        ; QUAL shrink: inlined EMIT_OP_DIM
         rst $20
         ld a,c
+        rst $20
+        ld a,b
+        rst $20
+        ret
+.wide_dim:
+        ld a,OPW_ARR              ; [119][4][lo][h][dimensions]
+        rst $20
+        ld a,4
+        rst $20
+        ld a,c
+        rst $20
+        ld a,d
         rst $20
         ld a,b
         rst $20
@@ -2757,6 +2833,9 @@ COMPILE_DIM_STR:
         call STRARRSYM_FIND_OR_CREATE
         ld c,a                     ; the index, before the COMPILE_ERROR_CODE check
         call CHK_ERR
+        inc d                      ; P6.2b: D = the new array id's h
+        dec d
+        jr nz,.wide_dim_str
         ld a,64        ; QUAL shrink: inlined EMIT_OP_DIM_STR
         rst $20
         ld a,c
@@ -2764,6 +2843,18 @@ COMPILE_DIM_STR:
         ld a,(STRARR_WIDTH_TMP)
         rst $20          ; width
         ret                      ; RC shrink: tail call through the RST (was jp EMIT_BYTE)
+.wide_dim_str:
+        ld a,OPW_ARR               ; [119][5][lo][h][width]
+        rst $20
+        ld a,5
+        rst $20
+        ld a,c
+        rst $20
+        ld a,d
+        rst $20
+        ld a,(STRARR_WIDTH_TMP)
+        rst $20
+        ret
 
 ; Shared one-error-code stubs -- each of these exact "ld a,N / jp
 ; COMPILE_RAISE_ERROR" pairs was duplicated 3-4 times across COMPILE_
@@ -2963,6 +3054,10 @@ COMPILE_INPUT:
         call CSYM_FIND_OR_CREATE
         ld c,a
         rst $08                    ; consume the target identifier
+        inc b
+        dec b
+        ld a,OPW_INPUT_N           ; P6.2b: B = the target's h
+        jp nz,EMIT_WIDE
         ld a,50        ; QUAL shrink: inlined EMIT_OP_INPUT_NUM
         rst $20
         ld a,c
@@ -2976,6 +3071,10 @@ COMPILE_INPUT:
         call STRSYM_FIND_OR_CREATE
         ld c,a
         rst $08                    ; consume the target identifier
+        inc b
+        dec b
+        ld a,OPW_INPUT_S
+        jp nz,EMIT_WIDE
         ld a,51        ; QUAL shrink: inlined EMIT_OP_INPUT_STR
         rst $20
         ld a,c
@@ -3129,21 +3228,13 @@ COMPILE_STR_FACTOR:
         ld a,(TOK_LEN)
 .plen_ok:
         ld b,a
-        push bc                   ; preserve the clamped length across
-                                   ; STRARRSYM_LOOKUP (destroys BC) so the
-                                   ; fallback path below doesn't need to
-                                   ; recompute it (HOME-budget shrink pass,
-                                   ; D7, docs/R10_7_DORMANT_ROM_
-                                   ; CONSOLIDATION_AUDIT.md) -- only HL
-                                   ; needs reloading, a genuine second
-                                   ; input to STRSYM_FIND_OR_CREATE
-        call STRARRSYM_LOOKUP
-        pop bc
+        call STRARRSYM_LOOKUP     ; P6.2b: it returns C = kind | h << 4 (the push/pop of BC is gone: B is kept by SYM_FIND, C carries the h)
         jr nc,.strarr_read
         ld hl,(TOK_NAME)
 .len_ok:
         call STRSYM_FIND_OR_CREATE
         ld c,a
+        jr c,.wide_str            ; P6.2b: a wide string (B = h)
         ld a,2        ; QUAL shrink: inlined EMIT_BYTE_OP_PUSH_I16
         rst $20
         ld a,c
@@ -3152,10 +3243,20 @@ COMPILE_STR_FACTOR:
         rst $20                   ; high byte: always 0, indices are small
         rst $08
         ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
+.wide_str:
+        ld a,OPW_LOAD_S
+        call EMIT_WIDE
+        rst $08
+        ret
 .strarr_read:
         ; thin wrapper around the shared COMPILE_ARR_READ_COMMON skeleton
         ; (see its own header) -- C = 1 selects the string opcode.
-        ld c,1
+        ld d,a                    ; P6.2b: the index lo waits in D (the size's high byte is 0 and unused)
+        ld a,c
+        and $F0
+        or 1
+        ld c,a                    ; C = 1 + 16 x h
+        ld a,d
         jp COMPILE_ARR_READ_COMMON
 
 ; COMPILE_STR_IDENT_STMT — entry: TOK_TYPE is TOK_STR_IDENT (the
@@ -3198,11 +3299,17 @@ COMPILE_STR_ASSIGN_CONTINUED:
         push bc                   ; C = the target's index, across the
         call COMPILE_STR_EXPR     ; expression (as COMPILE_ASSIGN_CONTINUED)
         pop bc
+        inc b
+        dec b
+        jr nz,.wide_store         ; P6.2b: B = the target's h
         ld a,18        ; QUAL shrink: inlined EMIT_OP_STORE_STR_VAR
         rst $20
         ld a,c
         rst $20
         ret                      ; RC shrink: tail call through the RST (was jp EMIT_BYTE)
+.wide_store:
+        ld a,OPW_STORE_S
+        jp EMIT_WIDE
 
 ; COMPILE_STRARR_ASSIGN — Dynamic Data Phase 2: A$(expr) = str_expr.
 ; Thin wrapper around the shared COMPILE_ARR_ASSIGN_COMMON skeleton (see
@@ -3878,7 +3985,10 @@ COMPILE_FOR:
         call CSYM_FIND_OR_CREATE
         ld (FOR_LOOP_VAR_INDEX),a
         ld hl,(FOR_FRAME_ADDR_TMP)
-        ld (hl),a                  ; frame+0 = var_index
+        ld (hl),a                  ; frame+0 = var_index (the id's lo)
+        ld de,CSTK_FRAME_LEN-1
+        add hl,de
+        ld (hl),b                  ; frame+9 = the id's h (P6.2b; 0 for a one-byte id)
         rst $08                 ; consume the identifier
         ld a,(TOK_TYPE)
         cp TOK_ASSIGN
@@ -3907,10 +4017,24 @@ COMPILE_FOR:
         rst $08                 ; consume STEP
         call COMPILE_EXPR       ; step value -> VM operand stack
 .emit_init:
-        ld a,13        ; QUAL shrink: inlined EMIT_OP_FOR_INIT
-        rst $20
+        ld hl,(FOR_FRAME_ADDR_TMP)
+        ld de,CSTK_FRAME_LEN-1
+        add hl,de
+        ld b,(hl)                ; P6.2b: the loop variable's h
         ld a,(FOR_LOOP_VAR_INDEX)
+        ld c,a
+        inc b
+        dec b
+        ld a,13        ; QUAL shrink: inlined EMIT_OP_FOR_INIT
+        jr z,.fi_narrow
+        ld a,OPW_FOR_INIT        ; [113][lo][h][skip:3]
+        call EMIT_WIDE
+        jr .fi_skip
+.fi_narrow:
         rst $20
+        ld a,c
+        rst $20
+.fi_skip:
         call EMIT_PLACEHOLDER_24 ; QUAL (Q-07): skip-the-body target, the first node of this
         ex de,hl                 ; loop's EXIT chain (frame+4..+6), so NEXT patches it with the
         ld hl,(FOR_FRAME_ADDR_TMP) ; FOR_POP address like an EXIT FOR
@@ -3988,6 +4112,9 @@ COMPILE_NEXT:
         call CSTK_TOP            ; RC (L-NEXT): a bare NEXT closes the innermost open FOR
         jr z,.mismatch
         ld c,(hl)                ; C = the loop's var_index (CSTK_TOP and the
+        ld de,CSTK_FRAME_LEN-1
+        add hl,de
+        ld b,(hl)                ; B = its h (P6.2b)
         jr .bare                 ; token fetch/emits below preserve BC)
 .have_var:
         ld hl,(TOK_NAME)
@@ -4004,6 +4131,11 @@ COMPILE_NEXT:
         ld a,(hl)                   ; A = that loop's own var_index
         cp c
         jr nz,.mismatch
+        ld de,CSTK_FRAME_LEN-1
+        add hl,de
+        ld a,(hl)                   ; P6.2b: and its h: a narrow NEXT never closes a wide loop of the same lo
+        cp b
+        jr nz,.mismatch
         jr .verified
 .mismatch:
         ld a,56                     ; NEXT variable doesn't match the
@@ -4014,10 +4146,18 @@ COMPILE_NEXT:
 .bare:
         ld a,c
         ld (FOR_LOOP_VAR_INDEX),a
+        inc b
+        dec b
         ld a,14        ; QUAL shrink: inlined EMIT_OP_FOR_NEXT
+        jr z,.fn_narrow
+        ld a,OPW_FOR_NEXT        ; [114][lo][h][branch:3]
+        call EMIT_WIDE
+        jr .fn_target
+.fn_narrow:
         rst $20
         ld a,c
         rst $20
+.fn_target:
         ld de,(FOR_LOOP_TOP_OFFSET)  ; EMIT_BYTE itself uses HL internally (as
                                     ; the EMIT_PTR pointer) — an earlier
                                     ; version kept this offset's high byte
@@ -4545,6 +4685,8 @@ COMPILE_PROC:
         ld b,a
         call CSYM_FIND_OR_CREATE
         ld (PROC_PARAM_INDEX_TMP),a
+        ld a,b
+        ld (PROC_PARAM_HI_TMP),a  ; P6.2b: the parameter's h
         rst $08                 ; consume the parameter name
         ld a,(TOK_TYPE)
         cp TOK_RPAREN
@@ -4574,9 +4716,7 @@ COMPILE_PROC:
         ; can't silently clobber an outer invocation's own copy. The
         ; matching OP_PARAM_UNBIND (below, right before RET) restores it.
         ld a,56        ; QUAL shrink: inlined EMIT_OP_PARAM_BIND
-        rst $20
-        ld a,(PROC_PARAM_INDEX_TMP)
-        rst $20
+        call EMIT_PARAM_OP
         rst $08                 ; consume ':', prime the body's first token
         ld hl,(PROC_SKIP_PATCH_TMP)  ; QUAL (Q-11): a PROC or DEF FN defined inside this body reuses
         push hl                       ; the cells; park them across the body (the enclosing ENDP
@@ -4585,7 +4725,11 @@ COMPILE_PROC:
         ld a,(PROC_PARAM_INDEX_TMP)
         ld l,a
         push hl                       ; P6.3: H = the skip slot's bank, L = the parameter's index
+        ld a,(PROC_PARAM_HI_TMP)
+        push af                       ; P6.2b: and its h
         call COMPILE_STATEMENT_LIST
+        pop af
+        ld (PROC_PARAM_HI_TMP),a
         pop hl
         ld a,l
         ld (PROC_PARAM_INDEX_TMP),a
@@ -4601,9 +4745,7 @@ COMPILE_PROC:
         jp COMPILE_RAISE_ERROR
 .have_endp:
         ld a,57        ; QUAL shrink: inlined EMIT_OP_PARAM_UNBIND
-        rst $20
-        ld a,(PROC_PARAM_INDEX_TMP)
-        rst $20
+        call EMIT_PARAM_OP
         ld a,16        ; QUAL shrink: inlined EMIT_OP_RET
         rst $20
         call COMPILE_HERE         ; HL = the current position
@@ -4619,6 +4761,20 @@ COMPILE_PROC:
 ; compiling the expression can re-stash it (a nested "FN name(...)"), so its content is parked on the
 ; hardware stack across the call (R10.7: the buffer is 32 bytes, so a block copy).  Shared by .udf_call and
 ; COMPILE_CALL_STMT.  Destroys: AF, BC, DE, HL.
+; EMIT_PARAM_OP -- P6.2b: A = 56 (PARAM_BIND) or 57 (PARAM_UNBIND): emits it with the parameter's id (PROC_PARAM_INDEX_TMP lo, PROC_PARAM_HI_TMP h): [op][lo], or for h >= 1 the wide twin (op + 59 = 115 / 116) [op][lo][h]. Destroys AF, BC, HL.
+EMIT_PARAM_OP:
+        ld bc,(PROC_PARAM_INDEX_TMP)   ; C = lo, B = h
+        inc b
+        dec b
+        jr nz,.wide
+        rst $20
+        ld a,c
+        rst $20
+        ret
+.wide:
+        add a,OPW_PARAM_BIND-56
+        jp EMIT_WIDE
+
 COMPILE_EXPR_KEEPNAME:
         ld hl,-(STMT_IDENT_NAME_BUF_LEN+1)
         add hl,sp
@@ -4736,6 +4892,8 @@ COMPILE_DEF_FN:
         ld b,a
         call CSYM_FIND_OR_CREATE
         ld (PROC_PARAM_INDEX_TMP),a
+        ld a,b
+        ld (PROC_PARAM_HI_TMP),a  ; P6.2b: the parameter's h
         rst $08                 ; consume the parameter name
         ld a,(TOK_TYPE)
         cp TOK_RPAREN
@@ -4759,9 +4917,7 @@ COMPILE_DEF_FN:
         call LABEL_DEFINE
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         ld a,56        ; QUAL shrink: inlined EMIT_OP_PARAM_BIND
-        rst $20
-        ld a,(PROC_PARAM_INDEX_TMP)
-        rst $20
+        call EMIT_PARAM_OP
         rst $08                 ; consume '=', prime the body expr's own
                                   ; first token
         call COMPILE_EXPR       ; body -> result left on the VM operand
@@ -4769,9 +4925,7 @@ COMPILE_DEF_FN:
                                   ; nothing else)
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         ld a,57        ; QUAL shrink: inlined EMIT_OP_PARAM_UNBIND
-        rst $20
-        ld a,(PROC_PARAM_INDEX_TMP)
-        rst $20
+        call EMIT_PARAM_OP
         ld a,54        ; QUAL shrink: inlined EMIT_OP_RET_DEFFN
         rst $20
         call COMPILE_HERE         ; HL = the current position

@@ -1,5 +1,5 @@
 ARR_PADA EQU 3                  ; P6.2 pads (retuned against t1:p33-banks-watched): before the DIM commit routine, and after the compile-space walker
-CSW_PAD EQU 7
+CSW_PAD EQU 16
 ; LeapNext P5.2 (docs/parts/P5.2.md 1.3, 1.5): bank 0's half of the arrays: DIM's claim, zero and publish, and the descriptor cache load. Entered through the
 ; table at ln_mgr.inc (ARR_E_DIM, ARR_E_LOAD). MAP_DATA and MEM_FILL_ZERO are slot 0. Neither leaves a pool pair shown: the VM's exit restores it (note 1.4).
 
@@ -633,7 +633,7 @@ ARR_B_NEW:
     jr ARR_B_RESET              ; releases banks 0 .. N-1, then base 0
 
 ; ---- P6.2 (plan review H1): the walker over the compile space's records, for ARR_B_BIND, its check and ARR_B_FIND. A cursor is HL = a record in slot 2 and D = its L (the map index of its bank); a record is valid only
-; while slot 2 shows its bank, so the callers keep the cursor on the stack across the Array Store's maps and CSW_NEXT shows it again. Records: [rec_len][kind][namelen][index][next:3][name][extra].
+; while slot 2 shows its bank, so the callers keep the cursor on the stack across the Array Store's maps and CSW_NEXT shows it again. Records: [rec_len][kind][namelen][index:2][next:3][name][extra] (P6.2b: index 2 bytes, name at +8).
 CSW_SHOW:                       ; D = L: slot 2 shows its bank (R8: a poll first). Keeps DE, HL; carry clear. Destroys A
     push hl
     push de
@@ -733,9 +733,13 @@ ARR_B_BIND:
     ld a,(hl)
     ld (AS_IDX),a
     inc hl
+    ld a,(hl)                   ; P6.2b: the index is 2 bytes; a wide array (h >= 1) is bound by stage B's ARR_B_LOCATOR16, until then it is skipped
+    or a
+    jr nz,.next
     inc hl
     inc hl
-    inc hl                      ; the name is at +7
+    inc hl
+    inc hl                      ; the name is at +8
     ld de,ARR_NAME              ; R4: the name leaves the compile bank before the store is mapped
     ldir
     ld a,(hl)                   ; extra: dimensions (numeric) or 1 (string)
@@ -821,12 +825,16 @@ ARR_B_FIND:
     jr nz,.other
     ld b,a
     inc hl
-    ld a,(hl)                   ; the index
+    ld a,(hl)                   ; the index lo
     push af
     inc hl
+    ld a,(hl)                   ; P6.2b: its h; a wide array is skipped until stage B's ARR_B_LOCATOR16
+    or a
+    jr nz,.wide_idx
     inc hl
     inc hl
-    inc hl                      ; the name is at +7
+    inc hl
+    inc hl                      ; the name is at +8
     ld de,ARR_NAME
     CALL FARCALL
     DB 3
@@ -851,6 +859,8 @@ ARR_B_FIND:
     jr z,.store                 ; not DIM'd in the session
     ld a,d
     jr .copy
+.wide_idx:
+    pop af
 .other:
     pop de
     pop hl

@@ -71,7 +71,7 @@ export function walkLog(m, S) {
       }
       if (at + len + 1 > 0x6000) why.push(`the record at L=${L} ${at.toString(16)} (${len} B) crosses the bank edge`);
       const o = at - 0x4000, nl = bank[o + 2];
-      recs.push({ L, at, len, kind: bank[o + 1], index: bank[o + 3], next: [bank[o + 4], bank[o + 5], bank[o + 6]], name: Buffer.from(bank.subarray(o + 7, o + 7 + nl)).toString('latin1'), extra: Array.from(bank.subarray(o + 7 + nl, o + len)) });
+      recs.push({ L, at, len, kind: bank[o + 1], index: bank[o + 3], idxHi: bank[o + 4], next: [bank[o + 5], bank[o + 6], bank[o + 7]], name: Buffer.from(bank.subarray(o + 8, o + 8 + nl)).toString('latin1'), extra: Array.from(bank.subarray(o + 8 + nl, o + len)) });   // P6.2b: the index is 2 B [lo][hi], the name starts at +8
       at += len;
     }
     if (recs.length !== nrec) why.push(`${recs.length} records walked, SYM_NREC ${nrec}`);

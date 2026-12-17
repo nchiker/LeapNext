@@ -1,0 +1,362 @@
+// P6.2b t1:p62b-id-sites (docs/parts/P6.2b.md 6.1, stage A step 1): the census of every one-byte id and count site, scanned from the ASSEMBLED LISTINGS (as t2:p64-pointer-list). It freezes
+//  (1) FROZEN: every use, by (listing, enclosing label, symbol), of the id and count symbols below: the compiler's 17 find/lookup call sites and the symbol-table routines, the run-time address routines,
+//      the count cells (SYM_COUNTS, SYM_COUNTS_H, RT_NUM_COUNT, RT_STR_COUNT) and the block copies. A new use anywhere (stage B, P6.5, P6.6) fails this unit until the part's note classifies it;
+//  (2) CALLEES: the callee map of review H1: for each narrow id-bearing handler the routines it calls directly (CALL / JP / JR to a label outside its own body, one level) with the region of the target
+//      (slot 0 / HOME below $2000, or chunk 1 at $2000 and above) -- what a stage-B wide handler running in bank 0 may not call;
+//  (3) the $FF array-id census (review L5): the lines of the array routines that compare an index with 255 or test the wrap of `inc a`; the unit pins their list.
+// P62B_DUMP=1 prints the three tables for the note. Control: a planted extra use is seen.
+import { pathToFileURL } from 'node:url';
+import { standalone } from '../lib/standalone.mjs';
+
+const SYMS = ['CSYM_FIND_OR_CREATE', 'STRSYM_FIND_OR_CREATE', 'ARRSYM_FIND_OR_CREATE', 'STRARRSYM_FIND_OR_CREATE', 'ARRSYM_LOOKUP', 'STRARRSYM_LOOKUP', 'SYM_FOC', 'SYM_ADD', 'SYM_FIND', 'SYM_TAKE_ID',
+  'SYM_COUNTS', 'SYM_COUNTS_H', 'SESS_SAVE', 'SESS_SAVE_H', 'SYM_BLOCK_LEN', 'SESS_SAVE_OFS', 'SYM_ID_NEW', 'RT_NUM_COUNT', 'RT_STR_COUNT', 'EMIT_WIDE', 'EMIT_WARR', 'EMIT_PARAM_OP', 'PROC_PARAM_HI_TMP',
+  'PROC_PARAM_INDEX_TMP', 'FOR_LOOP_VAR_INDEX', 'CSTK_FRAME_LEN', 'VM_SYM_ADDR', 'VM_FLOAT_ADDR', 'VM_STR_ADDR', 'VM_FLOAT_PUSH_OPERAND', 'VM_PUSH_STR_RESULT', 'VM_STORE_VAR_BY_INDEX', 'STR_VAR', 'STR_LOC',
+  'STR_STORE', 'ARR_B_LOCATOR', 'ACACHE_GET', 'VM_FIND_FOR', 'VM_CARVE_PTRS'];
+const LISTINGS = ['out/build/home.lst', 'out/build/exrom.lst', ...Array.from({ length: 7 }, (_, i) => `out/build/banks/${i}/bank.lst`)];
+const RE = new RegExp(`(?<![A-Za-z0-9_.])(${SYMS.join('|')})(?![A-Za-z0-9_])`, 'g');
+const LINE = /^\s*\d+\+* ([0-9A-F]{4}) /;
+
+export function scan(text) {
+  const counts = new Map();
+  let top = '', cur = '';
+  for (const raw of text.split('\n')) {
+    if (!LINE.test(raw)) continue;
+    let src = raw.slice(24);
+    const lab = /^([A-Za-z_.][A-Za-z0-9_.]*):/.exec(src);
+    if (lab) { if (lab[1].startsWith('.')) cur = top + lab[1]; else { top = lab[1]; cur = top; } }
+    const semi = src.indexOf(';'); if (semi >= 0) src = src.slice(0, semi);
+    if (/\bequ\b/i.test(src) || /^\s*ASSERT\b/i.test(src)) continue;
+    for (const m of src.matchAll(RE)) { const key = `${cur}|${m[1]}`; counts.set(key, (counts.get(key) ?? 0) + 1); }
+  }
+  return counts;
+}
+
+// the callee map: handler label -> its top-level body in home.lst (up to the next top-level label). D: = a label outside the body that a CALL / JP / JR / DJNZ names (with its region: HOME below $2000, chunk1 at $2000
+// and above), F: = the body falls through into the next top-level label, GATE = an `rst $30`. C1: = every chunk-1 routine reachable from the handler through HOME routines (a HOME routine's own bodies are
+// followed; a chunk-1 routine is a leaf of the walk): what a stage-B wide handler running in bank 0 (HOME below $2000 only is visible there) must not reach directly (review H1).
+const HANDLERS = ['OP_LOAD_VAR', 'OP_STORE_VAR', 'OP_PUSH_I16', 'OP_STORE_STR_VAR', 'OP_FOR_INIT', 'OP_FOR_NEXT', 'OP_PARAM_BIND', 'OP_PARAM_UNBIND', 'OP_INPUT_NUM', 'OP_INPUT_STR', 'OP_ARR_LOAD', 'OP_ARR_STORE',
+  'OP_STRARR_LOAD', 'OP_STRARR_STORE', 'ARR_OP_DIM', 'ARR_OP_DIM_STR', 'ARR_OP_LOADN', 'ARR_OP_STOREN', 'ARR_OP_DIMN'];
+export function calleeMap(text, symMap) {
+  const bodies = new Map(), order = [];
+  let top = '';
+  for (const raw of text.split('\n')) {
+    if (!LINE.test(raw)) continue;
+    let src = raw.slice(24);
+    const lab = /^([A-Za-z_][A-Za-z0-9_]*):/.exec(src);
+    if (lab) { top = lab[1]; if (!bodies.has(top)) { bodies.set(top, []); order.push(top); } }
+    const semi = src.indexOf(';'); if (semi >= 0) src = src.slice(0, semi);
+    if (top && src.trim() && !/^\s*(ASSERT|IF|IFDEF|ELSE|ENDIF|DS|DB|DW|ORG|INCLUDE|DEFINE|DUP|EDUP)\b/i.test(src.replace(/^[A-Za-z_.][A-Za-z0-9_.]*:/, ''))) bodies.get(top).push(src.replace(/^[A-Za-z_.][A-Za-z0-9_.]*:\s*/, ''));
+  }
+  const edges = (name) => {
+    const body = bodies.get(name), set = new Set();
+    for (const src of body) {
+      const m = /^\s*(call|jp|jr|djnz)\s+(?:(?:nz|z|nc|c|po|pe|p|m),\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*$/i.exec(src);
+      if (m && m[2] !== name && bodies.has(m[2]) && !/^(nz|z|nc|c)$/i.test(m[2])) set.add(m[2]);
+      if (/^\s*rst\s+\$?30\b/i.test(src)) set.add('GATE');
+    }
+    const last = body.filter((x) => /^\s*[a-z]/i.test(x)).slice(-1)[0] ?? '';
+    if (!/^\s*(jp|jr)\s+[A-Za-z_.]|^\s*ret\s*$|^\s*jp\s+\(/i.test(last) && order.indexOf(name) + 1 < order.length) set.add('F:' + order[order.indexOf(name) + 1]);
+    return set;
+  };
+  const out = {};
+  for (const h of HANDLERS) {
+    if (!bodies.has(h)) { out[h] = ['(no such label in home.lst)']; continue; }
+    const direct = new Set(), c1 = new Set(), seen = new Set([h]);
+    const queue = [[h, true]];
+    while (queue.length) {
+      const [n, first] = queue.shift();
+      for (const e of edges(n)) {
+        const t = e.startsWith('F:') ? e.slice(2) : e;
+        if (e === 'GATE') { if (first) direct.add('GATE'); continue; }
+        const a = symMap.get(t);
+        if (first) direct.add(`${e.startsWith('F:') ? 'F:' : ''}${t}@${a === undefined ? '?' : a < 0x2000 ? 'HOME' : 'chunk1'}`);
+        if (a !== undefined && a >= 0x2000) { c1.add(t); continue; }
+        if (!seen.has(t)) { seen.add(t); queue.push([t, false]); }
+      }
+    }
+    out[h] = ['D:' + [...direct].sort().join(' '), 'C1:' + [...c1].sort().join(' ')];
+  }
+  return out;
+}
+
+// the $FF census: array routines, lines with `cp $FF` / `cp 255` / `cp 0FFh` or an `inc a` directly followed by a zero test
+const ARRAY_LABEL = /^(OP_ARR|OP_STRARR|ARR_|ACACHE_|OP_DIMN|ARR_OP)/;
+export function ffCensus(text) {
+  const hits = [];
+  let top = '', prev = '';
+  for (const raw of text.split('\n')) {
+    if (!LINE.test(raw)) continue;
+    let src = raw.slice(24);
+    const lab = /^([A-Za-z_][A-Za-z0-9_]*):/.exec(src); if (lab) top = lab[1];
+    const semi = src.indexOf(';'); if (semi >= 0) src = src.slice(0, semi);
+    if (!ARRAY_LABEL.test(top)) { prev = ''; continue; }
+    if (/\bcp\s+(\$FF|255|0FFh|0xFF)\b/i.test(src)) hits.push(`${top}: ${src.trim()}`);
+    if (/\bjr\s+(z|nz)\b|\bjp\s+(z|nz)\b/i.test(src) && /\binc\s+a\b/i.test(prev)) hits.push(`${top}: inc a / ${src.trim()}`);
+    prev = src.trim() ? src : prev;
+  }
+  return hits;
+}
+
+const FROZEN = {
+  "banks/0/bank.lst|ARR_B_BIND.put|ARR_B_LOCATOR": 1,
+  "banks/0/bank.lst|ARR_B_DIM.zeroed|ARR_B_LOCATOR": 1,
+  "banks/0/bank.lst|ARR_B_FIND.sym|ARR_B_LOCATOR": 1,
+  "banks/0/bank.lst|ARR_B_LOAD|ARR_B_LOCATOR": 1,
+  "banks/0/bank.lst|ARR_B_LOCATOR|ARR_B_LOCATOR": 1,
+  "banks/0/bank.lst|ARR_B_OWN|ARR_B_LOCATOR": 1,
+  "banks/3/bank.lst|COMPILE_ARRAY_ASSIGN|ARRSYM_LOOKUP": 1,
+  "banks/3/bank.lst|COMPILE_ASSIGN_CONTINUED.len_ok|CSYM_FIND_OR_CREATE": 1,
+  "banks/3/bank.lst|COMPILE_ASSIGN_CONTINUED.wide_store|EMIT_WIDE": 1,
+  "banks/3/bank.lst|COMPILE_DEF_FN.have_assign|EMIT_PARAM_OP": 2,
+  "banks/3/bank.lst|COMPILE_DEF_FN.have_param|CSYM_FIND_OR_CREATE": 1,
+  "banks/3/bank.lst|COMPILE_DEF_FN.have_param|PROC_PARAM_HI_TMP": 1,
+  "banks/3/bank.lst|COMPILE_DEF_FN.have_param|PROC_PARAM_INDEX_TMP": 1,
+  "banks/3/bank.lst|COMPILE_DIM.close|ARRSYM_FIND_OR_CREATE": 1,
+  "banks/3/bank.lst|COMPILE_DIMN.have_ident|ARRSYM_LOOKUP": 1,
+  "banks/3/bank.lst|COMPILE_DIM_STR.have_rparen|STRARRSYM_FIND_OR_CREATE": 1,
+  "banks/3/bank.lst|COMPILE_FACTOR.peek|ARRSYM_LOOKUP": 1,
+  "banks/3/bank.lst|COMPILE_FOR.emit_init|CSTK_FRAME_LEN": 1,
+  "banks/3/bank.lst|COMPILE_FOR.emit_init|EMIT_WIDE": 1,
+  "banks/3/bank.lst|COMPILE_FOR.emit_init|FOR_LOOP_VAR_INDEX": 1,
+  "banks/3/bank.lst|COMPILE_FOR.have_var|CSTK_FRAME_LEN": 1,
+  "banks/3/bank.lst|COMPILE_FOR.have_var|CSYM_FIND_OR_CREATE": 1,
+  "banks/3/bank.lst|COMPILE_FOR.have_var|FOR_LOOP_VAR_INDEX": 1,
+  "banks/3/bank.lst|COMPILE_IDENT_LOAD.len_ok|CSYM_FIND_OR_CREATE": 1,
+  "banks/3/bank.lst|COMPILE_INPUT.num_len_ok|CSYM_FIND_OR_CREATE": 1,
+  "banks/3/bank.lst|COMPILE_INPUT.num_len_ok|EMIT_WIDE": 1,
+  "banks/3/bank.lst|COMPILE_INPUT.str_len_ok|EMIT_WIDE": 1,
+  "banks/3/bank.lst|COMPILE_INPUT.str_len_ok|STRSYM_FIND_OR_CREATE": 1,
+  "banks/3/bank.lst|COMPILE_NEXT.bare|EMIT_WIDE": 1,
+  "banks/3/bank.lst|COMPILE_NEXT.bare|FOR_LOOP_VAR_INDEX": 1,
+  "banks/3/bank.lst|COMPILE_NEXT.have_var|CSTK_FRAME_LEN": 1,
+  "banks/3/bank.lst|COMPILE_NEXT.have_var|CSYM_FIND_OR_CREATE": 1,
+  "banks/3/bank.lst|COMPILE_NEXT.no_exits|CSTK_FRAME_LEN": 1,
+  "banks/3/bank.lst|COMPILE_NEXT.no_exits|FOR_LOOP_VAR_INDEX": 1,
+  "banks/3/bank.lst|COMPILE_NEXT|CSTK_FRAME_LEN": 1,
+  "banks/3/bank.lst|COMPILE_PROC.have_colon|EMIT_PARAM_OP": 1,
+  "banks/3/bank.lst|COMPILE_PROC.have_colon|PROC_PARAM_HI_TMP": 2,
+  "banks/3/bank.lst|COMPILE_PROC.have_colon|PROC_PARAM_INDEX_TMP": 2,
+  "banks/3/bank.lst|COMPILE_PROC.have_endp|EMIT_PARAM_OP": 1,
+  "banks/3/bank.lst|COMPILE_PROC.have_param|CSYM_FIND_OR_CREATE": 1,
+  "banks/3/bank.lst|COMPILE_PROC.have_param|PROC_PARAM_HI_TMP": 1,
+  "banks/3/bank.lst|COMPILE_PROC.have_param|PROC_PARAM_INDEX_TMP": 1,
+  "banks/3/bank.lst|COMPILE_STRARR_ASSIGN|STRARRSYM_LOOKUP": 1,
+  "banks/3/bank.lst|COMPILE_STR_ASSIGN_CONTINUED.wide_store|EMIT_WIDE": 1,
+  "banks/3/bank.lst|COMPILE_STR_ASSIGN_CONTINUED|STRSYM_FIND_OR_CREATE": 1,
+  "banks/3/bank.lst|COMPILE_STR_FACTOR.len_ok|STRSYM_FIND_OR_CREATE": 1,
+  "banks/3/bank.lst|COMPILE_STR_FACTOR.plen_ok|STRARRSYM_LOOKUP": 1,
+  "banks/3/bank.lst|COMPILE_STR_FACTOR.wide_str|EMIT_WIDE": 1,
+  "banks/3/bank.lst|EMIT_ARRN_OPERAND|EMIT_WARR": 1,
+  "banks/3/bank.lst|EMIT_ARR_OPERAND|EMIT_WARR": 1,
+  "banks/3/bank.lst|EMIT_PARAM_OP.wide|EMIT_WIDE": 1,
+  "banks/3/bank.lst|EMIT_PARAM_OP|EMIT_PARAM_OP": 1,
+  "banks/3/bank.lst|EMIT_PARAM_OP|PROC_PARAM_INDEX_TMP": 1,
+  "banks/3/bank.lst|EMIT_WARR|EMIT_WARR": 1,
+  "banks/3/bank.lst|EMIT_WIDE|EMIT_WIDE": 1,
+  "home.lst|ACACHE_GET|ACACHE_GET": 1,
+  "home.lst|ARR_GEN1|ACACHE_GET": 1,
+  "home.lst|ARR_LOADF|RT_NUM_COUNT": 1,
+  "home.lst|ARR_LOADF|VM_FLOAT_ADDR": 1,
+  "home.lst|ARR_MULTI|ACACHE_GET": 1,
+  "home.lst|ARR_OP_DIMN|ACACHE_GET": 1,
+  "home.lst|ARR_STOREF|VM_FLOAT_ADDR": 1,
+  "home.lst|BUILTIN_FN_ABS.float|VM_FLOAT_ADDR": 1,
+  "home.lst|BUILTIN_FN_ABS.have_sign|VM_FLOAT_PUSH_OPERAND": 1,
+  "home.lst|BUILTIN_FN_CASE.done|VM_PUSH_STR_RESULT": 1,
+  "home.lst|BUILTIN_FN_CASE|VM_STR_ADDR": 1,
+  "home.lst|BUILTIN_FN_CHR|VM_PUSH_STR_RESULT": 1,
+  "home.lst|BUILTIN_FN_CODE|VM_STR_ADDR": 1,
+  "home.lst|BUILTIN_FN_INKEY|VM_PUSH_STR_RESULT": 1,
+  "home.lst|BUILTIN_FN_INSTR|VM_STR_ADDR": 1,
+  "home.lst|BUILTIN_FN_LEFT.left_done|VM_PUSH_STR_RESULT": 1,
+  "home.lst|BUILTIN_FN_LEFT|VM_STR_ADDR": 1,
+  "home.lst|BUILTIN_FN_LEN|VM_STR_ADDR": 1,
+  "home.lst|BUILTIN_FN_MID.mid_done|VM_PUSH_STR_RESULT": 1,
+  "home.lst|BUILTIN_FN_MID.mid_start_set|VM_STR_ADDR": 1,
+  "home.lst|BUILTIN_FN_RIGHT.right_done|VM_PUSH_STR_RESULT": 1,
+  "home.lst|BUILTIN_FN_RIGHT|VM_STR_ADDR": 1,
+  "home.lst|BUILTIN_FN_SGN|VM_FLOAT_ADDR": 1,
+  "home.lst|BUILTIN_FN_STR.str_done|VM_PUSH_STR_RESULT": 1,
+  "home.lst|BUILTIN_FN_VAL|VM_STR_ADDR": 1,
+  "home.lst|INPUT_STR_DONE.nb|RT_STR_COUNT": 1,
+  "home.lst|INPUT_STR_DONE.nb|STR_STORE": 1,
+  "home.lst|OP_ADD_VAR_VAR.var|VM_SYM_ADDR": 1,
+  "home.lst|OP_CMP_VAR_JMPZ|VM_SYM_ADDR": 1,
+  "home.lst|OP_FOR_INIT.fresh|VM_STORE_VAR_BY_INDEX": 1,
+  "home.lst|OP_FOR_INIT|VM_FIND_FOR": 1,
+  "home.lst|OP_FOR_NEXT.calc_add|VM_FLOAT_PUSH_OPERAND": 1,
+  "home.lst|OP_FOR_NEXT.calc_add|VM_STORE_VAR_BY_INDEX": 1,
+  "home.lst|OP_FOR_NEXT.general|VM_FIND_FOR": 1,
+  "home.lst|OP_FOR_NEXT|VM_SYM_ADDR": 1,
+  "home.lst|OP_INPUT_NUM.done|VM_STORE_VAR_BY_INDEX": 1,
+  "home.lst|OP_LOAD_VAR|VM_SYM_ADDR": 1,
+  "home.lst|OP_PARAM_BIND|VM_FLOAT_ADDR": 1,
+  "home.lst|OP_PARAM_BIND|VM_SYM_ADDR": 1,
+  "home.lst|OP_PARAM_UNBIND|VM_FLOAT_ADDR": 1,
+  "home.lst|OP_PARAM_UNBIND|VM_SYM_ADDR": 1,
+  "home.lst|OP_STORE_STR_VAR|STR_STORE": 1,
+  "home.lst|OP_STR_CONCAT.a_copy_done|VM_STR_ADDR": 1,
+  "home.lst|OP_STR_CONCAT|VM_STR_ADDR": 1,
+  "home.lst|STRARR_STORE_V|VM_STR_ADDR": 1,
+  "home.lst|STR_LOC|STR_LOC": 1,
+  "home.lst|STR_STORE.copy|VM_STR_ADDR": 1,
+  "home.lst|STR_STORE|STR_STORE": 1,
+  "home.lst|STR_STORE|VM_STR_ADDR": 1,
+  "home.lst|STR_TO_TEMP|RT_STR_COUNT": 1,
+  "home.lst|STR_TO_TEMP|VM_STR_ADDR": 2,
+  "home.lst|STR_VAR|STR_VAR": 1,
+  "home.lst|V2_RUN_IMMEDIATE.session|SESS_SAVE": 1,
+  "home.lst|V2_RUN_IMMEDIATE.session|SESS_SAVE_H": 1,
+  "home.lst|V2_RUN_IMMEDIATE.session|SYM_BLOCK_LEN": 1,
+  "home.lst|V2_RUN_IMMEDIATE.session|SYM_COUNTS": 1,
+  "home.lst|V2_RUN_IMMEDIATE.session|SYM_COUNTS_H": 1,
+  "home.lst|V2_SESSION_UNDO|SESS_SAVE_H": 1,
+  "home.lst|V2_SESSION_UNDO|SYM_BLOCK_LEN": 1,
+  "home.lst|V2_SESSION_UNDO|SYM_COUNTS_H": 1,
+  "home.lst|VM_ADD_VAR|VM_SYM_ADDR": 1,
+  "home.lst|VM_CARVE_PTRS|RT_NUM_COUNT": 1,
+  "home.lst|VM_CARVE_PTRS|RT_STR_COUNT": 1,
+  "home.lst|VM_CARVE_PTRS|VM_CARVE_PTRS": 1,
+  "home.lst|VM_CARVE_TABLES|VM_CARVE_PTRS": 1,
+  "home.lst|VM_FIND_FOR|VM_FIND_FOR": 1,
+  "home.lst|VM_FLOAT_ADDR|VM_FLOAT_ADDR": 1,
+  "home.lst|VM_FLOAT_PUSH_FIRST|VM_FLOAT_PUSH_OPERAND": 1,
+  "home.lst|VM_FLOAT_PUSH_OPERAND.is_float|VM_FLOAT_ADDR": 1,
+  "home.lst|VM_FLOAT_PUSH_OPERAND|VM_FLOAT_PUSH_OPERAND": 1,
+  "home.lst|VM_FLOAT_PUSH_TAGGED|VM_FLOAT_PUSH_OPERAND": 1,
+  "home.lst|VM_FLOAT_STORE_RESULT|RT_NUM_COUNT": 1,
+  "home.lst|VM_FLOAT_STORE_RESULT|VM_FLOAT_ADDR": 1,
+  "home.lst|VM_FLOAT_TEST_ZERO.float|VM_FLOAT_ADDR": 1,
+  "home.lst|VM_FOR_LOAD_VA|VM_SYM_ADDR": 1,
+  "home.lst|VM_FOR_PAST.calc|VM_FLOAT_PUSH_OPERAND": 1,
+  "home.lst|VM_FOR_POP5_AT.float|VM_FLOAT_ADDR": 1,
+  "home.lst|VM_INIT_SESSION.k0|SESS_SAVE_OFS": 1,
+  "home.lst|VM_INIT_SESSION.move|SESS_SAVE": 1,
+  "home.lst|VM_INIT_SESSION.move|SESS_SAVE_OFS": 1,
+  "home.lst|VM_INIT_SESSION|VM_CARVE_PTRS": 1,
+  "home.lst|VM_NUM_TO_TEXT.float|VM_FLOAT_ADDR": 1,
+  "home.lst|VM_NUM_TO_TEXT.positive|VM_FLOAT_PUSH_OPERAND": 1,
+  "home.lst|VM_NUM_TO_TEXT.push_positive|VM_FLOAT_PUSH_OPERAND": 1,
+  "home.lst|VM_POP_ADDR|VM_FLOAT_ADDR": 1,
+  "home.lst|VM_PUSH_STR_RESULT|VM_PUSH_STR_RESULT": 1,
+  "home.lst|VM_STORE_VAR_BY_INDEX.float_store|VM_FLOAT_ADDR": 2,
+  "home.lst|VM_STORE_VAR_BY_INDEX.float_store|VM_SYM_ADDR": 1,
+  "home.lst|VM_STORE_VAR_BY_INDEX|VM_STORE_VAR_BY_INDEX": 1,
+  "home.lst|VM_STORE_VAR_BY_INDEX|VM_SYM_ADDR": 1,
+  "home.lst|VM_STORE_VAR_LOOP|VM_STORE_VAR_BY_INDEX": 1,
+  "home.lst|VM_STR_ADDR_B|RT_STR_COUNT": 1,
+  "home.lst|VM_STR_ADDR_B|STR_LOC": 1,
+  "home.lst|VM_STR_ADDR_B|VM_STR_ADDR": 1,
+  "home.lst|VM_STR_ADDR|RT_STR_COUNT": 1,
+  "home.lst|VM_STR_ADDR|STR_VAR": 1,
+  "home.lst|VM_STR_ADDR|VM_STR_ADDR": 1,
+  "home.lst|VM_STR_ALLOC_TEMP|RT_STR_COUNT": 1,
+  "home.lst|VM_STR_ALLOC_TEMP|VM_STR_ADDR": 1,
+  "home.lst|VM_STR_POP_COMPARE|VM_STR_ADDR": 1,
+  "home.lst|VM_SYM_ADDR|VM_SYM_ADDR": 1
+};
+const FROZEN_CALLEES = {
+ "OP_LOAD_VAR": [
+  "D:VM_PUSH@HOME VM_SYM_ADDR@HOME",
+  "C1:VM_ERR_STACK_OVERFLOW"
+ ],
+ "OP_STORE_VAR": [
+  "D:F:VM_STORE_VAR_LOOP@HOME",
+  "C1:"
+ ],
+ "OP_PUSH_I16": [
+  "D:PUSH_INT_CONTINUE@HOME",
+  "C1:VM_ERR_STACK_OVERFLOW"
+ ],
+ "OP_STORE_STR_VAR": [
+  "D:STR_STORE@chunk1",
+  "C1:STR_STORE"
+ ],
+ "OP_FOR_INIT": [
+  "D:OP_JMP@HOME SPILL_FOR@chunk1 VM_CS_ALLOC@HOME VM_FIND_FOR@HOME VM_FOR_PAST@HOME VM_FOR_POP5_AT@HOME VM_FOR_VAR@HOME VM_SKIP3@HOME VM_STORE_VAR_BY_INDEX@HOME",
+  "C1:CALC_INT_TO_FP CALC_SP_TO_NEXT_FREE_PTR SPILL_FOR VM_ERR_COMMON VM_JMP3"
+ ],
+ "OP_FOR_NEXT": [
+  "D:MATH_COMPARE16@HOME VM_CALC_ADD_STUB@HOME VM_ERR_CALL_STACK_UNDERFLOW@chunk1 VM_FIND_FOR@HOME VM_FLOAT_PUSH_OPERAND@HOME VM_FLOAT_PUSH_RAW@HOME VM_FLOAT_STORE_RESULT@HOME VM_FN_FAR@chunk1 VM_FN_NEAR@chunk1 VM_FOR_LOAD_VA@HOME VM_FOR_PAST@HOME VM_FOR_VAR@HOME VM_STORE_VAR_BY_INDEX@HOME VM_SYM_ADDR@HOME",
+  "C1:CALC_INT_TO_FP CALC_SP_TO_NEXT_FREE_PTR VM_ERR_CALL_STACK_UNDERFLOW VM_ERR_COMMON VM_ERR_STACK_OVERFLOW VM_FN_FAR VM_FN_NEAR VM_TEMP_PICK"
+ ],
+ "OP_PARAM_BIND": [
+  "D:VM_FLOAT_ADDR@HOME VM_PARAM_SAVE_PUSH@HOME VM_STORE_VAR_LOOP@HOME VM_SYM_ADDR@HOME",
+  "C1:SPILL_PSP"
+ ],
+ "OP_PARAM_UNBIND": [
+  "D:ARR_REMAP_A@HOME F:ARR_RESET@HOME VM_ERR_ARRAY_BOUNDS@chunk1 VM_FLOAT_ADDR@HOME VM_PARAM_SAVE_POP@HOME VM_SYM_ADDR@HOME",
+  "C1:VM_ERR_ARRAY_BOUNDS VM_ERR_CALL_STACK_UNDERFLOW"
+ ],
+ "OP_INPUT_NUM": [
+  "D:IO_READ_KEY@HOME NUM_PARSE_CALC@HOME NUM_PUSH_CALC@HOME VM_COMPUTE_PRINT_ATTR@HOME VM_STORE_VAR_BY_INDEX@HOME",
+  "C1:CALC_FP_TO_INT CALC_INT_TO_FP VM_ERR_COMMON VM_ERR_STACK_OVERFLOW VM_TEMP_PICK"
+ ],
+ "OP_INPUT_STR": [
+  "D:INPUT_STR_DONE@chunk1 IO_READ_KEY@HOME VM_ADVANCE_OUTPUT_ROW@chunk1 VM_COMPUTE_PRINT_ATTR@HOME VM_STR_ALLOC_TEMP@chunk1",
+  "C1:INPUT_STR_DONE VM_ADVANCE_OUTPUT_ROW VM_STR_ALLOC_TEMP"
+ ],
+ "OP_ARR_LOAD": [
+  "D:ARR_LOAD1@HOME VM_ERR_ARRAY_TYPE@chunk1",
+  "C1:ARR_GEN1 ARR_LOADF ARR_LOADF_SMALL VM_ERR_ARRAY_BOUNDS VM_ERR_ARRAY_TYPE VM_ERR_STACK_OVERFLOW"
+ ],
+ "OP_ARR_STORE": [
+  "D:ARR_GEN_STORE@HOME ARR_REMAP_A@HOME ARR_STOREI@HOME ARR_STORE_NONINT@chunk1 VM_ERR_ARRAY_BOUNDS@chunk1 VM_ERR_ARRAY_TYPE@chunk1",
+  "C1:ARR_GEN1 ARR_STORE_NONINT VM_ERR_ARRAY_BOUNDS VM_ERR_ARRAY_TYPE"
+ ],
+ "OP_STRARR_LOAD": [
+  "D:ARR_SELEM@HOME PUSH_STR_CONTINUE@HOME VM_ERR_ARRAY_TYPE@chunk1 VM_STR_ALLOC_TEMP@chunk1",
+  "C1:ARR_GEN1 VM_ERR_ARRAY_BOUNDS VM_ERR_ARRAY_TYPE VM_STR_ALLOC_TEMP"
+ ],
+ "OP_STRARR_STORE": [
+  "D:STRARR_STORE_V@chunk1",
+  "C1:STRARR_STORE_V"
+ ],
+ "ARR_OP_DIM": [
+  "D:ARR_DIM@chunk1",
+  "C1:ARR_DIM"
+ ],
+ "ARR_OP_DIM_STR": [
+  "D:F:ARR_DIM@chunk1",
+  "C1:ARR_DIM"
+ ],
+ "ARR_OP_LOADN": [
+  "D:ARR_MULTI@chunk1",
+  "C1:ARR_MULTI"
+ ],
+ "ARR_OP_STOREN": [
+  "D:ARR_MULTI@chunk1 ARR_STOREF@chunk1 VM_ERR_ARRAY_TYPE@chunk1",
+  "C1:ARR_MULTI ARR_STOREF VM_ERR_ARRAY_TYPE"
+ ],
+ "ARR_OP_DIMN": [
+  "D:ACACHE_GET@HOME PUSH_INT_CONTINUE@HOME",
+  "C1:VM_ERR_ARRAY_BOUNDS VM_ERR_STACK_OVERFLOW"
+ ]
+};
+const FROZEN_FF = [];
+
+const parseSym = (t) => { const m = new Map(); for (const l of t.split('\n')) { const x = /^([A-Za-z_][A-Za-z0-9_.]*):\s*EQU\s+0x([0-9A-Fa-f]+)/.exec(l); if (x && !m.has(x[1])) m.set(x[1], parseInt(x[2], 16)); } return m; };
+
+export default async function run(ctx) {
+  const bad = [], got = {};
+  for (const f of LISTINGS) for (const [k, n] of scan(Buffer.from(ctx.file(f)).toString('latin1'))) got[`${f.replace('out/build/', '')}|${k}`] = n;
+  const home = Buffer.from(ctx.file('out/build/home.lst')).toString('latin1'), symMap = parseSym(Buffer.from(ctx.file('out/build/home.sym')).toString('latin1'));
+  const callees = calleeMap(home, symMap);
+  const ff = [...new Set(LISTINGS.flatMap((f) => ffCensus(Buffer.from(ctx.file(f)).toString('latin1')).map((h) => `${f.replace('out/build/', '')}|${h}`)))].sort();
+  if (process.env.P62B_DUMP) { console.log('FROZEN=' + JSON.stringify(got)); console.log('CALLEES=' + JSON.stringify(callees)); console.log('FF=' + JSON.stringify(ff)); return { pass: true, detail: 'dumped' }; }
+  const keys = new Set([...Object.keys(got), ...Object.keys(FROZEN)]);
+  for (const k of [...keys].sort()) if ((got[k] ?? 0) !== (FROZEN[k] ?? 0)) bad.push(`${k}: ${got[k] ?? 0} use(s), frozen ${FROZEN[k] ?? 0}`);
+  for (const h of HANDLERS) if (JSON.stringify(callees[h]) !== JSON.stringify(FROZEN_CALLEES[h])) bad.push(`callees of ${h}: ${JSON.stringify(callees[h])}, frozen ${JSON.stringify(FROZEN_CALLEES[h])}`);
+  if (JSON.stringify(ff) !== JSON.stringify(FROZEN_FF)) bad.push(`$FF census: ${JSON.stringify(ff)}, frozen ${JSON.stringify(FROZEN_FF)}`);
+  // control: a planted extra use of RT_NUM_COUNT in VM_CARVE_PTRS is seen; a planted extra call in a handler is seen
+  { const lines = home.split('\n'), at = lines.findIndex((l) => /^\s*\d+\+* [0-9A-F]{4}\s+VM_CARVE_PTRS:/.test(l));
+    if (at < 0) bad.push('control: VM_CARVE_PTRS not found in home.lst');
+    else { const planted = [...lines.slice(0, at + 1), '  99999+ 0000 00                  ld   a, (RT_NUM_COUNT)', ...lines.slice(at + 1)].join('\n');
+      if (scan(planted).get('VM_CARVE_PTRS|RT_NUM_COUNT') !== (scan(home).get('VM_CARVE_PTRS|RT_NUM_COUNT') ?? 0) + 1) bad.push('control: a planted extra use of RT_NUM_COUNT was not seen'); }
+    const h2 = lines.findIndex((l) => /^\s*\d+\+* [0-9A-F]{4}\s+OP_LOAD_VAR:/.test(l));
+    if (h2 < 0) bad.push('control: OP_LOAD_VAR not found');
+    else { const planted = [...lines.slice(0, h2 + 1), '  99999+ 0000 00                  call STR_VAR', ...lines.slice(h2 + 1)].join('\n');
+      if (!(calleeMap(planted, symMap).OP_LOAD_VAR ?? []).join(' ').includes('STR_VAR@chunk1')) bad.push('control: a planted call of STR_VAR in OP_LOAD_VAR was not seen'); } }
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join(' | ') : `${Object.keys(FROZEN).length} (listing, label, symbol) groups of ${SYMS.length} id/count symbols, the callee map of ${HANDLERS.length} handlers and ${FROZEN_FF.length} $FF-compare line(s) equal the frozen census; planted extras are seen` };
+}
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't1:p62b-id-sites');

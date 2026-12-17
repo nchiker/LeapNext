@@ -609,10 +609,10 @@ V2_RUN_IMMEDIATE:
     jp c,V2_BIND_ERR
     jr nz,.alone
 .session:
-    ld hl,SYM_COUNTS
-    ld de,SESS_SAVE
-    ld bc,23
-    ldir                         ; the counts and table bases before this statement
+    ld hl,SYM_COUNTS_H
+    ld de,SESS_SAVE_H
+    ld bc,SYM_BLOCK_LEN
+    ldir                         ; the counts (high and low) and table bases before this statement (P6.2b: one 28 B run)
     ld hl,EDIT_LINE_BUF+1
     ld (SRC_PTR),hl
     rst $30                  ; P4.4: the compiler is bank 3

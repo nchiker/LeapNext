@@ -1,7 +1,7 @@
 // P6.2 t1:p62-claims (note 2, plan review M3, M5, D5): when compile banks are held and given back. (1) A program that fits in bank 255 (PRINT 1) holds no compile bank (MGR_CSP_N 0) after RUN. (2) A program of
 // 1,400 labels holds at least one after RUN, and the same after a second RUN (the session is kept). (3) A typed edit releases them (the edit ends the session); so does NEW; an inserted blank line (Enter on an empty
 // line) does not. (4) M3: SYM_RESET_RELEASE keeps the carry it was entered with (the PROGRAM FULL path of the store: V2_CLEAR_ARRAYS "keeps carry") while it gives back the banks held, and clears carry when entered
-// with it clear. (L2) the compile stack's cap (P6.3: frames are 9 B, so 910 and 911; was 1,170 and 1,171): CSTK_PUSH succeeds 910 times and the 911th gives carry, error 62, the pointer unchanged. (L3) a program LOAD releases the banks (V2_FILE_REFRESH). (5) The floor is never taken and FILL's own claim of 4 banks and the editor's source claim still work after the compile claims.
+// with it clear. (L2) the compile stack's cap (P6.3: P6.2b: frames are 10 B, so 819 and 820; P6.3 had 910 and 911): CSTK_PUSH succeeds 819 times and the 820th gives carry, error 62, the pointer unchanged. (L3) a program LOAD releases the banks (V2_FILE_REFRESH). (5) The floor is never taken and FILL's own claim of 4 banks and the editor's source claim still work after the compile claims.
 import { pathToFileURL } from 'node:url';
 import { session } from '../lib/p53.mjs';
 import { w16 } from '../../tools/machine.mjs';
@@ -52,18 +52,18 @@ export default async function run(ctx) {
   for (let i = 0; i < 700; i++) R.add(`lab${i}`, 4);
   const rn = R.reset({ f: 0 });
   if (rn.carry) bad.push('SYM_RESET_RELEASE set the carry it was entered without');
-  // (L2) the compile stack cap, on the rig: COMPILER_INIT sets the pointer; 910 pushes with carry clear, the 911th refused with error 62
+  // (L2) the compile stack cap, on the rig: COMPILER_INIT sets the pointer; 819 pushes with carry clear, the 820th refused with error 62
   {
     const Q = rig3(ctx);
     Q.call3('COMPILER_INIT');
     let refusedEarly = -1;
-    for (let i = 0; i < 910; i++) if (Q.call3('CSTK_PUSH').carry) { refusedEarly = i; break; }
-    if (refusedEarly >= 0) bad.push(`CSTK_PUSH refused push ${refusedEarly + 1}, want 910 accepted`);
+    for (let i = 0; i < 819; i++) if (Q.call3('CSTK_PUSH').carry) { refusedEarly = i; break; }
+    if (refusedEarly >= 0) bad.push(`CSTK_PUSH refused push ${refusedEarly + 1}, want 819 accepted`);
     const sp = w16(Q.m, Q.S('CSTK_SP')), over = Q.call3('CSTK_PUSH');
-    if (!over.carry) bad.push('the 911th CSTK_PUSH was accepted');
-    if (Q.b('COMPILE_ERROR_CODE') !== 62) bad.push(`the 911th push left error ${Q.b('COMPILE_ERROR_CODE')}, want 62`);
+    if (!over.carry) bad.push('the 820th CSTK_PUSH was accepted');
+    if (Q.b('COMPILE_ERROR_CODE') !== 62) bad.push(`the 820th push left error ${Q.b('COMPILE_ERROR_CODE')}, want 62`);
     if (w16(Q.m, Q.S('CSTK_SP')) !== sp) bad.push('the refused push moved CSTK_SP');
-    notes.push(`compile stack: 910 frames accepted, the 911th gives carry, error 62, CSTK_SP unchanged ($${sp.toString(16)})`);
+    notes.push(`compile stack: 819 frames accepted, the 820th gives carry, error 62, CSTK_SP unchanged ($${sp.toString(16)})`);
   }
   // (5) floor and the other claimers
   const fl = R.k.byte('MGR_FLOOR');
