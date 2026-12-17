@@ -322,7 +322,6 @@ GFX_SET_MODE:
 ; The stepper (GFX_PIXEL_AT, LINE_*) and GFX_CELL_ATTR_ADDR are gone. OP_PLOT, OP_LINE, POINT, PIXEL() and ATTR() call bank 4 directly with their raw 16-bit values (a bank entry clamps per mode).
 ; (old contract of the deleted GFX_WRITE_PIXEL, kept for history: B = x, C = y, A = attribute, D = over; now B4_E_PLOT: HL x, DE y, A attribute, B over.)
 ; ============================================================================
-    DS 32, $FF                      ; P3.6: GFX_WRITE_PIXEL .. GFX_LINE (32 B), no caller since P3.5; the pad keeps every later address
 
 ; GFX_FILL and GFX_CIRCLE were removed 2026-09-19 (Phase 0 P0.4): CIRCLE and FILL are the shapes
 ; package (rom/ext_v2_shapes_module.asm), which carries its own SHAPES_BIT_MASK_TABLE.

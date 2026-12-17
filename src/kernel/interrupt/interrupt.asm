@@ -209,7 +209,6 @@ KBD_ISR_TICK:
     jr   z, .done
     call NK_KSCAN                      ; P3.2: IO_KEY_SCAN_ALL plus right Ctrl as SYMBOL SHIFT
     jr   .look_for_new
-    DS   6, $FF                        ; P3.2: the three calls above are 6 B shorter than the code they replace; the labels after this keep Leap's addresses (pinned: t2:p21-layout (3))
 .tracked:                              ; something is tracked: the rows, then ONLY that key
     call NK_KSCAN
     ld   a, (KBD_CUR_ROW)
@@ -272,7 +271,6 @@ KBD_ISR_TICK:
     ld   a, $FF
     ld   (KBD_KEYHIT), a
     jr   .done
-    DS   2, $FF                        ; P4.7b: the repeat path is 2 B shorter; .new_key and .done keep their addresses
 
 .new_key:
     ld   a, b

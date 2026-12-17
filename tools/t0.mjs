@@ -152,6 +152,12 @@ export function check0055(b, force) {
   const active = force || ACTIVE.no0055;
   return { name: 'no instruction at $0055', status: hits.length ? (active ? 'FAIL' : 'INFO') : 'PASS', detail: active ? found : `${found} (gate from ${ACTIVE_FROM.no0055})` };
 }
+// $1A45 is a watched fetch address that stays live after the shim (tools/watched-addresses.json: a fetch there changes command scratch byte 0 from 1 or 3 to 4).
+// No instruction may fetch it. A gate from step 1 of OD20 (RUNBOOK 12.3), when the P2.1 address pins that held Leap's code there were removed.
+export function check1A45(b) {
+  const hits = parseListing(b.homeLst).filter((l) => l.isInstr && fetchAddresses(l).includes(0x1A45));
+  return { name: 'no instruction at $1A45', status: hits.length ? 'FAIL' : 'PASS', detail: hits.length ? `instruction fetches $1A45 (line ${hits[0].line}: ${hits[0].src}, at ${HEX(hits[0].addr)})` : 'no instruction fetches $1A45' };
+}
 // The addresses run before the shim maps slot 0 are $0000-$0003 and SHIM_START..SHIM_END. None may be a watched fetch address.
 export function checkWatched(b, force) {
   const active = force || ACTIVE.watched;
@@ -317,8 +323,8 @@ export function checkCrossBank(b, force) {
 // `ld a,$32` alone is not flagged (it occurs in HOME chunk 1 for other reasons). A run-time port built by `ld a,n / ld c,a` is not seen (Risk 6).
 export const R3_ALLOW = [
   { listing: 'home', label: 'AY_BEEP_PLAY', count: 5, reason: 'AY data port (PORT_AY_DATA) in the beep player', part: 'none planned (not the register pair)' },
-  { listing: 'home', label: 'BUILTIN_FN_STICK', count: 1, reason: 'AY data port (PORT_AY_DATA) read of the joystick', part: 'none planned (not the register pair)' },
-  { listing: 'home', label: 'OP_OUT', count: 1, reason: 'the BASIC OUT statement: a run-time user port, so OUT 39,n / OUT 47,n can reach the pair', part: 'P4.5 (PLAN 1.7: an error for a port whose low byte is $27 or $2F)' },
+  { listing: 'home', label: 'BUILTIN_FN_STICK', count: 0, reason: 'AY data port (PORT_AY_DATA) read of the joystick', part: 'none planned (not the register pair)' },
+  { listing: 'home', label: 'OP_OUT', count: 0, reason: 'the BASIC OUT statement: a run-time user port, so OUT 39,n / OUT 47,n can reach the pair', part: 'P4.5 (PLAN 1.7: an error for a port whose low byte is $27 or $2F)' },
   // P2.4: the storage driver (bank 6) is the one user of the pair outside slot 0: one row per enclosing top-level label (the check keys an allowance by listing kind and label,
   // so one row cannot carry the counts). `banks` matches every bank, not bank 6 alone: banks 0-5 hold no port code (a known limit). Count = OUT (C)/block sites: only FS_WRITE's OTIR.
   // The register numbers ($C0-$CD) of each out ($27),a are checked by t1:p24-loops (checkR3 tests only ld a,n with n != $32).
@@ -379,6 +385,6 @@ export function checkR3(b, force) {
   return { name: 'R3 register pair', status: bad.length ? (active ? 'FAIL' : 'INFO') : 'PASS', detail: bad.length ? bad.slice(0, 3).join('; ') + (bad.length > 3 ? ` (+${bad.length - 3} more)` : '') + (active ? '' : ` (gate from ${ACTIVE_FROM.r3})`) : `register-pair writes only in slot 0 and the shim; ${sitesB} OUT (C)/block site(s) in ${allow.length} named allowances` };
 }
 export function runT0(b, { force = [] } = {}) {
-  return [checkSizes(b), checkHeaders(b), checkCrc(b), checkListings(b), check0055(b, force.includes('no0055')), checkWatched(b, force.includes('watched')),
+  return [checkSizes(b), checkHeaders(b), checkCrc(b), checkListings(b), check0055(b, force.includes('no0055')), check1A45(b), checkWatched(b, force.includes('watched')),
     checkShimContainment(b, force.includes('shim')), checkShimWiring(b, force.includes('wiring')), checkCrossBank(b, force.includes('crossbank')), checkR3(b, force.includes('r3')), ...[['compilebank', checkCompileBank], ['compilefence', checkCompileFence], ['editorfence', checkEditorFence], ['namesfence', checkNamesBankFence], ['noexrom', checkNoExrom]].map(([k, f]) => { const r = f(b); return r.status === 'FAIL' && !(ACTIVE[k] || force.includes(k)) ? { ...r, status: 'INFO' } : r; }), checkRemoved(b, force.includes('removed')), checkRegistry(b)];
 }

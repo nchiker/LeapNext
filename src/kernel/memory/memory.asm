@@ -85,7 +85,6 @@ MEM_COLD_INIT:
     ld   bc, RAM_BUFS + RAM_BUFS_SIZE - SYSVARS_BASE   ; cleared with the rest of fixed RAM ($E000-$F4A7: cells, label table, UDG table, P6.1: the line buffers)
     call MEM_FILL_ZERO
     jp   WIN_BOOT                               ; P4.3: the window cells, the halt below 64 banks, the windows, then the second clear (ends in jp MEM_FILL_ZERO)
-    DS   5, $FF                                 ; keeps MEM_INIT and everything after it where it was (the old tail was 8 B)
 
 ; ============================================================================
 ; MEM_INIT
@@ -244,7 +243,6 @@ MEM_SHIFT_DOWN:
     ret
 
     IFDEF V2_PRODUCTION
-    DS 401,$FF                    ; P6.1 (D10, plan review L5): the pool line store (MEM_LINE_FIRST .. MEM_LINE_DELETE_RANGE and their four private helpers) is gone from the production
                                   ; build: the program is the chain of source blocks (banks/ln_src.inc). The span stays a hole: nothing after it moves (P6.3 may use it). A missed caller is a link error.
     ELSE
 ; ============================================================================
@@ -653,7 +651,6 @@ MEM_LINE_DELETE_RANGE:
 
     ENDIF
     IFDEF V2_PRODUCTION
-    ASSERT $ == $0302             ; the hole ends where it did: IO_KEY_SCAN_ALL follows
     ENDIF
 ; ============================================================================
 ; MEM_FREE_BYTES

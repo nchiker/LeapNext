@@ -2,7 +2,7 @@
 // Each check says which part updates or retires it (plan review finding 2):
 //   (1) the build adds only SHIM_* names                                   P4.4 adds B3_* (the compile bank's entry table), BANK_COMPILE, NUM_PARSE_GUARD and HOME_RET;                                   P2.2 adds its gate's names; P2.3 the registry's (from tools/names.json) and ten fixed ones; P2.4 the storage driver's seven FS_ names and LN_FRAMES; P2.5 five FS_ cells, two FS_E_ entries, the LN_ aliases of the program store and buffers, and the V2_FILE_ names; P3.1 the text driver's CH_/CR_/B4_E_/TXT_ names, CHIP_ERR_RESET, GFX_CLS_ATTR, GFX_STATUS_BAR, GFX_CELL_DEFAULT and their KTAB names, and the new locals of GFX_PRINT_STRING(_ATTR) and GFX_PUTCHAR_BOLD
 //   (2) RETIRED by P4.2: it compared every RAM-range symbol with Leap's value; the cells moved on purpose (t2:p42-layout `checkMoves` takes it over: every symbol shared with Leap that lay in a moved cluster moved by that cluster's delta)
-//   (3) pinned addresses: V2_COLD_START $0100, MATH_UMUL16 $0CD5, VM_CALL_INDIRECT $2008, SHIM_END $3FFF (P5.3b: the shim ends at the top of HOME; was SHIM_START $3EF2); every surviving Leap symbol in $0CD5-$2009 has Leap's value (so $13CD and $1A45 stay)   kept while the pins exist
+//   (3) pinned addresses: V2_COLD_START $0100, SHIM_END $3FFF (P5.3b: the shim ends at the top of HOME; was SHIM_START $3EF2); (the $0CD5-$2009 pins were retired by OD20 step 1, RUNBOOK 12.3)   kept while the pins exist
 //   (4) HOME $0040-$00FF is $FF except $0055 = V2_KTAB_MAGIC (data); $FF runs of at least 170 / 140 (P3.1) / 29 (P3.2; was 312) / 893 (P3.5; was 934) B end at $00FF / $0CD4 / $1012 / SHIM_START-1, and SHIM_END+1 to $3FFF is $FF (P2.3: the shim grew; the code uses SHIM_END)   P2.2 (room 1) and P3.1 lower their numbers in their notes: P3.1 puts the whole text driver in room 2 (the old text bodies left graphics.asm), so room 2's minimum is 240 B and room 3 stays 312 B free for P3.2
 //   (5) VM_OP_TABLE: same address; for every slot but 34 a name of Leap's target is among the build's names at the build's target; slot 34 = VM_ERR_ILLEGAL_OPCODE   kept; a part that adds an opcode lists it here
 //   P3.4: allowed names BUILTIN_FN_PIXEL, BUILTIN_FN_PQ (the POINT/PIXEL pop-and-ask helper, above $2009 like the table) and the PX_* RAM cells of ln_text.inc; OP_PLOT/OP_LINE are padded in place (46 and 45 B) so every pin below is unchanged.
@@ -35,19 +35,19 @@ export default async function run(ctx) {
   // (2) RETIRED by P4.2 (the first part that moves RAM): every fixed RAM cell now has the value the layout file src/include/ln_ram.inc gives it; t2:p42-layout checks the layout itself (regions, overlaps, alignments, keep-clear spans) and the moves against Leap's symbols.
   const nram = 0;
   // (3)
-  for (const [n, v] of [['V2_COLD_START', 0x0100], ['MATH_UMUL16', 0x0CD5], ['VM_CALL_INDIRECT', 0x2008], ['SHIM_END', 0x3FFF]]) if (B.get(n) !== v) problems.push(`(3) ${n} is ${B.has(n) ? hex(B.get(n)) : 'missing'}, expected ${hex(v)}`);
-  let npin = 0;
-  for (const [n, v] of L) if (v >= 0x0CD5 && v <= 0x2009 && B.has(n) && n !== 'V2_CODE_SIZE') { npin++; if (B.get(n) !== v) problems.push(`(3) ${n}: Leap ${hex(v)}, build ${hex(B.get(n))}`); }
+  for (const [n, v] of [['V2_COLD_START', 0x0100], ['SHIM_END', 0x3FFF]]) if (B.get(n) !== v) problems.push(`(3) ${n} is ${B.has(n) ? hex(B.get(n)) : 'missing'}, expected ${hex(v)}`);
+  // OD20 step 1 (RUNBOOK 12.3): the pins in $0CD5-$2009 are gone; a symbol there is no longer held at Leap's address (V2_COLD_START and SHIM_END stay).
+  const npin = 0;
   // (4)
   const H = built.home, runEnd = (end) => { let s = end; while (s >= 0 && H[s] === 0xFF) s--; return end - s; };
   for (let a = 0x40; a <= 0xFF; a++) if (a !== 0x55 && !(a >= B.get('GATE_START') && a < B.get('GATE_END')) && H[a] !== 0xFF) { problems.push(`(4) HOME ${hex(a)} is ${hex(H[a])}, not $FF`); break; }
   if (H[0x55] !== B.get('V2_KTAB_MAGIC') || B.get('V2_KTAB_MAGIC_ADDR') !== 0x55) problems.push(`(4) $0055 is ${hex(H[0x55])}, V2_KTAB_MAGIC ${hex(B.get('V2_KTAB_MAGIC') ?? -1)} at ${hex(B.get('V2_KTAB_MAGIC_ADDR') ?? -1)}`);
-  for (const [what, end, min] of [['room 1 after the gate', 0xFF, 0x100 - B.get('GATE_END')], ['room 2', 0x0CD4, 140], ['room 3', 0x1012, 29], ['the run below the shim', B.get('SHIM_START') - 1, 893]]) if (runEnd(end) < min) problems.push(`(4) ${what}: the $FF run ending at ${hex(end)} is ${runEnd(end)} B, expected at least ${min}`);
+  for (const [what, end, min] of [['room 1 after the gate', 0xFF, 0x100 - B.get('GATE_END')], ['the run below the shim', B.get('SHIM_START') - 1, 893]]) if (runEnd(end) < min) problems.push(`(4) ${what}: the $FF run ending at ${hex(end)} is ${runEnd(end)} B, expected at least ${min}`);
   for (let a = B.get('SHIM_END') + 1; a <= 0x3FFF; a++) if (H[a] !== 0xFF) { problems.push(`(4) HOME ${hex(a)} is not $FF`); break; }
   // (5)
   const P63_SLOTS = { 6: 'VM_JMP3', 47: 'VM_JMP3', 52: 'VM_JMP3', 15: 'VM_CALL3', 53: 'VM_CALL3', 16: 'VM_RET3', 54: 'VM_RET3' };   // P6.3 (plan review D-N2): by name, the 7 slots that go to the chunk-1 bodies directly (OP_JMP/OP_CALL/OP_RET stay at Leap's addresses as 3-B jp stubs for the fall-ins)
   const word = (img, a) => img[a] | (img[a + 1] << 8), LT = L.get('VM_OP_TABLE'), BT = B.get('VM_OP_TABLE');
-  if (LT !== BT) problems.push(`(5) VM_OP_TABLE moved: Leap ${hex(LT)}, build ${hex(BT)}`);
+  // OD20 step 1: VM_OP_TABLE is no longer pinned at Leap's address (RUNBOOK 12.3); its slots are still compared by target name below.
   for (let i = 0; i < 78; i++) {
     const lt = word(leap.home, LT + 2 * i), bt = word(H, BT + 2 * i);
     if (P63_SLOTS[i]) { if (bt !== B.get(P63_SLOTS[i])) problems.push(`(5) slot ${i} is ${hex(bt)}, not ${P63_SLOTS[i]} (P6.3: the direct table slot of the code-bank body)`); continue; }
@@ -55,7 +55,7 @@ export default async function run(ctx) {
     if (i === 34) { if (bt !== B.get('VM_ERR_ILLEGAL_OPCODE')) problems.push(`(5) slot 34 is ${hex(bt)}, not VM_ERR_ILLEGAL_OPCODE`); } else if (!sameTarget(lt, bt)) problems.push(`(5) slot ${i}: Leap target ${hex(lt)} (${[...(LA.get(lt) ?? [])].slice(0, 2)}), build ${hex(bt)} (${[...(BA.get(bt) ?? [])].slice(0, 2)})`);
   }
   // (6) RETIRED by P4.4 step 3 (owner ruling Q6; docs/parts/P4.4.md 5.1): the EXROM slots it compared are gone with their code (HOME chunk 1 and bank 3); T0 noexrom replaces it at P4.4-2.
-  return { pass: problems.length === 0, detail: problems.length ? problems.slice(0, 3).join('; ') + (problems.length > 3 ? ` (+${problems.length - 3} more)` : '') : `names added: SHIM_*, GATE_*, FARCALL*, CTX_BANK, FS_* (14), NK_* (P3.2), LN_* and V2_FILE_* and the ${allowed.size} registry names only; ${nram} RAM-range symbols equal; pins hold (${npin} symbols in $0CD5-$2009 equal); rooms ${runEnd(0xFF)}/${runEnd(0x0CD4)}/${runEnd(0x1012)} B and ${runEnd(B.get('SHIM_START') - 1)} B below the shim; 78 opcode targets` };
+  return { pass: problems.length === 0, detail: problems.length ? problems.slice(0, 3).join('; ') + (problems.length > 3 ? ` (+${problems.length - 3} more)` : '') : `names added: SHIM_*, GATE_*, FARCALL*, CTX_BANK, FS_* (14), NK_* (P3.2), LN_* and V2_FILE_* and the ${allowed.size} registry names only; ${nram} RAM-range symbols equal; pins hold ($0100 and SHIM_END; the $0CD5-$2009 pins retired by OD20 step 1); room ${runEnd(0xFF)} B and ${runEnd(B.get('SHIM_START') - 1)} B below the shim; 78 opcode targets` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p21-layout');

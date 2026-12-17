@@ -170,7 +170,7 @@ function selftest() {
   const base = loadBuild();
   for (const k of Object.keys(ACTIVE)) ACTIVE[k] = false;   // the gates of the real build are off here: a plant forces the one check it is about
   const clone = () => ({ ...base, home: Buffer.from(base.home), banks: Buffer.from(base.banks), json: JSON.parse(JSON.stringify(base.json)), bankLsts: [...base.bankLsts], shim: base.shim ? { ...base.shim } : null });
-  const N = { wiring: 'shim wiring', sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP', r3: 'R3 register pair', bank3: 'compile bank', fence: 'compile fence', removed: 'removed names', registry: 'registry', noexrom: 'no EXROM', edfence: 'editor fence' };
+  const N = { wiring: 'shim wiring', sizes: 'sizes', headers: 'bank headers', crc: 'per-bank CRC', listings: 'listings parse', f55: 'no instruction at $0055', f1a45: 'no instruction at $1A45', watched: 'watched address before the shim', shim: 'shim containment', cross: 'no cross-bank CALL/JP', r3: 'R3 register pair', bank3: 'compile bank', fence: 'compile fence', removed: 'removed names', registry: 'registry', noexrom: 'no EXROM', edfence: 'editor fence' };
   let bad = 0;
   const tally = (ok, line) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${line}`); if (!ok) bad++; };
   const failing = (b, force) => runT0(b, { force }).filter((r) => r.status === 'FAIL').map((r) => r.name);
@@ -236,6 +236,12 @@ function selftest() {
   [['a DB byte at $0055', 0x55, '    DB $AA'], ['`ld a,$AA` at $0054 (the byte at $0055 is an operand, read not fetched)', 0x54, '    ld a,$AA'], ['a nop at $0056', 0x56, '    nop'],
     ['`NAME:DEFS 2` at $0055 (label with a colon, then data)', 0x55, 'NAME:DEFS 2'], ['`lbl: DB $AA` at $0055', 0x55, 'lbl: DB $AA'], ['a DW at $0055', 0x55, '    DW $1234'],
   ].forEach(([label, org, line], i) => clean(`${label} (check forced on)`, home(homeAt(`f55c_${i}`, org, line)), ['no0055']));
+
+  // $1A45 (RUNBOOK 12.3): the watched address that stays live after the shim; every way an instruction can fetch it
+  clean('the real build with the no1a45 check (nothing fetches $1A45)', (b) => b);
+  [['a nop at $1A45', 0x1A45, '    nop'], ['a labelled `lbl: inc hl` at $1A45', 0x1A45, 'lbl: inc hl'], ['`ld ix,0` at $1A44 (the byte at $1A45 is fetched as an opcode)', 0x1A44, '    ld ix,0'], ['`halt` at $1A44', 0x1A44, '    halt'],
+  ].forEach(([label, org, line], i) => plant(label, N.f1a45, home(homeAt(`f1a45_${i}`, org, line))));
+  [['a DB byte at $1A45', 0x1A45, '    DB $AA'], ['`ld a,$AA` at $1A44 (operand, not fetched)', 0x1A44, '    ld a,$AA'], ['a nop at $1A46', 0x1A46, '    nop']].forEach(([label, org, line], i) => clean(label, home(homeAt(`f1a45c_${i}`, org, line))));
 
   // P2.1: the removed names (plan review finding 3). The listings come from the pinned assembler; the name lists are those of tools/removed-symbols.json.
   const R = ['removed'], rm = (f) => (b) => { b.removed = JSON.parse(JSON.stringify(b.removed)); f(b.removed); return b; };

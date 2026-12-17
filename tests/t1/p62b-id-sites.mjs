@@ -58,7 +58,8 @@ export function calleeMap(text, symMap) {
     if (!/^\s*(jp|jr)\s+[A-Za-z_.]|^\s*ret\s*$|^\s*jp\s+\(/i.test(last) && order.indexOf(name) + 1 < order.length) set.add('F:' + order[order.indexOf(name) + 1]);
     return set;
   };
-  const out = {};
+  const out = {}, reach = new Set();
+  Object.defineProperty(out, 'reach', { value: reach, enumerable: false });
   for (const h of HANDLERS) {
     if (!bodies.has(h)) { out[h] = ['(no such label in home.lst)']; continue; }
     const direct = new Set(), c1 = new Set(), seen = new Set([h]);
@@ -71,7 +72,7 @@ export function calleeMap(text, symMap) {
         const a = symMap.get(t);
         if (first) direct.add(`${e.startsWith('F:') ? 'F:' : ''}${t}@${a === undefined ? '?' : a < 0x2000 ? 'HOME' : 'chunk1'}`);
         if (a !== undefined && a >= 0x2000) { c1.add(t); continue; }
-        if (!seen.has(t)) { seen.add(t); queue.push([t, false]); }
+        if (!seen.has(t)) { seen.add(t); reach.add(t); queue.push([t, false]); }
       }
     }
     out[h] = ['D:' + [...direct].sort().join(' '), 'C1:' + [...c1].sort().join(' ')];
@@ -278,7 +279,7 @@ const FROZEN_CALLEES = {
  ],
  "OP_FOR_NEXT": [
   "D:MATH_COMPARE16@HOME VM_CALC_ADD_STUB@HOME VM_ERR_CALL_STACK_UNDERFLOW@chunk1 VM_FIND_FOR@HOME VM_FLOAT_PUSH_OPERAND@HOME VM_FLOAT_PUSH_RAW@HOME VM_FLOAT_STORE_RESULT@HOME VM_FN_FAR@chunk1 VM_FN_NEAR@chunk1 VM_FOR_LOAD_VA@HOME VM_FOR_PAST@HOME VM_FOR_VAR@HOME VM_STORE_VAR_BY_INDEX@HOME VM_SYM_ADDR@HOME",
-  "C1:CALC_INT_TO_FP CALC_SP_TO_NEXT_FREE_PTR VM_ERR_CALL_STACK_UNDERFLOW VM_ERR_COMMON VM_ERR_STACK_OVERFLOW VM_FN_FAR VM_FN_NEAR VM_TEMP_PICK"
+  "C1:CALC_INT_TO_FP CALC_SP_TO_NEXT_FREE_PTR VM_ERR_CALL_STACK_UNDERFLOW VM_ERR_COMMON VM_ERR_STACK_OVERFLOW VM_FN_FAR VM_FN_NEAR"  // OD20 step 1: VM_TEMP_PICK now lies at $1FC1 (slot 0), no longer chunk 1
  ],
  "OP_PARAM_BIND": [
   "D:VM_FLOAT_ADDR@HOME VM_PARAM_SAVE_PUSH@HOME VM_STORE_VAR_LOOP@HOME VM_SYM_ADDR@HOME",
@@ -290,11 +291,11 @@ const FROZEN_CALLEES = {
  ],
  "OP_INPUT_NUM": [
   "D:IO_READ_KEY@HOME NUM_PARSE_CALC@HOME NUM_PUSH_CALC@HOME VM_COMPUTE_PRINT_ATTR@HOME VM_STORE_VAR_BY_INDEX@HOME",
-  "C1:CALC_FP_TO_INT CALC_INT_TO_FP VM_ERR_COMMON VM_ERR_STACK_OVERFLOW VM_TEMP_PICK"
+  "C1:CALC_FP_TO_INT CALC_INT_TO_FP VM_ERR_COMMON VM_ERR_STACK_OVERFLOW"  // OD20 step 1: regions re-read after the P2.1 pads left
  ],
  "OP_INPUT_STR": [
-  "D:INPUT_STR_DONE@chunk1 IO_READ_KEY@HOME VM_ADVANCE_OUTPUT_ROW@chunk1 VM_COMPUTE_PRINT_ATTR@HOME VM_STR_ALLOC_TEMP@chunk1",
-  "C1:INPUT_STR_DONE VM_ADVANCE_OUTPUT_ROW VM_STR_ALLOC_TEMP"
+  "D:INPUT_STR_DONE@chunk1 IO_READ_KEY@HOME VM_ADVANCE_OUTPUT_ROW@HOME VM_COMPUTE_PRINT_ATTR@HOME VM_STR_ALLOC_TEMP@HOME",
+  "C1:INPUT_STR_DONE STR_VAR VM_ERR_STACK_OVERFLOW"  // OD20 step 1: regions re-read after the P2.1 pads left
  ],
  "OP_ARR_LOAD": [
   "D:ARR_LOAD1@HOME VM_ERR_ARRAY_TYPE@chunk1",
@@ -305,8 +306,8 @@ const FROZEN_CALLEES = {
   "C1:ARR_GEN1 ARR_STORE_NONINT VM_ERR_ARRAY_BOUNDS VM_ERR_ARRAY_TYPE"
  ],
  "OP_STRARR_LOAD": [
-  "D:ARR_SELEM@HOME PUSH_STR_CONTINUE@HOME VM_ERR_ARRAY_TYPE@chunk1 VM_STR_ALLOC_TEMP@chunk1",
-  "C1:ARR_GEN1 VM_ERR_ARRAY_BOUNDS VM_ERR_ARRAY_TYPE VM_STR_ALLOC_TEMP"
+  "D:ARR_SELEM@HOME PUSH_STR_CONTINUE@HOME VM_ERR_ARRAY_TYPE@chunk1 VM_STR_ALLOC_TEMP@HOME",
+  "C1:ARR_GEN1 STR_VAR VM_ERR_ARRAY_BOUNDS VM_ERR_ARRAY_TYPE VM_ERR_STACK_OVERFLOW"  // OD20 step 1: regions re-read after the P2.1 pads left
  ],
  "OP_STRARR_STORE": [
   "D:STRARR_STORE_V@chunk1",
@@ -342,6 +343,9 @@ export default async function run(ctx) {
   for (const f of LISTINGS) for (const [k, n] of scan(Buffer.from(ctx.file(f)).toString('latin1'))) got[`${f.replace('out/build/', '')}|${k}`] = n;
   const home = Buffer.from(ctx.file('out/build/home.lst')).toString('latin1'), symMap = parseSym(Buffer.from(ctx.file('out/build/home.sym')).toString('latin1'));
   const callees = calleeMap(home, symMap);
+  // OD20 step 1 (review M3): every HOME routine that bank-0 code can reach directly ENDS below $2000 (its end = the next top-level symbol), so none is cut by the slot-1 boundary
+  { const starts = [...symMap.entries()].filter(([n]) => !n.includes('.')).map(([, a]) => a).sort((x, y) => x - y);
+    for (const t of callees.reach) { const a = symMap.get(t); if (a === undefined || a >= 0x2000) continue; const end = starts.find((x) => x > a) ?? 0x4000; if (end > 0x2000) bad.push(`HOME routine ${t} (${a.toString(16)}) ends at $${end.toString(16)}, past $2000: a bank-0 caller would run bank-0 bytes`); } }
   const ff = [...new Set(LISTINGS.flatMap((f) => ffCensus(Buffer.from(ctx.file(f)).toString('latin1')).map((h) => `${f.replace('out/build/', '')}|${h}`)))].sort();
   if (process.env.P62B_DUMP) { console.log('FROZEN=' + JSON.stringify(got)); console.log('CALLEES=' + JSON.stringify(callees)); console.log('FF=' + JSON.stringify(ff)); return { pass: true, detail: 'dumped' }; }
   const keys = new Set([...Object.keys(got), ...Object.keys(FROZEN)]);

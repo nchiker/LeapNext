@@ -635,7 +635,6 @@ VM_INIT:
         ld (ARR2_END),hl
         call VM_INIT_REGS
         jp VM_CARVE_TABLES       ; R10.7 P3: size the run-time tables
-        DS 7,0                   ; P6.2: the 7 bytes VM_INIT gave up (pinned routine addresses of t2:p21-layout (3): every routine after it keeps Leap's address)
 VM_INIT_REGS:
         ld hl,VM_STACK_TOP
         ld (VM_SP),hl
@@ -1041,10 +1040,6 @@ VM_STR_ADDR:
         ld l,0
         ld a,d
         ret
-        ASSERT $ <= $1216
-        IF $ < $1216
-        DS $1216 - $, $FF
-        ENDIF
 
 ; ---------------------------------------------------------------------------
 ; Symbol access: index (A) -> HL = record address. R10.7 item 7: two-tier
@@ -1129,7 +1124,6 @@ VM_POP:                        ; output: HL = value, A = tag, DE = the new SP; C
         ex de,hl                ; HL = value; DE = the new SP; A still holds the tag
         ld (VM_SP),de
         ret
-        DS 1,$FF                ; P4.4b: the routine is 1 B shorter; nothing after it moves
 
 ; VM_POP_CHECK_INT -- shared "pop, then require a plain TAG_INT value"
 ; tail used by OP_ARR_LOAD/STORE and OP_STRARR_LOAD/STORE's own array-
@@ -1210,8 +1204,6 @@ VM_CS_UNWIND:
 
 ; P6.3: VM_CALL_PUSH / VM_CALL_POP are gone (the 38 B below stay $FF): OP_CALL and OP_RET are inline in HOME chunk 1 (rom/ln_codebank.asm),
 ; with their own frame push and pop; the frame is T_CALL [2][return lo][return hi][return bank], 4 B.
-        ASSERT $ <= $12C6
-        DS $12C6 - $, $FF
 
 ; VM_PARAM_SAVE_PUSH -- input: HL = source SYMTAB record address (3
 ; bytes), DE = source dedicated FLOATTAB record address (5 bytes).
@@ -1235,7 +1227,6 @@ VM_PARAM_SAVE_PUSH:
         ret
 .fail:
         jp SPILL_PSP            ; P6.4: was pop hl / pop de / jp VM_ERR_CALL_STACK_OVERFLOW (5 B); the same three instructions run in SPILL_PSP on a refusal
-        DS 2,$FF
 
 ; VM_PARAM_SAVE_POP -- input: HL = destination SYMTAB record address (3
 ; bytes), DE = destination dedicated FLOATTAB record address (5 bytes).
@@ -1536,10 +1527,6 @@ ARR_REMAP_A:
         pop de
         ret
 
-        ASSERT $ <= $1400
-        IF $ < $1400
-        DS $1400 - $, $FF
-        ENDIF
 OP_ARR_LOAD:
         rst $10                 ; HL = index, A = tag
         or a
@@ -1563,10 +1550,6 @@ ARR_OP_DIMN:
     ld l,a
     jp PUSH_INT_CONTINUE
 
-        ASSERT $ <= $142D
-        IF $ < $142D
-        DS $142D - $, $FF
-        ENDIF
 OP_ARR_STORE:
         rst $10                 ; the value
         or a
@@ -1624,10 +1607,6 @@ ARR_LOAD1:                      ; OP_ARR_LOAD: C = id, DE = index
         ex de,hl
         jp PUSH_INT_CONTINUE
 
-        ASSERT $ <= $14DA
-        IF $ < $14DA
-        DS $14DA - $, $FF
-        ENDIF
 ; A string VALUE on the operand stack is a STRTAB index, so a load copies the element's [len][content] into a fresh temp (the run region, outside the windows).
 OP_STRARR_LOAD:
         rst $10
@@ -1667,16 +1646,8 @@ ARR_STOREI:                     ; HL = the element (mapped), VM_ARR_VALUE_TMP = 
         ld (hl),0
         jp (iy)
 
-        ASSERT $ <= $1526
-        IF $ < $1526
-        DS $1526 - $, $FF
-        ENDIF
 OP_STRARR_STORE:                ; P5.4: the body is in chunk 1 (rom/ln_str.asm): a variable source is first copied to a temporary
         jp STRARR_STORE_V
-        ASSERT $ <= $155A
-        IF $ < $155A
-        DS $155A - $, $FF
-        ENDIF
 
 ; ARR_SELEM: a string element. In: C = id, DE = index. Out: HL = its window address, mapped; VM_STRARR_WIDTH_TMP = the width. Destroys AF, BC, DE.
 ARR_SELEM:
@@ -1763,10 +1734,6 @@ ACACHE_FRONT:
     ld l,a
     ret
 
-        ASSERT $ <= $15FD
-        IF $ < $15FD
-        DS $15FD - $, $FF
-        ENDIF
 ; ARR2_TOP -- v2.1.2: DE = the effective top of segment 2: ARR2_LIMIT, or SECOND_DISPLAY_ADDR ($6000)
 ; while MODE 1 shows its attribute file there (GFX_MODE: 0 at cold start, 1 only after GFX_SET_MODE
 ; let MODE 1 in). CF clear. Destroys A. (FREE(1); the array arenas left at P5.2.)
@@ -1791,10 +1758,6 @@ ARR_GEN_STORE:                  ; C = id, DE = index, the value in VM_ARR_VALUE_
 ARR_GEN_STR:                    ; C = id, DE = index: returns to ARR_SELEM's caller
         ld b,3
         jp ARR_GEN1
-        ASSERT $ <= $1620
-        IF $ < $1620
-        DS $1620 - $, $FF
-        ENDIF
 
 ; ---------------------------------------------------------------------------
 ; R8.5 Group 2 (closed out late) -- INPUT. Both opcodes carry a 1-byte
@@ -1933,7 +1896,6 @@ OP_INPUT_STR:
         jr .loop
 .done:
         jp INPUT_STR_DONE       ; P5.4 (rom/ln_str.asm): the length byte, then STR_STORE
-        ds 7,$FF                ; keeps .end at Leap's address
 .end:
         call VM_ADVANCE_OUTPUT_ROW
         jp VM_RUN.loop          ; 5.2: a wait polls BREAK (pressed during INPUT: stops after ENTER)
@@ -2321,8 +2283,6 @@ VM_SKIP3:                       ; P6.3 (was VM_SKIP_TARGET): the operand is [lo]
         inc hl
         ld (VM_IP),hl
         jp (iy)
-        ASSERT $ <= $191E
-        DS $191E - $, $FF       ; VM_FIND_FOR is pinned at $191E
 
 ; QUAL (Q-07/Q-19/Q-20; owner decision 1: floating-point FOR): a FOR frame holds the loop's OWN
 ; state, [T_FOR][var][limit:5][step:5]. The limit and the step are kept in the calculator's 5-byte
@@ -2472,7 +2432,6 @@ OP_FOR_NEXT:
         rla
         jp c,VM_RUN.next        ; past the limit: fall through to FOR_POP
         jr .branch
-        DS $19DC - $, $FF       ; P6.3: the 5 bytes the prefix gave back, unreachable
 .gp:
         ld hl,(VM_IP)
         dec hl
@@ -2662,11 +2621,8 @@ OP_FOR_POP:
 
 OP_CALL:                        ; P6.3: a 3-B stub at Leap's address; the table's slots 15 and 53 point at VM_CALL3 (HOME chunk 1) directly
         jp VM_CALL3
-        DS $1B07 - $, $FF
 OP_RET:                         ; P6.3: the same for RET (slots 16 and 54 point at VM_RET3)
         jp VM_RET3
-        ASSERT $ <= $1B0F
-        DS $1B0F - $, $FF
 
 ; ===========================================================================
 ; STRING OPCODE HANDLERS (R5 addition)
@@ -2747,10 +2703,6 @@ OP_STORE_STR_VAR:               ; P5.4: STR_STORE (rom/ln_str.asm) copies the so
         pop af
         call STR_STORE
         jp (iy)
-        ASSERT $ <= $1B6E
-        IF $ < $1B6E
-        DS $1B6E - $, $FF
-        ENDIF
 
 OP_STR_CONCAT:
         call VM_STR_ALLOC_TEMP  ; QUAL (Q-02): destination picked while both operands are still on
@@ -3267,6 +3219,7 @@ LEX_ACCUM_DIGIT:
 ; NP_FRAC = the number of fraction digits. Destroys AF, BC, DE.
 NP_FRAC:        equ VM_INPUT_COUNT
 NP_FLAGS:       equ VM_INPUT_NEG_TMP     ; bit 0 '-', bit 1 '.' seen
+        DS 1, $FF                ; keeps the .skip loop's `inc hl` off $1A45, a watched fetch address live after the shim (T0 no instruction at $1A45; RUNBOOK 12.3)
 NUM_PARSE_CALC:
         xor a
         ld (NP_FLAGS),a
@@ -3511,7 +3464,6 @@ VM_COMPUTE_PRINT_ATTR:
 ; In: A = candidate y. Out: A clamped to 0-191. Destroys: AF only.
 ; RC (DEC-PLOT): out-of-range coordinates clamp to the screen edge (y > 191 already did; x and any
 ; value above 255 or below 0 wrapped modulo 256 to a wrong position).
-        DS 9, $FF               ; P3.6: VM_CLAMP_YCOORD + VM_CLAMP_Y191 (9 B), no caller since P3.4
 VM_CLAMP_COORD:                 ; HL -> A = 0..255 (negative -> 0)
         ld a,h
         or a
@@ -3530,7 +3482,6 @@ OP_CLS:
         ld hl,0                  ; QUAL (Q-14): CLS homes the PRINT position (it kept the old row/column)
         ld (VM_OUTPUT_ROW),hl    ; (VM_OUTPUT_ROW, VM_OUTPUT_COL are adjacent)
         jp (iy)
-        DS 3, $FF                ; P3.1: the dropped GFX_PAINT_ATTR call (3 bytes) stays a pad: every address up to VM_CALL_INDIRECT ($2008) is pinned (t2:p21-layout (3))
 
 OP_BORDER:
         rst $18                 ; HL = value (QUAL Q-30) (any numeric value
@@ -3551,13 +3502,11 @@ OP_INK:
         rst $18
         ld a,l
         jp OP_INK_X             ; P3.3: the whole low byte goes to TXT_INK8, the low 3 bits to CURRENT_INK (rom/ln_modes.asm); the 4 bytes after the jump keep every pinned address
-        DS 4, $FF
 
 OP_PAPER:
         rst $18
         ld a,l
         jp OP_PAPER_X
-        DS 4, $FF
 
 ; OP_FLASH/OP_BRIGHT/OP_OVER/OP_INVERSE (R10.7, opcodes 37/38/58/59) --
 ; same shape as OP_INK/OP_PAPER above, cloned per R10.25's own finding;
@@ -3664,7 +3613,6 @@ OP_PLOT:
         DB 4
         DW B4_E_PLOTS
         jp (iy)
-        DS OP_PLOT + 46 - $, $FF
 
 ; ===========================================================================
 ; R7 PHASE 2 — the real remainder of this ROM's own graphics/system
@@ -3704,7 +3652,6 @@ OP_LINE:
         DB 4
         DW B4_E_LINES
         jp (iy)
-        DS OP_LINE + 45 - $, $FF
 
 ; OP_BEEP — pops pitch then duration (compiler pushes duration,pitch,
 ; matching "BEEP duration,pitch"'s real V1 argument order). Uses the Z80
@@ -3784,7 +3731,6 @@ OP_POKE:
         call VM_POP_ADDR        ; HL = address (QUAL Q-32)
         pop de                    ; DE = value (restored); E = its low byte, as V1's BASIC_STMT_POKE
         jp OP_POKE_V            ; P4.5: the write goes through the address view (kernel/graphics/ln_view.asm)
-        DB $FF                  ; pad: OP_POKE stays 10 B (OP_PAUSE is pinned)
 
 ; OP_PAUSE — pops n. n=0 waits for a keypress (IO_READ_KEY); n>0 waits
 ; exactly n display-frame ticks (INT_GET_FRAMES) — the identical

@@ -71,8 +71,6 @@ DECOMP_END_ADDR EQU V2_DECOMP_END_ADDR
     INCLUDE "kernel/graphics/ln_view.asm"      ; P4.5: the address view (stock RAM under the windows)
 ; P2.1 room 2 (slot 0): the cell-sprite code, GFX_SPRITE_INVALIDATE's calls and MODE 1's code left graphics.asm; math.asm
 ; resumes at its Leap address, so everything from here to $2007 stays where it was and the freed bytes are one free run.
-    ASSERT $ <= $0CD5
-    DS $0CD5 - $, $FF
     INCLUDE "kernel/math/math.asm"
     IFNDEF V2_MAINT_AY_BEEP              ; MAINT (AY BEEP): the port-$FE beeper is not used
     INCLUDE "kernel/sound/sound.asm"
@@ -80,8 +78,6 @@ DECOMP_END_ADDR EQU V2_DECOMP_END_ADDR
     INCLUDE "kernel/interrupt/interrupt.asm"
 ; P2.1 room 3 (slot 0): the package registry (ext_registry.asm, $0EDB-$1012 in Leap) is gone; the VM resumes at its Leap address.
     INCLUDE "kernel/interrupt/ln_keys.asm"      ; P3.2: the native keys in the interrupt (room 3)
-    ASSERT $ <= $1013
-    DS $1013 - $, $FF
     INCLUDE "rom/exrom_v2_vm_core.asm"
     IFDEF V2_MAINT_AY_BEEP
     INCLUDE "rom/v2_ay_beep.asm"            ; MAINT (AY BEEP): the HOME pieces
