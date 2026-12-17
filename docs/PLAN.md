@@ -500,12 +500,12 @@ tests and review focus; where a level differs, the one here counts. How a step r
 | Step | Parts | Level | Opus plan review covers |
 |---|---|---|---|
 | **1** | P6.2b: stage A, then **remove the P2.1 address pins**, then the other stages | F | done (`P6.2b_plan_review.md`); the pin removal is level C |
-| **2** | P6.5 `ELSEIF`, plus the `LOAD` release at `FP_RESET` (taken out of P6.6) and the number display (section 2, OD21); **the compiler size review** (RUNBOOK 12.5); then the compile-bank budget below | C | - |
+| **2** | P6.5 `ELSEIF`, plus the `LOAD` release at `FP_RESET` (taken out of P6.6) the number display (section 2, OD21) and the `LIST` fix; **the compiler size review** (RUNBOOK 12.5); then the compile-bank budget below | C | - |
 | **3** | P7.1 pictures, P7.2 sprites | F | the latch and interrupt timing |
 | **4** | P8.1 file words, P8.2 picture files, P8.3 handles | F | the file format and handle ownership |
 | **5** | P9.1 web, P9.2 link | C | - |
 | **6** | P10.1 sound, P10.2 speed words, P10.3 keys, `REG`, `MEMCOPY` | F | the error, `BREAK` and `NEW` paths |
-| **7** | P12.1 `REPEAT` and named `EXIT`, P12.2 `SELECT ON` (P12.6 is already in Leap), and the step-7 items of OD21 | C | - |
+| **7** | P12.1 `REPEAT` and named `EXIT`, P12.2 `SELECT ON` (P12.6 is already in Leap), the step-7 items of OD21, and deeper bracket nesting | C | - |
 | **8** | P12.3 `WHEN ERROR` | F | all of it |
 | **9** | P12.5 several parameters and locals | F | the frame layout |
 | **10** | P12.4 `PLAY` | C | - |
