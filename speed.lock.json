@@ -1,7 +1,7 @@
 {
  "version": 1,
- "date": "2026-12-10",
- "reason": "first Leap baseline (P1.2)",
+ "date": "2026-12-17",
+ "reason": "P6.5 c: number display trims trailing zeros; expected text of 4 T5 programs changed (expect_leap keeps the oracle text)",
  "pins": {
   "content_sha": "7cb7e7348cf2f72db44c9576d9ed204f7b0786b360dc266a438f31643c674667",
   "hw": "51796b6b888a65daea8bb76ee159a8d761de6c2c",
@@ -35,15 +35,15 @@
    "record_sha": "2049e722ae3afd331b81925da850ea5ea403eb8b536bb5a9027386b1958bf702"
   },
   "float-step": {
-   "program_sha": "ea184f39369cfc74729c6e1dee445e70019fdefe3d2d5bb444d9ca618763437d",
+   "program_sha": "38e32beaf2c488ad41c46c0bd306d713352f22dd47348e055a06b2d6fa53bba5",
    "record_sha": "face0965ef70ec3626c7ce6780b0ba058d8c0fcb55dfd1b4b58140b254d891d7"
   },
   "int-for": {
-   "program_sha": "4f32019796b906a7ad3caef18df21a8e55467fcbec0519ce61c6815f1e815af8",
+   "program_sha": "448c18ec883136a2280fdf8cb916f92c31c08547a0ce8db4a34f3ecd3fa75b92",
    "record_sha": "e6aa621bb72e95f32ede0550bb36c91576840f4a01b2fe0d8d8e1f893429a5ad"
   },
   "int-goto": {
-   "program_sha": "f7dadbc33d56fd7b292ef5a894600f599f935020fcaf485542bb022fe5d431cf",
+   "program_sha": "e8960f49edab9bc9954e5ddf6902b75ee15a0352dce5849f52553ca06f09a5ed",
    "record_sha": "b7a16206a5a67074fd8e09aca4cd28998d9a8c162575b86b0ab75476e77cb0cc"
   },
   "print-scroll": {
@@ -51,7 +51,7 @@
    "record_sha": "6c3da2b17068c2d74aec73afd369ed9893be0fb472c0a3cbb966433b6308ec70"
   },
   "proc-call": {
-   "program_sha": "dcedf9530ea3df5c839fcb758da1cbbe5eb0574818e57a66637e35c87b696a78",
+   "program_sha": "27782a073d007c12d3fe88f1e0d8d527730a75c3faac525a256dafc827c64a1c",
    "record_sha": "0f9b92ea38637db3bb9347af649e21b875b4f61d2480fa69c7e0f65faa08c06c"
   },
   "proc-fib": {
@@ -67,5 +67,12 @@
    "record_sha": "b252c865d5e099a6bcc97ba7abd445ad571dc8ac2a14094031f85eb0e80632f4"
   }
  },
- "history": []
+ "history": [
+  {
+   "date": "2026-12-17",
+   "reason": "P6.5 c: number display trims trailing zeros; expected text of 4 T5 programs changed (expect_leap keeps the oracle text)",
+   "cause": null,
+   "changed": 0
+  }
+ ]
 }

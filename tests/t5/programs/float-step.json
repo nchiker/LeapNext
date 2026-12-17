@@ -11,5 +11,6 @@
   "END"
  ],
  "expect": "2005",
+ "expect_leap": "2005.0000",
  "note": "FOR with a float step (401 iterations in JS)"
 }

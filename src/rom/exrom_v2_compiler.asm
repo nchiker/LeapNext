@@ -3737,6 +3737,11 @@ IF_OPEN:
         ld a,c
         ld (IF_HEAD+2),a
         ld c,b
+        ld b,a
+        ld a,(COMPILE_ERROR_CODE)
+        or a
+        ld a,b
+        ret nz                  ; Rev fix: an error is set (EMIT_BYTE refused the placeholder, error 55): the slot is not real, write no link
         jp PATCH24
 
 ; IF_CLOSE -- P6.5: the slot IF_HEAD names takes the current position as its target; IF_HEAD becomes the slot's link. Out: Z = it was not the first slot of its IF,
@@ -4536,7 +4541,7 @@ COMPILE_RAISE_ERROR:
 ; MEASURED: 12 nested parentheses used 174 bytes (12-14 B per level).
 COMPILE_STACK_CHECK:
         IFDEF V2_PRODUCTION     ; LeapNext P4.4: the compiler is entered through the far-call gate, so SP is B3_GATE_STACK below Leap's at every level: added back, the nesting limits stay Leap's
-        ld hl,B3_GATE_STACK + 2    ; P6.2: + the 2 B of COMPILE_PROGRAM_X's call frame (the exit stub, symtab.asm): the nesting limits stay Leap's except block IF: 8 B a level since P6.3 (the slot's bank), error 60 at line 159, was 212 (class N)
+        ld hl,B3_GATE_STACK + 2    ; P6.2: + the 2 B of COMPILE_PROGRAM_X's call frame (the exit stub, symtab.asm): the nesting limits stay Leap's except block IF: 4 B a level since P6.5 (317 levels; class N retired)
         ELSE
         ld hl,0
         ENDIF

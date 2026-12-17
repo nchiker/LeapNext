@@ -99,7 +99,8 @@ export function run(ctx, caseId) {
   const rec = { side, id, compile: a.compile, run: a.run, instr: a.instr, framesSysvar: a.framesSysvar, screenSha };
   const problems = [];
   if (a.compile !== b.compile || a.run !== b.run || a.instr !== b.instr || a.framesSysvar !== b.framesSysvar || sha(b.rows.join('\n')) !== screenSha) problems.push('two fresh machines DIFFER');
-  if (!findExact(a.rows, prog.expect)) problems.push(`answer ${JSON.stringify(prog.expect)} not found as a whole token run on a screen row`);
+  const want = side === 'leap' && prog.expect_leap ? prog.expect_leap : prog.expect;   // P6.5c: Leap still prints the 4 decimals
+  if (!findExact(a.rows, want)) problems.push(`answer ${JSON.stringify(want)} not found as a whole token run on a screen row`);
   const frames = (a.compile + a.run) / TICKS_PER_FRAME;
   if (Math.abs(a.framesSysvar - frames) > 1.5) problems.push(`FRAMES delta ${a.framesSysvar} is more than 1.5 from ticks/${TICKS_PER_FRAME} = ${frames.toFixed(2)}`);
   return { pass: problems.length === 0, detail: JSON.stringify(rec) + (problems.length ? ' | ' + problems.join('; ') : '') };

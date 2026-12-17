@@ -7,9 +7,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 't5', 'programs');
-const f4 = (v) => v.toFixed(4).replace(/\.?0+$/, '').replace(/^-0$/, '0');   // P6.5c (OD21): the number display trims the trailing zeros of the fraction (and a bare '.')
+let lastRaw = null;   // the untrimmed text of the last f4 call: Leap (the oracle) still prints it, so `expect_leap` carries it
+const f4 = (v) => (lastRaw = v.toFixed(4), v.toFixed(4)).replace(/\.?0+$/, '').replace(/^-0$/, '0');   // P6.5c (OD21): the number display trims the trailing zeros of the fraction (and a bare '.')
 const P = [];
-const add = (id, cls, lines, expect, note) => P.push({ id, class: cls, oracle: true, lines, expect, note });
+const add = (id, cls, lines, expect, note) => { const o = { id, class: cls, oracle: true, lines, expect }; if (lastRaw !== null && lastRaw !== expect) o.expect_leap = lastRaw; lastRaw = null; o.note = note; P.push(o); };
 
 { let n = 0; for (let i = 1; i <= 2000; i++) n += i;
   add('int-for', 'loops', ['n = 0', 'FOR i = 1 TO 2000', 'n = n + i', 'NEXT i', 'PRINT n', 'END'], f4(n), 'FOR loop, integer-valued float arithmetic'); }

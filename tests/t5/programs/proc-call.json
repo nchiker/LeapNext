@@ -14,5 +14,6 @@
   "ENDP"
  ],
  "expect": "125250",
+ "expect_leap": "125250.0000",
  "note": "500 PROC calls"
 }

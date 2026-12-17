@@ -13,5 +13,6 @@
   "END"
  ],
  "expect": "2001000",
+ "expect_leap": "2001000.0000",
  "note": "GOTO loop"
 }
