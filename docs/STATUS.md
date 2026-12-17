@@ -16,7 +16,7 @@ Read this file, then PLAN 5.3 (step 4) with PLAN 4, rows P8.1-P8.3 in 5.1, and R
 
 ## Next
 1. Step 4. Carried in: P2.4 code review M1 (a background failure of another handle during `FS_OPEN`, `FS_CLOSE` or FLUSH; a user `OPEN` or `CLOSE` ended by `BREAK` stays queued). The ROM keeps handle 3; users have 0-2, error 27 on a fourth (owner, 2026-12-11). `SAVE`/`LOAD ... PICTURE` uses HW's picture file format; there are now two pictures (step 3).
-2. Compile-bank budget (note P6.5 "As built (f)"): bank 3 has 1,981 B; steps 4-12 need about 1,455 B at the middle estimate [E]. Step 7 is the swing item. Re-check the watched `$3D00 $3D03 $3D06` when bank 3 grows past `$3D00`.
+2. Compile-bank budget (note P6.5 "As built (f)"): bank 3 has 1,981 B; steps 4-12 need about 1,430 B at the middle estimate (the P6.5 table without step 3) [E]. Step 7 is the swing item. Re-check the watched `$3D00 $3D03 $3D06` when bank 3 grows past `$3D00`.
 3. The owner's typed test (T6) is due for step 3 (and no record of one for step 2). It does not block step 4.
 
 ## Blockers
