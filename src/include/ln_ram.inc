@@ -252,7 +252,7 @@ WC_STRCNT           EQU RAM_SYM + $18
 WC_CSP              EQU RAM_SYM + $19
 WC_SAVE             EQU RAM_SYM + $34     ; SESS_SAVE
 WC_SAVE_OFS         EQU $34
-WARR_ENT            EQU $EBA8             ; 14 B: the scratch descriptor entry of a wide array access (RAM_FOR's spare tail: FOR_FRAME_ADDR_TMP is its first 2 B); 8-aligned, as ARR_ELEMADDR's `or 7` needs
+WARR_ENT            EQU $EBA8             ; 14 B: the scratch descriptor entry of a wide array access (RAM_FOR's spare tail: FOR_FRAME_ADDR_TMP is $EBA0-$EBA1, the tail $EBA2-$EBB6 is 21 B); 8-aligned, as ARR_ELEMADDR's `or 7` needs
     ASSERT SPILL_NB == SPILL_TOP + 1 && SPILL_NB < RAM_VM + $20 && (RUN_TOP - RUN_BASE) / 2 + SPILL_HDR <= $2000   ; S_max = H / 2 always fits one block, so the engine needs no 8,176 clamp
     ENDIF
 

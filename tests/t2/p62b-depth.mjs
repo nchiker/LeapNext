@@ -22,20 +22,21 @@ export default async function run(ctx) {
     return { H, held, rows, ve: s.byte('VM_ERROR_CODE'), nb: s.byte('SPILL_NB'), free0, free1: s.byte('MGR_FREE_CNT') };
   };
   const base = (n) => [...fill(n)];
+  // [name, program, pinned H] (H read from the machine; the carve is deterministic: code review M4 pins the exact values the first draft only bounded)
   const cases = [
-    ['1,003 numbers, 5,000 deep', [...base(1003), ...rec(5000)], { ok: true, hMin: 7228 }],
-    ['2,000 strings, 5,000 deep', [...sfill(2000), ...rec(5000)], { ok: true, hMin: 7228 }],
-    ['250 + 250 narrow, 5,000 deep', [...fill(250), ...sfill(250), ...rec(5000)], { ok: true, hMin: 7228 }],
-    ['wide loop round the call, 1,200 deep (spills and refills)', [...fill(300), ...rec(1200, wfor)], { ok: true, hMin: 3000, spills: true }],
-    ['4,095 arrays, 500 deep', [...dimfill(4095, 1), ...rec(500)], { ok: true, hMin: 1100 }],
+    ['1,003 numbers, 5,000 deep', [...base(1003), ...rec(5000)], 7232],
+    ['2,000 strings, 5,000 deep', [...sfill(2000), ...rec(5000)], 9248],
+    ['250 + 250 narrow, 5,000 deep', [...fill(250), ...sfill(250), ...rec(5000)], 12582],
+    ['wide loop round the call, 1,200 deep (spills and refills)', [...fill(300), ...rec(1200, wfor)], 12912, true],
+    ['4,095 arrays, 500 deep', [...dimfill(4095, 1), ...rec(500)], 3047],
   ];
-  for (const [name, lines, o] of cases) {
+  for (const [name, lines, hPin, spills] of cases) {
     const r = go(name, lines);
-    if (r.H < o.hMin) bad.push(`${name}: H ${r.H} below ${o.hMin}`);
+    if (r.H !== hPin) bad.push(`${name}: H ${r.H}, pinned ${hPin}`);
     if (r.ve !== 0 || !/ok/.test(r.rows)) bad.push(`${name}: ve ${r.ve} "${r.rows.slice(0, 60)}"`);
-    if (o.spills && r.held < 1) bad.push(`${name}: no block was held (the spill never ran)`);
+    if (spills && r.held < 1) bad.push(`${name}: no block was held (the spill never ran)`);
     if (r.nb !== 0) bad.push(`${name}: after the run SPILL_NB ${r.nb}`);   // (the free count is not compared: a run keeps its code and table banks until the next edit)
-    notes.push(`${name}: H ${r.H}${o.spills ? `, ${r.held} blocks` : ''}`);
+    notes.push(`${name}: H ${r.H}${spills ? `, ${r.held} blocks` : ''}`);
   }
   // a wide loop round the call, far past the cap: error 6, the 16 banks held at the failure, released after
   { const r = go('wide loop past the cap', [...fill(300), ...rec(9000, wfor)]);
@@ -43,12 +44,15 @@ export default async function run(ctx) {
     if (r.held !== 16) bad.push(`wide loop past the cap: ${r.held} banks held at the error, want 16`);
     if (r.nb !== 0) bad.push(`wide loop past the cap: SPILL_NB ${r.nb}`);
     notes.push(`past the cap: error ${r.ve}, ${r.held} banks held then released`); }
-  // H_MIN: more tables than fit give error 64 at RUN, one fewer runs (the edge is read from the machine: 4,032 numbers is refused, 3,000 are not)
-  { const a = go('4,032 numbers', [...fill(4032), ...rec(3)]), b = go('3,000 numbers', [...fill(3000), ...rec(3)]), c = go('1,500 numbers', [...fill(1500), ...rec(3)]);
-    if (a.ve !== 0 || !/TOO MANY/.test(a.rows)) { /* 4,032 numbers + the PROC parameter n is the 4,033rd name: compile error 1 */ }
-    if (b.ve !== 64) bad.push(`3,000 numbers: ve ${b.ve} (the carve refuses at H_MIN)`);
-    if (c.ve !== 0 || c.H < 1100) bad.push(`1,500 numbers: ve ${c.ve} H ${c.H}`);
-    notes.push(`H_MIN edge: 3,000 numbers refused (64), 1,500 run with H ${c.H}`); }
+  // the H_MIN edge (code review M1; the program has the PROC parameter m as one more number): 1,757 numbers run with H 1,104 (>= H_MIN 1,100), 1,758 are refused with error 64 (H would be 1,096); 1,756 numbers
+  // at the edge cannot recurse 5,000 deep (error 6: the guarantee is by H, PLAN 3.3)
+  { const a = go('1,757 numbers', [...fill(1757), ...rec(3)]), b = go('1,758 numbers', [...fill(1758), ...rec(3)]), c = go('1,756 numbers, 5,000 deep', [...fill(1756), ...rec(5000)]);
+    if (a.ve !== 0 || a.H !== 1104 || a.H < 1100) bad.push(`1,757 numbers: ve ${a.ve} H ${a.H} (want a run with H 1,104)`);
+    if (b.ve !== 64 || !/OUT OF MEMORY/.test(b.rows)) bad.push(`1,758 numbers: ve ${b.ve} "${b.rows.slice(0, 30)}" (want error 64)`);
+    if (c.ve !== 6 || c.H !== 1112) bad.push(`1,756 numbers, 5,000 deep: ve ${c.ve} H ${c.H} (want error 6 at H 1,112)`);
+    notes.push(`H_MIN edge: 1,757 run (H ${a.H}), 1,758 error ${b.ve}; 1,756 numbers 5,000 deep error ${c.ve}`); }
+  // the RT_LIMIT refusal (not H_MIN): 3,000 numbers do not fit above RT_LIMIT at all
+  { const d = go('3,000 numbers', [...fill(3000), ...rec(3)]); if (d.ve !== 64) bad.push(`3,000 numbers: ve ${d.ve} (want the RT_LIMIT refusal, error 64)`); notes.push('3,000 numbers: RT_LIMIT refusal 64'); }
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join(' | ') : notes.join('; ') };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p62b-depth');

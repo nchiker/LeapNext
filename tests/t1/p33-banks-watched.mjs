@@ -39,11 +39,13 @@ export default async function run(ctx) {
   }
   // P6.2b stage 0 (P6.4 review M-3): bank 0 ends in the entry block $3FF6-$3FFE (HOME names it); no watched address lies in $3FF0-$3FFF (the block and the room for later entries), and the last code byte of bank 0 is below it
   {
-    const lst = Buffer.from(ctx.file('out/build/banks/0/bank.lst')).toString('latin1'), r = scan(lst, watched), hi = watched.filter((a) => a >= 0x3FF0);
-    if (hi.length) bad.push(`watched address(es) in the bank-0 entry block area $3FF0-$3FFF: ${hi.map((a) => a.toString(16)).join(',')}`);
-    const bin = ctx.file('out/build/banks/0/bank.bin'); let end = 0x1FF6; while (end > 0 && bin[end - 1] === 0xFF) end--;
+    const lst = Buffer.from(ctx.file('out/build/banks/0/bank.lst')).toString('latin1'), r = scan(lst, watched), hi = watched.filter((a) => a >= 0x3FEA);
+    if (hi.length) bad.push(`watched address(es) in the bank-0 entry block area $3FEA-$3FFF: ${hi.map((a) => a.toString(16)).join(',')}`);
+    const bin = ctx.file('out/build/banks/0/bank.bin'); let end = 0x1FEA; while (end > 0 && bin[end - 1] === 0xFF) end--;
     if (r.hits.length) bad.push('bank 0 entry block: an instruction starts at a watched address');
-    notes.push(`bank 0: entry block $3FF6-$3FFE, last code byte below it at $${(0x2000 + end - 1).toString(16)} (bank 0 used ${end + 9} B of 8,192; the byte measure is the last code byte below the block plus 9)`);
+    const growth = end + 7 * 3 - 3861;   // the stage-0 measure (S1): the last code byte below the lowest entry + 3 B for each of the 7 entries - 3,861 (the P6.2 end)
+    if (growth > 1600) bad.push(`bank 0 grew ${growth} B by the stage-0 measure, over the 1,600 B cap (S1)`);
+    notes.push(`bank 0: entry block $3FEA-$3FFE, last code byte below it at $${(0x2000 + end - 1).toString(16)}; growth by the stage-0 measure ${growth} B of the 1,600 B cap`);
   }
   // P6.3 (D-N8, plan review L4): HOME chunk 1's new code (rom/ln_codebank.asm: VM_JMP3 .. the end of V2_CODE_HOME) is in slot 1 as well: no instruction of it starts at a watched address either (named range; its first and last
   // addresses come from home.sym; the listing lines outside it are not scanned)

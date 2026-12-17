@@ -2,6 +2,7 @@
 // names past the narrow cap, made at session time by the same wide ids); one failing statement is undone (the tables are restored from SESS_SAVE / SESS_SAVE_H) and the next statement sees the restored tables.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
+import { peek, w16 } from '../../tools/machine.mjs';
 import { wide, fill, sfill, dimfill } from '../lib/p62b.mjs';
 
 export default async function run(ctx) {
@@ -28,6 +29,23 @@ export default async function run(ctx) {
   chk('new string', o[6], 'new2');
   // the exact 253rd number: a program of 252 numbers, then the session adds one
   { const p = wide(ctx, [...fill(252), 'END'], [':w1 = 2: PRINT w1 + v251', ':PRINT w1']); chk('the 253rd number', p.out.map((x) => x.join('|')).join(' '), '253 2'); }
+  // code review M2: (a) a 251-number program whose session adds the 252nd and 253rd numbers (id 251 narrow, id 252 = h 1 lo 0): values, the counts, RT_NUM_COUNT and the table bases against the carve model;
+  // (b) a failing statement that first creates a new wide number and a wide array: the counts and SESS_SAVE_H are restored, the old values intact
+  { const q = wide(ctx, [...fill(251), 'END'], [':a1 = 11: a2 = 22: PRINT a1; a2; v250; a1 + a2']);
+    chk('252nd and 253rd numbers (values: 11, 22, 250, 33)', q.out[0].join('').replace(/\s/g, ''), '112225033');
+    const { m, S } = q.s, byte = (n, i = 0) => peek(m, S(n) + i)[0], w16c = (n) => w16(m, S(n));
+    chk('count after the session', `${byte('SYM_COUNTS')},${byte('SYM_COUNTS_H')}`, '1,1');   // 253 = h 1, lo 1
+    chk('RT_NUM_COUNT', byte('RT_NUM_COUNT'), 252);
+    const top = S('RUN_TOP'), slots = 256 + 1, float = top - 5 * slots, sym = float - 3 * slots;
+    chk('table bases', `${w16c('RT_FLOATTAB_PTR').toString(16)},${w16c('RT_SYMTAB_PTR').toString(16)}`, `${float.toString(16)},${sym.toString(16)}`); }
+  { const q = wide(ctx, [...fill(260), ...dimfill(257, 2), 'v259 = 7', 'q256(1) = 5', 'END'], [':PRINT v259; q256(1)']);
+    const { m, S } = q.s, cells = () => `${peek(m, S('SYM_COUNTS'), 5).join(',')}/${peek(m, S('SYM_COUNTS_H'), 5).join(',')}/${w16(m, S('RT_SYMTAB_PTR'))}`;
+    const before = cells();
+    const e = q.s.F.cmd(':w1 = 3: DIM zz(5): PRINT )');   // a compile error: the session undo restores the tables (a run-time error keeps the names, as the narrow session does)
+    chk('failing statement raised an error', /ERROR|SYNTAX|UNEXPECTED/i.test(e), true);
+    chk('counts and bases restored after the undo', cells(), before);
+    const again = q.s.out(':PRINT v259; q256(1); w1').join('|').replace(/\s/g, '');
+    chk('old values intact, the undone name is new again', again, '750'); }
   notes.push('immediate statements read / write wide names, add the 253rd number and the 257th array, a failing one is undone and the next sees the restored tables');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join(' | ') : notes.join('; ') };
 }

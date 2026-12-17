@@ -110,7 +110,7 @@ VM_CSP:           equ RAM_SYM + $19   ; 2: control stack pointer (lowest used by
 ; SAVE ... ALL chain and pointer checks rely on it). The array pointer tables hold absolute
 ; descriptor addresses, so element access is unchanged. FREE(1) reports ARR2_TOP - ARR2_END.
 ARR2_END:         equ RAM_SYM + $1B   ; 2: next free byte of segment 2 (reset by VM_INIT)
-ARR2_SWAPPED:     equ RAM_SYM + $1D   ; 1: nonzero while ARRAYS_END/ARR2_END are exchanged
+ARR2_SWAPPED:     equ RAM_SYM + $1D   ; 1: (P6.2b: now WIDE_H / ARR_IDH, the h of a wide INPUT target or wide array id in hand; was: nonzero while ARRAYS_END/ARR2_END are exchanged)
 ; R10.9 Phase 2C -- persistent Array Store (rom/exrom_v2_arrstore.asm). The store occupies
 ; ARR2_BASE .. PAS_END; entry = [len:2][kind:1 (2 numeric | 3 string)][namelen:1][name][descriptor].
 ; PAS_END is set at cold start (V2_EXROM_ENTRY) and by NEW only -- never by MEM_INIT_V2, which

@@ -643,7 +643,7 @@ VM_INIT_REGS:
         ld (VM_HALTED),a
         ld (VM_OUTPUT_ROW),a    ; R8.5 -- PRINT/LPRINT's own output cursor;
         ld (VM_OUTPUT_COL),a
-        ld (ARR2_SWAPPED),a     ; = WIDE_H (below): the dead P5.2 cell now clears the wide-target h at every VM_INIT / VM_INIT_SESSION (an error between a wide DIM or INPUT's first byte and its store leaves it set)
+        ld (ARR2_SWAPPED),a     ; = WIDE_H (asserted equal below): the dead P5.2 cell now clears the wide-target h at every VM_INIT / VM_INIT_SESSION (an error between a wide DIM or INPUT's first byte and its store leaves it set)
         ret
 
 ; RC (session variables): VM_INIT_SESSION -- an immediate statement in a session. The arena, segment 2
@@ -729,6 +729,11 @@ STR_VAR_W:                      ; HL = a variable's locator (not its index) -> H
         jp STR_VAR_L
         ASSERT $ <= $0E40                     ; the first hole (the old session move)
         DS $0E40 - $, $FF
+
+; P6.2b code review M3: bank 0 cannot include v2_layout.inc, so it names HOME's cells by ln_ram.inc's WC_* copies; every copy is asserted equal here (0 B)
+    ASSERT WC_CNT == SYM_COUNTS && WC_SYMTAB == RT_SYMTAB_PTR && WC_FLOATTAB == RT_FLOATTAB_PTR && WC_STRTAB == RT_STRTAB_PTR && WC_ARRPTR == RT_ARRPTR_PTR && WC_STRARRPTR == RT_STRARRPTR_PTR
+    ASSERT WC_NUMCNT == RT_NUM_COUNT && WC_STRCNT == RT_STR_COUNT && WC_CSP == VM_CSP && WC_SAVE == SESS_SAVE && WC_SAVE_OFS == SESS_SAVE_OFS
+    ASSERT SYM_COUNTS_H == SYM_COUNTS - 5 && SESS_SAVE_H == SESS_SAVE - 5 && WIDE_H == ARR2_SWAPPED && ARR_IDH == WIDE_H
 
 
 

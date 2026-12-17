@@ -2352,6 +2352,8 @@ EMIT_ARRN_OPERAND:
         inc a
         rst $20
         ret
+    ASSERT OPW_LOAD_N == 109 && OPW_ARR == 119   ; P6.2b code review M3: bank 0's W_WIDE subtracts the literal 109 and VM_OP_EXT_W bounds the opcode with 31 + 11
+
 ; EMIT_WARR -- P6.2b: A = a narrow array opcode (WARR_OPS), B = the id's lo, C's high nibble = its h: emits [OPW_ARR][sub][lo][h], sub = the opcode's place in WARR_OPS. Keeps B, C, E; destroys AF, D, HL.
 EMIT_WARR:
         ld hl,WARR_OPS

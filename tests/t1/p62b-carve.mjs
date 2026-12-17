@@ -1,7 +1,7 @@
 // P6.2b t1:p62b-carve (docs/parts/P6.2b.md 6.2, D-W3, review M1): the run-table carve against a byte-exact model. For programs of n numbers / m strings / a arrays / sa string arrays (counts 0, 251, 252, 253,
 // 504, 505, 1,003 and the arrays 255, 256, 300), after the RUN the table pointers and RT_BOT are read from the machine and compared with the model: from RUN_TOP down STRARR (3 B x count), ARR (3 B x count),
 // STR (3 B x slots), FLOAT (5 B x (slots + 4 temporaries when h = 0)), SYM (3 B x slots); slots = h x 256 + lo when h >= 1 (the four slots 252..255 of each page are holes), else the count. RT_NUM_COUNT and
-// RT_STR_COUNT = min(count, 252) as a count of one page. The refusal: 3,000 numbers (H below H_MIN) give error 64 at RUN with the program kept and the machine still usable.
+// RT_STR_COUNT = min(count, 252) as a count of one page. The refusals: 3,000 numbers do not fit above RT_LIMIT (the RT_LIMIT refusal; the H_MIN edge itself is t2:p62b-depth's) and give error 64 at RUN with the program kept and the machine still usable.
 import { pathToFileURL } from 'node:url';
 import { session } from '../lib/p53.mjs';
 import { standalone } from '../lib/standalone.mjs';

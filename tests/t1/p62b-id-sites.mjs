@@ -99,8 +99,8 @@ export function ffCensus(text) {
 }
 
 
-// S4 (size review, finding H1): the TRANSITIVE reach of every HOME routine that bank-0 code calls directly. Bank 0 runs in slot 1, so only HOME below $2000 is mapped: a direct callee, and everything it can reach by
-// CALL / JP / JR / DJNZ / RST (not $30: the gate) or by falling through its end, must stay below $2000 -- the only ways out are FARCALL (a gate call) and GATE_ERR (the error exit). EQU aliases are not routine ends.
+// S4 (size review, finding H1; it REPLACES D-W1's dynamic check, which was never built (code review L4)): the TRANSITIVE reach of every HOME routine that bank-0 code calls directly. Bank 0 runs in slot 1, so only HOME below $2000 is mapped: a direct callee, and everything it can reach by
+// CALL / JP / JR / DJNZ or by falling through its end (RST edges are NOT followed: the slot-0 vectors $08/$10/$20/$28 are not labelled routines; code review L4: no direct callee uses them today, the planted-fault controls below keep the walk honest; the gate `rst $30` is a gate call by design), must stay below $2000 -- the only ways out are FARCALL (a gate call) and GATE_ERR (the error exit). EQU aliases are not routine ends.
 // Returns the violations as text: "root -> ... -> target @addr".
 const BANK0_OK = new Set(['FARCALL', 'GATE_ERR']);
 export function bank0Reach(bank0Text, homeText, symMap) {

@@ -226,27 +226,27 @@
   },
   "W_ID": {
    "size": 2,
-   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (23 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
+   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (21 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
    "union": "for-tail"
   },
   "W_P": {
    "size": 2,
-   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (23 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
+   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (21 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
    "union": "for-tail"
   },
   "W_Q": {
    "size": 1,
-   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (23 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
+   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (21 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
    "union": "for-tail"
   },
   "W_C": {
    "size": 1,
-   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (23 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
+   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (21 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
    "union": "for-tail"
   },
   "WARR_ENT": {
    "size": 14,
-   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (23 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
+   "why": "P6.2b: a scratch cell in RAM_FOR's spare tail (21 B after FOR_FRAME_ADDR_TMP's 2 used), nothing at run time reads the tail",
    "union": "for-tail"
   },
   "WC_SYMTAB": {

@@ -203,7 +203,7 @@ W_WIDE:
     ld hl,(VM_IP)
     dec hl
     ld a,(hl)
-    sub 109                     ; OPW_LOAD_N (include/ln_compile.inc; asserted in HOME); VM_OP_EXT_W bounds the opcode to 109..119
+    sub 109                     ; OPW_LOAD_N (include/ln_compile.inc; asserted in bank 3's compiler.asm); VM_OP_EXT_W bounds the opcode to 109..119
     add a,a
     ld c,a
     ld b,0

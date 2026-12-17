@@ -537,7 +537,7 @@ ARR_B_LOAD:
     ld hl,(ARR_DESC+10)
     ld a,(ARR_DESC+12)
     call ARR_B_BANK             ; E = L, HL = the data's window address
-    DS 13,0                     ; P6.2b stage B: NOPs (DIM only; 52 T), so that no instruction starts at the watched $25C8 / $25D4 (t1:p33-banks-watched; the stage-B code before this routine moved it)
+    DS 13,0                     ; P6.2b stage B: NOPs in ARR_B_LOAD (the narrow descriptor load HOME's ACACHE_GET calls on a cache MISS, so it runs on narrow paths: +52 T a miss, +40 T net of ARR_PADA 3 -> 0; ARR_B_LOCATOR also gained +10 T a call for `ld a,(ARR_IDH)`), so that no instruction starts at the watched $25C8 / $25D4 (t1:p33-banks-watched; the stage-B code before this routine moved it)
     pop af
     pop bc
     ex (sp),hl                  ; HL = the entry, the window address on the stack
@@ -557,7 +557,7 @@ ARR_B_LOAD:
     inc l
     ld (hl),d                   ; +5: the data
     IF ARR_PADA > 0
-    DS ARR_PADA, 0              ; P6.2/P6.3: NOPs (DIM only), before the `inc l`, so that no instruction starts at the watched $25C8 (the code chain entries moved this routine 6 B)
+    DS ARR_PADA, 0              ; P6.2/P6.3: NOPs (a pad inside this array routine; the routine is entered on a narrow cache miss as well), before the `inc l`, so that no instruction starts at the watched $25C8 (the code chain entries moved this routine 6 B)
     ENDIF
     inc l
     ld a,(ARR_DESC+9)

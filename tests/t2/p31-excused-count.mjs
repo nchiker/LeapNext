@@ -51,6 +51,7 @@ export default async function run(ctx) {
   if (classify({ lines: ['PRINT FREE(1)'] }, { rows: [] }, { field: 'rows[0]', want: '1', got: '2' }) !== 'L') bad.push('FREE(1) with a row difference is not class L');
   if (classify({ lines: ['PRINT FREE()'] }, { rows: [] }, { field: 'ce', want: 0, got: 1 }) !== null) bad.push('a ce difference of a FREE() case was classified');
   for (const e of entries) if (e.part === 'P3.1') { if (!(e.class in got)) bad.push(`${e.unit} ${e.field}: class "${e.class}"`); else got[e.class]++; }
+  got.W = entries.filter((e) => e.class === 'W' && e.part === 'P6.2b').length;   // P6.2b code review L5: class W entries carry part P6.2b
   for (const c of ['W', 'P', 'O', 'I']) if (got[c] !== PIN[c]) bad.push(`class ${c}: ${got[c]} entries, pinned ${PIN[c]}`);
   if (entries.length !== PIN.total) bad.push(`${entries.length} entries in total, pinned ${PIN.total}`);
   if (entries.some((e) => e.part === 'P3.1' && /\*/.test(e.unit))) bad.push('a wildcard unit in a P3.1 entry');

@@ -25,10 +25,16 @@ export default async function run(ctx) {
     const r = wide(ctx, [...base, `DEF FN f(x) = ${ex} + FN f(v258)`, 'PRINT FN f(1)'], IMM);
     chk(`H1 ${what}`, r.ve === 2 && /STACK OVERFLOW LINE 78\d/.test(tail(r.rows, 2)), `ve ${r.ve}, "${tail(r.rows, 2)}"`); after(`H1 ${what}`, r);
   }
-  // a 253-char-plus string grown past 255 in a wide string: truncated as a narrow one is (no error), the wide variable still works
-  { const r = wide(ctx, [...base, 'a259$ = "x"', 'FOR i = 1 TO 30: a259$ = a259$ + "xxxxxxxxxx": NEXT i', 'PRINT LEN(a259$)'], IMM); chk('string grow', r.ve === 0 || r.ve === 64 || r.ve === 11, `ve ${r.ve}`); after('string grow', r); }
-  // CLEAR inside a wide loop: the NEXT then has no FOR (error 7 / the narrow outcome), the immediate statement still works
-  { const r = wide(ctx, [...base, 'FOR v259 = 1 TO 3', 'CLEAR', 'NEXT v259'], IMM); chk('CLEAR in a wide loop', r.ve !== 0 || r.ce !== 0, 'no error'); }
+  // a string grown past 255 characters in a wide string: the outcome (error code and screen) is the narrow twin's exactly (code review M4)
+  { const grow = (nm) => ['FOR i = 1 TO 30: ' + nm + ' = ' + nm + ' + "xxxxxxxxxx": NEXT i', 'PRINT LEN(' + nm + ')'];
+    const w = wide(ctx, [...base, 'a259$ = "x"', ...grow('a259$')], IMM), n = wide(ctx, ['DIM na(3)', 'na(1) = 5', 'n$ = "x"', ...grow('n$')]);
+    { const a = `${w.ve}|${tail(w.rows, 2).replace(/LINE \d+/, '')}`, b = `${n.ve}|${tail(n.rows, 2).replace(/LINE \d+/, '')}`; chk('string grow', a === b, `wide "${a}" narrow "${b}"`); }
+    chk('string grow: the narrow twin ran to a result', n.ve === 0 || n.ve === 64 || n.ve === 11, `ve ${n.ve}`);
+    after('string grow', w); }
+  // CLEAR inside a wide loop: the NEXT has no FOR, error 7, exactly as the narrow loop (the immediate statement after it works)
+  { const r = wide(ctx, [...base, 'FOR v259 = 1 TO 3', 'CLEAR', 'NEXT v259'], [':v259 = 3: a259$ = "ok": PRINT v259 + v1; a259$']);   // CLEAR zeroes the variables and un-DIMs the arrays
+    chk('CLEAR in a wide loop', r.ve === 7 && r.ce === 0, `ve ${r.ve} ce ${r.ce} "${tail(r.rows, 2)}"`);
+    chk('after CLEAR in a wide loop', (r.out[0] ?? []).join('|') === '3ok', `printed "${(r.out[0] ?? []).join('|')}"`); }
   // BREAK in a wide loop and at the Nth wide dispatch
   { const s = session(ctx), { m, S } = s;
     s.F.setProgram([...base, 'FOR v259 = 1 TO 100000', 'v258 = v259', 'NEXT v259', 'PRINT "past"']);
