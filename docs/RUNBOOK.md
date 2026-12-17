@@ -4,7 +4,8 @@ Applies to every Claude session in this folder.
 - Architecture and parts: `docs/PLAN.md` (**PLAN.md rev 1**). Do not copy it into notes; cite its sections.
 - Part list and states: `docs/PROJECT_PLAN.md`.
 - Tests: `docs/TEST_PLAN.md`.
-- Current state: `docs/STATUS.md`.
+- Current state: `docs/STATUS.md` (one page); everything older: `docs/STATUS_HISTORY.md`.
+- **From P6.2b on, section 12 rules.** Where it differs from sections 2 to 11, section 12 applies.
 
 Ids follow PLAN 0.1: H1-H4 are Hardware-IDE changes only, and review findings are Rev1-xx.
 
@@ -83,7 +84,7 @@ A part is **done** when its acceptance tests pass and its review findings are fi
 reviewer checks the note's pass criteria and says what it checked.
 
 **Order rules:**
-- Parts run in PROJECT_PLAN order, one at a time: P0 ... P3.7, H1, P4 ... P10.4, P11, then P12.
+- Parts ran in PROJECT_PLAN order, one at a time, up to P6.4. From P6.2b on, the order is the 13 steps of PLAN 5.3.
 - P2.3 allocates every word and opcode of P2-P12 once; later parts only fill handlers.
 - Only one builder works at a time. A parallel Haiku sweep may read source, but not write it.
 - **Speed-ups (owner's say-so, 2026-12-10):**
@@ -115,7 +116,7 @@ reviewer checks the note's pass criteria and says what it checked.
 
 ## 6. Recording results
 After each step update, in this order:
-1. `docs/STATUS.md`: one line per part, `date | part | step reached | tests (summary.txt totals) | open findings`.
+1. `docs/STATUS.md`: replace what changed and keep it to one page. The part-log line, `date | part | step reached | tests (summary.txt totals) | open findings`, goes at the end of `docs/STATUS_HISTORY.md`.
 2. `docs/PROJECT_PLAN.md` status row: plan rev / code rev (`-`, `ok`, `fix`) and state (`not started`, `in progress`, `done`, `blocked`).
 3. Review files stay in `docs/parts/` (`Pn.m.review.md`); keep each reviewer's verdict at the top.
 4. Any divergence from PLAN (a changed budget, address or part) goes into the part's note under "Changes to PLAN" and
@@ -342,3 +343,77 @@ changed; anything else needing the owner stops.
 
 **Hardware-IDE (approved):** after P4.5, copy the three `leapnext-*` files to HW `roms/`, update `roms/README.md`
 (build id, hashes, known limits), run HW `tests/leapnext.mjs`, and commit locally (not pushed). Nothing else in HW.
+
+## 12. The remaining steps (OD20, owner, 2026-12-16)
+Applies from P6.2b to the release. The steps are in PLAN 5.3. The hard rules (section 1), the models (section 3) and every
+test stay as they are: no test is removed, weakened or skipped.
+
+### 12.1 What changes
+| Subject | Rule |
+|---|---|
+| **Note** | One note a step, `docs/parts/P<first part>.md`, at most about 2,000 words: goal, interfaces, byte budget for each place, fixed addresses, risks, acceptance tests by name. Measurements go in as a table, not as a narrative |
+| **Plan review (Opus)** | Only for memory layout, file formats, interrupts or error handling, and only on the subject PLAN 5.3 names. Other steps are level C: a fresh Sonnet checks the note |
+| **Code review (Opus)** | One a step, on the whole diff. Fix the findings in one pass |
+| **Speed** | T5 runs once at the step's close. The only speed stop is a row over its PLAN 6.1 limit against Leap. Shares and the caps against `ref-p37` are reported. Add no new `PART_SHARE` entry |
+| **Tests** | One full run on the step's finished ROM, then only what the fixes change |
+| **Commits** | One commit for each word or part inside a step, so a fault can be traced, with the note's short "As built" |
+| **Recording** | STATUS stays one page. The part-log line goes to `STATUS_HISTORY.md` |
+| **Temporary rules** | Any pin, cap, reserved gap or interim limit is written with the step that ends it. That step removes it or renews it with a reason |
+
+### 12.2 One step
+1. Write the note. The next step's note may be written while this one is built (section 4, speed-up 3).
+2. Plan review or note check, by level. Answer the findings and build in one run if none needs the owner.
+3. One full test run, T5, then the Opus code review.
+4. One fix pass, with a rerun of what changed.
+5. Commit, push, `--make-ref`, and update STATUS.
+
+At the end of steps 2 to 6 and at step 13, ask the owner for the typed test (T6). It does not block the next step.
+
+### 12.3 Removing the P2.1 address pins (step 1, between stage A and the next stage of P6.2b)
+P2.1 kept Leap's address for every symbol in `$0CD5-$2009` so that slot 0 kept usable rooms and few tests reran. Those
+reasons have passed. The pins now make each changed routine jump out to chunk 1.
+
+**Tried in a scratch copy of `3708aab` (build `466b24882af5`), not in the tree [M]:**
+
+| Check | Result |
+|---|---|
+| Free run below the shim | 1,373 B to 2,295 B |
+| T3c and T3r | 1,906 pass, 0 fail |
+| T2 | 238 pass, 1 fail: `t2:p21-layout` check (3), which is the pin itself |
+| T5 | +0 ticks on 13 of 13 rows |
+| T1, T4, Pi 400 | **not run** |
+
+**What the trial changed:**
+- removed the pads (`DS`) in `exrom_v2_vm_core.asm`, the pads to `$0CD5` and `$1013` in `v2_home.asm`, and the pads that held
+  addresses in `memory.asm` (5 B and 401 B), `graphics.asm` (32 B) and `interrupt.asm` (6 B and 2 B);
+- removed `ASSERT $ == $0302` in `memory.asm`;
+- set the count of `BUILTIN_FN_STICK` and `OP_OUT` in `R3_ALLOW` (`tools/t0.mjs`) to 0, because that code is now in slot 0.
+
+**To build it (level C, its own commit):**
+1. Make the same changes. Keep the alignment pads, `$0055`, `$0100` and `SHIM_END`.
+2. Retire only the `$0CD5-$2009` part of `t2:p21-layout` check (3). Any other check that names an old address reads it from
+   the symbol file instead.
+3. Check which instruction starts at `$1A45`, the one watched address in the moved code that is still live
+   (`tools/watched-addresses.json`).
+4. Full run with T1 and T4, then T5. The build must be tick-identical to `ref-p64`.
+5. Opus code review. It also says whether the 120 B HOME cap of P6.2b, set for the pinned ROM, should change.
+
+### 12.4 The three slow interrupt units
+`t4:p33-sel-isr`, `t4:p32-sel-isr` and `t4:p34-sel-isr` took 834, 743 and 326 s in a run of 1,082 s [M, stage 0]. Split each into
+several units that together cover exactly the same cases, so they run side by side. Check the case totals before and after.
+Do it in step 1 or 2; it changes no ROM byte.
+
+### 12.5 Duties carried into the steps
+| Step | Duty | From |
+|---|---|---|
+| 2 | Class N ends; at least 212 `IF` levels; a 500-arm `ELSEIF` chain; one unit pins the bracket, `IF` and `FOR` maxima | Fable review, 2026-12-16 |
+| 2 | `LOAD` releases the code chain, the compile banks and the run data banks at the first successful read. A failed open keeps the program and session | Fable review, 2026-12-16 |
+| 2 | The compile-bank budget for steps 3 to 12 | PLAN 5.3 |
+| 3 | Returning sprite names come off `tools/removed-symbols.json` | P2.1 |
+| 4 | A background failure of another handle during `FS_OPEN`, `FS_CLOSE` or FLUSH; a user `OPEN` or `CLOSE` ended by `BREAK` stays queued | P2.4 code review M1 |
+| 9 | Re-pin the Spill depth (10,602) and re-check the 16-bank cap | P6.4 |
+| 11 | The owner's boot budget comes first; the layout id covers the string heap pages and the `.ARR` format | RUNBOOK_P6 |
+
+### 12.6 Stops
+Section 7 and the hard stops of RUNBOOK_P6 section 3 still hold, with one change: "a speed share or cap still over" now
+means a row over its PLAN 6.1 limit against Leap.

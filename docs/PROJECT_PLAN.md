@@ -50,8 +50,8 @@ exist only because of memory.
 - Source: PLAN 5.1 (goals, budgets, tests) and 5.2 (P0 steps). Design notes: `docs/parts/Pn.m.md`; P0.1, P0.2, P0.2b,
   P0.3, P0.4 and P0.5 are written. Review files: `docs/parts/P0.1-P0.2_check.md`, `P0.3_plan_review.md`,
   `P0.4_plan_review.md`.
-- **Order:** P0.1 -> ... -> P3.7 -> H1 -> P4.1 -> P4.2 -> P4.3 -> P4.4 -> P4.4b -> P4.5 -> P4.6 -> P5.1 -> ... -> P10.4 -> P11.1 -> P11.2 -> P12.1 -> ... -> P12.8, one
-  part at a time.
+- **Order:** P0.1 to P6.4 ran one part at a time, in table order. **From P6.2b on, the order is the 13 steps of PLAN 5.3
+  (OD20, 2026-12-16)**; the State column gives each part's step. The "Depends on" column is the old order.
 - **"Lvl"** is the review level (PLAN 5.0):
   - F = Opus plan review and Opus code review;
   - C = Opus code review only;
@@ -108,40 +108,41 @@ exist only because of memory.
 | P6.2 | Compile space (stage A) | F | P6.1, P6.0 go | 1.5K banks 2-3 (+620 B built; HOME net -4 B; bank 0 about +92 B) | HOME `c8acd3d5fd5b` | 2,203 pass, 0 fail, 16 skip; T3c 953/953; speed 13/13 (compile +0.108 / +0.167 points vs `ref-p61`, share 0.35) | **done 2026-12-16** (committed, pushed; reference `ref-p62`): Fable ruling lever (F1 + L1 + L2); Opus code review APPROVE WITH CHANGES (H1, CR-2, M1, L1-L7 applied); `docs/parts/P6.2.md` "As built" |
 | P6.3 | Code banks | F | P6.2 | HOME +233 of 260, bank 3 +419, bank 0 +88, slot 7 +6, slot 0 none | HOME `ee0fc3e57312` | 2,227 pass, 0 fail; speed: compile-long +0.422 / compile-sum +0.469 vs `ref-p62` (share 0.40, allowed by F-5) | **done 2026-12-16** (reference `ref-p63`): Opus plan review, straddle ruling, code review (fixes applied); block-IF nesting 212 -> 159 (class N); `docs/parts/P6.3.md` "As fixed"; next P6.4 |
 | P6.4 | Spill | F | P6.3 | HOME +64 of 120, bank 0 +338 of 360 | HOME `ae4b48366c62` | 2,236 units 0 fail; speed 13/13, compile rows tick-identical, run +216 ticks | **done 2026-12-16** (`3d07205`, ref `5590fe6` `ref-p64`): `docs/parts/P6.4.md`, plan review, code review APPROVE WITH FIXES applied (tests/docs only); class V; spill 587,500 T, runaway 12.7 s; **M-3 (spill entries to a top-down block at `$3FF7`) is the first step of the next bank-0 part** |
-| P6.2b | WIDE ids (4,032/4,095 capacity; ce1, ce39) | F | P6.4 | HOME cap 120 B | - | - | not started; split out of P6.2 by Opus (`P6.2_plan_review.md`); needs its own note and plan review; order: after P6.4, before P6.5; **`tools/prof-compile.mjs` and one retro profile of P6.3 come first** (Fable review item 3; tool done and retro profile in `docs/parts/P6.3.md`, 2026-12-16) |
-| P6.5 | `ELSEIF` | F | P6.4 | 0.2K bank 2 | - | - | not started; requirements (Fable review, followed): **at least 212 IF levels** (thread the open IF slots through the 3-byte placeholders, one head cell), `ELSEIF` arms in a loop (500-arm chain), class N ends here, one unit pinning all three nesting maxima; M-3 first if bank 0 changes |
-| P6.6 | Session file, warm start | F | P6.5 | 1K | - | - | not started; requirements: boot budget set before it (suggested 90 frames, owner to confirm); `LOAD` fix at `FP_RESET` in bank 6 (code chain, compile banks, run data banks; about 12 B; one T2 unit); M-3 at the latest |
-| P6.7 | Speed check | L | P6.6 | none | - | - | not started |
-| P7.1 | Pictures | F | P6.7 | 0.4K bank 5 | - | - | not started |
-| P7.2 | Sprites | F | P7.1 | 0.8K | - | - | not started |
-| P7.3 | Speed check | L | P7.2 | none | - | - | not started |
-| P8.1 | File words | F | P7.3 | 0.8K bank 6 | - | - | not started |
-| P8.2 | Picture files | F | P8.1 | 0.6K | - | - | not started |
-| P8.3 | Handles | F | P8.2 | 0.8K | - | - | not started |
-| P8.4 | Speed check | L | P8.3 | none | - | - | not started |
-| P9.1 | Web | F | P8.4 | 0.6K | - | - | not started |
-| P9.2 | Link | F | P9.1 | 0.9K | - | - | not started |
-| P9.3 | Speed check | L | P9.2 | none | - | - | not started |
-| P10.1 | Sound | F | P9.3 | 0.3K bank 7 | - | - | not started |
-| P10.2 | Speed words | F | P10.1 | 0.3K | - | - | not started |
-| P10.3 | Keys, `REG`, `MEMCOPY` | F | P10.2 | 0.5K | - | - | not started |
-| P10.4 | Speed check | L | P10.3 | none | - | - | not started |
-| P11.1 | Final speed check, Pi 400 run | L | P10.4 | none | - | - | not started |
-| P11.2 | Release (first) | L | P11.1 | - | - | - | not started |
-| P12.1 | `REPEAT`, named `EXIT` | F | P11.2 | 0.2-0.5K | - | - | not started |
-| P12.2 | `SELECT ON` | F | P12.1 | 0.2-0.5K | - | - | not started |
-| P12.3 | `WHEN ERROR` | F | P12.2 | 0.2-0.5K | - | - | not started |
-| P12.4 | `PLAY` | F | P12.3 | 0.2-0.5K | - | - | not started |
-| P12.5 | `PROC`/`DEF FN` with several parameters and locals | F | P12.4 | 0.2-0.5K | - | - | not started; must re-pin the Spill depth N_CAP 10,602 and re-check the 16-bank cap (`t2:p64-depth`, `t2:p42-depth`) |
-| P12.6 | `INPUT "prompt"; v` | F | P12.5 | 0.2K | - | - | not started |
-| P12.7 | User windows (option, if room) | F | P12.6 | 0.5K | - | - | not started |
-| P12.8 | Speed check and T6 | L | P12.7 | none | - | - | not started |
+| P6.2b | WIDE ids (4,032/4,095 capacity; ce1, ce39) | F | P6.4 | HOME cap 120 B | - | - | **in progress (step 1)**: stage 0 committed `3708aab`, stage A being built; split out of P6.2 by Opus (`P6.2_plan_review.md`); needs its own note and plan review; order: after P6.4, before P6.5; **`tools/prof-compile.mjs` and one retro profile of P6.3 come first** (Fable review item 3; tool done and retro profile in `docs/parts/P6.3.md`, 2026-12-16) |
+| P6.5 | `ELSEIF` | C | P6.4 | 0.2K bank 2 | - | - | not started (step 2); requirements (Fable review, followed): **at least 212 IF levels** (thread the open IF slots through the 3-byte placeholders, one head cell), `ELSEIF` arms in a loop (500-arm chain), class N ends here, one unit pinning all three nesting maxima; M-3 first if bank 0 changes |
+| P6.6 | Session file, warm start | F | P6.5 | 1K | - | - | not started (step 11); requirements: boot budget set before it (suggested 90 frames, owner to confirm); **done in step 2, not here:** `LOAD` fix at `FP_RESET` in bank 6 (code chain, compile banks, run data banks; about 12 B; one T2 unit); M-3 at the latest |
+| P6.7 | Speed check | L | P6.6 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
+| P7.1 | Pictures | F | P6.7 | 0.4K bank 5 | - | - | not started (step 3) |
+| P7.2 | Sprites | F | P7.1 | 0.8K | - | - | not started (step 3) |
+| P7.3 | Speed check | L | P7.2 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
+| P8.1 | File words | F | P7.3 | 0.8K bank 6 | - | - | not started (step 4) |
+| P8.2 | Picture files | F | P8.1 | 0.6K | - | - | not started (step 4) |
+| P8.3 | Handles | F | P8.2 | 0.8K | - | - | not started (step 4) |
+| P8.4 | Speed check | L | P8.3 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
+| P9.1 | Web | C | P8.4 | 0.6K | - | - | not started (step 5) |
+| P9.2 | Link | C | P9.1 | 0.9K | - | - | not started (step 5) |
+| P9.3 | Speed check | L | P9.2 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
+| P10.1 | Sound | F | P9.3 | 0.3K bank 7 | - | - | not started (step 6) |
+| P10.2 | Speed words | F | P10.1 | 0.3K | - | - | not started (step 6) |
+| P10.3 | Keys, `REG`, `MEMCOPY` | F | P10.2 | 0.5K | - | - | not started (step 6) |
+| P10.4 | Speed check | L | P10.3 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
+| P11.1 | Final speed check, Pi 400 run | L | P10.4 | none | - | - | not started (step 13) |
+| P11.2 | Release (first) | L | P11.1 | - | - | - | not started (step 13) |
+| P12.1 | `REPEAT`, named `EXIT` | C | P11.2 | 0.2-0.5K | - | - | not started (step 7) |
+| P12.2 | `SELECT ON` | C | P12.1 | 0.2-0.5K | - | - | not started (step 7) |
+| P12.3 | `WHEN ERROR` | F | P12.2 | 0.2-0.5K | - | - | not started (step 8) |
+| P12.4 | `PLAY` | C | P12.3 | 0.2-0.5K | - | - | not started (step 10) |
+| P12.5 | `PROC`/`DEF FN` with several parameters and locals | F | P12.4 | 0.2-0.5K | - | - | not started (step 9); must re-pin the Spill depth N_CAP 10,602 and re-check the 16-bank cap (`t2:p64-depth`, `t2:p42-depth`) |
+| P12.6 | `INPUT "prompt"; v` | C | P12.5 | 0.2K | - | - | not started (step 7) |
+| P12.7 | User windows (option, if room) | C | P12.6 | 0.5K | - | - | not started (step 12) |
+| P12.8 | Speed check and T6 | L | P12.7 | none | - | - | not started (step 13) |
 
 Notes:
 - **"Depends on"** is the single sequential order of PLAN 5.0. Two rules are explicit: P6.2 needs P6.0's "go", and
   P2.3 allocates every name and opcode for P2-P12.
 - **Speed budgets** are in PLAN 6.1. Its columns apply as follows: P2-P4 to P2.6, P3.7 and P4.6; P5-P6 to P5.6 and
-  P6.7; Final to P7.3 onwards. A part over budget stops for a fix or an owner ruling.
+  steps 1 and 2; Final to steps 3 to 13. A step over its PLAN 6.1 limit stops for a fix or an owner ruling. Per-part shares
+  are reported, not enforced (OD20).
 - **Recursion:** never below 739 (PLAN 1.4).
 
 ## 5. Changes to the existing projects (PLAN 8)

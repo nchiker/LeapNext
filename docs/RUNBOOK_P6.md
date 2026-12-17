@@ -1,5 +1,13 @@
 # LeapNext runbook: phase 6 (P6.0 to P6.7)
 
+> **Changed on 2026-12-16 (OD20).** From P6.2b on, the order is PLAN 5.3 and the working rules are RUNBOOK 12; where this
+> file differs, those apply. What that means here:
+> - order: P6.2b (with the pin removal), then P6.5 with the `LOAD` fix. P6.6 is now step 11. P6.7 is no longer a separate part;
+> - the speed shares of section 4 and the caps against `ref-p37` are reported, not enforced;
+> - the phase end (section 6) comes after step 2. Its typed test leaves out `SAVE ... ALL` and the program offered back after
+>   Reset, which move to step 13's test;
+> - the models, the nighttime rules, the other hard stops and the requirements listed for P6.5 and P6.6 stay.
+
 Written 2026-12-15, after P5.6 and the Pi 400 checks. `docs/RUNBOOK.md` still rules (sections 1-8, appendices A and B);
 this file adds the P6 order, carried items, budgets, nighttime rules and stops. Where the two differ on P6, this file
 applies. It follows the shape of `docs/RUNBOOK_P5.md` (which stays as history) and is the start point for P6.

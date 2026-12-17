@@ -37,7 +37,7 @@ Nothing in these two trees was changed, built or run:
 | Q-nn, N-n, D11-DISP (a big-float display defect, fixed in Leap) | ids from LP's defect register and decision reviews; each use names its LP file | LP `docs/V2_DEFECT_REGISTER.md` |
 | F / C / L | review levels: full, code-only, light | 5.0 |
 
-## 0.2 Owner decisions (OD1-OD18 on 2026-12-10, OD19 on 2026-12-11)
+## 0.2 Owner decisions (OD1-OD18 on 2026-12-10, OD19 on 2026-12-11, OD20 on 2026-12-16)
 | # | Decision |
 |---|---|
 | OD1 | LeapNext is a replacement ROM for the Hardware-IDE machine. It is used in the lab and on the Pi 400 |
@@ -59,6 +59,7 @@ Nothing in these two trees was changed, built or run:
 | OD17 | **Approved:** H1 (after P3; P11 at the latest); breaks B1-B3, old cell-sprite and hi-colour `MODE 1` programs, and new reserved words; the P12 scope as listed in 5.1; `INPUT "prompt"; v` (one variable; section 2); the 20 corpus `post` memory-safety checks become T2 units in P4.2, P5.2, P5.3 and P5.4, not dropped (7.2) |
 | OD18 | **Not approved:** H2, H3 and H4. They are optional and not needed now |
 | OD19 | **Memory manager** (`docs/MEMORY_MANAGER_STUDY.md`, design A; owner, 2026-12-11): P5.1 is **one owner of the non-fixed bank pool**, with an owner and a lifetime for every claim, a reserve floor, and statement-time claims. FILL's four scratch banks become a claim, released on error and `BREAK`; this replaces the fixed banks `$18`-2..-5 of O1 and O5. P4.2 keeps **Leap's one 15K carve** for the run tables and the control stack (no run-time arena). The sub-bank string heap is **deferred**; its spike comes before P5.4. P4 caps string temporaries at **4** (Leap's own count) so the 768 B attribute copy stays at `$E800`; FILL's touched-cell table may leave fixed RAM. The far-call ceiling applies to FILL at normal speed only, and FILL works in all modes. **Below 512K LeapNext refuses to boot, with a message** (minimum 512K, O5) |
+| OD20 | **One complete release, in fewer steps** (2026-12-16). Every planned feature stays. The parts left after P6.4 are done as the 13 steps of 5.3, with one release at the end (P11 and P12.8 merge into step 13). The P2.1 address pins are removed in step 1. Speed stops only on the limits against Leap in 6.1; per-part shares and the caps against `ref-p37` are reported, not enforced. One Opus code review a step, with a plan review only for memory layout, file formats, interrupts or error handling. STATUS is one page |
 
 ---
 
@@ -384,9 +385,9 @@ numbers. It allocates every word and opcode of P2-P12 at once; words not built y
 Later parts only fill handlers. P7-P10 run **one after another**.
 
 **Order:**
-- P0 to P3.7, then H1, P4 to P10 in sequence, then P11 (first release), then the P12 items in sequence.
-- P12 depends on P2.3 (names) and P6.5 (grammar). It comes after the release, so the release is not held up by new
-  language design.
+- P0 to P3.7, then H1, then P4 to P6.4 in sequence. **From P6.2b on, the 13 steps of 5.3 are the order (OD20)**, with one
+  complete release at the end.
+- P12 depends on P2.3 (names) and P6.5 (grammar). It is part of the one release (OD20).
 
 ### 5.1 Parts
 Budgets are [G]. "Tests" are acceptance tests; "T3c, T3r" means both tiers pass against the oracle, apart from lines in
@@ -438,22 +439,22 @@ Budgets are [G]. "Tests" are acceptance tests; "T3c, T3r" means both tiers pass 
 | **P6.3** Code banks | F | 3-byte targets, far jumps, bank-end padding | 0.5K + slot 0 0.1K | a 64K-bytecode program runs; T3r; **T3c's bytecode compare ends here** | jump encoding / bank crossing |
 | **P6.4** Spill | F | the control stack spills to banks; list of every pointer into a frame; its banks are claims on the manager (OD19) | 0.4K (as built: HOME +64 B, bank 0 +338 B, slot 0 -2 B, slot 7 +2 B, banks 1-6 0; budget cap 120/360/0/4/0) | 5,000-deep recursion; error unwind across a spill; `manual:app.verr.ve6` (`CALL r(5000)`) stops giving error 6 here; `corpus:proc.runaway` must still end in error 6 in bounded time (a runaway recursion drains the pool toward the floor, so a cap on the control stack's share is P6.4's decision [D review L6]) | pointer list / unwind |
 | **P6.5** `ELSEIF` | F | `ELSEIF`; **at least 212 block-`IF` levels again** (thread the open IF slots through the 3-byte placeholders with one head cell, about 318 levels; fallback a compile-stack frame kind); `ELSEIF` arms compiled in a loop (a 500-arm chain compiles and runs); class N ends here (Fable review 2026-12-16, followed by the owner) | 0.2K bank 2 | compile and run cases | grammar / fix-up chains of `ELSEIF`/`ELSE`/`ENDIF` |
-| **P6.6** Session file and warm start | F | `SAVE ... ALL` (`.LNS`); the program offered back after Reset; **`LOAD` releases the code chain, compile banks and run data banks at `FP_RESET` (the first successful read), about 12 B of bank 6**; a boot budget (suggested 90 frames, owner to confirm) set first | 1K | round trip; recovery after Reset | format / validation |
-| **P6.7** Speed check | L | T5 for P6 | none | within 6.1, column P5-P6 | - / numbers vs 6.1 |
+| **P6.6** Session file and warm start (step 11 of 5.3; the `LOAD` release moves to step 2) | F | `SAVE ... ALL` (`.LNS`); the program offered back after Reset; **`LOAD` releases the code chain, compile banks and run data banks at `FP_RESET` (the first successful read), about 12 B of bank 6**; a boot budget (suggested 90 frames, owner to confirm) set first | 1K | round trip; recovery after Reset | format / validation |
+| **P6.7** Speed check (**dropped as a separate part, OD20**: every step of 5.3 runs T5) | L | T5 for P6 | none | within 6.1, column P5-P6 | - / numbers vs 6.1 |
 | **P7.1** Pictures | F | `PICTURE`, `FLIP`, `CAMERA`, `FRAMES()` | 0.4K bank 5 | frame-exact with "with flip" [R SCLD2_REGISTERS.md:459] | latch use / latch timing at line 39 |
 | **P7.2** Sprites | F | `SPRITE MOVE SHOW HIDE GRAB`, `TOUCH()`, `HIT()` | 0.8K | HW's `sprites-words` behaviours as reference [Survey 03] | the break with cell sprites is listed / records protocol |
-| **P7.3** Speed check | L | T5 for P7 | none | within 6.1, column Final | - / numbers vs 6.1 |
+| **P7.3** Speed check (**dropped as a separate part, OD20**: every step of 5.3 runs T5) | L | T5 for P7 | none | within 6.1, column Final | - / numbers vs 6.1 |
 | **P8.1** File words | F | `FILES`, `DELETE`, `COPY` of files, `RAMDISK` | 0.8K bank 6 | each error code; `m:` kept over `NEW` [R STORAGE.md:196] | error mapping to STORAGE.md / name and device parsing |
 | **P8.2** Picture files | F | `SAVE`/`LOAD ... PICTURE` in HW's format | 0.6K | a file from `*save "c:x" screen` loads in LeapNext and goes back | format fidelity / `$48` stepping |
 | **P8.3** Handles | F | `OPEN()`, `CLOSE`, `FPRINT`, `FLINE$()`, `FEOF()` | 0.8K | a text log; three user handles (0-2); error 27 on a fourth | handle ownership with `SAVE` (the ROM keeps handle 3; owner ruling 2026-12-11) / handle table |
-| **P8.4** Speed check | L | T5 for P8 | none | within 6.1, column Final | - / numbers vs 6.1 |
+| **P8.4** Speed check (**dropped as a separate part, OD20**: every step of 5.3 runs T5) | L | T5 for P8 | none | within 6.1, column Final | - / numbers vs 6.1 |
 | **P9.1** Web | F | `w:` in `LOAD` (text programs), `COPY`, `OPEN` | 0.6K | pretend web; refused addresses; the 1 MB cap [R NETWORK.md:107-110] | refusal and cap handling / waits and BREAK |
 | **P9.2** Link | F | `n:` `SAVE`/`LOAD`, handles, `NETID` | 0.9K | two machines in one harness over a lossy pretend network | handle and retry model / BUSY handling |
-| **P9.3** Speed check | L | T5 for P9 | none | within 6.1, column Final | - / numbers vs 6.1 |
+| **P9.3** Speed check (**dropped as a separate part, OD20**: every step of 5.3 runs T5) | L | T5 for P9 | none | within 6.1, column Final | - / numbers vs 6.1 |
 | **P10.1** Sound | F | `SOUND chip,r,v`; AY 2 silent on error, `BREAK` and `NEW` | 0.3K bank 7 | register writes checked | AY 2 register map / every silence path |
 | **P10.2** Speed words | F | `SPEED`, `SPEED()`, `MAXSPEED()`; `CBEEP` at 1x | 0.3K | the `CBEEP` period is equal at 1x and 8x | timing model per speed / `$08` saved and restored on error |
 | **P10.3** Keys, `REG`, `MEMCOPY` | F | `KEY(n)`, `REG`, `MEMCOPY` with the guards of 1.7 | 0.5K | refused ranges; DMA results | guard completeness / DMA loop |
-| **P10.4** Speed check | L | T5 for P10 | none | within 6.1, column Final | - / numbers vs 6.1 |
+| **P10.4** Speed check (**dropped as a separate part, OD20**: every step of 5.3 runs T5) | L | T5 for P10 | none | within 6.1, column Final | - / numbers vs 6.1 |
 | **P11.1** Final speed check | L | T5 on the release candidate; the Pi 400 run asked of the owner | none | within 6.1 Final and 6.2 | - / numbers |
 | **P11.2** Release | L | manual, release notes, H1 ROM files refreshed, owner's T6 | - | owner's typed test (T6); Pi 400 trial | - / docs agree with behaviour |
 | **P12.1** `REPEAT`/`END REPEAT`, named `EXIT` | F | own design note | 0.2-0.5K | per note | grammar / loop frames |
@@ -487,14 +488,42 @@ The design notes `docs/parts/P0.1.md`, `P0.2.md`, `P0.2b.md`, `P0.3.md`, `P0.4.m
 
 ---
 
+### 5.3 The remaining steps (OD20, 2026-12-16)
+From P6.2b on, **this table is the order**. The rows of 5.1 stay the specification of each part: goal, budget, acceptance
+tests and review focus; where a level differs, the one here counts. How a step runs is in RUNBOOK 12.
+
+| Step | Parts | Level | Opus plan review covers |
+|---|---|---|---|
+| **1** | P6.2b: stage A, then **remove the P2.1 address pins**, then the other stages | F | done (`P6.2b_plan_review.md`); the pin removal is level C |
+| **2** | P6.5 `ELSEIF`, plus the `LOAD` release at `FP_RESET` (taken out of P6.6); then the compile-bank budget below | C | - |
+| **3** | P7.1 pictures, P7.2 sprites | F | the latch and interrupt timing |
+| **4** | P8.1 file words, P8.2 picture files, P8.3 handles | F | the file format and handle ownership |
+| **5** | P9.1 web, P9.2 link | C | - |
+| **6** | P10.1 sound, P10.2 speed words, P10.3 keys, `REG`, `MEMCOPY` | F | the error, `BREAK` and `NEW` paths |
+| **7** | P12.1 `REPEAT` and named `EXIT`, P12.2 `SELECT ON`, P12.6 `INPUT "prompt"` | C | - |
+| **8** | P12.3 `WHEN ERROR` | F | all of it |
+| **9** | P12.5 several parameters and locals | F | the frame layout |
+| **10** | P12.4 `PLAY` | C | - |
+| **11** | P6.6 session file and warm start, without the `LOAD` release | F | the file format and what Reset keeps |
+| **12** | P12.7 user windows, only if there is room | C | - |
+| **13** | P11.1, P11.2 and P12.8 as one: the final speed check, the Pi 400 run, the owner's typed test, the release | L | - |
+
+- **P6.7, P7.3, P8.4, P9.3 and P10.4 are not separate parts any more.** Every step runs T5 at its close against its 6.1
+  column: P5-P6 for steps 1 and 2, Final from step 3.
+- **The session file comes last of the memory parts** (step 11), because step 9 changes the frame layout and its format
+  should be built once.
+- **Compile-bank budget, at the end of step 2.** Bank 3 has about 1.6K free (1,620 B in its longest run, build
+  `408694378ed8` [M]), and most new statements need code there. Before step 3, estimate the bank-3 bytes of each step from
+  3 to 12 and say what moves if the sum does not fit. More than 8 command banks still needs H3, which is not approved.
+
 ## 6. Speed budget (Rev1-M6)
 
 ### 6.1 Against Leap V2.1.2
 Frame counts at 1x on the benchmark set, measured by T5 (`tests/speed.mjs`, created in P1.2) against Leap on HW's plain
 `leap-v2` machine. Which column applies:
 - P2-P4: speed checks P2.6, P3.7 and P4.6.
-- P5-P6: P5.6 and P6.7.
-- Final: P7.3, P8.4, P9.3, P10.4, P11.1 and P12.8.
+- P5-P6: P5.6, and steps 1 and 2 of 5.3.
+- Final: steps 3 to 13 of 5.3.
 
 | Benchmark class | P2-P4 | P5-P6 | Final |
 |---|---|---|---|
@@ -510,6 +539,9 @@ Measured at P3.1: every `PRINT` string case is at or under Leap; `print-scroll` 
 The native-key ISR costs +392 T (0.67%) a frame with the part present (+89 T when absent), about +450 T while a key is tracked [M P3.2.md:132]; every later budget pays it. P3.7's T5 confirms `print-scroll` stays near -78%.
 
 - A phase over budget stops for a fix or an owner ruling.
+- **From OD20 (2026-12-16) that is the only speed stop.** A step stops when a row is over its limit in the table above. The
+  per-part shares and the caps against `ref-p37` below are history up to P6.4; from P6.2b on they are reported, not
+  enforced. A row that gets more than 1 point of Leap slower in one step gets a one-line reason in the step's note.
 - **P4 shares (owner, 2026-12-11; accounting changed 2026-12-12 and 2026-12-13).** Shares of the loop-class limit, per part, in points of Leap, measured by T5 at every P4 part: P4.4 <= 1.3, P4.3 <= 0.5, P4.4b <= 0.1, P4.5 <= 0.1 (over = the part stops), P4.2 0 (Part A is operand-only), P4.6 0, P4.7 0; total 2.0. Up to and including P4.4 a share is read as "delta vs P3.7" (`tests/t5/ref-p37.json`).
 - **Per-part references (owner, 2026-12-13).** At each part's close `node tests/speed.mjs --make-ref <part>` records its ticks (`tests/t5/ref-p<nn>.json`, listed in close order in `tests/t5/refs.json`). Each later part is judged row by row against the previous part's reference with its own share (P4.4b and P4.5 against P4.4, P4.6 against P4.5), so earlier parts' costs are not counted again, and P4.4's gain is not spent by a later share. The 2.0 total cap per row stays against `ref-p37.json`, which is not rewritten. A part with no share set (P5 so far) reports the rows as information; the P5 shares are below. P4.4's gain is kept for P5-P6 (owner to rule then).
 - **P5 shares (owner, 2026-12-14).** Points of Leap, row by row against the previous part's reference. Caps over P5.2 and
