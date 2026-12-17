@@ -133,8 +133,8 @@ exist only because of memory.
 | P12.3 | `WHEN ERROR` | F | P12.2 | 0.2-0.5K | - | - | not started (step 8) |
 | P12.4 | `PLAY` | C | P12.3 | 0.2-0.5K | - | - | not started (step 10) |
 | P12.5 | `PROC`/`DEF FN` with several parameters and locals | F | P12.4 | 0.2-0.5K | - | - | not started (step 9); must re-pin the Spill depth N_CAP 10,602 and re-check the 16-bank cap (`t2:p64-depth`, `t2:p42-depth`) |
-| P12.6 | `INPUT "prompt"; v` | C | P12.5 | 0.2K | - | - | not started (step 7) |
-| P12.7 | User windows (option, if room) | C | P12.6 | 0.5K | - | - | not started (step 12) |
+| P12.6 | `INPUT "prompt"; v` | - | - | none | - | - | **nothing to build**: already in Leap and kept (found 2026-12-16; `corpus:input.prompt`) |
+| P12.7 | User windows (option, if room) | C | P12.5 | 0.5K | - | - | not started (step 12) |
 | P12.8 | Speed check and T6 | L | P12.7 | none | - | - | not started (step 13) |
 
 Notes:
@@ -159,7 +159,7 @@ Notes:
 - [ ] The Pi 400 speed run, at P11.1 or earlier once H1 is in place.
 - [ ] T6 typed tests at the end of each phase from P4.
 - [ ] Rulings on any speed-budget overrun, or on any later need for H2-H4.
-- [ ] Integral float display: confirm the recommendation to leave it out (PLAN 2, 11).
+- [x] Whole-number display: the owner chose to add it (2026-12-16); built in step 2 (PLAN 2, 5.3).
 
 ## 7. Not verified (PLAN 10)
 - host remap cost on a Pi 400;

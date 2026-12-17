@@ -21,11 +21,13 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 - The pin removal waits for the owner's word in the session that builds it.
 
 ## Owner decisions open
-1. **Whole-number display** (`PRINT 65535` shows `65535.0000`). Left out by the owner on 2026-12-11; the owner asked about it
-   again on 2026-12-16. A trial at P5.5 cost 19 B of bank 0 (`docs/parts/P5.5.md` 11). Waiting for a yes or no.
+1. **Limits that are not technical** (review asked for by the owner, 2026-12-16), waiting for the owner's pick: one-line
+   `IF ... THEN statement`; `INPUT` with DELETE and into array elements; `DIM` with a whole-number float size; eight float
+   temporaries; `_` in names; `^`; decimals without trailing zeros (`3.5`, best done with the whole-number display).
 2. Offered improvements not yet picked: `docs/IMPROVEMENTS.md`.
 
 ## For the owner to know
+- **Whole-number display is approved** (owner, 2026-12-16): `PRINT 65535` will show `65535`. Built in step 2 (RUNBOOK 12.5).
 - **Boot limit: 90 frames** (owner, 2026-12-16). Boot is 82.26 now; Leap takes 67.85.
 - Block `IF` nesting is 159, below Leap's 211, until step 2 restores at least 212.
 - `LOAD` can be refused too early when memory is nearly full. Step 2 fixes it.

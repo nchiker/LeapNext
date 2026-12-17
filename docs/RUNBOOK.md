@@ -410,6 +410,7 @@ Do it in step 1 or 2; it changes no ROM byte.
 |---|---|---|
 | 2 | Class N ends; at least 212 `IF` levels; a 500-arm `ELSEIF` chain; one unit pins the bracket, `IF` and `FOR` maxima | Fable review, 2026-12-16 |
 | 2 | `LOAD` releases the code chain, the compile banks and the run data banks at the first successful read. A failed open keeps the program and session | Fable review, 2026-12-16 |
+| 2 | **Whole-number display**, its own commit: in the bank-0 formatter, when the four decimals are all `0`, end the text at the point (P5.5 note 11: 19 B). The 69 recorded Leap screens that change go into `expected_diffs.json` as a new class, each one listed; about 10 tests get new expected text. Decide and pin what a tiny negative value such as `-0.00001` prints: `0`, not `-0` | owner, 2026-12-16 |
 | 2 | The compile-bank budget for steps 3 to 12 | PLAN 5.3 |
 | 3 | Returning sprite names come off `tools/removed-symbols.json` | P2.1 |
 | 4 | A background failure of another handle during `FS_OPEN`, `FS_CLOSE` or FLUSH; a user `OPEN` or `CLOSE` ended by `BREAK` stays queued | P2.4 code review M1 |

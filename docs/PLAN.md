@@ -250,18 +250,18 @@ halts.
 |---|---|---|---|
 | `INSTR` | ROM-budget row "optional language items" [R LP V2_OWNER_DECISIONS_REVIEW.md:377,432-433]; "Intentionally not in V2" [R V2_RC_STATUS.md:35] | cut for room | **add** (OD6), P5.4 |
 | `ELSEIF` | same rows | cut for room | **add** (OD6), P6.5 |
-| `ASN ACS ATN EXP LN` | "no dispatch wiring or ROM budget yet" [R CURRENT_LIMITATIONS.md:138-140]; OPTIONAL/DEFERRED [R V2_LANGUAGE_SPEC.md:106-107] | cut for room | **added at P5.5** (OD6): `ASN ACS ATN` give degrees, like `SIN`/`COS`/`TAN`; `LN` of 0 or less and `ASN`/`ACS` beyond 1 are error 15, `EXP` above 88.03 is error 67, underflow gives 0; accuracy 1e-9 relative (owner D5) [M `t2:p55-accuracy-*`]. `BANKS()` also built. Integral float display: not adopted (owner, 2026-12-11) |
+| `ASN ACS ATN EXP LN` | "no dispatch wiring or ROM budget yet" [R CURRENT_LIMITATIONS.md:138-140]; OPTIONAL/DEFERRED [R V2_LANGUAGE_SPEC.md:106-107] | cut for room | **added at P5.5** (OD6): `ASN ACS ATN` give degrees, like `SIN`/`COS`/`TAN`; `LN` of 0 or less and `ASN`/`ACS` beyond 1 are error 15, `EXP` above 88.03 is error 67, underflow gives 0; accuracy 1e-9 relative (owner D5) [M `t2:p55-accuracy-*`]. `BANKS()` also built. Whole-number display: added in step 2 (owner, 2026-12-16) |
 | String ordering `< > <= >=` | **already in V2.1.2** [R V2_LANGUAGE_REFERENCE.md:39; manual/04_concepts.md:829] | present | kept; T3c/T3r cover it |
 | Glyphs `[ \ ] ^ \` { \| } ~` (LP Q-26) | **already in v2.1.0** [R V2_DEFECT_REGISTER.md:48; V2_1_RELEASE_STATUS.md:73] | present | kept |
 | Bare `NEXT` | **already in V2** [R V2_FEATURE_MATRIX.md:27] | present | kept |
 | Big-float display (LP D11-DISP: fractions above 32,767 and values above 2^32) | **fixed in Leap** [R LP V2_DEFECT_REGISTER.md:59] | present | kept |
-| Integral float display (`PRINT 65535` shows `65535`, not `65535.0000`) | an **optional rule** costed at EXROM -10..-20 B [R LP V2_OWNER_DECISIONS_REVIEW.md:277-278]; current behaviour [R V2_LANGUAGE_REFERENCE.md:42]. Rev 1 wrongly labelled it D11-DISP. No record says room was the only reason it was left out | **owner to confirm** (section 11) | recommendation: **leave out**, because it changes the output of existing programs and lifts no limit. If added: P5.5, with a T3r wildcard diff |
+| Whole-number display (`PRINT 65535` shows `65535`, not `65535.0000`) | an optional rule in Leap's own review [R LP V2_OWNER_DECISIONS_REVIEW.md:277-278]; a P5.5 trial cost 19 B of bank 0 and 0 B of HOME [M P5.5.md 11] | a choice, not a technical limit | **add, step 2 of 5.3** (owner, 2026-12-16; replaces the ruling of 2026-12-11). Every float whose four printed decimals are all zero prints without them, in `PRINT` and `STR$` |
 | Multi-dimensional arrays | "archived ... purely for HOME ROM budget" [R CURRENT_LIMITATIONS.md:99-103] | cut for room | **add**, 1-4 dims, P5.2 |
 | Run-time `DIM` size; float array elements | fixed allocation; `DIM AS FLOAT` deferred [R V2_LANGUAGE_SPEC.md:111] | memory / room | **add**, P5.2-P5.3 |
 | Strings over 31 characters | deferred heap [R V2_LANGUAGE_SPEC.md:100-105] | memory / room | **add**, up to 255, P5.4 |
 | `REPEAT ... END REPEAT` with named `EXIT`, `SELECT ON`, `WHEN ERROR`, `PLAY` | OPTIONAL/DEFERRED with ROM costs [R V2_LANGUAGE_SPEC.md:108-112] | cut for room | **add** (OD17), P12.1-P12.4 |
 | `PROC`/`DEF FN` with several parameters and locals | `PROC` "downgraded ... ROM budget" [R V2_LANGUAGE_SPEC.md:82-96]; one parameter [R R10_8_GAP_ANALYSIS.md:99] | cut for room | **add** (OD17), P12.5 |
-| `INPUT "prompt"; v` | compile error 43 today [R R10_8_GAP_ANALYSIS.md:99]; no room evidence found | recommended and approved (OD17) | **add** the prompt form with one variable, P12.6. Several variables in one `INPUT` stay out (Leap's one-variable design) |
+| `INPUT "prompt"; v` | **already in Leap**: `INPUT "N? "; n` and the `,` form compile and run [M baseline `corpus:input.prompt`, `input.prompt_comma`; R LP V2_LANGUAGE_REFERENCE.md section 5]. The older R10_8_GAP_ANALYSIS.md:99 (compile error 43) is out of date | present | kept; P12.6 has nothing to build. Several variables in one `INPUT` stay out (Leap's one-variable design) |
 | Operand nesting of about 40 | 124-byte operand stack [R LP R9_CUTOVER_LEDGER.md:178] | memory | **lift**: 1K stack, built at P4.4b (340 entries; a program reaches about 97 before the compiler's nesting guard, error 66) |
 | Line numbers, `LET`, `GOSUB`/`RETURN`, one-line `IF ... THEN stmt`, string slicing, `PRINT AT` items, `CONTINUE`, `USR "a"`, `CLEAR` RAMTOP | language design [R V2_LANGUAGE_REFERENCE.md:190; 04_concepts.md:156-182] | deliberate | stay out |
 | `READ`/`DATA`/`RESTORE`, `MERGE` | "explicitly rejected" [R V2_LANGUAGE_SPEC.md:114-118] | deliberate | stay out |
@@ -431,7 +431,7 @@ Budgets are [G]. "Tests" are acceptance tests; "T3c, T3r" means both tiers pass 
 | **P5.2** Arrays | F | descriptor block, 8-entry cache, 1-4 dims (numeric arrays; string arrays move to the data space and stay 1-D), run-time `DIM` size | 679 B bank 0 (measured), plus HOME chunk 1 and the slot-0 span it replaces (measured at P5.2) | `FREE()` reads the manager (`MGR_FREE`); `DIM` cannot take the floor (both moved from P5.1's acceptance, owner 2026-12-13); 32,767 per dim; 4 dims; a string element across a bank edge (P5.3: a 5-byte number); cache thrash case; T2 units for the corpus `post` checks `mem.oob_*` (4) and `dim.big.*` (5) and `dim.bigstr.*` (4); a unit for `DIM` out of memory (error 64, with the program kept; for example `DIM a(32767,32767)`); the corpus `dim.big.*`, `arr.dim_huge` and `manual:app.verr.ve64` cases are lifted limits (7.2) | descriptor format / index-maths overflow |
 | **P5.3** Elements and Array Store | F | full-number elements; `.ARR` files; the Array Store in the data space | 0.8K | `SAVE`/`LOAD ARRAY` round trip; the store survives `RUN`; T2 unit for the corpus `post` check `mem.float_store` | format / persistence rules |
 | **P5.4** Strings | F | 255-character records; temps **at most 4** (Leap's own count; OD19); string arrays up to width 255; `INSTR`; **before P5.4's plan review, a go/no-go spike for a sub-bank string heap (design B, deferred; owner 2026-12-11): the cost of an allocation against `str-concat`, and the string-record waste in the corpus** | 1K bank 0 | 255-length edge cases; join overflow; `INSTR` table; T2 units for the corpus `post` checks `mem.strarr_*` (2); `corpus:lit.str.32` and `manual:app.cerr.ce70` stop giving their compile error here (7.2); a string-growth out-of-memory unit (error 64) | temp sizing / copy paths |
-| **P5.5** Numbers | F | `EXP LN ASN ACS ATN`, `FREE()`, `BANKS()` (integral float display not adopted); the bank code uses the calculator by far call to the chunk-1 stubs | bank 1 1,369 B of a 1.4K limit (owner D1; the plan said 1K) [M P5.5.md 17], HOME +37 B, bank 0 +72 B | values against a host reference to 9 digits | accuracy / calculator reuse |
+| **P5.5** Numbers | F | `EXP LN ASN ACS ATN`, `FREE()`, `BANKS()` (the whole-number display came later: step 2 of 5.3); the bank code uses the calculator by far call to the chunk-1 stubs | bank 1 1,369 B of a 1.4K limit (owner D1; the plan said 1K) [M P5.5.md 17], HOME +37 B, bank 0 +72 B | values against a host reference to 9 digits | accuracy / calculator reuse |
 | **P5.6** Speed check | L | T5 for P5 | none | within 6.1, column P5-P6 | - / numbers vs 6.1 |
 | **P6.0** Window spike | L | remaps per compile over the corpus | none | a table, and a go/no-go for P6.2 | method / - |
 | **P6.1** Source blocks | F | banked source, DMA editing, 255-character lines; its banks are claims on the manager (OD19) | 1K bank 4 (fact, P6.1: the bank-4 gap is 1,144 B at `$3B51-$3FC8` [M]; the line store (1,349 B with its entries) went to bank 2 by the overflow rule (Opus, P6.1_bank2_ruling.md); bank 4 holds the editor's conversion only; the editor's floor share is 1) | 200K of source on a 512K machine; editor cases; the first editor claim raises the manager's floor by the editor's share, and the editor still claims with free banks only at the floor (moved from P5.1's acceptance, owner 2026-12-13) | split and merge rules / DMA use |
@@ -462,7 +462,7 @@ Budgets are [G]. "Tests" are acceptance tests; "T3c, T3r" means both tiers pass 
 | **P12.3** `WHEN ERROR` | F | own design note | 0.2-0.5K | per note | interplay with R6 / unwind |
 | **P12.4** `PLAY` | F | own design note | 0.2-0.5K | per note | music string format / timing |
 | **P12.5** `PROC`/`DEF FN` with several parameters and locals | F | own design note; **must re-pin the Spill depth N_CAP (10,602 at P6.4; `t2:p64-depth`, `t2:p42-depth`) and re-check the 16-bank cap** | 0.2-0.5K | per note | frame layout (keeps at least 739) / unwind |
-| **P12.6** `INPUT "prompt"; v` | F | own design note | 0.2K | per note; Leap's error-43 cases move to `expected_diffs.json` | grammar / editor reuse |
+| **P12.6** `INPUT "prompt"; v` (**nothing to build**: Leap has it and LeapNext kept it, found 2026-12-16; section 2) | - | - | none | `corpus:input.prompt`, `input.prompt_comma` (T3r) | - |
 | **P12.7** User windows (option) | F | done only if room is left; own design note | 0.5K | per note | room left and window model / clipping and scroll per window |
 | **P12.8** Speed check and T6 | L | T5 against Final, after the P12 items; owner's T6 | none | within 6.1 Final | - / numbers |
 
@@ -495,12 +495,12 @@ tests and review focus; where a level differs, the one here counts. How a step r
 | Step | Parts | Level | Opus plan review covers |
 |---|---|---|---|
 | **1** | P6.2b: stage A, then **remove the P2.1 address pins**, then the other stages | F | done (`P6.2b_plan_review.md`); the pin removal is level C |
-| **2** | P6.5 `ELSEIF`, plus the `LOAD` release at `FP_RESET` (taken out of P6.6); then the compile-bank budget below | C | - |
+| **2** | P6.5 `ELSEIF`, plus the `LOAD` release at `FP_RESET` (taken out of P6.6) and the whole-number display (section 2); then the compile-bank budget below | C | - |
 | **3** | P7.1 pictures, P7.2 sprites | F | the latch and interrupt timing |
 | **4** | P8.1 file words, P8.2 picture files, P8.3 handles | F | the file format and handle ownership |
 | **5** | P9.1 web, P9.2 link | C | - |
 | **6** | P10.1 sound, P10.2 speed words, P10.3 keys, `REG`, `MEMCOPY` | F | the error, `BREAK` and `NEW` paths |
-| **7** | P12.1 `REPEAT` and named `EXIT`, P12.2 `SELECT ON`, P12.6 `INPUT "prompt"` | C | - |
+| **7** | P12.1 `REPEAT` and named `EXIT`, P12.2 `SELECT ON` (P12.6 is already in Leap) | C | - |
 | **8** | P12.3 `WHEN ERROR` | F | all of it |
 | **9** | P12.5 several parameters and locals | F | the frame layout |
 | **10** | P12.4 `PLAY` | C | - |
@@ -760,8 +760,7 @@ The full rule is in `docs/parts/P0.3.md`.
 1. **Pi 400 speed run** (6.2): at P11.1, or earlier once H1 is in place.
 2. **T6 typed tests:** at the end of each phase from P4.
 3. **Any speed-budget overrun** (6.1), and anything that would need H2, H3 or H4 after all.
-4. **Integral float display** (section 2): confirm the recommendation to leave it out. Rev 1 counted it among the
-   "cut for room" additions under a wrong id (D11-DISP, which is a different defect and is fixed in Leap).
+4. **Whole-number display** (section 2): closed. The owner chose to add it, 2026-12-16; it is built in step 2 of 5.3.
 5. The string-heap go/no-go (design B) before P5.4.
 6. Strings over 255 characters (B).
 7. ~~A cap on runaway recursion's share of the pool (P6.4).~~ **Closed at P6.4:** `SPILL_MAX` = 16 banks (the run ends in error 6 when the sixteenth block is full or the manager refuses a claim above its floor); `corpus:proc.runaway` still ends in error 6 in bounded time (`t2:p64-exhaust`).
