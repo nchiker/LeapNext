@@ -354,7 +354,7 @@ test stay as they are: no test is removed, weakened or skipped.
 | **Note** | One note a step, `docs/parts/P<first part>.md`, at most about 2,000 words: goal, interfaces, byte budget for each place, fixed addresses, risks, acceptance tests by name. Measurements go in as a table, not as a narrative |
 | **Plan review (Opus)** | Only for memory layout, file formats, interrupts or error handling, and only on the subject PLAN 5.3 names. Other steps are level C: a fresh Sonnet checks the note |
 | **Code review (Opus)** | One a step, on the whole diff. Fix the findings in one pass |
-| **Speed** | T5 runs once at the step's close. The only speed stop is a row over its PLAN 6.1 limit against Leap. Shares and the caps against `ref-p37` are reported. Add no new `PART_SHARE` entry |
+| **Speed** | T5 runs once at the step's close. The only speed stops are a row over its PLAN 6.1 limit against Leap, and boot over 90 frames. Shares and the caps against `ref-p37` are reported. Add no new `PART_SHARE` entry |
 | **Tests** | One full run on the step's finished ROM, then only what the fixes change |
 | **Commits** | One commit for each word or part inside a step, so a fault can be traced, with the note's short "As built" |
 | **Recording** | STATUS stays one page. The part-log line goes to `STATUS_HISTORY.md` |
@@ -414,8 +414,8 @@ Do it in step 1 or 2; it changes no ROM byte.
 | 3 | Returning sprite names come off `tools/removed-symbols.json` | P2.1 |
 | 4 | A background failure of another handle during `FS_OPEN`, `FS_CLOSE` or FLUSH; a user `OPEN` or `CLOSE` ended by `BREAK` stays queued | P2.4 code review M1 |
 | 9 | Re-pin the Spill depth (10,602) and re-check the 16-bank cap | P6.4 |
-| 11 | The owner's boot budget comes first; the layout id covers the string heap pages and the `.ARR` format | RUNBOOK_P6 |
+| 11 | Boot stays within 90 frames (owner, 2026-12-16); the layout id covers the string heap pages and the `.ARR` format | RUNBOOK_P6 |
 
 ### 12.6 Stops
 Section 7 and the hard stops of RUNBOOK_P6 section 3 still hold, with one change: "a speed share or cap still over" now
-means a row over its PLAN 6.1 limit against Leap.
+means a row over its PLAN 6.1 limit against Leap, or boot over 90 frames.

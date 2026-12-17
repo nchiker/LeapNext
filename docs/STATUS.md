@@ -21,11 +21,12 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 - The pin removal waits for the owner's word in the session that builds it.
 
 ## Owner decisions open
-1. **Boot budget**, needed before step 11. Boot is 82.26 frames against Leap's 67.85. Suggested limit: 90.
-2. **Integral float display** (PLAN 11 item 4): confirm leaving it out.
-3. Offered improvements not yet picked: `docs/IMPROVEMENTS.md`.
+1. **Whole-number display** (`PRINT 65535` shows `65535.0000`). Left out by the owner on 2026-12-11; the owner asked about it
+   again on 2026-12-16. A trial at P5.5 cost 19 B of bank 0 (`docs/parts/P5.5.md` 11). Waiting for a yes or no.
+2. Offered improvements not yet picked: `docs/IMPROVEMENTS.md`.
 
 ## For the owner to know
+- **Boot limit: 90 frames** (owner, 2026-12-16). Boot is 82.26 now; Leap takes 67.85.
 - Block `IF` nesting is 159, below Leap's 211, until step 2 restores at least 212.
 - `LOAD` can be refused too early when memory is nearly full. Step 2 fixes it.
 - A runaway recursion takes about 13 seconds to reach error 6. `BREAK` stops it at once.

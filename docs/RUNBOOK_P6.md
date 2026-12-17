@@ -208,7 +208,7 @@ H3: stop.
 - **Review focus:** plan: format; code: validation.
 - **Needs:** every memory format final (P6.1-P6.4 done). A disk write by the ROM on `c:` is the product's feature; a test
   that writes uses the simulator's card only (hard stop: no host disk write).
-- **Requirements (Fable review, followed):** set a boot budget first (suggested 90 frames; the owner confirms; the note states P6.6's own boot cost, aim 2 frames or less); `LOAD` releases the code chain, compile banks and run data banks at `FP_RESET` in bank 6 (about 12 B; one T2 unit); P6.4 review M-3 at the latest here.
+- **Requirements (Fable review, followed):** boot stays within 90 frames (owner, 2026-12-16; the note states P6.6's own boot cost, aim 2 frames or less); `LOAD` releases the code chain, compile banks and run data banks at `FP_RESET` in bank 6 (about 12 B; one T2 unit); P6.4 review M-3 at the latest here.
 - **Carried:** the string heap pages and `.ARR` format are inside the image; the layout id must cover them
   (`docs/parts/P5.4.md`, `P5.3.md`). The `:delete "c:..."` gap noted in STATUS (Pi test files were removed by `rm`) is a
   separate item, not P6.

@@ -439,7 +439,7 @@ Budgets are [G]. "Tests" are acceptance tests; "T3c, T3r" means both tiers pass 
 | **P6.3** Code banks | F | 3-byte targets, far jumps, bank-end padding | 0.5K + slot 0 0.1K | a 64K-bytecode program runs; T3r; **T3c's bytecode compare ends here** | jump encoding / bank crossing |
 | **P6.4** Spill | F | the control stack spills to banks; list of every pointer into a frame; its banks are claims on the manager (OD19) | 0.4K (as built: HOME +64 B, bank 0 +338 B, slot 0 -2 B, slot 7 +2 B, banks 1-6 0; budget cap 120/360/0/4/0) | 5,000-deep recursion; error unwind across a spill; `manual:app.verr.ve6` (`CALL r(5000)`) stops giving error 6 here; `corpus:proc.runaway` must still end in error 6 in bounded time (a runaway recursion drains the pool toward the floor, so a cap on the control stack's share is P6.4's decision [D review L6]) | pointer list / unwind |
 | **P6.5** `ELSEIF` | F | `ELSEIF`; **at least 212 block-`IF` levels again** (thread the open IF slots through the 3-byte placeholders with one head cell, about 318 levels; fallback a compile-stack frame kind); `ELSEIF` arms compiled in a loop (a 500-arm chain compiles and runs); class N ends here (Fable review 2026-12-16, followed by the owner) | 0.2K bank 2 | compile and run cases | grammar / fix-up chains of `ELSEIF`/`ELSE`/`ENDIF` |
-| **P6.6** Session file and warm start (step 11 of 5.3; the `LOAD` release moves to step 2) | F | `SAVE ... ALL` (`.LNS`); the program offered back after Reset; **`LOAD` releases the code chain, compile banks and run data banks at `FP_RESET` (the first successful read), about 12 B of bank 6**; a boot budget (suggested 90 frames, owner to confirm) set first | 1K | round trip; recovery after Reset | format / validation |
+| **P6.6** Session file and warm start (step 11 of 5.3; the `LOAD` release moves to step 2) | F | `SAVE ... ALL` (`.LNS`); the program offered back after Reset; **`LOAD` releases the code chain, compile banks and run data banks at `FP_RESET` (the first successful read), about 12 B of bank 6**; boot stays within 90 frames (owner, 2026-12-16) | 1K | round trip; recovery after Reset | format / validation |
 | **P6.7** Speed check (**dropped as a separate part, OD20**: every step of 5.3 runs T5) | L | T5 for P6 | none | within 6.1, column P5-P6 | - / numbers vs 6.1 |
 | **P7.1** Pictures | F | `PICTURE`, `FLIP`, `CAMERA`, `FRAMES()` | 0.4K bank 5 | frame-exact with "with flip" [R SCLD2_REGISTERS.md:459] | latch use / latch timing at line 39 |
 | **P7.2** Sprites | F | `SPRITE MOVE SHOW HIDE GRAB`, `TOUCH()`, `HIT()` | 0.8K | HW's `sprites-words` behaviours as reference [Survey 03] | the break with cell sprites is listed / records protocol |
@@ -539,7 +539,8 @@ Measured at P3.1: every `PRINT` string case is at or under Leap; `print-scroll` 
 The native-key ISR costs +392 T (0.67%) a frame with the part present (+89 T when absent), about +450 T while a key is tracked [M P3.2.md:132]; every later budget pays it. P3.7's T5 confirms `print-scroll` stays near -78%.
 
 - A phase over budget stops for a fix or an owner ruling.
-- **From OD20 (2026-12-16) that is the only speed stop.** A step stops when a row is over its limit in the table above. The
+- **Boot: at most 90 frames** (owner, 2026-12-16), read from the `boot.ticks` row of T5 at each step's close. Over it is a stop.
+- **From OD20 (2026-12-16) these limits are the only speed stops.** A step stops when a row is over its limit in the table above. The
   per-part shares and the caps against `ref-p37` below are history up to P6.4; from P6.2b on they are reported, not
   enforced. A row that gets more than 1 point of Leap slower in one step gets a one-line reason in the step's note.
 - **P4 shares (owner, 2026-12-11; accounting changed 2026-12-12 and 2026-12-13).** Shares of the loop-class limit, per part, in points of Leap, measured by T5 at every P4 part: P4.4 <= 1.3, P4.3 <= 0.5, P4.4b <= 0.1, P4.5 <= 0.1 (over = the part stops), P4.2 0 (Part A is operand-only), P4.6 0, P4.7 0; total 2.0. Up to and including P4.4 a share is read as "delta vs P3.7" (`tests/t5/ref-p37.json`).
@@ -753,7 +754,7 @@ The full rule is in `docs/parts/P0.3.md`.
 10. The cost of a claim, a release and a `MAP_DATA` hit and miss (P5.1's T1 measures; the review's figures are estimates).
 11. ~~Whether one 256-entry map used from both ends serves the data and compile spaces (review M1 [G]); P5.1 and P6.2 confirm.~~ Closed by P6.2 (`t1:p62-map-ends`: the data end counts up, the compile end down from 255, neither reaches the other).
 12. The Pi 400 cost of a claim (not tried on a Pi 400).
-13. Boot time: INFO only, with a WATCH line if it grows by 10% or more (owner ruling 2026-12-11).
+13. Boot time: **at most 90 frames at 1x** (owner, 2026-12-16; replaces "INFO only" of 2026-12-11). It is 82.26 at build `408694378ed8` [M].
 
 ## 11. Still needs the owner
 1. **Pi 400 speed run** (6.2): at P11.1, or earlier once H1 is in place.
