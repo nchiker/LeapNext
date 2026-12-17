@@ -1,0 +1,181 @@
+{
+ "part": "P6.5",
+ "build": "fae0e35614ef",
+ "date": "2026-12-17",
+ "ticksPerFrame": 469504,
+ "note": "The ticks of the P6.5 ROM (build fae0e35614ef), made by node tests/speed.mjs --make-ref P6.5 after a --part P6.5 run within limits. The next part is judged against them (tests/t5/refs.json). Data, never rewritten without --force --reason.",
+ "records": {
+  "int-for": {
+   "compile": 650616,
+   "run": 111705224,
+   "instr": 1597370,
+   "framesSysvar": 239,
+   "screenSha": "2effd8a103bef10110aa36dd7bbf98923ef5716cdc986a834913c6e98582cb90"
+  },
+  "int-goto": {
+   "compile": 890696,
+   "run": 118204480,
+   "instr": 1681444,
+   "framesSysvar": 253,
+   "screenSha": "2effd8a103bef10110aa36dd7bbf98923ef5716cdc986a834913c6e98582cb90"
+  },
+  "proc-call": {
+   "compile": 1002312,
+   "run": 32696816,
+   "instr": 460472,
+   "framesSysvar": 71,
+   "screenSha": "e76009fa230cd1b30f4c1f94e7a55e6568b8b32cea3ef62bee16890f04f70422"
+  },
+  "proc-fib": {
+   "compile": 1749344,
+   "run": 81146824,
+   "instr": 1145452,
+   "framesSysvar": 176,
+   "screenSha": "76daa9d2d36f1f1285c805c8d486b71c3610f1aea24fc2a32a250578d10561e3"
+  },
+  "float-arith": {
+   "compile": 1042304,
+   "run": 74431280,
+   "instr": 1041701,
+   "framesSysvar": 160,
+   "screenSha": "59a2bcdfabe4fbe8f0da6f4558dd9839aeca683a5a791224e214456a68d82080"
+  },
+  "float-step": {
+   "compile": 963112,
+   "run": 95522888,
+   "instr": 1326467,
+   "framesSysvar": 205,
+   "screenSha": "c734eaccac0cd97df09c4c09bb2e4b5696b3ac5c2d3774d605a612186688cebb"
+  },
+  "str-concat": {
+   "compile": 862464,
+   "run": 32568312,
+   "instr": 511497,
+   "framesSysvar": 71,
+   "screenSha": "0246ed78b5c51a9f15aabb8d5e3db2f4708605b324f5e28583f40d800794e80a"
+  },
+  "str-slice": {
+   "compile": 1140112,
+   "run": 32572328,
+   "instr": 501490,
+   "framesSysvar": 71,
+   "screenSha": "82edaf202e9956c17e39afc1785ed22e07616e9fafb60ca2768b92d8dc1eb103"
+  },
+  "arr-num": {
+   "compile": 1451784,
+   "run": 36245568,
+   "instr": 560200,
+   "framesSysvar": 80,
+   "screenSha": "042add2cb011c815ea3e858a371024ff9aa00961e9c18b6bc82190e77ce29dcc"
+  },
+  "arr-str": {
+   "compile": 1565016,
+   "run": 24862848,
+   "instr": 388450,
+   "framesSysvar": 56,
+   "screenSha": "b176b5ca10fdf48099c201328a1a52e2cf8adc51970f68be654fd6bf7bb08ec7"
+  },
+  "print-scroll": {
+   "compile": 455440,
+   "run": 43929776,
+   "instr": 463451,
+   "framesSysvar": 94,
+   "screenSha": "515dccef8a1e5b97a7b29784f6eaa5a6adc9d15a0d0f858dab3d9e8fcc233dc2"
+  },
+  "compile-long": {
+   "compile": 45080832,
+   "run": 15595912,
+   "instr": 816903,
+   "framesSysvar": 129,
+   "screenSha": "1ddce7cad4d19c6d4f8f54772bcfa12900e47a65f3651ec40036a4502b3a0968"
+  },
+  "gfx-attr": {
+   "compile": 568464,
+   "run": 18582672,
+   "instr": 281837,
+   "framesSysvar": 40,
+   "screenSha": "5ca7c7f50eb072739135fe5690796354cabc5d7e6b7787cc377b6aa69f0ed33c",
+   "oracle": false
+  },
+  "gfx-block": {
+   "compile": 542576,
+   "run": 22483160,
+   "instr": 334074,
+   "framesSysvar": 49,
+   "screenSha": "5ca7c7f50eb072739135fe5690796354cabc5d7e6b7787cc377b6aa69f0ed33c",
+   "oracle": false
+  },
+  "gfx-circle": {
+   "compile": 883288,
+   "run": 30053568,
+   "instr": 431274,
+   "framesSysvar": 65,
+   "screenSha": "c08e031ddf2787650d97f43046bbc420ecb2e1e78e86b2c1b3864184b585af01",
+   "oracle": false
+  },
+  "gfx-cplot": {
+   "compile": 491712,
+   "run": 23904856,
+   "instr": 352328,
+   "framesSysvar": 51,
+   "screenSha": "8f99a0988dade1abad10481d4688e2ba69caf68058d4d3e7861302d52aa372fb",
+   "oracle": false
+  },
+  "gfx-fill": {
+   "compile": 873288,
+   "run": 41921752,
+   "instr": 579042,
+   "framesSysvar": 91,
+   "screenSha": "c8c348fd3bf3b682dcc4ff04c8acb1b42251a1625ebc99614388461dce8e8471",
+   "oracle": false
+  },
+  "gfx-line": {
+   "compile": 544680,
+   "run": 10798160,
+   "instr": 163529,
+   "framesSysvar": 24,
+   "screenSha": "5ca7c7f50eb072739135fe5690796354cabc5d7e6b7787cc377b6aa69f0ed33c",
+   "oracle": false
+  },
+  "gfx-plot": {
+   "compile": 493032,
+   "run": 20958568,
+   "instr": 307520,
+   "framesSysvar": 45,
+   "screenSha": "4b08abc74279152a942b0c5258d9fb03562f4c88cd23c764de2e6852b43b931c",
+   "oracle": false
+  },
+  "gfx-plot-recolour": {
+   "compile": 708424,
+   "run": 24088304,
+   "instr": 356738,
+   "framesSysvar": 52,
+   "screenSha": "4b08abc74279152a942b0c5258d9fb03562f4c88cd23c764de2e6852b43b931c",
+   "oracle": false
+  },
+  "gfx-point": {
+   "compile": 588416,
+   "run": 20532464,
+   "instr": 295018,
+   "framesSysvar": 44,
+   "screenSha": "5ca7c7f50eb072739135fe5690796354cabc5d7e6b7787cc377b6aa69f0ed33c",
+   "oracle": false
+  },
+  "mode-switch": {
+   "compile": 642104,
+   "run": 5156144,
+   "instr": 86371,
+   "framesSysvar": 12,
+   "screenSha": "5ca7c7f50eb072739135fe5690796354cabc5d7e6b7787cc377b6aa69f0ed33c",
+   "oracle": false
+  },
+  "print-wide": {
+   "compile": 658096,
+   "run": 18355480,
+   "instr": 281921,
+   "framesSysvar": 40,
+   "screenSha": "5ca7c7f50eb072739135fe5690796354cabc5d7e6b7787cc377b6aa69f0ed33c",
+   "oracle": false
+  }
+ }
+}
