@@ -728,7 +728,7 @@ STR_VAR_W:                      ; HL = a variable's locator (not its index) -> H
         push af
         jp STR_VAR_L
         ASSERT $ <= $0E40                     ; the first hole (the old session move)
-        DS $0E40 - $, $FF
+        ; P6.5 g: the pad DS $0E40 - $ (13 B) is gone: nothing watched or pinned needed it (t1:p33-banks-watched, p62-isr, p63-jumps, census and layout units pass without it)
 
 ; P6.2b code review M3: bank 0 cannot include v2_layout.inc, so it names HOME's cells by ln_ram.inc's WC_* copies; every copy is asserted equal here (0 B)
     ASSERT WC_CNT == SYM_COUNTS && WC_SYMTAB == RT_SYMTAB_PTR && WC_FLOATTAB == RT_FLOATTAB_PTR && WC_STRTAB == RT_STRTAB_PTR && WC_ARRPTR == RT_ARRPTR_PTR && WC_STRARRPTR == RT_STRARRPTR_PTR
@@ -788,7 +788,7 @@ VM_ERR_SU_G:
         ld a,3
         jp GATE_ERR
         ASSERT $ <= $0ECC                               ; the glue must fit the hole
-        DS $0ECC - $, $FF               ; (not a Leap pin: the layout is free since OD20 step 1; the pad keeps VM_RUN and every later address where the profiles, the watched-address pads and the $1A45 gate have them)
+        ; P6.5 g: the pad DS $0ECC - $ (103 B) is gone, as above: VM_RUN and the code after it moved down; no watched address lands on an instruction start, so none is kept
 
 
 ; ---------------------------------------------------------------------------
