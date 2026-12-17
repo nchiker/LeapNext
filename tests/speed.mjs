@@ -180,7 +180,7 @@ function vsPrevious(res, part) {
   const file = prev === 'P3.7' ? C.refFile() : partRefFile(prev);
   if (!existsSync(abs(file))) C.stop(`${file} is missing (node tests/speed.mjs --make-ref ${prev}): ${part} cannot be judged`);
   if (!C.readRef()) C.stop(`${C.refFile()} is missing: the 2.0 cap of ${part} cannot be checked`);
-  const v = C.vsRef44(res, C.readJson(file).records, C.PART_SHARE[part], prev);
+  const v = C.vsRef44(res, C.readJson(file).records, C.PART_SHARE[part], prev, !C.sharesReported(part));
   if (v.compared === 0) C.stop(`${file} has no row of this run: ${part} cannot be judged`);
   return v;
 }

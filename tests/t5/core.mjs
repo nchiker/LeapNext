@@ -204,7 +204,9 @@ export function prevRefPart(chain, part) {
 }
 // -> { lines, over, compared, name }. ref = the previous reference's records; share = undefined: information only (no share set, so no verdict).
 // Over = the part stops: it goes into the CHECK line and the exit code, for an information part too.
-export function vsRef44(res, ref, share, name = 'P4.4') {
+// OD20 (PLAN 6.1; RUNBOOK 12.1): from P6.2b on the shares and the caps against ref-p37 are reported, not enforced: the line says OVER but `over` (the exit code and --make-ref) stays false.
+export const sharesReported = (part) => ['P6.2b', 'P6.5', 'P6.6'].includes(part);
+export function vsRef44(res, ref, share, name = 'P4.4', enforce = true) {
   const lines = [];
   let over = false, compared = 0;
   const judged = share !== undefined;
@@ -214,8 +216,8 @@ export function vsRef44(res, ref, share, name = 'P4.4') {
     if (was === undefined) continue;
     compared++;
     const s = judged ? shareOfRow(share, r) : undefined, d = r.ln - was, pts = d / r.leap * 100, overShare = judged && pts > s, overCap = judged && r.dRefPts > capOf(r, res.column);
-    over ||= overShare || overCap;
-    lines.push(`INFO vs${name} ${r.id} ${d >= 0 ? '+' : ''}${d} ticks ${pts >= 0 ? '+' : ''}${pts.toFixed(3)} pts of Leap${overShare ? ` OVER the share ${s}` : ''}${overCap ? ` OVER the ${capOf(r, res.column).toFixed(1)} cap vs P3.7` : ''}`);
+    over ||= enforce && (overShare || overCap);
+    lines.push(`INFO vs${name} ${r.id} ${d >= 0 ? '+' : ''}${d} ticks ${pts >= 0 ? '+' : ''}${pts.toFixed(3)} pts of Leap${overShare ? ` OVER the share ${s}${enforce ? '' : ' (reported, OD20)'}` : ''}${overCap ? ` OVER the ${capOf(r, res.column).toFixed(1)} cap vs P3.7${enforce ? '' : ' (reported, OD20)'}` : ''}`);
   }
   return { lines, over, compared, name, judged };
 }
