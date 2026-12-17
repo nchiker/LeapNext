@@ -19,8 +19,8 @@ export default async function run(ctx) {
     return { text: K.rows().map((r) => r.trimEnd()).filter(Boolean), cells: ['PROG_END', 'VARS_START', 'SYM_END_V', 'RT_BOT'].map((n) => w16(m, S(n))) };
   };
   const big = arrays('3000'), small = arrays('0001'), text = big.text.join('|');
-  const nums = big.text.filter((r) => /^\d+\.\d{4} \d+\.\d{4}$/.test(r));
-  const WANT = ['442336.0000 442336.0000', '427312.0000 427312.0000', '412288.0000 412288.0000'];
+  const nums = big.text.filter((r) => /^\d+ \d+$/.test(r));
+  const WANT = ['442336 442336', '427312 427312', '412288 412288'];
   if (nums.join(',') !== WANT.join(',')) bad.push(`FREE() and FREE(1) around the DIMs: "${nums.join(',')}", wanted "${WANT.join(',')}"`);
   if (!big.text.includes('C 3000')) bad.push(`the third DIM did not run: ${text.slice(-80)}`);
   if (JSON.stringify(big.cells) !== JSON.stringify(small.cells)) bad.push(`pool and symbol cells ${JSON.stringify(big.cells)} with 3,000 elements, ${JSON.stringify(small.cells)} with 1`);

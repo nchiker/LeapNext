@@ -13,6 +13,6 @@
   "n = n + v",
   "ENDP"
  ],
- "expect": "125250.0000",
+ "expect": "125250",
  "note": "500 PROC calls"
 }

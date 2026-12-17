@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 't5', 'programs');
-const f4 = (v) => v.toFixed(4);
+const f4 = (v) => v.toFixed(4).replace(/\.?0+$/, '').replace(/^-0$/, '0');   // P6.5c (OD21): the number display trims the trailing zeros of the fraction (and a bare '.')
 const P = [];
 const add = (id, cls, lines, expect, note) => P.push({ id, class: cls, oracle: true, lines, expect, note });
 

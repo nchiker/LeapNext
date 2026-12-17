@@ -14,12 +14,12 @@ export default async function run(ctx) {
     return { rows: r.rows.map((x) => x.trim()), cells: ['PROG_END', 'VARS_START', 'SYM_END_V', 'RT_BOT'].map((n) => w16(m, SY.get(n))) };
   };
   const rec = go('recursion', ['PRINT FREE()', 'CALL r(200)', 'END', 'PROC r(n):', 'IF n > 0 THEN', 'CALL r(n - 1)', 'ENDIF', 'IF n = 0 THEN', 'PRINT FREE()', 'ENDIF', 'ENDP']);
-  if (rec.rows[0] !== '442336.0000' || rec.rows[1] !== '442336.0000') bad.push(`FREE() at top level "${rec.rows[0]}", 200 deep "${rec.rows[1]}", want 442336.0000`);
+  if (rec.rows[0] !== '442336' || rec.rows[1] !== '442336') bad.push(`FREE() at top level "${rec.rows[0]}", 200 deep "${rec.rows[1]}", want 442336`);
   // P6.1 (D11): the figures are 16,384 B (two banks: the program's block and the floor's one) under the pre-P6.1 ones as soon as a program is stored; FREE() 458,720 is the empty program.
   // two programs of the same length and symbols, with 2 and with 20,000 B of array data: the pool is the same
   const none = go('small arrays', ['DIM a(00001)', 'PRINT FREE(); " "; FREE(1)', 'DIM b(1)', 'PRINT FREE(); " "; FREE(1)']);
   const two = go('two arrays', ['DIM a(10000)', 'PRINT FREE(); " "; FREE(1)', 'DIM b(1)', 'PRINT FREE(); " "; FREE(1)']);
-  if (two.rows[0] !== '392320.0000 392320.0000' || two.rows[1] !== '392288.0000 392288.0000') bad.push(`with arrays: "${two.rows[0]}" / "${two.rows[1]}", want "392320.0000 392320.0000" / "392288.0000 392288.0000" (a(10000): 50,000 B + 16; b(1): 5 B -> 16 + 16)`);
+  if (two.rows[0] !== '392320 392320' || two.rows[1] !== '392288 392288') bad.push(`with arrays: "${two.rows[0]}" / "${two.rows[1]}", want "392320 392320" / "392288 392288" (a(10000): 50,000 B + 16; b(1): 5 B -> 16 + 16)`);
   if (JSON.stringify(none.cells) !== JSON.stringify(two.cells)) bad.push(`the arrays took pool: PROG_END, VARS_START, SYM_END_V, RT_BOT ${JSON.stringify(two.cells)}, with small ones ${JSON.stringify(none.cells)}`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `FREE() 442336 (a float) at top level and 200 calls deep, 50,016 B less after DIM a(10000); DIM a(10000) leaves the pool and symbol cells and segment 2 alone` };
 }

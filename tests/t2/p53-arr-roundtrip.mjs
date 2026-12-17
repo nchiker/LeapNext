@@ -40,7 +40,7 @@ export default async function run(ctx) {
   for (const line of ['LOAD "m:r" ARRAY r', 'LOAD "c:BIG" ARRAY w', 'LOAD "H4" ARRAY h', 'LOAD "HS" ARRAY t$']) F.cmd(line);
   F.setProgram(['DIM r(5)', 'DIM h(2, 3, 2, 2)', 'DIM t$(3, 10)', 'DIM w(2000)', 'PRINT r(0); " "; r(1); " "; r(2)', 'PRINT r(4)', 'PRINT h(0,0,0,0); " "; h(1,2,1,1)', 'PRINT t$(0); "-"; t$(1); "-"; t$(2)', 'PRINT w(101); " "; w(1999)']);
   const rows = run();
-  for (const w of ['-32768 2.5000 -0.7500', '100000.0000', '-12 11', 'one--ninechars', '101 77']) if (!rows.includes(w)) bad.push(`after LOAD the program prints ${JSON.stringify(rows.slice(0, 5))}, missing "${w}"`);
+  for (const w of ['-32768 2.5 -0.75', '100000', '-12 11', 'one--ninechars', '101 77']) if (!rows.includes(w)) bad.push(`after LOAD the program prints ${JSON.stringify(rows.slice(0, 5))}, missing "${w}"`);
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : 'SAVE writes the host-built LNA1 bytes (numeric 1-D with floats, 4-D, string, 10,010 B); LOAD from c: and m: (10,010 B) and of host files reads them back' };
 }
 

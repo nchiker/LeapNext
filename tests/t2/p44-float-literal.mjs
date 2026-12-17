@@ -22,7 +22,7 @@ export default async function run(ctx) {
     if (doorCounts(m).command !== null || peek(m, SHOWN, 1)[0] !== 0xFF) bad.push(`${s}: the gate is not at rest (GATE_SHOWN ${peek(m, SHOWN, 1)[0]})`);
     return { calls, err: peek(m, S('COMPILE_ERROR_CODE'), 1)[0], rows: m.added.video.mode === 4 ? [] : leapScreen(glyphs, chipPicture(m)) };   /* P4.7a: a compile error stays on the editor's 64 columns; rows are read from the program's screen */
   };
-  const OK = [[':PRINT 0.5', '0.5000'], [':PRINT 100000', '100000.0000'], [':PRINT 1' + '0'.repeat(30), '1000000000585218866088400388096']];
+  const OK = [[':PRINT 0.5', '0.5'], [':PRINT 100000', '100000'], [':PRINT 1' + '0'.repeat(30), '1000000000585218866088400388096']];
   for (const [line, want] of OK) {
     const r = type(line), text = r.rows.join('');
     if (r.calls !== 1) bad.push(`${line}: NUM_PARSE_GUARD entered ${r.calls} times, want 1`);

@@ -27,7 +27,28 @@ function inkEqualsPaper(base) {
   return false;
 }
 
+// P6.5 part c (OD21): the number display trims. Leap prints four decimals always; LeapNext (from P6.5c) drops the trailing zeros of the fraction, then a bare '.', and prints `0` for what rounds to zero (no minus sign).
+// The token is `-?\d+\.\d{4}`; PRINT items run together, so a digit after the four decimals starts the next item (1.50002 = 1.5000 then 2); the token starts at the leftmost digit run.
+export const trimNumTokens = (row) => String(row).replace(/(-?)(\d+)\.(\d{4})/g, (_, sg, ip, fr) => { const f = fr.replace(/0+$/, ''), t = f ? `${ip}.${f}` : ip; return t === '0' ? '0' : sg + t; });
+// Class Z: the LeapNext rows (witness.rec.rows, rows 0-22) equal the oracle's rows with every number token trimmed, and at least one row differs from the oracle's.
+function numTrimmed(base, w) {
+  const a = base?.rows, b = w?.rec?.rows;
+  if (!Array.isArray(a) || !Array.isArray(b)) return false;
+  let diff = false;
+  for (let i = 0; i < 23; i++) {
+    const o = String(a[i] ?? '').trimEnd(), n = String(b[i] ?? '').trimEnd(), want = trimNumTokens(o).trimEnd();
+    if (n !== want) return false;
+    if (n !== o) diff = true;
+  }
+  return diff;
+}
+
 export const CLASSES = [
+  // P6.5 part c (OD21): number display. Detector exact: every row is the oracle's row with its number tokens trimmed (see numTrimmed); the screen fields of such a case follow the row field. Anything else stays a failure.
+  { id: 'Z', name: 'number display trimmed', ends: 'permanent', tiers: ['t3r'],
+    reason: 'class Z (number display, P6.5 part c, OD21): Leap prints a number with four decimals always (3.5000, 65535.0000, -0.0000); LeapNext drops the trailing zeros of the fraction and a bare "." (3.5, 65535) and prints 0 for a value that rounds to zero (rounding unchanged); the LeapNext row equals the oracle row with every number token trimmed by that rule, and the pixels and attributes of the screen follow the row',
+    detect: (text, base, w) => numTrimmed(base, w),
+    fields: (f) => /^rows\[\d+\]$/.test(f) || ['pixels', 'attrs', 'attrs2', 'purity'].includes(f) },
   { id: 'O', name: 'OVER colour', ends: 'permanent',
     reason: 'class O (OVER colour): the chip keeps the old pixel colours where the letter has no bit and judges "paper" by the old record; Leap repaints the cell (PLAN 3.1 chip semantics; permanent)',
     detect: (text, base) => /(?<![A-Za-z0-9_])OVER\s+1/i.test(text) && word(text, 'INK|PAPER|BRIGHT|FLASH|INVERSE') && shows(base),

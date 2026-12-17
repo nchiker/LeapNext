@@ -26,16 +26,16 @@ export default async function run(ctx) {
     poke(m, 0xFEC0, stack); Object.assign(st, saved);
     if (r.f & 1) bad.push(`the claim of ${n} banks was refused`);
   };
-  check('a fresh machine', ['PRINT FREE()'], '442336.0000');
-  check('after DIM, many banks free (505 B -> 512 B and the next descriptor 16 B)', ['DIM a(100)', 'PRINT FREE()'], '441808.0000');
+  check('a fresh machine', ['PRINT FREE()'], '442336');
+  check('after DIM, many banks free (505 B -> 512 B and the next descriptor 16 B)', ['DIM a(100)', 'PRINT FREE()'], '441808');
   check('3 banks above the floor (3 x 8192 - 32)', ['PRINT FREE()'], '24544', 3);
   check('3 banks, DIM takes 528 B', ['DIM a(100)', 'PRINT FREE()'], String(3 * 8192 - 32 - 528), 3);
   check('1 bank', ['PRINT FREE()'], '8160', 1);
   check('1 bank, taken by DIM', ['DIM a(100)', 'PRINT FREE()', 'DIM b(10)', 'PRINT FREE()'], `${8192 - 32 - 528} ${8192 - 32 - 528 - 80}`, 1);
   check('only the floor', ['PRINT FREE()'], '0', 0);
   check('4 banks (INT: 32,736)', ['PRINT FREE()'], '32736', 4);
-  check('5 banks (float: 40,928)', ['PRINT FREE()'], '40928.0000', 5);
-  check('FREE(1) is FREE()', ['DIM a(100)', 'PRINT FREE(1)'], '441808.0000');
+  check('5 banks (float: 40,928)', ['PRINT FREE()'], '40928', 5);
+  check('FREE(1) is FREE()', ['DIM a(100)', 'PRINT FREE(1)'], '441808');
   check('FREE(1) is FREE() below the cap', ['PRINT FREE(1); " "; FREE()'], '24544 24544', 3);
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : 'FREE() equals the manager\'s figure before and after DIM, down to the floor, an INT up to 32,767 and a float above' };
 }

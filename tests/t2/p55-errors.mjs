@@ -21,22 +21,22 @@ export default async function run(ctx) {
     [['PRINT LN(0)'], 'RUNTIME ERROR 15 LINE 1', 15], [['PRINT LN(-1)'], 'RUNTIME ERROR 15 LINE 1', 15], [['x = 1 / 30000', 'x = x * x * x', 'PRINT LN(0 - x)'], 'RUNTIME ERROR 15 LINE 3', 15], [['PRINT LN(0 - 32768)'], 'RUNTIME ERROR 15 LINE 1', 15],
     [['PRINT ASN(2)'], 'RUNTIME ERROR 15 LINE 1', 15], [['PRINT ASN(1.0000001)'], 'RUNTIME ERROR 15 LINE 1', 15], [['PRINT ASN(-2)'], 'RUNTIME ERROR 15 LINE 1', 15], [['PRINT ACS(-1.5)'], 'RUNTIME ERROR 15 LINE 1', 15], [['PRINT ACS(2)'], 'RUNTIME ERROR 15 LINE 1', 15],
     // the error after other output, inside a FOR and a PROC (the unwind from bank 1 at depth)
-    [['PRINT 1', 'FOR i = 1 TO 3', 'PRINT LN(3 - i)', 'NEXT i'], '1 | 0.6931 | 0.0000 | RUNTIME ERROR 15 LINE 3', 15],
+    [['PRINT 1', 'FOR i = 1 TO 3', 'PRINT LN(3 - i)', 'NEXT i'], '1 | 0.6931 | 0 | RUNTIME ERROR 15 LINE 3', 15],
     [['CALL p(3)', 'END', 'PROC p(n):', 'IF n > 0 THEN', 'PRINT n', 'CALL p(n - 1)', 'ENDIF', 'IF n = 0 THEN', 'PRINT ASN(2)', 'ENDIF', 'ENDP'], '3 | 2 | 1 | RUNTIME ERROR 15 LINE 9', 15],
     [['FOR i = 1 TO 2', 'CALL q(i)', 'NEXT i', 'END', 'PROC q(v):', 'PRINT EXP(88.5 * v)', 'ENDP'], 'RUNTIME ERROR 67 LINE 6', 67],
     // underflow: no error, zero (the calculator's rule)
-    [['PRINT EXP(-88.73)'], '0.0000', 0], [['PRINT EXP(-100)'], '0.0000', 0], [['PRINT EXP(-128)'], '0.0000', 0], [['PRINT EXP(-30000)'], '0.0000', 0], [['PRINT EXP(-22713)'], '0.0000', 0], [['PRINT EXP(-45426)'], '0.0000', 0],
-    [['PRINT EXP(-65536)'], '0.0000', 0], [BIG.concat(['PRINT EXP(0 - x)']), '0.0000', 0],
+    [['PRINT EXP(-88.73)'], '0', 0], [['PRINT EXP(-100)'], '0', 0], [['PRINT EXP(-128)'], '0', 0], [['PRINT EXP(-30000)'], '0', 0], [['PRINT EXP(-22713)'], '0', 0], [['PRINT EXP(-45426)'], '0', 0],
+    [['PRINT EXP(-65536)'], '0', 0], [BIG.concat(['PRINT EXP(0 - x)']), '0', 0],
     // a zero result is five zero bytes: it compares equal to 0, and prints no minus
     [['IF EXP(-100) = 0 THEN', 'PRINT "z1"', 'ENDIF', 'IF LN(1) = 0 THEN', 'PRINT "z2"', 'ENDIF', 'IF ATN(0) = 0 THEN', 'PRINT "z3"', 'ENDIF', 'IF ASN(0) = 0 THEN', 'PRINT "z4"', 'ENDIF', 'IF ACS(1) = 0 THEN', 'PRINT "z5"', 'ENDIF'], 'z1 | z2 | z3 | z4 | z5', 0],
-    [['PRINT -ASN(0)', 'PRINT -ATN(0)', 'PRINT -LN(1)', 'PRINT -ACS(1)', 'PRINT 0 - EXP(-100)', 'PRINT EXP(-100) * -1'], '0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000', 0],
+    [['PRINT -ASN(0)', 'PRINT -ATN(0)', 'PRINT -LN(1)', 'PRINT -ACS(1)', 'PRINT 0 - EXP(-100)', 'PRINT EXP(-100) * -1'], '0 | 0 | 0 | 0 | 0 | 0', 0],
     // the edges, exact (degrees)
-    [['PRINT ATN(1)', 'PRINT ASN(1)', 'PRINT ASN(-1)', 'PRINT ACS(1)', 'PRINT ACS(-1)', 'PRINT ACS(0)', 'PRINT ASN(0)', 'PRINT ATN(0 - 1)'], '45.0000 | 90.0000 | -90.0000 | 0.0000 | 180.0000 | 90.0000 | 0.0000 | -45.0000', 0],
-    [['PRINT EXP(0)', 'PRINT LN(1)', 'PRINT EXP(1)', 'PRINT LN(10)'], '1.0000 | 0.0000 | 2.7183 | 2.3026', 0],
+    [['PRINT ATN(1)', 'PRINT ASN(1)', 'PRINT ASN(-1)', 'PRINT ACS(1)', 'PRINT ACS(-1)', 'PRINT ACS(0)', 'PRINT ASN(0)', 'PRINT ATN(0 - 1)'], '45 | 90 | -90 | 0 | 180 | 90 | 0 | -45', 0],
+    [['PRINT EXP(0)', 'PRINT LN(1)', 'PRINT EXP(1)', 'PRINT LN(10)'], '1 | 0 | 2.7183 | 2.3026', 0],
     // INT-tagged arguments reach the bank in the small-integer form
     [['n = 2', 'PRINT LN(n)', 'PRINT LN(32767)', 'PRINT ATN(0 - n)', 'PRINT EXP(0 - n)'], '0.6931 | 10.3972 | -63.4349 | 0.1353', 0],
     // degrees: the inverse of SIN, COS, TAN
-    [['PRINT SIN(ASN(0.5))', 'PRINT COS(ACS(0.25))', 'PRINT TAN(ATN(2))'], '0.5000 | 0.2500 | 2.0000', 0],
+    [['PRINT SIN(ASN(0.5))', 'PRINT COS(ACS(0.25))', 'PRINT TAN(ATN(2))'], '0.5 | 0.25 | 2', 0],
   ];
   let ran = 0;
   for (const [program, want, err] of CASES) {
@@ -53,11 +53,11 @@ export default async function run(ctx) {
     }
   }
   // the same words typed as immediate commands (a leading colon): the error, then the next command runs
-  for (const [cmd, want] of [[':PRINT LN(0)', 'RUNTIME ERROR 15'], [':PRINT EXP(100)', 'RUNTIME ERROR 67'], [':PRINT ACS(2)', 'RUNTIME ERROR 15'], [':PRINT ASN(2)', 'RUNTIME ERROR 15'], [':PRINT EXP(-100)', '0.0000']]) {
+  for (const [cmd, want] of [[':PRINT LN(0)', 'RUNTIME ERROR 15'], [':PRINT EXP(100)', 'RUNTIME ERROR 67'], [':PRINT ACS(2)', 'RUNTIME ERROR 15'], [':PRINT ASN(2)', 'RUNTIME ERROR 15'], [':PRINT EXP(-100)', '0']]) {
     const { m, F } = fresh();
     F.type(cmd); const got = rowsOf(F); if (got !== want) bad.push(`${cmd} typed: "${got}", want "${want}"`);
     gateOk(m, cmd); F.dismiss(); F.type(':PRINT ATN(1)');
-    if (rowsOf(F) !== '45.0000') bad.push(`${cmd}: the next command shows "${rowsOf(F).slice(-60)}"`);
+    if (rowsOf(F) !== '45') bad.push(`${cmd}: the next command shows "${rowsOf(F).slice(-60)}"`);
   }
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 30).join('; ') : `${ran} programs and 5 immediate commands: 15 and 67 where stated, underflow and zero results give five zero bytes, EXP saturates at +/-22713, 45426, 65536, 1e38, an error from bank 1 inside a PROC and a FOR unwinds, GATE_SHOWN is $FF after each and the next statement runs` };
 }

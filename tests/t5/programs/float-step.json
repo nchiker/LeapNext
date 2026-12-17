@@ -10,6 +10,6 @@
   "PRINT f",
   "END"
  ],
- "expect": "2005.0000",
+ "expect": "2005",
  "note": "FOR with a float step (401 iterations in JS)"
 }

@@ -174,4 +174,27 @@ B0_FLOAT_TO_STRING:
     jr   .id
 .idone:
     ex   de, hl                  ; HL -> the first digit
+    ld   de, PRINT_BUF+44        ; P6.5c (OD21): trim the trailing zeros of the fraction, then a bare '.'
+.tz:
+    ld   a, (de)
+    cp   "0"
+    jr   nz, .tn
+    dec  de
+    jr   .tz                     ; stops at the '.' at PRINT_BUF+40
+.tn:
+    cp   "."
+    jr   z, .td
+    inc  de
+.td:
+    xor  a
+    ld   (de), a                 ; NUL after the last kept digit (over the '.' if none)
+    ld   a, (hl)
+    cp   "0"
+    ret  nz
+    inc  hl
+    ld   a, (hl)
+    dec  hl
+    or   a
+    ret  nz                      ; not exactly "0"
+    ld   (RAM_VM+$CD), a       ; = VM_PRINT_SIGN_TMP (HOME names are not visible here); the text is "0": no minus sign (-0.00001 prints 0)
     ret

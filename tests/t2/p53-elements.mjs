@@ -14,12 +14,12 @@ export default async function run(ctx) {
   };
   for (const [n, dims] of [[1, '4'], [2, '3, 4'], [3, '2, 3, 4'], [4, '2, 2, 3, 2']]) {
     const last = dims.split(', ').map((d) => +d - 1).join(', '), first = dims.split(', ').map(() => 0).join(', ');
-    go(`${n}d`, [`DIM a(${dims})`, `a(${first}) = 2.5`, `a(${last}) = 100000`, `PRINT a(${first}); " "; a(${last})`, `a(${last}) = 0 - 3`, `a(${first}) = 7`, `PRINT a(${first}); " "; a(${last})`], { out: ['2.5000 100000.0000', '7 -3'] });
+    go(`${n}d`, [`DIM a(${dims})`, `a(${first}) = 2.5`, `a(${last}) = 100000`, `PRINT a(${first}); " "; a(${last})`, `a(${last}) = 0 - 3`, `a(${first}) = 7`, `PRINT a(${first}); " "; a(${last})`], { out: ['2.5 100000', '7 -3'] });
   }
   // element 3270 of the data from 32 straddles the second bank edge (offset 16,382); 1633 starts at the first one's
-  go('bank edge', ['DIM a(4000)', 'a(3269) = 11', 'a(3270) = 2.5', 'a(3271) = 13', 'PRINT a(3269); " "; a(3270); " "; a(3271)', 'a(3270) = 0 - 12345', 'a(1632) = 0.5', 'a(1631) = 90000', 'PRINT a(3270); " "; a(1631); " "; a(1632)'], { out: ['11 2.5000 13', '-12345 90000.0000 0.5000'] });
+  go('bank edge', ['DIM a(4000)', 'a(3269) = 11', 'a(3270) = 2.5', 'a(3271) = 13', 'PRINT a(3269); " "; a(3270); " "; a(3271)', 'a(3270) = 0 - 12345', 'a(1632) = 0.5', 'a(1631) = 90000', 'PRINT a(3270); " "; a(1631); " "; a(1632)'], { out: ['11 2.5 13', '-12345 90000 0.5'] });
   const fill = ['DIM a(5)', 'FOR i = 0 TO 4', 'a(i) = i + 0.5', 'NEXT i'];
-  go('four float elements pending', [...fill, 'PRINT a(0) + (a(1) + (a(2) + a(3)))'], { out: ['8.0000'] });
+  go('four float elements pending', [...fill, 'PRINT a(0) + (a(1) + (a(2) + a(3)))'], { out: ['8'] });
   go('a fifth', [...fill, 'PRINT a(0) + (a(1) + (a(2) + (a(3) + a(4))))'], { ve: 2 });
   go('float subscript, store', ['DIM a(5)', 'a(1.5) = 1'], { ve: 11 });
   go('float subscript, load', ['DIM a(5)', 'PRINT a(1.5)'], { ve: 11 });

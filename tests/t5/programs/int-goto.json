@@ -12,6 +12,6 @@
   "PRINT n",
   "END"
  ],
- "expect": "2001000.0000",
+ "expect": "2001000",
  "note": "GOTO loop"
 }

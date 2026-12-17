@@ -444,7 +444,7 @@ export function unitRun(ctx, tier, id) {
   return { pass: res.pass, detail: res.pass ? `${tier} equal to baseline${note}` : describe(res.diffs) };
 }
 export { putStore, snap as snapScreen };   // P3.2: the manual-example procedure (tests/lib/manual-ex.mjs) uses them
-export { classify, classReason, CLASSES } from './classes.mjs';   // P3.1: the expected-difference classes (the generator and t2:p31-excused-count use the same function)
+export { classify, classReason, CLASSES, trimNumTokens } from './classes.mjs';   // P3.1: the expected-difference classes (the generator and t2:p31-excused-count use the same function)
 
 // P4.2 (docs/parts/P4.2.md 8.1): the corpus `post` check of the four crash.* cases, as a T2 unit on LeapNext's layout. Leap's `_post_store_intact` [R vendor/leap/tools/qual/corpus.py:760-762] reads PROG_END after the run and
 // wants it above PROG_AREA_START (the program store is kept, not emptied by a reset). The check reads both through the SYMBOLS, so it follows any move of the cells; PROG_END after the run must also equal PROG_END before it

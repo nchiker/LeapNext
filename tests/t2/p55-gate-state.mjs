@@ -15,7 +15,7 @@ export default async function run(ctx) {
   const rows = F.rows().map((r) => r.trim()).filter(Boolean), after = cells();
   if (JSON.stringify(after) !== JSON.stringify(before)) bad.push(`cells changed: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
   if (peek(m, S('VM_ERROR_CODE'))[0] !== 0) bad.push(`error ${peek(m, S('VM_ERROR_CODE'))[0]}`);
-  if (rows.length !== 2 || !/^\d+\.\d{4}$/.test(rows[0]) || rows[1] !== '64.0000') bad.push(`screen: ${JSON.stringify(rows)}`);
+  if (rows.length !== 2 || !/^\d+(\.\d{1,4})?$/.test(rows[0]) || rows[1] !== '64') bad.push(`screen: ${JSON.stringify(rows)}`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join('; ') : `100 calls of the five functions in a loop: GATE_SHOWN $FF, windows ${after.win}, no error (sum ${rows[0]})` };
 }
 

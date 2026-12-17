@@ -29,7 +29,7 @@ function measure(ctx) {
     if (runUntil(m, [S('IO_READ_KEY')], { maxInstr: 300_000_000 }).status !== 'HIT') bad.push(`${label}: the program did not end`);
     const err = peek(m, S('VM_ERROR_CODE'))[0];
     if (err !== 0) bad.push(`${label}: error ${err}`);
-    if (label === 'float load, hit') { const row = F.rows().find((r) => r.startsWith('2.5')); if (row !== '2.5000 0.5000 2.5000 4 0.5000') bad.push(`the program printed ${JSON.stringify(row)}`); }
+    if (label === 'float load, hit') { const row = F.rows().find((r) => r.startsWith('2.5')); if (row !== '2.5 0.5 2.5 4 0.5') bad.push(`the program printed ${JSON.stringify(row)}`); }
     ctx.release(m);
   }
   return { out, bad };

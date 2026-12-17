@@ -10,6 +10,6 @@
   "PRINT n",
   "END"
  ],
- "expect": "2001000.0000",
+ "expect": "2001000",
  "note": "FOR loop, integer-valued float arithmetic"
 }
