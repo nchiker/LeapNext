@@ -462,13 +462,19 @@ FP_LOAD_BAS:
 .pf:    pop de
         ret
 
-; FP_RESET: the empty program (no source block), the pool ceiling back, FS_TOUCH = 1. Keeps DE and HL.
+; FP_RESET: the empty program (no source block, no code, compile or data bank), the pool ceiling back, FS_TOUCH = 1. Keeps DE and HL.
 FP_RESET:
         push hl
         push de
         call FARCALL                         ; P6.1: every source block back to the manager (the floor falls to 4)
         DB BANK_SRC
         DW SRC_E_FREE
+        call FARCALL                         ; P6.5 b: the old program's run data banks (bank 0), then its code chain and compile banks (bank 3), as V2_CLEAR_ARRAYS orders them
+        DB 0
+        DW ARR_E_RESET
+        call FARCALL
+        DB BANK_COMPILE
+        DW B3_E_SYM_RESET
         pop de
         ld hl,LN_PROG_AREA_START
         ld (LN_PROG_END),hl

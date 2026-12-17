@@ -4,6 +4,7 @@
     INCLUDE "build/v2_crossbank.inc"        ; VM_HALTED, LN_FRAMES (= FRAMES), FS_OWN, FS_WR, FS_H, FS_G, FS_T0
     INCLUDE "include/ln_fs.inc"             ; FS_E_UNWIND, FS_E_RESET
     INCLUDE "include/ln_arrf.inc"           ; P5.3: the array cells and bank 0 entries
+    INCLUDE "include/ln_compile.inc"        ; P6.5 b: BANK_COMPILE, B3_E_SYM_RESET (FP_RESET releases the compile banks)
     INCLUDE "include/ln_srcapi.inc"         ; P6.1: BANK_SRC, the source blocks' entries, SRC_LINES (SAVE, LOAD and VERIFY read and write the program through them)
 
 FS_SEL      EQU $27
@@ -616,8 +617,8 @@ FS_END:
     INCLUDE "banks/ln_files.inc"             ; P2.5: SAVE / LOAD / VERIFY (FP_END)
     ASSERT $ <= $4000
     ASSERT FS_END - $2000 <= 1228
-    ASSERT FP_END - $2000 <= 2357           ; P2.5: driver + file commands (measured 2,240); P6.1: 255-character lines, the lines through the source blocks (+46, 2,356); code review H1: FP_RANGE refuses $F228-$F4FF (+8) and the pads of P5.3/P6.1 that no longer help are gone (measured 2,357)
-    ASSERT FP_END - FS_END <= 1364          ; P6.1 code review H1 (+8 FP_RANGE, pads removed: 1,364); P6.1 code review H1: +7 (FP_RANGE); P6.1: 1,363 (+46); P2.5: 1290; the part was 1,286 B at the P4.2 baseline and is 1,297 B now (+6 FP_RANGE, +5 pad); (docs/parts/P4.2.md 13). P5.3: both bounds +17, the array hooks' bytes; 1,314 of 1,317
+    ASSERT FP_END - $2000 <= 2369           ; P2.5: driver + file commands (measured 2,240); P6.1: 255-character lines, the lines through the source blocks (+46, 2,356); code review H1: FP_RANGE refuses $F228-$F4FF (+8) and the pads of P5.3/P6.1 that no longer help are gone (measured 2,357); P6.5 b: FP_RESET releases the data and compile banks (+12, 2,369)
+    ASSERT FP_END - FS_END <= 1376          ; P6.5 b: +12 (two far calls in FP_RESET, 1,376); P6.1 code review H1 (+8 FP_RANGE, pads removed: 1,364); P6.1 code review H1: +7 (FP_RANGE); P6.1: 1,363 (+46); P2.5: 1290; the part was 1,286 B at the P4.2 baseline and is 1,297 B now (+6 FP_RANGE, +5 pad); (docs/parts/P4.2.md 13). P5.3: both bounds +17, the array hooks' bytes; 1,314 of 1,317
     ASSERT FA_END - FP_END <= 815          ; P5.3: SAVE / LOAD ... ARRAY (measured 803; over the note's 700, docs/parts/P5.3.md 14)
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000
