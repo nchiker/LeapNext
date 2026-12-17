@@ -6,17 +6,18 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 ## Now
 | Item | Value |
 |---|---|
-| Last closed step | **Step 2 (P6.5)**: (a) ELSEIF `fe97873`, (b) LOAD release `5c354b4` (+ bank-6 pad `659599f`), (c) number display, class Z `0cbfb33`, (d) LIST probe (no ROM change), (e) compiler size picks `913937b`, (g) slot-0 pads ended `233673b`, review fixes and speed baseline `77595a6`, tool change `0104b20`, reference `ref-p65` `ff243ba`; build `fae0e35614ef` |
-| In progress | **Step 3**: P7.1 and P7.2 built and committed (build `d8e4d1f4c1a0`; full run 2,266 pass, 0 fail, 14 skip; T5 13/13, boot 82.26 frames). Opus code review next. New class G (189 entries): the old cell-sprite words are gone and `SPRITE MOVE SHOW HIDE GRAB` are no longer free names |
-| Last full run | 2,104 pass, 0 fail, 164 skip (unchanged) on the final build. Speed 13/13 inside PLAN 6.1; boot 82.26 frames (limit 90). Bank 0 free 2,753 B, bank 2 5,586 B, bank 3 about 2,037 B, bank 6 5,024 B, HOME below the shim 2,411 B |
+| Last closed step | **Step 3 (P7.1, P7.2)**: P7.1 `198c5e3`, P7.2 `adcba09`, review fixes `8f81468`, faster FLIP wait `1b3bfcc`, reference `ref-p72`; HOME build `d8e4d1f4c1a0` |
+| In progress | Nothing. Next is step 4 (P8.1 file words, P8.2 picture files, P8.3 handles) |
+| Last full run | 2,281 units: 2,280 pass, 1 fail (`t2:p21-layout`, one new name), then the impacted rerun 8 pass, 0 fail, 2,273 skip. T5 13/13 inside PLAN 6.1; boot 82.26 frames (limit 90). Free: bank 0 2,753 B, bank 2 5,586 B, bank 3 1,981 B, bank 4 900 B, bank 5 2,463 B, bank 6 5,024 B, HOME below the shim 2,231 B |
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 has been tried on a Pi 400 |
 
 ## Start here (next session)
-Read this file, then PLAN 5.3 for step 3 and RUNBOOK 12. Step 2 is closed. Rules: Sonnet builds; Opus only for reviews and night-rule decisions; Fable only by the P6.2b escalation or the owner's word; impacted tests only, foreground, no `pgrep` wait loops; one commit per part with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`, push `main`; never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Hard stops: a unit failing twice, baseline mismatch, disk writes, more than 8 command banks, the Pi 400, T6. A bank-7 compile bank goes to the owner first. Step 3 = P7.1 Pictures + P7.2 Sprites (level F: Opus plan review and code review; `docs/PROJECT_PLAN.md` rows). Orchestration notes: name the model on every subagent call; a builder that reports "waiting on its own background work" has usually already delivered its report, so stop it with TaskStop rather than wait; `--rebuild-baseline`, `--make-ref` refusals and bank-7 are owner questions.
+Read this file, then PLAN 5.3 (step 4) with PLAN 4, rows P8.1-P8.3 in 5.1, and RUNBOOK 12. Step 3 is closed. Level F: one note (`docs/parts/P8.1.md`), Opus plan review on the file format and handle ownership, one Opus code review. Rules: Sonnet builds; Opus only for reviews and night-rule decisions; Fable only by the P6.2b escalation or the owner's word; impacted tests only, foreground, one run at a time, no `pgrep` wait loops; check CPU load before a parallel run (normally `--jobs 4`); one commit per part with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`, push `main`; never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Hard stops: a unit failing twice, baseline mismatch, disk writes, more than 8 command banks, the Pi 400, T6. A bank-7 compile bank, `--rebuild-baseline` and a `--make-ref` refusal go to the owner. Name the model on every subagent call.
 
 ## Next
-1. Step 3 and on. Compile-bank budget (note P6.5 "As built (f)"): bank 3 has about 2,037 B; steps 3-12 need about 1,530 B (range 1,100-2,500). Step 7 is the swing item. If the sum passes about 2,000 B: more cold code out of bank 3, then the owner decides on bank 7. When bank 3 grows past `$3D00`, re-check the watched `$3D00 $3D03 $3D06`.
-2. The HOME budget is renewed at 2,411 B (the slot-0 pads are gone). Bank 0 cap 1,600 has about 50 B left of its step reserve; check at each bank-0 change.
+1. Step 4. Carried in: P2.4 code review M1 (a background failure of another handle during `FS_OPEN`, `FS_CLOSE` or FLUSH; a user `OPEN` or `CLOSE` ended by `BREAK` stays queued). The ROM keeps handle 3; users have 0-2, error 27 on a fourth (owner, 2026-12-11). `SAVE`/`LOAD ... PICTURE` uses HW's picture file format; there are now two pictures (step 3).
+2. Compile-bank budget (note P6.5 "As built (f)"): bank 3 has 1,981 B; steps 4-12 need about 1,455 B at the middle estimate [E]. Step 7 is the swing item. Re-check the watched `$3D00 $3D03 $3D06` when bank 3 grows past `$3D00`.
+3. The owner's typed test (T6) is due for step 3 (and no record of one for step 2). It does not block step 4.
 
 ## Blockers
 - None.
@@ -25,6 +26,8 @@ Read this file, then PLAN 5.3 for step 3 and RUNBOOK 12. Step 2 is closed. Rules
 1. Offered improvements not yet picked: `docs/IMPROVEMENTS.md`.
 
 ## For the owner to know
+- **Step 3**: `SPRITE MOVE SHOW HIDE GRAB` are no longer free names (class G, 189 entries; a `PROC show` no longer compiles). Old cell-sprite forms stop at a compile error or run with the new meaning. In modes 1-2 a program that uses the second picture prints about 1.85 times slower. Nothing of step 3 has been tried on a Pi 400.
+- PLAN session, step 3: 5.1 budgets gain bank 4 and HOME; 3.2 top left coordinates; 3.3 the 16-line band (note P7.1 section 8).
 - **OD21** (owner, 2026-12-16): results of existing programs may change. Step 2 now prints `65535` and `3.5` (class Z, 282 entries in 119 screens); step 7 adds one-line `IF`, a better `INPUT`, `^` and the other items in PLAN 0.2.
 - Block `IF` nesting is 317 (Leap 212); `manual:app.cerr.ce60` now compiles (class Y); class N retired. `ELSEIF` works.
 - `LOAD` releases the old program's banks at the first good read, so a big load is no longer refused too early.
