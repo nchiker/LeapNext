@@ -4033,6 +4033,7 @@ BUILTIN_FN_JUMP_TABLE:
         dw BUILTIN_FN_NUM       ; fn_index 37 ACS
         dw BUILTIN_FN_NUM       ; fn_index 38 ATN
         dw BUILTIN_FN_BANKS     ; fn_index 39 BANKS
+        dw BUILTIN_FN_FRAMES    ; fn_index 40 (P7.1)
 
 ; BUILTIN_FN_ABS — ABS(x). Pops one value (either tag), pushes its
 ; magnitude. Int path: plain two's-complement negate (always safe, the

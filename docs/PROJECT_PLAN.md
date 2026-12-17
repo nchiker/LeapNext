@@ -113,7 +113,7 @@ exist only because of memory.
 | P6.5 | `ELSEIF` | C | P6.4 | 0.2K bank 2 | - | - | not started (step 2); requirements (Fable review, followed): **at least 212 IF levels** (thread the open IF slots through the 3-byte placeholders, one head cell), `ELSEIF` arms in a loop (500-arm chain), class N ends here, one unit pinning all three nesting maxima; M-3 first if bank 0 changes |
 | P6.6 | Session file, warm start | F | P6.5 | 1K | - | - | not started (step 11); requirements: boot at most 90 frames (owner, 2026-12-16); **done in step 2, not here:** `LOAD` fix at `FP_RESET` in bank 6 (code chain, compile banks, run data banks; about 12 B; one T2 unit); M-3 at the latest |
 | P6.7 | Speed check | L | P6.6 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
-| P7.1 | Pictures | F | P6.7 | 0.4K bank 5 | - | - | not started (step 3) |
+| P7.1 | Pictures | F | P6.7 | 0.4K bank 5 (as built: bank 5 330 B, HOME 225, bank 4 60, bank 3 11) | ok | - | **built 2026-12-17** (build `3923d3fd2c99`); code review at step close with P7.2; `docs/parts/P7.1.md` |
 | P7.2 | Sprites | F | P7.1 | 0.8K | - | - | not started (step 3) |
 | P7.3 | Speed check | L | P7.2 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
 | P8.1 | File words | F | P7.3 | 0.8K bank 6 | - | - | not started (step 4) |

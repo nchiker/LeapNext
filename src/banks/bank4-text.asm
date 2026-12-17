@@ -62,6 +62,8 @@ B4_INIT:
     out (CH_DAT),a
     xor a
     ld (TXT_PALDIRTY),a
+    ld (MOT_USED),a                         ; P7.1
+    ld (MOT_WIDE),a
     call B4_CELLS                           ; TXT_MODE 2, TXT_COLS 32, TXT_ROWS 24 and the colour cells (the caller sets the final mode)
     SELR CR_LINK
     xor a
@@ -117,6 +119,9 @@ B4_MODE:
     ld (TXT_COLS),a
     ld a,d
     ld (TXT_ROWS),a
+    xor a                                   ; P7.1: a mode write resets the chip's motion state
+    ld (MOT_USED),a
+    ld (MOT_WIDE),a
     ret
 
 ; GFX_SET_MODE's hook (every return to the editor, P4.7a: the editor runs in mode 4, 64 x 24): the colour cells and the print path back to their defaults; if the chip is in another
@@ -133,7 +138,12 @@ B4_SETMODE:
     SELR CR_MODE
     in a,(CH_DAT)
     cp 4
+    jr nz,.switch
+    ld a,(MOT_USED)                         ; P7.1: a program that ended in mode 4 with motion used: the mode write resets it
+    or a
     jr z,.wide
+    ld a,4
+.switch:
     or a
     call z,B4_INIT
     ld a,4
@@ -841,7 +851,8 @@ P36_PAD EQU 57                              ; P4.9: 53 -> 57; P4.7c: 7 -> 53; P3
     IF P36_PAD > 0
     DS P36_PAD, $FF
     ENDIF
-PXL_PAD EQU 3
+PXL_PAD EQU 1
+    DS 2,$FF                                  ; P7.1: keeps instruction starts off the fetch-watched addresses (t1:p33-banks-watched)
     INCLUDE "banks/ln_px.inc"
 
 ; POINT and PIXEL(): HL = x, DE = y (each to the nearest edge) -> A = 1 if the pixel is not its cell's paper (question $80, answer byte 0), B = its colour number (byte 1).
@@ -1845,7 +1856,18 @@ B4_ED_LEAVE:
     ld   a, 2
     call B4_MODE
     ld   a, TXT_ATTR_DEFAULT
-    jp   B4_CLS
+    call B4_CLS                      ; the shown picture first: its old pixels are not left on screen
+    IDLE                             ; P7.1 D6: picture 1 is cleared too (R8: not busy first)
+    SELR CR_DRAWN
+    ld   a, 1
+    out  (CH_DAT), a
+    ld   a, TXT_ATTR_DEFAULT
+    call B4_CLS
+    IDLE
+    SELR CR_DRAWN
+    xor  a
+    out  (CH_DAT), a
+    ret
 ; P4.5: the 512K refusal screen (PLAN 1.9; docs/parts/P4.5.md 1.3). In: A = banks fitted (below 64). The chip is still in mode 0 from reset: this draws on the stock display with the slot-0 font, and returns (WIN_HALT halts).
 B4_REFUSE:
     push af

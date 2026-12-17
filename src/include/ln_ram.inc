@@ -48,6 +48,12 @@ RT_BOT              EQU RAM_VM + $04   ; 2
 RT_LIMIT            EQU RAM_VM + $06   ; 2: the lowest address the control stack may use (PLAN 1.4; P6.4's spill can move it); written at cold start
 RAM_VM2             EQU $EBB7     ; VM FOR/CALL/array scratch (22 B)
 RAM_VM2_SIZE        EQU 22
+; P7.1 (docs/parts/P7.1.md 3): motion cells, in the unused run after RAM_VM2 (P7.2 adds MOT_TOUCH, 16 B). Zeroed by B4_INIT and by every mode write.
+RAM_MOT             EQU $EBD0
+RAM_MOT_SIZE        EQU 2
+MOT_USED            EQU RAM_MOT          ; 1: a motion word ran since the last mode write
+MOT_WIDE            EQU RAM_MOT + 1      ; 1: the drawn picture has changed in modes 1-2: TXT_X stays set (the attribute copy describes one picture)
+    ASSERT RAM_VM2 + RAM_VM2_SIZE <= RAM_MOT && RAM_MOT + RAM_MOT_SIZE <= RAM_VM
 RAM_SYM             EQU $ED00     ; symbol, run-table, array-store and session cells + the compile zone (382 B; SYM_COUNTS..SESS_SAVE+22 share a page)
 RAM_SYM_SIZE        EQU 382
 RAM_FOR             EQU $EBA0     ; FOR_FRAME_ADDR_TMP (2 B; 23 kept)

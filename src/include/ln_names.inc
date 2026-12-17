@@ -8,9 +8,6 @@ TOK_NEW_FIRST EQU 68
 BANKS_NEEDED EQU 7
 OPC_POOL_FIRST EQU 109   ; helper opcodes of P4-P6 and the opcodes of P12 come from here in build order (allocation rule b/c/g)
 ; new keyword tokens (reserved; NY until the part named builds the word)
-TOK_KW_PICTURE EQU 78   ; P7.1
-TOK_KW_FLIP EQU 79   ; P7.1
-TOK_KW_CAMERA EQU 80   ; P7.1
 TOK_KW_SPRITE EQU 81   ; P7.2
 TOK_KW_MOVE EQU 82   ; P7.2
 TOK_KW_SHOW EQU 83   ; P7.2
@@ -31,7 +28,6 @@ TOK_KW_SELECT EQU 97   ; P12.2
 TOK_KW_WHEN EQU 98   ; P12.3
 TOK_KW_PLAY EQU 99   ; P12.4
 ; new built-in function indices (NY until the part builds the word; the jump table is the part's)
-FNI_FRAMES EQU 40   ; P7.1
 FNI_TOUCH EQU 41   ; P7.2
 FNI_HIT EQU 42   ; P7.2
 FNI_OPEN EQU 43   ; P8.3

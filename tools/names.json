@@ -888,7 +888,7 @@
    "cls": "KW",
    "tok": 78,
    "sym": "TOK_KW_PICTURE",
-   "ny": true,
+   "ny": false,
    "part": "P7.1"
   },
   {
@@ -896,7 +896,7 @@
    "cls": "KW",
    "tok": 79,
    "sym": "TOK_KW_FLIP",
-   "ny": true,
+   "ny": false,
    "part": "P7.1"
   },
   {
@@ -904,7 +904,7 @@
    "cls": "KW",
    "tok": 80,
    "sym": "TOK_KW_CAMERA",
-   "ny": true,
+   "ny": false,
    "part": "P7.1"
   },
   {
@@ -1137,7 +1137,7 @@
    "argc": 0,
    "idx": 40,
    "argtype": 0,
-   "ny": true,
+   "ny": false,
    "part": "P7.1"
   },
   {

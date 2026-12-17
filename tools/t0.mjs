@@ -347,6 +347,10 @@ export const R3_ALLOW = [
   ...['B4_BOXW', 'B4_WCELLP', 'B4_WCELLT', 'B4_CUR_W', 'B4_BOXH', 'B4_COPY_ROWS', 'B4_PIXELS'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 (select $27, data $2F); the 64-column editor', part: 'none (P4.7a; P4.5 keeps the OUT guard)' })),
   // P6.1 (plan review M4): the line store's DMA driver (bank 2, banks/ln_src.inc): the DMA registers $F1-$F3 through the pair, by constant only, each out ($27),a directly after ld a,n; no OUT (C) or block-out site.
+  // P7.1: the motion registers ($46 $47 $64-$6B) and the drawn picture: B5_MOTION, D6's picture-1 clear (B4_ED_LEAVE, HOME's MOT_SET_DRAWN). No OUT (C) or block-out site.
+  { listing: 'home', label: 'MOT_SET_DRAWN', count: 0, reason: 'video register $47 (the drawn picture), by constant', part: 'none (P7.1; OP_MODE is HOME code)' },
+  ...['B5_MOTION', 'B4_ED_LEAVE'].map((label) => ({
+    listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers (select $27, data $2F); the pictures part', part: 'none (P7.1)' })),
   { listing: 'banks', label: 'SRC_DMA', count: 0, reason: 'the DMA registers $F1-$F3 (select $27, data $2F); the line store moves its tails and halves by place and address (DMA.md)', part: 'none (P6.1; the first and only user of the DMA)' },
 ];
 const OUT_C = new Set([0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x71, 0x79]), OUT_BLK = new Set([0xA3, 0xB3, 0xAB, 0xBB]);

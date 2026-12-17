@@ -3888,6 +3888,8 @@ STR_ATN_FN:    db "ATN"
 STR_ATN_FN_LEN: equ $-STR_ATN_FN
 STR_BANKS_FN:  db "BANKS"
 STR_BANKS_FN_LEN: equ $-STR_BANKS_FN
+STR_FRAMES_FN:  db "FRAMES"
+STR_FRAMES_FN_LEN: equ $-STR_FRAMES_FN
 STR_MID_FN:    db "MID$"
 STR_MID_FN_LEN: equ $-STR_MID_FN
 
@@ -3989,6 +3991,8 @@ DECOMP_BUILTIN_FN_TABLE:
         db STR_ATN_FN_LEN, 1, 0
         dw STR_BANKS_FN             ; 39 BANKS()
         db STR_BANKS_FN_LEN, 0, 0
+        dw STR_FRAMES_FN            ; 40 FRAMES() (P7.1)
+        db STR_FRAMES_FN_LEN, 0, 0
 
 STR_GOTO:      db "GOTO "
 STR_GOTO_LEN:  equ $-STR_GOTO

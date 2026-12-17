@@ -31,8 +31,11 @@ VM_OP_TABLE2:
         dw OP_INVERT                    ; 84
         dw OP_CPLOT                     ; 85
         dw OP_COPY_BOX                  ; 86 (87, COPY_FILE, is P8.1)
-        ; 87-105: not built (87 COPY_FILE is P8.1): the illegal opcode until the owning part puts its handler in
-        dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
+        ; 87 (COPY_FILE, P8.1) and 91-105: not built: the illegal opcode until the owning part puts its handler in
+        dw VM_ERR_ILLEGAL_OPCODE
+        dw OP_PICTURE                   ; 88 (P7.1)
+        dw OP_FLIP                      ; 89
+        dw OP_CAMERA                    ; 90
         dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
         dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
         dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
@@ -63,8 +66,63 @@ OP_MODE:
         ld hl,0
         ld (VM_OUTPUT_ROW),hl           ; (VM_OUTPUT_ROW, VM_OUTPUT_COL are adjacent)
         call VM_COMPUTE_PRINT_ATTR
+        push af
         call GFX_CLS_ATTR               ; after the switch (P3.6: the watch is off, there is no redraw)
+        ld a,1                          ; P7.1 D6: picture 1 is cleared too (the mode write leaves drawn = shown = 0)
+        call MOT_SET_DRAWN
+        pop af
+        call GFX_CLS_ATTR
+        xor a
+        call MOT_SET_DRAWN
         jp (iy)
+; A -> the drawn picture register. Destroys AF.
+MOT_SET_DRAWN:
+        push af
+        ld a,CR_CMD                     ; R8: not busy first
+        out (CH_SEL),a
+.w:     in a,(CH_DAT)
+        rlca
+        jr c,.w
+        ld a,CR_DRAWN
+        out (CH_SEL),a
+        pop af
+        out (CH_DAT),a
+        ret
+; P7.1: PICTURE d,s  FLIP  CAMERA x,y (the values as a graphics statement's; bank 5 checks and writes the chip). VM_SETX: a picture change in modes 1-2 sets MOT_WIDE.
+OP_PICTURE:
+        ld b,2
+        call GFX5_ARGS
+        ld a,1
+        jr OP_MOTION
+OP_FLIP:
+        ld a,2
+        jr OP_MOTION
+OP_CAMERA:
+        ld b,2
+        call GFX5_ARGS
+        ld a,3
+OP_MOTION:
+        rst $30
+        DB 5
+        DW B5_E_MOTION
+        jp c,VM_ERR_RANGE14
+        call VM_SETX
+        jp (iy)
+; The run's exit (from V2_SPILL_EXIT, only when a motion word ran): B = the error code (BREAK is 66).
+MOT_EXIT:
+        ld a,(VM_ERROR_CODE)
+        ld b,a
+        xor a
+        rst $30
+        DB 5
+        DW B5_E_MOTION
+        ret
+; FRAMES(): the interrupt frame count 0..65535 (one instruction reads it: atomic against the ISR).
+BUILTIN_FN_FRAMES:
+        ld hl,(FRAMES)
+        bit 7,h
+        jp nz,VM_PUSH_U16
+        jp VM_PUSH_INT
 VM_ERR_MODE:
         ld a,12
         jp VM_ERR_COMMON
@@ -178,6 +236,7 @@ VM_POP8:
         or a
         ld a,l
         ret z
+VM_ERR_RANGE14:
         ld a,14
         jp VM_ERR_COMMON
 
@@ -203,6 +262,8 @@ VM_SETX:
         ld a,(TXT_PAPER8)
         or b
         and $F8
+        ld hl,MOT_WIDE                  ; P7.1: two pictures in modes 1-2 keep the wide path
+        or (hl)
         ld b,a
         ld a,(TXT_MODE)
         cp 3

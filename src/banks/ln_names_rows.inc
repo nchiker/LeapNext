@@ -28,7 +28,7 @@ G_C:
     DB 6|$00, "CIRCLE", 70   ; P3.5
     DB 5|$00, "CPLOT", 75   ; P3.5
     DB 4|$00, "COPY", 76   ; P3.5
-    DB 6|$10, "CAMERA", 80   ; P7.1
+    DB 6|$00, "CAMERA", 80   ; P7.1
     DB 5|$10, "CLOSE", 89   ; P8.3
     DB 5|$10, "CBEEP", 93   ; P10.2
     DB 0
@@ -56,10 +56,10 @@ G_F:
     DB 4|$20, "FREE", 1, 29, $00   ; built
     DB 4|$00, "FILL", 71   ; P3.5
     DB 5|$00, "FRAME", 73   ; P3.5
-    DB 4|$10, "FLIP", 79   ; P7.1
+    DB 4|$00, "FLIP", 79   ; P7.1
     DB 5|$10, "FILES", 86   ; P8.1
     DB 6|$10, "FPRINT", 90   ; P8.3
-    DB 6|$30, "FRAMES", 0, 40, $00   ; P7.1
+    DB 6|$20, "FRAMES", 0, 40, $00   ; P7.1
     DB 5|$30, "FLINE", 1, 44, $80   ; P8.3
     DB 4|$30, "FEOF", 1, 45, $00   ; P8.3
     DB 0
@@ -125,7 +125,7 @@ G_P:
     DB 4|$20, "PEEK", 1, 8, $00   ; built
     DB 2|$20, "PI", 0, 21, $00   ; built
     DB 7|$00, "PALETTE", 69   ; P3.3
-    DB 7|$10, "PICTURE", 78   ; P7.1
+    DB 7|$00, "PICTURE", 78   ; P7.1
     DB 4|$10, "PLAY", 99   ; P12.4
     DB 5|$20, "PIXEL", 2, 32, $00   ; P3.4
     DB 0

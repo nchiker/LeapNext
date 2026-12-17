@@ -7,7 +7,7 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 | Item | Value |
 |---|---|
 | Last closed step | **Step 2 (P6.5)**: (a) ELSEIF `fe97873`, (b) LOAD release `5c354b4` (+ bank-6 pad `659599f`), (c) number display, class Z `0cbfb33`, (d) LIST probe (no ROM change), (e) compiler size picks `913937b`, (g) slot-0 pads ended `233673b`, review fixes and speed baseline `77595a6`, tool change `0104b20`, reference `ref-p65` `ff243ba`; build `fae0e35614ef` |
-| In progress | Nothing. Next is step 3 (PLAN 5.3, first row after P6.5) |
+| In progress | **Step 3**: P7.1 pictures built and committed (build `3923d3fd2c99`; full run 2,274 pass, 1 fail: `t4:p35-sel-isr` killed at the 20 min limit under load, then PASS alone in 6.0 min). P7.2 sprites next; Opus code review and T5 at step close. Note `docs/parts/P7.1.md` (D1, D3-D6 accepted 2026-12-17) |
 | Last full run | 2,104 pass, 0 fail, 164 skip (unchanged) on the final build. Speed 13/13 inside PLAN 6.1; boot 82.26 frames (limit 90). Bank 0 free 2,753 B, bank 2 5,586 B, bank 3 about 2,037 B, bank 6 5,024 B, HOME below the shim 2,411 B |
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 has been tried on a Pi 400 |
 
