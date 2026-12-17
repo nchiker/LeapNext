@@ -92,10 +92,17 @@ export const CLASSES = [
       if (id === 'corpus:str.concat_cap' || id === 'corpus:print.wrap' || id === 'manual:con.str.1') return f === 'pixels' || rows;
       return false;
     } },
-  { id: 'N', name: 'nesting limit', ends: 'permanent', tiers: ['t3c', 't3r'],
-    reason: 'class N (nesting limit, P6.3): manual:app.cerr.ce60 nests block IFs until compile error 60, which is the Z80 stack floor check (COMPILE_STACK_CHECK), not the compile stack. COMPILE_IF_BLOCK now keeps the IF slot\'s bank on the Z80 stack (push af), so a block-IF level costs 8 B, not 6 B, and the depth at error 60 falls from 212 to 159 levels (212 x 6 = 159 x 8); the line of the error is the only field that moves. Lever for P6.5 (ELSEIF rewrites this code): keep the IF slot on the compile stack',
+  // class N (nesting limit, P6.3: ce60's line 212 -> 159) RETIRED at P6.5: ELSEIF rewrote the block IF, which keeps no slot on the Z80 stack (4 B a level, 317 levels), so manual:app.cerr.ce60 (300 nested IFs) compiles and runs: class Y.
+  // P6.5 (owner decision under the night rules, OD11 / OD21): the block IF nesting limit is a memory limit and is lifted; PLAN 7.2's "must keep its error" line for ce60 is the owner's file (listed in docs/parts/P6.5.md as "PLAN edit needed").
+  { id: 'Y', name: 'block IF nesting lifted', ends: 'permanent', tiers: ['t3c', 't3r'],
+    reason: 'class Y (block IF nesting lifted, P6.5, OD11 / OD21): Leap stops manual:app.cerr.ce60 (300 nested block IFs) at compile error 60, the Z80 stack floor (212 levels); LeapNext keeps no IF slot on the Z80 stack (the open slots are threaded through the placeholders, ELSEIF), so 317 levels compile and the 300 nested IFs compile and run to their end; the compile error, the stop, the line, the message and the screen are the fields that differ; that case id only, and only where the oracle stopped at compile error 60',
     detect: (text, base, witness) => witness?.id === 'manual:app.cerr.ce60' && base?.ce === 60,
-    fields: (f) => f === 'line' },
+    fields: () => true },
+  // P6.5: ELSEIF is a built word. The oracle stopped at compile error 2 (an unknown word); the two corpus cases that use it compile and run (corpus:if.elseif_kw, corpus:ns.elseif). The text is checked with strings removed.
+  { id: 'X', name: 'ELSEIF now built', ends: 'permanent', tiers: ['t3c', 't3r'],
+    reason: 'class X (ELSEIF now built, P6.5): ELSEIF is the arm of a block IF (the bytecode of ELSE IF ... ENDIF ENDIF); Leap has no such word and stopped at compile error 2 (it read ELSEIF as an unknown name); the compile error, the stop, the line, the message, the screen and the run-time fields differ because LeapNext compiles and runs the program',
+    detect: (text, base) => base?.ce === 2 && word(NO_REM(text), 'ELSEIF'),
+    fields: (f) => ['ce', 'stop', 'line', 'bytecode', 'status', 've', 'msg'].includes(f) || SCREEN_FIELDS(f) },
   // P6.2b (OD21 / D10; plan review Q7, D-W7): class W is these two cases only. The oracle stops at compile error 1 (more than 251 numeric names) or 39 (more than 255 arrays); LeapNext compiles and runs them (wide ids).
   { id: 'W', name: 'wide ids (more names)', ends: 'permanent', tiers: ['t3c', 't3r'],
     reason: 'class W (wide ids, P6.2b, OD21 / D10): Leap\'s one-byte ids stop manual:app.cerr.ce1 at compile error 1 (a 252nd numeric name) and manual:app.cerr.ce39 at compile error 39 (a 256th array); LeapNext numbers and strings take 4,032 names and arrays 4,095 (16-bit ids, the cold wide opcodes 109-119), so both programs compile and run to their end; the compile error, the stop, the line, the message and the screen are the fields that differ; the two case ids only, and only where the oracle stopped at that compile error',

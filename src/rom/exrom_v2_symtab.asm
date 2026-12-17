@@ -353,6 +353,7 @@ SYM_NAME_AT:
 ;   found    : carry clear, A = index, HL = record start (slot 2 shows its bank)
 ;   not found: carry set,   A = next index for this kind
 ; Preserves B and C. Destroys: DE.
+        DS 6,$FF            ; P6.5: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
 SYM_FIND:
         ld (SS_NAME),hl
         ld a,b
@@ -481,6 +482,7 @@ SYM_FIND:
 ; SYM_ADD -- after a not-found SYM_FIND: A = next index, C = kind, B = name length, E = size of the extra fields (zero-filled); the name pointer is still in SS_NAME.
 ;   success: carry clear, A = index, HL -> the extra bytes (slot 2 shows the record's bank)
 ;   failure: carry set,   A = the compile error code to raise (the kind's cap error, or 62 = compile memory exhausted); nothing changed
+        DS 9,$FF            ; P6.5: as the pad before SYM_FIND (t1:p33-banks-watched)
 SYM_ADD:
         push de                 ; E = extra size
         ld l,c

@@ -880,7 +880,7 @@
    "cls": "KW",
    "tok": 77,
    "sym": "TOK_KW_ELSEIF",
-   "ny": true,
+   "ny": false,
    "part": "P6.5"
   },
   {

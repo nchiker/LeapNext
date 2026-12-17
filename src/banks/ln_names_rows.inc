@@ -45,7 +45,7 @@ G_E:
     DB 4|$00, "ELSE", 50   ; built
     DB 5|$00, "ENDIF", 51   ; built
     DB 4|$00, "EXIT", 55   ; built
-    DB 6|$10, "ELSEIF", 77   ; P6.5
+    DB 6|$00, "ELSEIF", 77   ; P6.5
     DB 3|$20, "EXP", 1, 34, $00   ; P5.5
     DB 0
 G_F:

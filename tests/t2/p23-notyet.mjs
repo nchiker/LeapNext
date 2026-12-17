@@ -10,8 +10,9 @@ import { standalone } from '../lib/standalone.mjs';
 
 // [program lines, expected line of the error (0-based) or null for a clean compile and run, expected screen row 0 text or null]
 // P3.5: CIRCLE FILL BLOCK FRAME INVERT CPLOT are built (t2:p35-programs); the cases that used them use the still reserved GRAB, HIDE, MOVE, CBEEP.
+// P6.5: ELSEIF is built (t2:p65-elseif); its row here, IF x THEN ELSEIF y, keeps its shape with a still reserved word (HIDE)
 const ERR = [
-  [['GRAB 1,2,3'], 0], [['a = KEY(1)'], 0], [['HIDE 1'], 0], [['PRINT SPEED'], 0], [['FOR move = 1 TO 2', 'NEXT move'], 0], [['IF x THEN ELSEIF y'], 0], [['a$ = FLINE$(1)'], 0],
+  [['GRAB 1,2,3'], 0], [['a = KEY(1)'], 0], [['HIDE 1'], 0], [['PRINT SPEED'], 0], [['FOR move = 1 TO 2', 'NEXT move'], 0], [['IF x THEN HIDE y'], 0], [['a$ = FLINE$(1)'], 0],
   [['INK 1', 'PRINT 1', 'MOVE 1,1,1'], 2], [['PRINT 1', 'PRINT OPEN("abc","b")'], 1], [['PRINT 1', 'x = TOUCH(1)'], 1], [['PRINT 1', 'FOR i = 1 TO 3', 'CBEEP 1,1,1'], 2],
   [['IF 1 = 1 THEN', 'SHOW 0,1,1', 'ENDIF'], 1], [['CALL p(1)', 'END', 'PROC p(v):', 'CBEEP 1,2,3', 'ENDP'], 3], [['PRINT 1', 'LPRINT 2', 'CIRCLE 1,1,1'], 1],   // the last: ce 32, an earlier error line wins
   [['PRINT 1', 'x = frames'], 1], [['PRINT hit(1,2)'], 0], [['PRINT 1', 'ULAPLUS 1', 'CIRCLE 1,1,1'], 1],                                                     // ce 2 at line 1, before the CIRCLE
@@ -20,6 +21,7 @@ const CODE = new Map([[JSON.stringify(['PRINT 1', 'LPRINT 2', 'CIRCLE 1,1,1']), 
 const OK = [
   [['REM CIRCLE here'], null], [['PRINT "CIRCLE"'], 'CIRCLE'], [['showx = 1 : PRINT showx'], '1'], [['PRINT 1+2'], '3'], [['PRINT ABS(0-5)+MOD(7,2)'], '6'],
   [['key$ = "a" : PRINT key$'], 'a'], [['fline = 3 : PRINT fline'], '3'], [['chr = 4 : PRINT chr'], '4'], [['x = 1 : REM show'], null], [['show$ = "q" : PRINT show$'], 'q'],
+  [['x = 2', 'IF x = 1 THEN', 'PRINT 5', 'ELSEIF x = 2 THEN', 'PRINT 6', 'ENDIF'], '6'],   // P6.5: ELSEIF is a built word
   [['key = 1'], null], [['DIM hit(3)'], null],                                                                                                                  // names that are only function words, as targets
 ];
 

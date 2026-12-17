@@ -185,6 +185,8 @@ TOK_TYPE:           equ RAM_CMP + $04   ; current token type (1 byte)
 TOK_VAL:            equ RAM_CMP + $05   ; current token numeric value (2 bytes)
 TOK_NAME:           equ RAM_CMP + $07   ; current token identifier text pointer (2B)
 TOK_LEN:            equ RAM_CMP + $09   ; current token identifier length (1 byte)
+IF_HEAD:            equ RAM_CMP + $0B   ; P6.5: the innermost open block-IF slot, [lo][hi][bank] (3 bytes, 0 = none). A slot holds the open slot before it; bit 6 of
+                                        ; its high byte marks the first slot of an IF (slot-4 addresses are $80-$9F there, so bits 6-5 are free). Cleared by COMPILER_INIT_COMMON
 ; COMPILE_ERROR_CODE: include/ln_cmpcells.inc (the shell names it too)
 
                                   ; 0-15 (unchanged address/size from R2)
@@ -432,10 +434,8 @@ TOK_NE:             equ 46   ; '<>'
 TOK_KW_AND:         equ 47
 TOK_KW_OR:          equ 48
 TOK_KW_NOT:         equ 49
-TOK_KW_ELSE:        equ 50   ; block IF's own ELSE (ELSEIF compiles as
-                               ; "ELSE IF", not a separate keyword --
-                               ; matches this dialect's existing "no
-                               ; special-cased grammar shapes" preference)
+TOK_KW_ELSE:        equ 50   ; block IF's own ELSE
+TOK_KW_ELSEIF:      equ 77   ; P6.5: ELSEIF (an arm of a block IF; the same bytecode as ELSE IF ... ENDIF ENDIF)
 TOK_KW_ENDIF:       equ 51
 TOK_KW_DIM:         equ 52   ; R8.5 Group 4 -- array declaration
 TOK_KW_INPUT:       equ 53   ; R8.5 Group 2 -- closed out late (see the
@@ -494,6 +494,8 @@ COMPILER_INIT_COMMON:
         ld l,a
         ld (LEX_LINE),hl
         ld (CMP_END),hl          ; 5.4: no relational operator emitted yet
+        ld (IF_HEAD),hl          ; P6.5: no open IF slot
+        ld (IF_HEAD+2),a
         ret
 
 ; ===========================================================================
@@ -3691,6 +3693,8 @@ COMPILE_PRINT:
         jr z,.nl                ; end of statement / line
         cp TOK_KW_ENDP
         jr z,.nl
+        cp TOK_KW_ELSEIF
+        jr z,.nl
         sub TOK_KW_ELSE
         cp 2
         jr c,.nl                ; ELSE / ENDIF
@@ -3731,6 +3735,8 @@ COMPILE_PRINT:
         cp TOK_COLON
         ret z
         cp TOK_KW_ENDP
+        ret z
+        cp TOK_KW_ELSEIF
         ret z
         sub TOK_KW_ELSE
         cp 2
@@ -3782,8 +3788,10 @@ COMPILE_GOTO:
 ; condition's first token is a string-shaped factor (STRING or STR_IDENT);
 ; BASIC expressions are always either all-numeric or all-string, never
 ; mixed, so this one-token peek is sufficient and unambiguous.
-COMPILE_IF:
-        rst $08                 ; consume IF
+; COMPILE_IF_COND -- P6.5: IF and ELSEIF. Consumes the word, the condition and THEN, emits the JMPZ (or a fused compare) and its placeholder
+; (IF_SKIP_PATCH_TMP / IF_SKIP_BANK = the slot). Out: carry = error 8 raised (no THEN). TOK_TYPE is the token after THEN.
+COMPILE_IF_COND:
+        rst $08                 ; consume IF / ELSEIF
     IFDEF V2_PRODUCTION
         ld hl,(EMIT_PTR)
         push hl                 ; 5.12: the condition's start (a compile error returns, so it pops)
@@ -3803,12 +3811,24 @@ COMPILE_IF:
         cp TOK_KW_THEN
         jr z,.have_then
         ld a,8                   ; expected THEN
-        jp COMPILE_RAISE_ERROR
+        call COMPILE_RAISE_ERROR
+        scf
+        ret
 .have_then:
         rst $08                 ; consume THEN
+        or a                    ; NC
+        ret
+
+COMPILE_IF:
+        call COMPILE_IF_COND
+        ret c
         ld a,(TOK_TYPE)
         cp TOK_KW_GOTO
         jr z,.have_goto
+        ld hl,(IF_SKIP_PATCH_TMP)   ; P6.5: a block IF: its JMPZ slot is the first of the IF's open slots
+        ld a,(IF_SKIP_BANK)
+        ld b,$40
+        call IF_OPEN
         jr COMPILE_IF_BLOCK      ; R8.5 Group 3 -- anything other than
                                     ; GOTO after THEN is the start of a
                                     ; block IF's own THEN-body (see
@@ -3841,103 +3861,121 @@ COMPILE_IF:
         jp PATCH24
 
 ; ===========================================================================
-; COMPILE_IF_BLOCK — R8.5 Group 3. Entry: THEN has already been consumed;
-; TOK_TYPE is the first token of the THEN-body (COMPILE_IF's own
-; .have_then dispatches here for anything other than GOTO). IF_SKIP_
-; PATCH_TMP already holds JMPZ's own false-branch patch address.
+; COMPILE_IF_BLOCK — R8.5 Group 3, P6.5. Entry: THEN has already been consumed and the IF's JMPZ slot is IF_HEAD (COMPILE_IF's IF_OPEN);
+; TOK_TYPE is the first token of the THEN-body.
 ;
-;   IF <cond> THEN <then-body> ENDIF
-;   IF <cond> THEN <then-body> ELSE <else-body> ENDIF
+;   IF <cond> THEN <body> [ELSEIF <cond> THEN <body>]... [ELSE <body>] ENDIF
 ;
-; Reuses COMPILE_STATEMENT_LIST recursively for each body, exactly the
-; way COMPILE_PROC already reuses it for a PROC body -- COMPILE_
-; STATEMENT_LIST's own top-level loop now also stops on TOK_KW_ELSE/
-; TOK_KW_ENDIF (added alongside its existing TOK_EOF/TOK_KW_ENDP stops).
-; ELSEIF is not a separate keyword: "ELSE IF <cond2> THEN ... ENDIF"
-; nested inside an ELSE-body reaches the same result (one more ENDIF per
-; nesting level) — reusing an existing grammar shape rather than adding
-; a special-cased chain-flattening one, same preference this dialect's
-; grammar already shows elsewhere (see e.g. COMPILE_FACTOR's own unary-
-; minus reusing OP_SUB instead of a dedicated opcode).
+; Reuses COMPILE_STATEMENT_LIST recursively for each body (as COMPILE_PROC does for a PROC body); it stops on ELSE / ELSEIF / ENDIF.
+; P6.5: no slot is kept on the Z80 stack. The open slots (a cond's JMPZ, an else-skip jump) form a chain through the placeholders themselves
+; (IF_OPEN / IF_CLOSE): IF_HEAD is the innermost, each slot holds the one before it, and the first slot of an IF is marked. ENDIF closes slots until it has
+; closed a marked one. A level costs 4 B of Z80 stack (the two returns), so error 60 comes at about 318 levels (was 159); an ELSEIF arm adds no level.
+; ELSEIF c THEN ... gives the bytecode of ELSE IF c THEN ... ENDIF ENDIF (the else-skip jump, then the cond's JMPZ). Exception: ELSEIF c THEN GOTO l makes
+; GOTO l the first statement of the arm and needs ENDIF (ELSE IF c THEN GOTO l is a one-line IF with none).
 ; ===========================================================================
-; NESTING SAFETY: IF_SKIP_PATCH_TMP is a single shared memory cell, but
-; COMPILE_IF_BLOCK is genuinely recursive (an IF nested inside another
-; IF's own THEN/ELSE body, via COMPILE_STATEMENT_LIST's own reentrant
-; reuse) -- a naive read of that cell
-; AFTER the recursive COMPILE_STATEMENT_LIST call returns would get the
-; INNER call's own value, not this invocation's, silently leaving the
-; outer IF's own placeholder forever unpatched (stuck at 0 -- a real
-; bug found via a real ZEsarUX run: a JMPZ decompiling with target 0,
-; traced back to exactly this). Fixed by saving each patch address on
-; the hardware stack IMMEDIATELY (before the recursive call that could
-; clobber the shared cell), and popping it back only once it's actually
-; needed again -- carefully balanced on every exit path, including
-; every error return, since an unbalanced push would corrupt the next
-; `ret`'s own return address.
 COMPILE_IF_BLOCK:
-        ld hl,(IF_SKIP_PATCH_TMP)
-        ld a,(IF_SKIP_BANK)
-        push hl                        ; save THIS invocation's own patch slot (P6.3: a code address, address
-        push af                        ; then bank above it) across the recursive call
+.arm:
         call COMPILE_STATEMENT_LIST   ; compiles the THEN-body
         ld a,(COMPILE_ERROR_CODE)
         or a
-        jr nz,.err_pop1
+        ret nz
         ld a,(TOK_TYPE)
-        cp TOK_KW_ELSE
-        jr z,.have_else
         cp TOK_KW_ENDIF
-        jr z,.have_endif
-        ld a,9                   ; expected ELSE or ENDIF
-        ld (COMPILE_ERROR_CODE),a
-.err_pop1:
-        pop af
-        pop hl
-        ret
-.have_else:
-        ; the THEN-body's own real execution must skip over the ELSE-
-        ; body entirely once it finishes -- emit that jump BEFORE
-        ; patching the THEN-body's own false-branch target, which is
-        ; the ELSE-body's own start (right here), not past it. Uses the
-        ; dedicated OP_JMP_ELSE opcode, not plain JMP.
-        ld a,47        ; QUAL shrink: inlined EMIT_OP_JMP_ELSE
-        rst $20
-        call EMIT_PLACEHOLDER_24        ; HL = the else-skip slot, A = its bank
-        pop bc                          ; B = the THEN-body patch's bank
-        pop de                          ; DE = its address
-        push hl                         ; the else-skip patch takes the entry push's place (it must
-        push af                         ; survive the ELSE-body's own recursive call)
-        push de
-        push bc
-        call COMPILE_HERE               ; the ELSE-body's start
-        ex de,hl
-        ld c,a
-        pop af                          ; A = the THEN-body patch's bank
-        pop hl                          ; HL = its address
-        call PATCH24
-        rst $08                        ; consume ELSE
+        jr z,.endif
+        cp TOK_KW_ELSEIF
+        jr z,.elseif
+        cp TOK_KW_ELSE
+        jr nz,.bad              ; (a body that ended at something else)
+        call IF_ELSE_SKIP       ; the THEN-body's false branch is the ELSE-body's start
+        rst $08                 ; consume ELSE
         call COMPILE_STATEMENT_LIST     ; compiles the ELSE-body
         ld a,(COMPILE_ERROR_CODE)
         or a
-        jr nz,.err_pop2
+        ret nz
         ld a,(TOK_TYPE)
         cp TOK_KW_ENDIF
-        jr z,.have_endif
-        ld a,9
+        jr z,.endif
+.bad:
+        ld a,9                   ; expected ELSE, ELSEIF or ENDIF (ENDIF after ELSE)
         ld (COMPILE_ERROR_CODE),a
-.err_pop2:
+        ret
+.elseif:
+        call IF_ELSE_SKIP
+        call COMPILE_IF_COND
+        ret c
+        ld hl,(IF_SKIP_PATCH_TMP)
+        ld a,(IF_SKIP_BANK)
+        ld b,0
+        call IF_OPEN
+        jr .arm
+.endif:
+        call IF_CLOSE           ; every open slot of this IF, the last one the marked first slot
+        jr z,.endif
+        rst $08          ; consume ENDIF
+        ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
+
+; IF_ELSE_SKIP -- P6.5: ELSE and ELSEIF: emits the else-skip jump, closes the open cond slot after it, and the new slot takes the closed one's place (and mark).
+IF_ELSE_SKIP:
+        ld a,47        ; QUAL shrink: inlined EMIT_OP_JMP_ELSE
+        rst $20
+        call EMIT_PLACEHOLDER_24        ; HL = the else-skip slot, A = its bank
+        push hl
+        push af
+        call IF_CLOSE                   ; B = the mark of the slot it closed
         pop af
         pop hl
-        ret
-.have_endif:                            ; (the THEN-body's patch, or the else-skip patch after an ELSE: the one on the stack)
+        jr IF_OPEN
+
+; IF_OPEN -- P6.5: the open slot HL (bank A) joins the IF slots: it is written with the link to the open slot before it (IF_HEAD), plus the mark B ($40 for the
+; first slot of an IF, else 0) in the link's high byte, and becomes IF_HEAD. Destroys AF, BC, DE.
+IF_OPEN:
+        ld de,(IF_HEAD)
+        ld (IF_HEAD),hl
+        ld c,a
+        ld a,d
+        or b
+        ld d,a                  ; the mark
+        ld a,(IF_HEAD+2)
+        ld b,a                  ; the link's bank
+        ld a,c
+        ld (IF_HEAD+2),a
+        ld c,b
+        jp PATCH24
+
+; IF_CLOSE -- P6.5: the slot IF_HEAD names takes the current position as its target; IF_HEAD becomes the slot's link. Out: Z = it was not the first slot of its IF,
+; B = its mark ($40 or 0). The slot may be in another code bank (slot 4 is mapped there and back). Destroys AF, C, DE, HL.
+IF_CLOSE:
+        ld hl,(IF_HEAD)
+        ld a,(IF_HEAD+2)
+        ld b,a
+        call CMAP_B
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)               ; the link
+        dec hl
+        dec hl
+        ld a,d
+        and $BF
+        ld (IF_HEAD+1),a
+        ld a,e
+        ld (IF_HEAD),a
+        ld a,c
+        ld (IF_HEAD+2),a
+        ld a,d
+        and $40
+        push af                 ; the mark (Z = none)
+        push hl
         call COMPILE_HERE
         ex de,hl
         ld c,a
-        pop af
         pop hl
+        ld a,b
         call PATCH24
-        rst $08          ; consume ENDIF
-        ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
+        pop af
+        ld b,a
+        ret
 
 ; ===========================================================================
 ; LOOP STATEMENT COMPILERS (R3 addition: FOR/NEXT)
@@ -4264,6 +4302,8 @@ COMPILE_STATEMENT_LIST:
         jp z,.done
         cp TOK_KW_ELSE            ; R8.5 Group 3 -- a block IF's own
         jp z,.done                  ; ELSE/ENDIF is exactly the same
+        cp TOK_KW_ELSEIF
+        jp z,.done
         cp TOK_KW_ENDIF              ; "closing keyword ends the nested
         jp z,.done                    ; statement list" shape ENDP
                                         ; already established for PROC
@@ -4580,6 +4620,8 @@ COMPILE_STATEMENT_LIST:
         or a                      ; TOK_EOF
         ret z
         cp TOK_KW_ENDP
+        ret z
+        cp TOK_KW_ELSEIF
         ret z
         sub TOK_KW_ELSE           ; TOK_KW_ELSE, TOK_KW_ENDIF are adjacent
         cp 2

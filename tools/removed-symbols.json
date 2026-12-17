@@ -449,7 +449,12 @@
   },
     {"reason": "P6.2b stage B: the carve's descriptor table and the session move are bank 0's (banks/ln_wide.inc W_CDESC / W_SDESC); HOME keeps the two entry stubs (VM_CARVE_PTRS, VM_INIT_SESSION)", "names": ["VM_CARVE_DESC"]}
   ],
- "locals": ["VM_STR_COPY.loop", "COMPILE_ARR_ASSIGN_COMMON.have_rparen", "BUILTIN_FN_LOWER.lower_copy", "BUILTIN_FN_LOWER.lower_done", "BUILTIN_FN_LOWER.lower_loop", "BUILTIN_FN_UPPER.upper_copy", "BUILTIN_FN_UPPER.upper_done", "BUILTIN_FN_UPPER.upper_loop", "COMPILE_ARR_READ_COMMON.have_rparen", "COMPILE_DIM.have_rparen", "COMPILE_DIM.have_size", "COMPILE_DIM.size_nonzero", "COMPILE_DIM_STR.have_size", "COMPILE_DIM_STR.size_nonzero", "EMIT_IDX_COUNT", "ARR_DIM.alloc", "ARR_DIM.fill", "ARR_DIM.nw", "ARR_DIM.str", "V2_RUN_IMMEDIATE.mismatch", "OP_STRARR_LOAD.load_copy", "OP_STRARR_LOAD.load_done", "OP_STRARR_STORE.store_copy", "OP_STRARR_STORE.store_done", "OP_STRARR_STORE.store_len_ok", 
+ "locals": [
+  "COMPILE_IF.have_then",
+  "COMPILE_IF_BLOCK.err_pop1",
+  "COMPILE_IF_BLOCK.err_pop2",
+  "COMPILE_IF_BLOCK.have_else",
+  "COMPILE_IF_BLOCK.have_endif","VM_STR_COPY.loop", "COMPILE_ARR_ASSIGN_COMMON.have_rparen", "BUILTIN_FN_LOWER.lower_copy", "BUILTIN_FN_LOWER.lower_done", "BUILTIN_FN_LOWER.lower_loop", "BUILTIN_FN_UPPER.upper_copy", "BUILTIN_FN_UPPER.upper_done", "BUILTIN_FN_UPPER.upper_loop", "COMPILE_ARR_READ_COMMON.have_rparen", "COMPILE_DIM.have_rparen", "COMPILE_DIM.have_size", "COMPILE_DIM.size_nonzero", "COMPILE_DIM_STR.have_size", "COMPILE_DIM_STR.size_nonzero", "EMIT_IDX_COUNT", "ARR_DIM.alloc", "ARR_DIM.fill", "ARR_DIM.nw", "ARR_DIM.str", "V2_RUN_IMMEDIATE.mismatch", "OP_STRARR_LOAD.load_copy", "OP_STRARR_LOAD.load_done", "OP_STRARR_STORE.store_copy", "OP_STRARR_STORE.store_done", "OP_STRARR_STORE.store_len_ok", 
   "V2_NAV.wrap_down",
   "V2_NAV.wrap_up",
   "V2_DRAW_TEXT.char",
