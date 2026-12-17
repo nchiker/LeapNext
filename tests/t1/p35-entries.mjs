@@ -20,6 +20,19 @@ export default async function run(ctx) {
   }
   if (B5.get('B5_PRINT') < 0x2040 || B5.get('B5_PALETTE') < 0x2040) bad.push('the code starts below $2040');
   notes.push('the table: 9 entries ($2010-$2028) jump to their labels and equal ln_text.inc');
+  // P6.2b stage 0 (P6.4 review M-3): bank 0's HOME-visible entries are a top-down block at the top of the bank: JP SPILL_OUT / SPILL_IN / SPILL_FREE at $3FF6 / $3FF9 / $3FFC (each = $2010 + 3k, t0's rule), HOME's SPILL_E_* equal them, one $FF byte after, and any later entry goes below
+  {
+    const B0 = ctx.syms('file:out/build/banks/0/bank.sym'), b0 = ctx.file('out/build/banks/0/bank.bin');
+    for (const [i, [e, tgt]] of [['SPILL_E_OUT', 'SPILL_OUT'], ['SPILL_E_IN', 'SPILL_IN'], ['SPILL_E_FREE', 'SPILL_FREE']].entries()) {
+      const at = 0x3FF6 + 3 * i, o = at - 0x2000;
+      const lab = B0.get(e.replace('SPILL_E_', 'E_SPILL_'));
+      if (S(e) !== at || lab !== at) bad.push(`${e}: HOME says $${S(e)?.toString(16)}, the bank-0 label is $${lab?.toString(16)}, want $${at.toString(16)}`);
+      if ((at - 0x2010) % 3 !== 0) bad.push(`${e}: $${at.toString(16)} is not $2010 + 3k`);
+      if (b0[o] !== 0xC3 || (b0[o + 1] | (b0[o + 2] << 8)) !== B0.get(tgt)) bad.push(`${e}: $${at.toString(16)} is not JP ${tgt}`);
+    }
+    if (b0[0x1FFF] !== 0xFF) bad.push('bank 0: the byte after the entry block is not $FF');
+    notes.push('bank 0 entry block: JP SPILL_OUT / SPILL_IN / SPILL_FREE at $3FF6 / $3FF9 / $3FFC, equal to HOME\'s SPILL_E_*');
+  }
   const lst = Buffer.from(ctx.file('out/build/banks/5/bank.lst')).toString('utf8'), i = lst.indexOf('B5_FILL:'), seg = lst.slice(i, i + 3000);
   if (!/ld\s+a,\(MGR_STMT_N\)[\s\S]{0,200}or\s+a[\s\S]{0,200}scf[\s\S]{0,200}ret\s+z/.test(seg)) bad.push('B5_FILL does not refuse (no statement claim / scf / ret) when the scratch banks are missing');
   const lst0 = Buffer.from(ctx.file('out/build/banks/0/bank.lst')).toString('utf8'), j = lst0.search(/[^_A-Za-z0-9]MGR_FILL:/) + 1;   // P6.3: the label's own line, not E_MGR_FILL: (two more entry slots moved the label past the 3000-char window)

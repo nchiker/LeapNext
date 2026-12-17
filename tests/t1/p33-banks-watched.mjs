@@ -37,6 +37,14 @@ export default async function run(ctx) {
     let top = 0; for (const raw of lst.split('\n')) { const m = /^\s*\d+\+*\s*([0-9A-F]{4})\s+((?:[0-9A-F]{2}\s)+)/.exec(raw.slice(0, 200)); if (m) top = Math.max(top, parseInt(m[1], 16) + m[2].trim().split(/\s+/).length); }
     notes.push(`bank ${bank}: ${r.count} instruction starts, none at the ${watched.length} watched addresses, ends at $${top.toString(16).toUpperCase()}, plants caught (instruction start, prefix one below)`);
   }
+  // P6.2b stage 0 (P6.4 review M-3): bank 0 ends in the entry block $3FF6-$3FFE (HOME names it); no watched address lies in $3FF0-$3FFF (the block and the room for later entries), and the last code byte of bank 0 is below it
+  {
+    const lst = Buffer.from(ctx.file('out/build/banks/0/bank.lst')).toString('latin1'), r = scan(lst, watched), hi = watched.filter((a) => a >= 0x3FF0);
+    if (hi.length) bad.push(`watched address(es) in the bank-0 entry block area $3FF0-$3FFF: ${hi.map((a) => a.toString(16)).join(',')}`);
+    const bin = ctx.file('out/build/banks/0/bank.bin'); let end = 0x1FF6; while (end > 0 && bin[end - 1] === 0xFF) end--;
+    if (r.hits.length) bad.push('bank 0 entry block: an instruction starts at a watched address');
+    notes.push(`bank 0: entry block $3FF6-$3FFE, last code byte below it at $${(0x2000 + end - 1).toString(16)} (bank 0 used ${end + 9} B of 8,192; the byte measure is the last code byte below the block plus 9)`);
+  }
   // P6.3 (D-N8, plan review L4): HOME chunk 1's new code (rom/ln_codebank.asm: VM_JMP3 .. the end of V2_CODE_HOME) is in slot 1 as well: no instruction of it starts at a watched address either (named range; its first and last
   // addresses come from home.sym; the listing lines outside it are not scanned)
   {

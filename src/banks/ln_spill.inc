@@ -5,15 +5,6 @@ SPILL_CSP           EQU RAM_SYM + $19       ; the control stack pointer: the sam
 T_FOR               EQU 1                   ; the frame tags (HOME's, exrom_v2_vm_core.asm)
 T_CALL              EQU 2
 T_PARAM             EQU 3
-    ASSERT $ <= SPILL_E_BASE
-    IF SPILL_E_BASE > $
-    DS SPILL_E_BASE - $, $FF
-    ENDIF
-E_SPILL_OUT:  JP SPILL_OUT
-E_SPILL_IN:   JP SPILL_IN
-E_SPILL_FREE: JP SPILL_FREE
-    ASSERT E_SPILL_OUT == SPILL_E_OUT && E_SPILL_IN == SPILL_E_IN && E_SPILL_FREE == SPILL_E_FREE
-
 ; SPILL_OUT: a push did not fit. Keeps BC and the machine stack. Out: carry = refused (nothing changed); carry clear = one block was spilled, the caller retries its push.
 ; S_max = H / 2 (H = RT_BOT - RT_LIMIT, at most 15,360 B, so it always fits one block), S_min = S_max / 4. The cut is the newest T_CALL whose end leaves S = RT_BOT - end in [S_min, S_max] older bytes.
 SPILL_OUT:
@@ -217,3 +208,11 @@ SPILL_FREE:
     xor  a
     ld   (SPILL_NB), a
     ret
+
+; P6.4 review M-3 (P6.2b stage 0): the three entries HOME names are a top-down block at the very top of bank 0 ($3FF6 / $3FF9 / $3FFC, one $FF byte after: t0 wants entry = $2010 + 3k), so code below grows freely and nothing ever moves again. A later HOME-visible entry goes below it ($3FF3, ...), with ASSERT $ <= its address.
+    ASSERT $ <= SPILL_E_BASE
+    DS SPILL_E_BASE - $, $FF
+E_SPILL_OUT:  JP SPILL_OUT
+E_SPILL_IN:   JP SPILL_IN
+E_SPILL_FREE: JP SPILL_FREE
+    ASSERT E_SPILL_OUT == SPILL_E_OUT && E_SPILL_IN == SPILL_E_IN && E_SPILL_FREE == SPILL_E_FREE && $ == $3FFF

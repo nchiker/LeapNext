@@ -223,7 +223,7 @@ SPILL_HDR           EQU 6
 T_FOR_LEN           EQU 12                ; the frame sizes (VM_FOR_FRAME_LEN, T_CALL, T_PARAM); bank 0's engine reads them
 T_CALL_LEN          EQU 4
 T_PARAM_LEN         EQU 9
-SPILL_E_BASE        EQU $2DC3             ; the three bank-0 entries (JP SPILL_OUT / SPILL_IN / SPILL_FREE), straight after bank 0's last code: HOME names them, and nothing before them moves
+SPILL_E_BASE        EQU $3FF6             ; the three bank-0 entries (JP SPILL_OUT / SPILL_IN / SPILL_FREE): a top-down block at the top of bank 0 (P6.4 review M-3, P6.2b stage 0). $3FF6 not the review's $3FF7: t0's cross-bank rule wants an entry address = $2010 + 3k, and $3FF6 is the highest such start with room for three (last byte $3FFE, one $FF after). HOME names them; later HOME-visible entries go below ($3FF3, $3FF0, ...)
 SPILL_E_OUT         EQU SPILL_E_BASE
 SPILL_E_IN          EQU SPILL_E_BASE + 3
 SPILL_E_FREE        EQU SPILL_E_BASE + 6

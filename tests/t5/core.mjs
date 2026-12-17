@@ -184,6 +184,7 @@ export const PART_SHARE = { 'P4.2': 0.1, 'P4.3': 0.5, 'P4.4': 1.3, 'P4.4b': 0.1,
   'P6.2': { compile: 0.35, '*': 0.1 },
   // P6.2b (WIDE ids, after P6.4; the P6.2 speed ruling S5 / section 1.3): a provisional entry so the tool judges it at all; its plan review sets the real share (the ruling's worst case used compile 0.5).
   'P6.2b': { compile: 0.5, '*': 0.1 },
+  'P6.2b0': 0,   // P6.2b stage 0 (P6.4 review M-3, docs/parts/P6.2b_plan_review.md D13): the entry block moves, HOME's three DW operands change value only: every record must be tick- and instr-identical to ref-p64; no --make-ref
   'P6.3': { loops: 2, 'proc-call': 1, 'proc-fib': 0.75, compile: 0.50, '*': 0.5 },   // Opus P6.3 plan review 2026-12-16 (proc-call 1, proc-fib 0.75: the code banks make both faster than P6.2 so the shares only bound a loss); compile 0.40: Fable ruling 2026-12-16, owner-delegated: Q1's 0.05 was set in T read as ticks (8x unit error); compile 0.50: F-5 (2) applied at P6.3 close (measured +0.469 compile-sum after one lever, -6.786 vs ref-p37; docs/parts/P6.3_makeref_ruling.md)
   'P6.4': { 'proc-call': 0.5, 'proc-fib': 0.5, compile: 0, '*': 0.1 },   // Opus P6.4 plan review 2026-12-16 (D-N7): the hot path is unchanged (0 T); 0.5 covers the +0.245 of an eager refill if a review ever forced it, and is a gate for any unforeseen cost
   'P6.5': { compile: 0.40, '*': 0 },   // compile 0.40: Fable ruling 2026-12-16, owner-delegated: Q1's 0.05 was set in T read as ticks
