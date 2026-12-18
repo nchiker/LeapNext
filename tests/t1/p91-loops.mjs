@@ -23,7 +23,7 @@ export default async function run(ctx) {
   const lst = Buffer.from(ctx.file('out/build/banks/6/bank.lst')).toString('latin1'), sym = Buffer.from(ctx.file('out/build/banks/6/bank.sym')).toString('latin1');
   const at = (n) => parseInt(new RegExp(`^${n}: EQU 0x([0-9A-Fa-f]+)`, 'm').exec(sym)?.[1] ?? 'x', 16);
   const lo = at('FN_NAME'), hi = at('FN_LINK');
-  const per = scan(lst, lo, hi), WANT = { FN_NAME: 2, FN_WAIT: 4, FN_DONE: 1, FN_OPEN: 1, FN_READ: 1, FN_ABORTALL: 1 };
+  const per = scan(lst, lo, hi), WANT = { FN_NAME: 2, FN_WAIT: 4, FN_DONE: 1, FN_OPEN: 1, FN_READ: 1, FN_ABORTALL: 1, FN_ABORTU: 1 };   // FN_ABORTU: its one jr goes back to FN_ABORTALL.go: the entry of the same loop (4 passes at NEW, 3 from FN_ABORTU: B = 3), not a second loop (fix pass I1)
   if (JSON.stringify(Object.entries(per).sort()) !== JSON.stringify(Object.entries(WANT).sort())) bad.push(`backward jumps ${JSON.stringify(per)}, wanted ${JSON.stringify(WANT)}`);
   const row = (addr, bytes, src) => `  9999${addr.toString(16).toUpperCase().padStart(4, '0')} ${bytes.padEnd(12)} ${src}`;
   const more = scan(lst + '\n' + row(lo + 3, '20 FA', 'jr nz,$-4') + '\n', lo, hi);

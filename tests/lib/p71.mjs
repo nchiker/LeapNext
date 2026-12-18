@@ -26,6 +26,8 @@ export function kit(ctx, { patch = null } = {}) {
   };
 }
 // The blocks (8 pixels apart, numbered from 1) drawn in picture p: any pixel of column k*8 that is not the paper colour 7.
+// Take the next typed key delay T later (the CPU is parked in the key wait): only the raster phase of what follows moves. A helper here, not in the unit: units may not touch .bus (lint).
+export const later = (k, delay) => { if (delay) k.m.bus.ticks += delay * k.m.bus.clockDiv; };
 export const blocks = (k, p, max = 12) => { const out = []; for (let i = 1; i <= max; i++) { for (let y = 0; y < 192; y++) if (k.px(p, i * 8, y) !== 7) { out.push(i); break; } } return out; };
 
 // The $46 writes of a run: the raster line at which each was made.

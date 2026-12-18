@@ -288,8 +288,8 @@ FW_CLOSE3:                                   ; E = the net CLOSE's frames (240; 
         jr z,.nto
         call FS_UNWIND_ONE
         jr .ok
-.nto:   call FN_ABORTALL
-        jr .stop
+.nto:   call FN_ABORTU                          ; code review I1/S1: only the user handles 0-2 (never LOAD's handle 3); the storage closes go on
+        jr .ok
 .ok:    pop de
 .nx:    inc d
         ld a,d

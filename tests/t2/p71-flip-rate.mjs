@@ -1,16 +1,23 @@
 // P7.1 t2:p71-flip-rate (faster FLIP wait, docs/parts/P7.1_code_review.md): over a sweep that lands $46 writes in every band (0-38, 39, 40-255, 256-261), FLIP never returns before the latch;
 // a write below line 38 returns in the same frame (line 38 depends on whether the line read back is still 38); the pictures are whole and in order; one frame a flip in the fast band; at 1x and 8x.
 // PICTURE changes in the fast band take one frame each. BREAK is taken inside both loops of the wait and $47 is still written. The mutants fastAlways, noHighCheck and fastAt40 fail.
+// Start phase (stop ruling, docs/parts/P9.1_stop_ruling.md): the fast-test boundary checks (fastAt40, the band-39 write) need one $46 write of the sweep (one in about 300) to land in line 39 early enough that the line read back is still 39,
+// so they depend on the raster phase at which RUN starts, which any change in NEW, the editor or the compiler moves. Measured (build 51dd19c597fa, start delayed 0-508 T in 4-T steps): only 24 of 128 phases catch fastAt40 (clusters about 70 T apart).
+// The unit therefore scans 36 start phases (0-140 T, 4-T steps, two periods; play() delays the RUN key by d T while the CPU waits in the key loop: only the raster phase moves, no ROM code changes). A mutant must be caught at some phase; where it
+// is caught at a phase other than 0 the real ROM is run at that phase and must show no early return. The band check scans the same phases. No assertion about the real ROM is weakened.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
-import { kit, blocks, flipLog, bands, band, sweep, untilFlips, fastAlways, noHighCheck, fastAt40 } from '../lib/p71.mjs';
+import { kit, later, blocks, flipLog, bands, band, sweep, untilFlips, fastAlways, noHighCheck, fastAt40 } from '../lib/p71.mjs';
 import { poke, runFrames } from '../../tools/machine.mjs';
 
-function play(ctx, speed, patch = null) {
+const PHASES = Array.from({ length: 36 }, (_, i) => i * 4);   // T of delay before the RUN key: 0-140 T
+
+function play(ctx, speed, patch = null, delay = 0) {
   const k = kit(ctx, { patch });
   k.program(sweep());
   if (speed !== 1) k.m.setSpeed(speed);
   const log = flipLog(k);
+  later(k, delay);   // the CPU is parked in the key wait (IO_READ_KEY) after the program was typed: this takes the RUN key delay T later (only the sweep's raster phase moves)
   k.go();
   const seen = untilFlips(k, log, 300, () => (k.v.mode === 2 ? blocks(k, k.v.shown).join(',') : 'x')).filter((s) => s !== '' && s !== 'x' && !s.includes(','));
   return { log, order: seen.filter((s, i) => s !== seen[i - 1]) };
@@ -26,7 +33,17 @@ export default async function run(ctx) {
     const slow = log.filter((x) => x.line < 38 && x.frames !== 0);
     if (slow.length) bad.push(`${speed}x: ${slow.length} writes below line 38 waited a frame (line ${slow[0].line})`);
     if (speed === 1) {
-      for (const b of ['0-38', '39', '40-255', '256-261']) if (!h[b]) bad.push(`no write in band ${b}`);
+      for (const b of ['0-38', '39', '40-255', '256-261']) {
+        if (h[b]) continue;
+        let found = null;                                        // a band the start phase misses: scan the other phases (real ROM, first hit wins); every such run must show no early return
+        for (const d of PHASES.slice(1)) {
+          const r = play(ctx, 1, null, d);
+          if (r.log.some((x) => x.early)) { bad.push(`band ${b}: ${r.log.filter((x) => x.early).length} returns before the latch at phase ${d} T`); found = -1; break; }
+          if (bands(r.log)[b]) { found = d; break; }
+        }
+        if (found === null) bad.push(`no write in band ${b} at any of the ${PHASES.length} start phases`);
+        else if (found > 0) notes.push(`band ${b} reached at phase ${found} T`);
+      }
       // one frame a flip: a fast-band flip returns in the frame it wrote in, so it cost no frame beyond the pass
       notes.push(`${log.length} flips, bands ${JSON.stringify(h)}, fast-band returns in the write's frame at line ${Math.max(...log.filter((x) => x.line < 38).map((x) => x.back))} or before`);
     }
@@ -58,9 +75,14 @@ export default async function run(ctx) {
     if (k.cell('VM_ERROR_CODE')[0] !== 66 || k.v.drawn !== k.v.shown) bad.push(`BREAK, ${where}: error ${k.cell('VM_ERROR_CODE')[0]}, drawn ${k.v.drawn}, shown ${k.v.shown}`);
   }
   for (const [name, patch] of [['fastAlways', fastAlways], ['noHighCheck', noHighCheck], ['fastAt40', fastAt40]]) {
-    const early = play(ctx, 1, patch).log.filter((x) => x.early);
-    if (!early.length) bad.push(`the mutant ${name} passes`);
-    else notes.push(`${name}: ${early.length} early (lines ${[...new Set(early.map((x) => band(x.line)))].join()})`);
+    let early = [], at = -1;
+    for (const d of PHASES) {
+      early = play(ctx, 1, patch, d).log.filter((x) => x.early);
+      if (early.length) { at = d; break; }
+    }
+    if (at < 0) { bad.push(`the mutant ${name} passes at all ${PHASES.length} start phases (0-140 T)`); continue; }
+    if (at > 0 && play(ctx, 1, null, at).log.some((x) => x.early)) bad.push(`the real ROM returns early at phase ${at} T (the mutant ${name} was caught there)`);
+    notes.push(`${name}: ${early.length} early at phase ${at} T (lines ${[...new Set(early.map((x) => band(x.line)))].join()})`);
   }
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }

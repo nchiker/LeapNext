@@ -51,10 +51,10 @@ export function gatedLan({ delay = 0 } = {}) {
 export const kinds = (lan) => lan.sent.map((p) => p[3]);
 
 // One machine on the network. times: the link host's retry times; on false the switch stays off (the part answers 41).
-export async function station(ctx, lan, { times = TIMES, disk = diskHost(), on = true } = {}) {
+export async function station(ctx, lan, { times = TIMES, disk = diskHost(), on = true, webBody = '' } = {}) {
   const port = lan.transport();
   const link = createLinkHost({ transport: port, ...times });
-  const host = createNetHost(createWebHost({ fetch: async () => new Response('', { status: 404 }) }), link);
+  const host = createNetHost(createWebHost({ fetch: async () => new Response(webBody, { status: webBody ? 200 : 404 }) }), link);
   const k = kit(ctx, { disk, net: host });
   host.setOn(on);
   if (on) await sleep(times.claimMs * 4);

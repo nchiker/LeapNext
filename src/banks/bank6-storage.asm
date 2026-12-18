@@ -694,6 +694,6 @@ FS_END:
     ASSERT FWP_END - FW_END <= 1060         ; P8.2: the picture files (banks/ln_pic.inc; measured 1,058; the note's estimate was 800: the block framing and the two directions are separate paths)
     ASSERT FWH_END - FWP_END <= 492          ; P8.3: the user handles (banks/ln_hand.inc; the note's estimate 800 B for all of P8.3's bank 6 work; P9.2: 492, +13: no read-ahead of a net handle's FLINE$)
     ASSERT FA_END - FP_END <= 815          ; P5.3: SAVE / LOAD ... ARRAY (measured 803; over the note's 700, docs/parts/P5.3.md 14)
-    ASSERT FN_END - FWH_END <= 910           ; P9.2: 910 with the link (202 B from FN_LINK on, +116 in the P9.1 routines); P9.1: the network part, web side (banks/ln_net.inc; measured 592, the note's estimate 700 B for all P9.1 bank 6 work: this plus the prologues and direct-caller branches in the driver, ln_hand.inc, ln_files.inc and ln_words.inc)
+    ASSERT FN_END - FWH_END <= 938           ; review fix pass 2: 938 (measured; +28 over 910: FN_ABORTU, the S2 ABORT in FN_CLOSEU; the I1/S1 change itself costs 0, the stale ld b,4 removed -2); P9.2: 910 with the link (202 B from FN_LINK on, +116 in the P9.1 routines); P9.1: the network part, web side (banks/ln_net.inc; measured 592, the note's estimate 700 B for all P9.1 bank 6 work: this plus the prologues and direct-caller branches in the driver, ln_hand.inc, ln_files.inc and ln_words.inc)
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

@@ -383,7 +383,7 @@ FN_EOF: call FN_SELH
         or a
         ret
 
-; FN_CLOSEU: C = handle, HL = the deadline in frames. A handle the part shows closed counts as closed. A failure (45, 31, 66) returns it and KEEPS FS_USER and the link: a second CLOSE closes.
+; FN_CLOSEU: C = handle, HL = the deadline in frames. A handle the part shows closed counts as closed. A failure (45, 31, 66) returns it and KEEPS FS_USER and the link; on 31 the part handle is ABORTed first (S2), so the second CLOSE finds it closed and clears it.
 ; Out: NC, the handle's bits cleared; or C, A.
 FN_CLOSEU: push hl
         call FN_SELH
@@ -396,15 +396,24 @@ FN_CLOSEU: push hl
         call FN_WR_CMD
         pop de
         call FN_DONE
-        ret c
-        jp FS_CLEAR
+        jp nc,FS_CLEAR
+        cp NE_TMO
+        scf
+        ret nz
+        push af                               ; code review S2: a timeout ABORTs the part handle (bits kept): the next CLOSE finds it closed and clears
+        ld c,NC_ABORT
+        call FN_WR_CMD
+        pop af
+        scf
+        ret
 
 ; FN_ABORTALL: ABORT every net handle (the part present), clear the net handles' bits in FS_USER and FS_OWN, zero the net cells (NEW, and a closeall that timed out).
-FN_ABORTALL: RDREG N_VER
+FN_ABORTALL: ld b,4
+        ld c,15
+.go:    RDREG N_VER
         cp 1
         jr nz,.z
-        ld b,4
-.l:     ld a,N_HAND                           ; LOOP N4: 4 handles
+.l:     ld a,N_HAND                           ; LOOP N4: B handles (4 at NEW, 3 from FN_ABORTU)
         out (FS_SEL),a
         ld a,b
         dec a
@@ -415,6 +424,7 @@ FN_ABORTALL: RDREG N_VER
         out (FS_DAT),a
         djnz .l
 .z:     ld a,(FS_NETU)
+        and c
         cpl
         ld b,a
         ld a,(FS_USER)
@@ -423,10 +433,17 @@ FN_ABORTALL: RDREG N_VER
         ld a,(FS_OWN)
         and b
         ld (FS_OWN),a
-        xor a
+        ld a,(FS_NETU)
+        and b
         ld (FS_NETU),a
+        ld a,(FS_NETL)
+        and b
         ld (FS_NETL),a
         ret
+; FN_ABORTU: as FN_ABORTALL for the user handles 0-2 only (a timed-out closeall: LOAD's handle 3 is not touched)
+FN_ABORTU: ld b,3
+        ld c,7
+        jr FN_ABORTALL.go
 
 ; ---- P9.2: the link ------------------------------------------------------------------------------------------------------------------------------------------------------------------
 FN_LINK:

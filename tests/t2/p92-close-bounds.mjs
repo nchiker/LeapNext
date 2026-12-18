@@ -10,7 +10,7 @@ export default async function run(ctx) {
   const bad = [], notes = [];
   const lan = gatedLan({ delay: 0 });
   const slow = { ...TIMES, retryMs: 600000 };
-  const a = await station(ctx, lan, { times: slow, disk: diskHost({ files: { 'P.BAS': latin('PRINT 7\r') } }) }), b = await station(ctx, lan, { times: slow });
+  const a = await station(ctx, lan, { times: slow, webBody: Array.from({ length: 40 }, (_, i) => `${(i + 1) * 10} PRINT ${i}`).join('\r') + '\r', disk: diskHost({ files: { 'P.BAS': latin('PRINT 7\r') } }) }), b = await station(ctx, lan, { times: slow });
   lan.gate();
   const w = world(lan, [a, b]);
   const P = ['h = OPEN("n:2", "w")', 'FPRINT h, "a"', 'x = 1 / 0'];
@@ -37,8 +37,35 @@ export default async function run(ctx) {
     if (D === 70 && (x.frames < 130 || x.frames > 235 || x.drops !== 0)) bad.push(`LOAD with D=70: ${JSON.stringify(x)} (waits the 140 frames out, no drop)`);
     if (D === 200 && (x.frames < 235 || x.frames > 260 || x.drops < 1)) bad.push(`LOAD with D=200: ${JSON.stringify(x)} (gives up at 240, a drop block goes out)`);
     a.ran = true;
+    if (D === 200) {                                           // code review I1: the timed-out CLOSE of a user link handle must not ABORT LOAD's own handle 3 (a w: or n: file)
+      await prep();
+      // both files are longer than 256 B (about 40 lines): LOAD reads again after the timed-out link CLOSE, so an ABORT of handle 3 would show (code review I1, stop ruling B1)
+      let dw = drops(), fw = a.frames();
+      start(a, 'LOAD "w:example.org/p.bas"');
+      if ((await w.until(() => a.idle, 60000)) < 0) bad.push('LOAD "w:" did not finish');
+      dw = drops() - dw; fw = (a.frames() - fw) & 0xFFFF;
+      const tw = a.text().join('|');
+      if (!/LOADED/.test(tw) || /ERROR/.test(tw) || a.cell('SRC_LINES', 2)[0] !== 40) bad.push(`LOAD "w:" at D=200: ${tw} lines ${a.cell('SRC_LINES', 2)} `);
+      if (dw < 1 && fw < 235) bad.push(`LOAD "w:" at D=200: the link CLOSE did not time out (drops ${dw}, frames ${fw})`);
+      closed('LOAD "w:" D=200');
+      a.ran = true;
+      await prep();
+      b.program(Array.from({ length: 40 }, (_, i) => `PRINT ${i}`));
+      let dn = drops(), fn = a.frames();
+      start(a, 'LOAD "n:2"');
+      await w.until(() => false, 60);
+      start(b, 'SAVE "n:1"');
+      if ((await w.until(undefined, 60000)) < 0) bad.push('LOAD "n:2" did not finish');
+      dn = drops() - dn; fn = (a.frames() - fn) & 0xFFFF;
+      const tn = a.text().join('|');
+      if (!/LOADED/.test(tn) || /ERROR/.test(tn) || a.cell('SRC_LINES', 2)[0] !== 40) bad.push(`LOAD "n:2" at D=200: ${tn} lines ${a.cell('SRC_LINES', 2)} ${b.text().join('|')}`);
+      if (dn < 1 && fn < 235) bad.push(`LOAD "n:2" at D=200: the link CLOSE did not time out (drops ${dn}, frames ${fn})`);
+      got.w = `${fw} frames, ${dw} drop(s)`; got.n = `${fn} frames, ${dn} drop(s)`;
+      closed('LOAD "n:2" D=200');
+      a.ran = true; b.ran = true;
+    }
   }
-  notes.push(`NEW (100): D=20 ${got['NEW 20'].frames}, 70 ${got['NEW 70'].frames} (drop), 200 ${got['NEW 200'].frames} (drop); LOAD (240): D=20 ${got['LOAD 20'].frames}, 70 ${got['LOAD 70'].frames} (no drop), 200 ${got['LOAD 200'].frames} (drop)`);
+  notes.push(`D=200 LOAD "w:" (${got.w}) and LOAD "n:2" (${got.n}), 40 lines each, load with the link CLOSE timed out (handle 3 untouched); ` + `NEW (100): D=20 ${got['NEW 20'].frames}, 70 ${got['NEW 70'].frames} (drop), 200 ${got['NEW 200'].frames} (drop); LOAD (240): D=20 ${got['LOAD 20'].frames}, 70 ${got['LOAD 70'].frames} (no drop), 200 ${got['LOAD 200'].frames} (drop)`);
   // RUN's start and the end of a program, D = 70: the close is acknowledged after 140 frames, more than NEW's 100
   lan.delay = 70;
   a.program(P);
