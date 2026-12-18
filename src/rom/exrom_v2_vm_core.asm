@@ -4174,6 +4174,11 @@ BUILTIN_FN_INT:
         cp TAG_FLOAT
         jr nz,BFN_PUSH_INT_RESULT
         call VM_FLOAT_PUSH_FIRST  ; CALC_STACK[0] = x
+        ; OD21-d: INT rounds down (INT(-3.5) = -4; Leap truncated). A negative x that is not whole is its truncation minus 1; BFN_TRUNC_PUSH stays for DIV (DIV and MOD truncate).
+        call VM_CALC_CLASSIFY
+        or a
+        jp p,BFN_TRUNC_PUSH     ; x >= 0: the truncation is the floor
+        jp BFN_INT_NEG
 ; QUAL (D11-EXT): CALC_STACK[0] truncated toward zero, pushed as an INT when it fits, else as a FLOAT
 ; (INT(90000.5) = 90000, which saturated to 32767).
 BFN_TRUNC_PUSH:
@@ -5075,6 +5080,29 @@ BUILTIN_FN_POW:
         DB 1
         DW B1_E_NUM                       ; [exp (y ln x)]
         jp VM_FLOAT_STORE_RESULT
+
+; BFN_INT_NEG -- OD21-d: INT of a negative FLOAT x (CALC_STACK[0]): the truncation, minus 1 when x is not whole.
+BFN_INT_NEG:
+        ld hl,CALC_STACK
+        ld de,CALC_STACK+5
+        ld bc,5
+        ldir                    ; CALC_STACK[1] = x (CALC_SP stays 1)
+        ld hl,CALC_STACK
+        call FP_TRUNC           ; [0] = trunc x: the five bytes are unchanged exactly when x is whole
+        ld hl,CALC_STACK
+        ld de,CALC_STACK+5
+        ld b,5
+.same:  ld a,(de)
+        cp (hl)
+        jr nz,.frac
+        inc hl
+        inc de
+        djnz .same
+        jp BFN_TRUNC_PUSH       ; whole: no change
+.frac:  ld hl,1
+        call CALC_INT_TO_FP     ; [trunc x, 1]
+        call VM_CALC_SUB_STUB   ; [trunc x - 1]
+        jp BFN_TRUNC_PUSH
 
 ; BANKS() -- the 8K banks fitted (WIN_FIT, read at cold start)
 BUILTIN_FN_BANKS:
