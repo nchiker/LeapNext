@@ -2994,6 +2994,14 @@ COMPILE_INPUT:
         ld a,43
         jp COMPILE_RAISE_ERROR
 .numeric:
+        ld hl,(SRC_PTR)            ; OD21-e: a '(' after the name makes the target an array element
+.peek:
+        ld a,(hl)
+        inc hl
+        cp ' '
+        jr z,.peek
+        cp '('
+        jr z,.array
         ld hl,(TOK_NAME)
         ld a,(TOK_LEN)
 .num_len_ok:
@@ -3001,6 +3009,7 @@ COMPILE_INPUT:
         call CSYM_FIND_OR_CREATE
         ld c,a
         rst $08                    ; consume the target identifier
+.num_emit:
         inc b
         dec b
         ld a,OPW_INPUT_N           ; P6.2b: B = the target's h
@@ -3010,6 +3019,43 @@ COMPILE_INPUT:
         ld a,c
         rst $20
         ret                      ; RC shrink: tail call through the RST (was jp EMIT_BYTE)
+; OD21-e: INPUT a(i, ...): the subscripts are pushed, the number is read into the hidden scalar SELECT uses (SEL_NAME: the selector is dead once an arm's body runs), loaded, and stored as a(i) = value.
+.array:
+        call TOK_NAME_LOAD
+        call ARRSYM_LOOKUP         ; A = the array's index, C = kind + h, E = dimensions
+        jr nc,.arr_found
+        ld a,42                    ; not a DIM'd array
+        jp COMPILE_RAISE_ERROR
+.arr_found:
+        ld b,a
+        push bc
+        push de
+        rst $08                    ; consume the array name
+        call EXPECT
+        DB TOK_LPAREN, 40
+        call COMPILE_SUBSCRIPTS
+        ld a,(COMPILE_ERROR_CODE)
+        or a
+        jr nz,.arr_err
+        rst $08                    ; consume ')'
+        ld hl,SEL_NAME
+        ld b,1
+        call CSYM_FIND_OR_CREATE
+        ld c,a
+        call .num_emit             ; INPUT_NUM hidden
+        ld a,3
+        call SEL_REF               ; LOAD hidden
+        pop de
+        pop bc
+        dec e
+        ld a,49                    ; ARR_STORE
+        jp z,EMIT_ARR_OPERAND
+        ld a,107
+        jp EMIT_ARRN_OPERAND
+.arr_err:
+        pop de
+        pop bc
+        ret
 .string:
         ld hl,(TOK_NAME)
         ld a,(TOK_LEN)
