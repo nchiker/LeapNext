@@ -100,6 +100,7 @@ FA_CMD: ld a,c
 .syn:   ld a,S_SYNTAX
         scf
         jp FS_FILE.fin
+        DS 1,$FF                 ; P12.1: keeps FA_SAVE's later instructions off the watched fetch addresses $2AAD and $2AB0 (t1:p25-bank6-watched)
 
 FA_SAVE:
         CALL FARCALL

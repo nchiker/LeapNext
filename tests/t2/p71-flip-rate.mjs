@@ -3,7 +3,7 @@
 // PICTURE changes in the fast band take one frame each. BREAK is taken inside both loops of the wait and $47 is still written. The mutants fastAlways, noHighCheck and fastAt40 fail.
 // Start phase (stop ruling, docs/parts/P9.1_stop_ruling.md): the fast-test boundary checks (fastAt40, the band-39 write) need one $46 write of the sweep (one in about 300) to land in line 39 early enough that the line read back is still 39,
 // so they depend on the raster phase at which RUN starts, which any change in NEW, the editor or the compiler moves. Measured (build 51dd19c597fa, start delayed 0-508 T in 4-T steps): only 24 of 128 phases catch fastAt40 (clusters about 70 T apart).
-// The unit therefore scans 36 start phases (0-140 T, 4-T steps, two periods; play() delays the RUN key by d T while the CPU waits in the key loop: only the raster phase moves, no ROM code changes). A mutant must be caught at some phase; where it
+// (P12.1 re-measurement: see BASES below, the second lever.) The unit therefore scans 36 start phases (0-140 T, 4-T steps, two periods; play() delays the RUN key by d T while the CPU waits in the key loop: only the raster phase moves, no ROM code changes). A mutant must be caught at some phase; where it
 // is caught at a phase other than 0 the real ROM is run at that phase and must show no early return. The band check scans the same phases. No assertion about the real ROM is weakened.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
@@ -11,10 +11,13 @@ import { kit, later, blocks, flipLog, bands, band, sweep, untilFlips, fastAlways
 import { poke, runFrames } from '../../tools/machine.mjs';
 
 const PHASES = Array.from({ length: 36 }, (_, i) => i * 4);   // T of delay before the RUN key: 0-140 T
+// P12.1 measurement (full run, build 09691959ed7c, scratch probe): fastAt40 is caught at none of the start phases 0-508 T in 4-T steps (128 runs) nor 1-140 T in 1-T steps (140 runs): the writes in line 39 all land too late in the line,
+// because the writes' lines follow from the code's speed. Varying the pass length (sweep base 20-60, delay 0, 41 runs) catches it at 21 of 41 bases (21 22 24 25 26 27 28 31 35 36 39 40 41 43 49 50 52 54 57 58 60); the real ROM returned early at none of them.
+const BASES = Array.from({ length: 40 }, (_, i) => 21 + i);   // sweep(verb, 300, base): the busy-loop base of FOR j = 1 TO base + i/2
 
-function play(ctx, speed, patch = null, delay = 0) {
+function play(ctx, speed, patch = null, delay = 0, base = 30) {
   const k = kit(ctx, { patch });
-  k.program(sweep());
+  k.program(sweep('', 300, base));
   if (speed !== 1) k.m.setSpeed(speed);
   const log = flipLog(k);
   later(k, delay);   // the CPU is parked in the key wait (IO_READ_KEY) after the program was typed: this takes the RUN key delay T later (only the sweep's raster phase moves)
@@ -75,14 +78,19 @@ export default async function run(ctx) {
     if (k.cell('VM_ERROR_CODE')[0] !== 66 || k.v.drawn !== k.v.shown) bad.push(`BREAK, ${where}: error ${k.cell('VM_ERROR_CODE')[0]}, drawn ${k.v.drawn}, shown ${k.v.shown}`);
   }
   for (const [name, patch] of [['fastAlways', fastAlways], ['noHighCheck', noHighCheck], ['fastAt40', fastAt40]]) {
-    let early = [], at = -1;
+    let early = [], at = -1, base = 30;
     for (const d of PHASES) {
       early = play(ctx, 1, patch, d).log.filter((x) => x.early);
       if (early.length) { at = d; break; }
     }
-    if (at < 0) { bad.push(`the mutant ${name} passes at all ${PHASES.length} start phases (0-140 T)`); continue; }
-    if (at > 0 && play(ctx, 1, null, at).log.some((x) => x.early)) bad.push(`the real ROM returns early at phase ${at} T (the mutant ${name} was caught there)`);
-    notes.push(`${name}: ${early.length} early at phase ${at} T (lines ${[...new Set(early.map((x) => band(x.line)))].join()})`);
+    // Second lever (P12.1 full run: at base 30 no start phase of 0-508 T in 4-T steps, nor of 0-140 T in 1-T steps, catches fastAt40; the sweep's write lines depend on the code's speed). The pass length is varied instead: BASES.
+    if (at < 0) for (const b of BASES) {
+      early = play(ctx, 1, patch, 0, b).log.filter((x) => x.early);
+      if (early.length) { at = 0; base = b; break; }
+    }
+    if (at < 0) { bad.push(`the mutant ${name} passes at all ${PHASES.length} start phases (0-140 T) and all ${BASES.length} pass lengths (base ${BASES[0]}-${BASES[BASES.length - 1]})`); continue; }
+    if ((at > 0 || base !== 30) && play(ctx, 1, null, at, base).log.some((x) => x.early)) bad.push(`the real ROM returns early at phase ${at} T, base ${base} (the mutant ${name} was caught there)`);
+    notes.push(`${name}: ${early.length} early at phase ${at} T${base !== 30 ? `, base ${base}` : ''} (lines ${[...new Set(early.map((x) => band(x.line)))].join()})`);
   }
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }

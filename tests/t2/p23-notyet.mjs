@@ -25,7 +25,8 @@ const OK = [
   [['x = FRAMES()'], null],   // P7.1: FRAMES is built
   [['x = SPEED() + MAXSPEED()'], null],   // P10.2: SPEED() and MAXSPEED() are built
   [['x = KEY(1)'], null],   // P10.3: KEY() is built
-  [['key = 1'], null], [['DIM hit(3)'], null],                                                                                                                  // names that are only function words, as targets
+  [['key = 1'], null], [['hit = 1'], null],   // P12.1 class G: DIM hit(3) is compile error 68 now (HIT is a function; t2:p121-classg), so the scalar form stands for the name
+                                                                                                                    // names that are only function words, as targets
 ];
 
 export default async function run(ctx) {
