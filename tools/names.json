@@ -1017,7 +1017,7 @@
    "cls": "KW",
    "tok": 94,
    "sym": "TOK_KW_REG",
-   "ny": true,
+   "ny": false,
    "part": "P10.3"
   },
   {
@@ -1025,7 +1025,7 @@
    "cls": "KW",
    "tok": 95,
    "sym": "TOK_KW_MEMCOPY",
-   "ny": true,
+   "ny": false,
    "part": "P10.3"
   },
   {
@@ -1226,7 +1226,7 @@
    "argc": 1,
    "idx": 48,
    "argtype": 0,
-   "ny": true,
+   "ny": false,
    "part": "P10.3"
   }
  ]

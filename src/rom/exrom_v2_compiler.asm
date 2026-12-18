@@ -4225,7 +4225,6 @@ COMPILE_STATEMENT_LIST:
 .go:
         ld a,(TOK_TYPE)
         jp (hl)
-.nyrow: pop hl                   ; P10.2: a table row for a word not built yet (REG, MEMCOPY: P10.3): drop the statement return, then NOT YET
 .not_yet:
         ld a,NOT_YET_CODE        ; no handler is filled in yet (P2.3): each part adds its table word (STMT_TABLE) and its token's row
         jp COMPILE_RAISE_ERROR   ; a tail jump to COMPILE_RAISE_ERROR: returns to the caller of this routine, as ERR_UNEXPECTED_TOKEN does
@@ -4339,7 +4338,7 @@ STMT_TABLE:
         DW COMPILE_FILES, COMPILE_DELETE, ($81<<8)|OPC_RAMDISK   ; tokens 86-88 (P8.1)
         DW ($81<<8)|OPC_CLOSE, COMPILE_FPRINT                    ; tokens 89-90 (CLOSE, FPRINT: P8.3)
         DW ($81<<8)|OPC_NETID                                    ; token 91 (NETID: P9.2)
-        DW ($81<<8)|OPC_SPEED, ($83<<8)|OPC_CBEEP, COMPILE_STATEMENT_LIST.nyrow, COMPILE_STATEMENT_LIST.nyrow   ; tokens 92-95 (SPEED CBEEP: P10.2; REG MEMCOPY: P10.3, the lexer refuses them until then)
+        DW ($81<<8)|OPC_SPEED, ($83<<8)|OPC_CBEEP, ($82<<8)|OPC_REG, ($85<<8)|OPC_MEMCOPY   ; tokens 92-95 (SPEED CBEEP: P10.2; REG MEMCOPY: P10.3)
         DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2), entries 96-97
         ASSERT $ - STMT_TABLE == 196
 

@@ -365,6 +365,10 @@ export const R3_ALLOW = [
   // P10.2: SPEED and CBEEP (bank 5, B5_HW_MORE and B5_CBEEP: the speed $08 and its ceiling $09, by constant) and SPEED() and MAXSPEED() (HOME, ln_modes.asm: reads of $08 and $09); no OUT (C) or block-out site.
   ...['B5_HW_MORE', 'B5_CBEEP'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'the speed $08 and its ceiling $09 (select $27, data $2F), by constant: SPEED n and CBEEP', part: 'none (P10.2)' })),
   ...['BUILTIN_FN_SPEED', 'BUILTIN_FN_MAXSPEED'].map((label) => ({ listing: 'home', label, count: 0, reason: 'a read of $08 or $09 by constant: SPEED() and MAXSPEED()', part: 'none (P10.2)' })),
+  // P10.3: REG (B5_HW_P103: the register number is a run-time value, checked by the guard: one OUT (C) site), MEMCOPY (B5_MEMCOPY: the DMA registers $F1-$F3 by constant, the descriptor bytes through $2F) and KEY() (HOME, BUILTIN_FN_KEY: register $20 + (n >> 3), one OUT (C) site).
+  { listing: 'banks', label: 'B5_HW_P103', count: 1, reason: 'REG r,v: register r is a run-time value 0-255 outside the refused ranges $10-$1F, $30-$3F, $4A, $F0-$FF, so an OUT (C) select; the guard and the write are one routine', part: 'none (P10.3)' },
+  { listing: 'banks', label: 'B5_MEMCOPY', count: 0, reason: 'MEMCOPY: the DMA registers $F1-$F3 by constant (SRC_DMA\'s loop and its descriptor)', part: 'none (P10.3)' },
+  { listing: 'home', label: 'BUILTIN_FN_KEY', count: 1, reason: 'KEY(n): register $20 + (n >> 3) is a run-time value (n 0-30, checked), so an OUT (C) select; the data is read', part: 'none (P10.3)' },
   { listing: 'banks', label: 'SRC_DMA', count: 0, reason: 'the DMA registers $F1-$F3 (select $27, data $2F); the line store moves its tails and halves by place and address (DMA.md)', part: 'none (P6.1; the first and only user of the DMA)' },
 ];
 const OUT_C = new Set([0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x71, 0x79]), OUT_BLK = new Set([0xA3, 0xB3, 0xAB, 0xBB]);

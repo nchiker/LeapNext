@@ -12,10 +12,10 @@ import { standalone } from '../lib/standalone.mjs';
 // P3.5: CIRCLE FILL BLOCK FRAME INVERT CPLOT are built (t2:p35-programs); the cases that used them use the still reserved GRAB, HIDE, MOVE; P10.2: CBEEP and SPEED are built (t2:p102-speed, t2:p102-cbeep), the cases that used them use REG and MEMCOPY (P10.3).
 // P6.5: ELSEIF is built (t2:p65-elseif); its row here, IF x THEN ELSEIF y, keeps its shape with a still reserved word (HIDE)
 const ERR = [
-  [['REG 1,2,3'], 0], [['a = KEY(1)'], 0], [['REG 1'], 0], [['PRINT MEMCOPY'], 0], [['FOR reg = 1 TO 2', 'NEXT reg'], 0], [['IF x THEN REG y'], 0],
-  [['INK 1', 'PRINT 1', 'REG 1,1,1'], 2], [['PRINT 1', 'x = KEY(1)'], 1], [['PRINT 1', 'FOR i = 1 TO 3', 'REG 1,1,1'], 2],
-  [['IF 1 = 1 THEN', 'REG 0,1,1', 'ENDIF'], 1], [['CALL p(1)', 'END', 'PROC p(v):', 'REG 1,2,3', 'ENDP'], 3], [['PRINT 1', 'LPRINT 2', 'CIRCLE 1,1,1'], 1],   // the last: ce 32, an earlier error line wins
-  [['PRINT key(2)'], 0], [['PRINT 1', 'ULAPLUS 1', 'CIRCLE 1,1,1'], 1],                                                     // ce 2 at line 1, before the CIRCLE
+  [['REPEAT 1,2,3'], 0], [['PLAY 1'], 0], [['PRINT SELECT'], 0], [['FOR when = 1 TO 2', 'NEXT when'], 0], [['IF x THEN PLAY y'], 0],   // P10.3: REG, MEMCOPY and KEY are built (t2:p103-reg, t2:p103-memcopy, t2:p103-key): the cases use the P12 words
+  [['INK 1', 'PRINT 1', 'PLAY 1,1,1'], 2], [['PRINT 1', 'x = SELECT'], 1], [['PRINT 1', 'FOR i = 1 TO 3', 'PLAY 1,1,1'], 2],
+  [['IF 1 = 1 THEN', 'PLAY 0,1,1', 'ENDIF'], 1], [['CALL p(1)', 'END', 'PROC p(v):', 'PLAY 1,2,3', 'ENDP'], 3], [['PRINT 1', 'LPRINT 2', 'CIRCLE 1,1,1'], 1],   // the last: ce 32, an earlier error line wins
+  [['PRINT select(2)'], 0], [['PRINT 1', 'ULAPLUS 1', 'CIRCLE 1,1,1'], 1],                                                     // ce 2 at line 1, before the CIRCLE
 ];
 const CODE = new Map([[JSON.stringify(['PRINT 1', 'LPRINT 2', 'CIRCLE 1,1,1']), 32], [JSON.stringify(['PRINT 1', 'ULAPLUS 1', 'CIRCLE 1,1,1']), 2]]);
 const OK = [
@@ -24,6 +24,7 @@ const OK = [
   [['x = 2', 'IF x = 1 THEN', 'PRINT 5', 'ELSEIF x = 2 THEN', 'PRINT 6', 'ENDIF'], '6'],   // P6.5: ELSEIF is a built word
   [['x = FRAMES()'], null],   // P7.1: FRAMES is built
   [['x = SPEED() + MAXSPEED()'], null],   // P10.2: SPEED() and MAXSPEED() are built
+  [['x = KEY(1)'], null],   // P10.3: KEY() is built
   [['key = 1'], null], [['DIM hit(3)'], null],                                                                                                                  // names that are only function words, as targets
 ];
 
@@ -51,11 +52,11 @@ export default async function run(ctx) {
     const S = ctx.syms('build-exrom', 'build-home'), iok = S.get('IO_READ_KEY'), m = ctx.machine('full', { images: 'build' });
     const type = (s) => { typeKeys(m, S, [...Buffer.from(s, 'latin1'), 13], { maxInstr: 200_000_000 }); if (runUntil(m, [iok], { maxInstr: 200_000_000 }).status !== 'HIT') throw new Error(`no key wait after ${s}`); };
     if (runUntil(m, [iok], { maxInstr: 80_000_000 }).status !== 'HIT') throw new Error('boot did not reach IO_READ_KEY');
-    type(':REG 1,2,3');
+    type(':PLAY 1,2,3');
     const ce = peek(m, S.get('COMPILE_ERROR_CODE'))[0], text = chipText(m).join('\n'), end = peek(m, S.get('PROG_END'), 2), start = S.get('PROG_AREA_START');
-    if (ce !== 72) problems.push(`typed :REG 1,2,3: compile error ${ce}, not 72`);
-    if (!/NOT YET/.test(text)) problems.push('typed :REG 1,2,3: the screen does not show NOT YET');
-    if ((end[0] | (end[1] << 8)) !== start) problems.push('typed :REG 1,2,3: the immediate statement was stored');
+    if (ce !== 72) problems.push(`typed :PLAY 1,2,3: compile error ${ce}, not 72`);
+    if (!/NOT YET/.test(text)) problems.push('typed :PLAY 1,2,3: the screen does not show NOT YET');
+    if ((end[0] | (end[1] << 8)) !== start) problems.push('typed :PLAY 1,2,3: the immediate statement was stored');
     typeKeys(m, S, [32], { maxInstr: 200_000_000 }); runUntil(m, [iok], { maxInstr: 200_000_000 });   // the first key after a message only dismisses it
     type(':PRINT 7*6');
     if (!chipText(m).some((r) => r.trim() === '42')) problems.push('after NOT YET at the prompt, :PRINT 7*6 does not run (the session is not clean)');

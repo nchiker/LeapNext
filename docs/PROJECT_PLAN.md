@@ -125,7 +125,7 @@ exist only because of memory.
 | P9.3 | Speed check | L | P9.2 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
 | P10.1 | Sound | F | P9.3 | 0.3K bank 7 | - | - | built (step 6, bank 5: B5_E_HW, VM-exit hook, `SOUND chip,r,v`), not yet committed |
 | P10.2 | Speed words | F | P10.1 | 0.3K | - | - | built (step 6, bank 5: `SPEED n`, `SPEED()`, `MAXSPEED()`, `CBEEP`; 387 B in 3 places), not yet committed |
-| P10.3 | Keys, `REG`, `MEMCOPY` | F | P10.2 | 0.5K | - | - | not started (step 6) |
+| P10.3 | Keys, `REG`, `MEMCOPY` | F | P10.2 | 0.5K | - | - | built (step 6: `KEY()` in HOME, `REG` and `MEMCOPY` in bank 5; 0.37K in 3 places), T5 13/13, not yet committed; Opus code review of the whole step follows |
 | P10.4 | Speed check | L | P10.3 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
 | P11.1 | Final speed check, Pi 400 run | L | P10.4 | none | - | - | not started (step 13) |
 | P11.2 | Release (first) | L | P11.1 | - | - | - | not started (step 13) |

@@ -4047,6 +4047,7 @@ BUILTIN_FN_JUMP_TABLE:
         dw BUILTIN_FN_FEOF      ; fn_index 45
         dw BUILTIN_FN_SPEED     ; fn_index 46 (P10.2)
         dw BUILTIN_FN_MAXSPEED  ; fn_index 47
+        dw BUILTIN_FN_KEY       ; fn_index 48 (P10.3)
 
 ; BUILTIN_FN_ABS — ABS(x). Pops one value (either tag), pushes its
 ; magnitude. Int path: plain two's-complement negate (always safe, the

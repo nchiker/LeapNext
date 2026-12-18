@@ -3904,6 +3904,8 @@ STR_SPEED_FN:  db "SPEED"
 STR_SPEED_FN_LEN: equ $-STR_SPEED_FN
 STR_MAXSPEED_FN: db "MAXSPEED"
 STR_MAXSPEED_FN_LEN: equ $-STR_MAXSPEED_FN
+STR_KEY_FN:    db "KEY"
+STR_KEY_FN_LEN: equ $-STR_KEY_FN
 STR_MID_FN:    db "MID$"
 STR_MID_FN_LEN: equ $-STR_MID_FN
 
@@ -4021,6 +4023,8 @@ DECOMP_BUILTIN_FN_TABLE:
         db STR_SPEED_FN_LEN, 0, 0
         dw STR_MAXSPEED_FN          ; 47 MAXSPEED()
         db STR_MAXSPEED_FN_LEN, 0, 0
+        dw STR_KEY_FN               ; 48 KEY(n) (P10.3)
+        db STR_KEY_FN_LEN, 1, 0
 
 STR_GOTO:      db "GOTO "
 STR_GOTO_LEN:  equ $-STR_GOTO

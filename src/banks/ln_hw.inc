@@ -96,6 +96,7 @@ B5_HW_RESET:
 B5_HW_MORE:
     cp 4
     jr z,B5_CBEEP
+    jp nc,B5_HW_P103                        ; 5 and up: P10.3
 ; SPEED n: S5_A0 = n: 1, 2, 4, 8 write $08 = 0..3; a bigger n than the machine's ceiling ($09) gives the ceiling, silently; anything else is carry (error 14) and nothing is written.
     ld hl,(S5_A0)
     ld a,h
@@ -240,4 +241,191 @@ CB_TF:
     DW 34292, 36331, 38491, 40780, 43205, 45774, 48496, 51380, 54435, 57672, 61101, 64734
     ASSERT high CB_TQ == high (CB_TF - 1)
     INCLUDE "kernel/sound/sound.asm"
+; ---- P10.3 (docs/parts/P10.1.md 9): 6 REG r,v (S5_A0, S5_A0+2), 7 MEMCOPY sb,sa,tb,ta,n (S5_A0..S5_A0+8). Carry = error, A = 14 (a number out of range or a range past the end of its place) or 15 (a place or a register that is refused); nothing written or moved. ----
+B5_HW_P103:
+    cp 7
+    jr z,B5_MEMCOPY
+; REG r,v: both 0-255, else 14. Refused (15, nothing written): $10-$1F, $30-$3F, $4A, $F0-$FF (PLAN 1.7). The guard and the write are one routine: no entry past the guard.
+    ld de,(S5_A0)
+    ld hl,(S5_A0+2)
+    ld a,d
+    or h
+    jr nz,B5_E14
+    ld a,e
+    cp $F0
+    jr nc,B5_E15
+    cp $4A
+    jr z,B5_E15
+    and $D0
+    cp $10
+    jr z,B5_E15                             ; $10-$1F and $30-$3F
+    ld a,e
+    ld c,CH_SEL
+    out (c),a                               ; the register number is a run-time value (R3 allowance: one OUT (C) site)
+    ld a,l
+    out (CH_DAT),a
+    or a
+    ret
+B5_E14:
+    ld a,14
+    scf
+    ret
+B5_E15:
+    ld a,15
+    scf
+    ret
+; MEMCOPY: every number is checked into the 12-byte descriptor (S5_BUF, DMA.md) before the first go; then SRC_DMA's loop: GO, repeat while MORE, ERROR raises 15; a BREAK ends the statement between goes (VM_HALTED).
+B5_MEMCOPY:
+    ld hl,(S5_A0+8)
+    ld (S5_BUF+8),hl                        ; n, low byte first; bytes 10 and 11 are 0
+    xor a
+    ld (S5_BUF+10),a
+    ld (S5_BUF+11),a
+    ld hl,S5_BUF
+    ld bc,(S5_A0)
+    ld de,(S5_A0+2)
+    call B5_MC_SIDE                         ; the source (A = 0)
+    ret c
+    ld hl,S5_BUF+4
+    ld bc,(S5_A0+4)
+    ld de,(S5_A0+6)
+    ld a,1
+    call B5_MC_SIDE                         ; the target
+    ret c
+    ld hl,(S5_A0+8)
+    ld a,h
+    or l
+    ret z                                   ; n = 0: nothing to do, no go
+    ld a,$F2
+    out (CH_SEL),a
+    xor a
+    out (CH_DAT),a                          ; index 0
+    ld a,$F3
+    out (CH_SEL),a
+    ld hl,S5_BUF
+    ld b,12
+.d: ld a,(hl)
+    out (CH_DAT),a
+    inc hl
+    djnz .d
+.go:
+    ld a,$F1
+    out (CH_SEL),a
+    ld a,1
+    out (CH_DAT),a                          ; GO
+    in a,(CH_DAT)                           ; status
+    rrca
+    jr nc,.end                              ; bit 0 MORE clear
+    ld a,(VM_HALTED)                        ; BREAK between goes: the statement ends, the exit does DMA STOP
+    or a
+    ret nz                                  ; NC
+    jr .go
+.end:
+    rrca
+    ret nc
+    ld a,15                                 ; bit 1 ERROR (carry set): not expected after the checks
+    ret
+; One side of MEMCOPY. HL = its place of the descriptor (S5_BUF or S5_BUF+4), BC = bank, DE = address, A = 0 source, 1 target; n is in S5_BUF+8.
+; Bank 255 = own RAM (place 0, start and end inside $4000-$9FFF, else 15); 256-319 = video memory (place 2, address = (bank - 256) x 8192 + DE, at most 524,287, else 14); 254 = fill (source only, DE 0-255 is the value);
+; 0-223 = added memory (15); everything else 14. Carry = error (A = 14 or 15).
+B5_MC_SIDE:
+    push hl
+    ld l,a                                  ; L = source or target
+    ld a,b
+    or a
+    jr nz,.hi
+    ld a,c
+    cp 255
+    jr z,.own
+    cp 254
+    jr z,.fill
+    cp 224
+    jr nc,.e14                              ; 224-253
+.e15:
+    ld a,15
+    jr .err
+.e14:
+    ld a,14
+.err:
+    pop hl
+    scf
+    ret
+.hi:
+    dec a
+    jr nz,.e14                              ; 512 and up
+    ld a,c
+    cp 64
+    jr nc,.e14                              ; 320 and up
+    ld b,a
+    rrca
+    rrca
+    rrca
+    and 7
+    ld h,a                                  ; H = the bank's 64K steps
+    ld a,b
+    and 7
+    rrca
+    rrca
+    rrca                                    ; (bank AND 7) x 32 = the middle byte of bank x 8192
+    add a,d
+    ld d,a
+    jr nc,.n1
+    inc h
+.n1:
+    ld a,h
+    cp 8
+    jr nc,.e14                              ; the start is past 524,287
+    ld a,(S5_BUF+8)
+    add a,e
+    ld b,a                                  ; B = low byte of start + n
+    ld a,(S5_BUF+9)
+    adc a,d
+    ld c,a                                  ; C = middle byte
+    ld a,h
+    adc a,0                                 ; A = top byte
+    cp 8
+    jr c,.vok
+    jr nz,.e14                              ; past 524,288
+    ld a,b
+    or c
+    jr nz,.e14                              ; start + n over 524,288
+.vok:
+    ld b,h
+    ld a,2
+    jr .put
+.own:
+    ld a,d
+    cp $40
+    jr c,.e15
+    cp $A0
+    jr nc,.e15                              ; the start is outside $4000-$9FFF
+    ld hl,(S5_BUF+8)
+    add hl,de
+    jr c,.e15
+    ld bc,$A001
+    sbc hl,bc
+    jr nc,.e15                              ; start + n over $A000
+    ld b,0
+    xor a
+    jr .put
+.fill:
+    ld a,l
+    or a
+    jr nz,.e15                              ; a fill is not a target
+    ld a,d
+    or a
+    jr nz,.e14                              ; a fill value over 255
+    ld b,0
+    ld a,4
+.put:                                       ; A = place, E, D, B = the address
+    pop hl
+    ld (hl),a
+    inc hl
+    ld (hl),e
+    inc hl
+    ld (hl),d
+    inc hl
+    ld (hl),b
+    or a
+    ret
 B5_HW_END:

@@ -48,7 +48,8 @@ VM_OP_TABLE2:
         dw OP_NETID                     ; 101 (P9.2)
         dw OP_SPEED                     ; 102 (P10.2)
         dw OP_CBEEP                     ; 103
-        dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE   ; 104 REG, 105 MEMCOPY (P10.3)
+        dw OP_REG                       ; 104 (P10.3)
+        dw OP_MEMCOPY                   ; 105
         dw ARR_OP_LOADN                 ; 106 (P5.2) a(i,j[,k[,l]])
         dw ARR_OP_STOREN                ; 107
         dw ARR_OP_DIMN                  ; 108
@@ -724,6 +725,56 @@ OP_CBEEP:
         DW B5_E_HW
         jp c,VM_ERR_RANGE
         jp (iy)
+; P10.3: REG r,v (r and v 0-255, else 14; a register the PLAN 1.7 list refuses is 15, nothing written) and MEMCOPY sb,sa,tb,ta,n (bank 5 checks all five numbers, then moves in goes of up to 4,096 B; 14 = a number out of range or a range past
+; its place's end, 15 = a place that is not allowed). Bank 5 returns carry = error, A = 14 or 15; no carry = done, or ended by BREAK (VM_HALTED is set and VM_RUN.loop sees it).
+OP_REG:
+        ld b,2
+        ld c,6
+        jr HW_ARGS
+OP_MEMCOPY:
+        ld b,5
+        ld c,7
+HW_ARGS:
+        push bc
+        call GFX5_ARGS
+        pop bc
+        ld a,c
+        rst $30
+        DB 5
+        DW B5_E_HW
+        jr c,.err
+        jp VM_RUN.loop                  ; 5.2: MEMCOPY can run long, so a BREAK ends it here (a wait's rule)
+.err:   cp 15
+        jp z,VM_ERR_RANGE
+        jp VM_ERR_RANGE14
+; KEY(n): 1 while new key n (0-30) is held, else 0: bit (n AND 7) of register $20 + (n >> 3), read directly (NK_NOW is masked). 0 when the keyboard part is absent (NK_PRESENT = 0). The ISR puts $27 back (R1).
+BUILTIN_FN_KEY:
+        call VM_POP8
+        cp 31
+        jp nc,VM_ERR_RANGE14
+        ld d,a
+        ld hl,0
+        ld a,(NK_PRESENT)
+        or a
+        jp z,VM_PUSH_INT
+        ld a,d
+        rrca
+        rrca
+        rrca
+        and 3
+        or $20
+        ld c,CH_SEL
+        out (c),a                       ; the register ($20-$23) is a run-time value (R3 allowance: one OUT (C) site)
+        ld a,d
+        and 7
+        inc a
+        ld b,a
+        in a,(CH_DAT)
+.sh:    rrca
+        djnz .sh
+        jp nc,VM_PUSH_INT
+        inc hl
+        jp VM_PUSH_INT
 ; SPEED() and MAXSPEED(): 1 << $08 (the speed now) and 1 << $09 (the machine's ceiling): 1, 2, 4, 8. The registers are selected by constant.
 BUILTIN_FN_SPEED:
         ld a,$08

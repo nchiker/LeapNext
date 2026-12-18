@@ -85,7 +85,7 @@ G_I:
 G_J:
     DB 0
 G_K:
-    DB 3|$30, "KEY", 1, 48, $00   ; P10.3
+    DB 3|$20, "KEY", 1, 48, $00   ; P10.3
     DB 0
 G_L:
     DB 4|$00, "LINE", 32   ; built
@@ -101,7 +101,7 @@ G_M:
     DB 3|$20, "MID", 3, 28, $81   ; built
     DB 4|$00, "MODE", 68   ; P3.3
     DB 4|$00, "MOVE", 82   ; P7.2
-    DB 7|$10, "MEMCOPY", 95   ; P10.3
+    DB 7|$00, "MEMCOPY", 95   ; P10.3
     DB 8|$20, "MAXSPEED", 0, 47, $00   ; P10.2
     DB 0
 G_N:
@@ -139,7 +139,7 @@ G_R:
     DB 5|$20, "RIGHT", 2, 18, $81   ; built
     DB 3|$20, "RAD", 1, 22, $00   ; built
     DB 7|$00, "RAMDISK", 88   ; P8.1
-    DB 3|$10, "REG", 94   ; P10.3
+    DB 3|$00, "REG", 94   ; P10.3
     DB 6|$10, "REPEAT", 96   ; P12.1
     DB 0
 G_S:

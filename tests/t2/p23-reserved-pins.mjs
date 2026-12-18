@@ -58,12 +58,14 @@ export function pinRule(lines, words) {
 
 // P2.3 code review L3: the shapes above, checked against the rule itself (no machine). Each row: program lines, then the expected rule result.
 const SHAPES = [
-  [['DEF FN exp(x) = x*2', 'PRINT FN exp(3)'], null], [['reg_x = 1'], { ce: 72, line: 0, word: 'REG' }], [['my_reg = 1'], { refuse: 1 }], [['INPUT "a"; key'], null],
-  [['INPUT a, key'], { refuse: 1 }], [['DIM a(KEY(1))'], { refuse: 1 }], [['PRINT 1', 'x = KEY(1)'], { ce: 72, line: 1, word: 'KEY' }], [['REG 1,1,1'], { ce: 72, line: 0, word: 'REG' }],
-  [['a_b = 1', 'PRINT 2'], null], [['PRINT 1', 'LPRINT 2', 'REG 1,1,1'], { ce: 32, line: 1, word: 'LPRINT' }],
+  [['DEF FN exp(x) = x*2', 'PRINT FN exp(3)'], null], [['repeat_x = 1'], { ce: 72, line: 0, word: 'REPEAT' }], [['my_repeat = 1'], { refuse: 1 }], [['INPUT "a"; key'], null],
+  [['INPUT a, key'], { refuse: 1 }], [['DIM a(KEY(1))'], { refuse: 1 }], [['PRINT 1', 'x = KEY(1)'], { ce: 72, line: 1, word: 'KEY' }], [['REPEAT 1,1,1'], { ce: 72, line: 0, word: 'REPEAT' }],
+  [['a_b = 1', 'PRINT 2'], null], [['PRINT 1', 'LPRINT 2', 'REPEAT 1,1,1'], { ce: 32, line: 1, word: 'LPRINT' }],
 ];
-export function shapeProblems(words) {
+export function shapeProblems(words0) {
   const out = [];
+  // P10.3: KEY is built (no function word is reserved any more); the shapes below that model a reserved function word use a synthetic row for it
+  const words = words0.some((r) => r.cls === 'FN' && r.ny && r.name === 'KEY') ? words0 : [...words0, { name: 'KEY', cls: 'FN', ny: true, argtype: 0 }];
   for (const [lines, want] of SHAPES) {
     const got = pinRule(lines, words), ok = want === null ? got === null : want.refuse ? !!got?.refuse : JSON.stringify(got) === JSON.stringify(want);
     if (!ok) out.push(`pinRule ${JSON.stringify(lines)}: ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`);

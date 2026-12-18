@@ -8,14 +8,11 @@ TOK_NEW_FIRST EQU 68
 BANKS_NEEDED EQU 7
 OPC_POOL_FIRST EQU 109   ; helper opcodes of P4-P6 and the opcodes of P12 come from here in build order (allocation rule b/c/g)
 ; new keyword tokens (reserved; NY until the part named builds the word)
-TOK_KW_REG EQU 94   ; P10.3
-TOK_KW_MEMCOPY EQU 95   ; P10.3
 TOK_KW_REPEAT EQU 96   ; P12.1
 TOK_KW_SELECT EQU 97   ; P12.2
 TOK_KW_WHEN EQU 98   ; P12.3
 TOK_KW_PLAY EQU 99   ; P12.4
 ; new built-in function indices (NY until the part builds the word; the jump table is the part's)
-FNI_KEY EQU 48   ; P10.3
 ; opcodes of the new statements (VM_OP_TABLE slots; the table stays contiguous, rule b)
 OPC_MODE EQU 78   ; P3.3
 OPC_PALETTE EQU 79   ; P3.3

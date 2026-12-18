@@ -96,7 +96,7 @@ B5_E_FRAME      EQU $201F
 B5_E_INVERT     EQU $2022
 B5_E_CPLOT      EQU $2025    ; S5_A0 x, S5_A1 y
 B5_E_MOTION     EQU $202B    ; P7.1: A = 0 exit (B = VM_ERROR_CODE), 1 PICTURE (S5_A0 d, S5_A1 s), 2 FLIP, 3 CAMERA (S5_A0 x, S5_A1 y), 4-10 sprites (banks/ln_motion.inc); carry = range error
-B5_E_HW         EQU $202E    ; P10.1: A = 0 exit (DMA STOP, AY 2 silent, $08 back to CB_SAVED), 1 SOUND chip,r,v (S5_A0..A2; carry = out of range), 2 reset (cold start, NEW), 3 SPEED n (S5_A0; carry = not 1 2 4 8), 4 CBEEP ms,semitones,border (S5_A0..A2; carry = error 15); banks/ln_hw.inc
+B5_E_HW         EQU $202E    ; P10.1: A = 0 exit (DMA STOP, AY 2 silent, $08 back to CB_SAVED), 1 SOUND chip,r,v (S5_A0..A2; carry = out of range), 2 reset (cold start, NEW), 3 SPEED n (S5_A0; carry = not 1 2 4 8), 4 CBEEP ms,semitones,border (S5_A0..A2; carry = error 15), 5 spare (KEY() is in HOME), 6 REG r,v (S5_A0, S5_A0+2), 7 MEMCOPY sb,sa,tb,ta,n (S5_A0..S5_A0+8; carry = error, A = 14 or 15); banks/ln_hw.inc
 B5_E_COPY       EQU $2028    ; S5_A0..A3 x0,y0,x1,y1, S5_A4 tx, S5_A5 ty
 ; The status row's colours (the values of graphics.asm's ATTR_STATUS_BAR and ATTR_SWATCH_*; the EXROM no longer writes them).
 TXT_ATTR_BAR    EQU $07      ; PAPER 0, INK 7
