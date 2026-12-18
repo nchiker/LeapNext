@@ -4027,7 +4027,7 @@ DECOMP_BUILTIN_FN_TABLE:
         db STR_MAXSPEED_FN_LEN, 0, 0
         dw STR_KEY_FN               ; 48 KEY(n) (P10.3)
         db STR_KEY_FN_LEN, 1, 0
-        dw STR_POW_FN               ; 49 x ^ y (P12.1, OD21-c; shown as POW(x,y): the decompiler is in the test images only)
+        dw STR_POW_FN               ; 49 x ^ y (P12.1, OD21-c; shown as POW(x,y): the decompiler is in the test images only, so fn 49 is exempt from the "valid re-rendering" bar; review nit 4, accepted)
         db STR_POW_FN_LEN, 2, 0
 
 STR_GOTO:      db "GOTO "

@@ -34,6 +34,18 @@ const RUN = [
   [['IF 1 THEN x = 5', 'PRINT x'], '5'],
   [['a$ = "x"', 'IF a$ = "x" THEN PRINT "str"'], 'str'],
   [['IF 1 THEN REPEAT a: PRINT "r": EXIT a: END REPEAT a', 'PRINT "e"'], 'r|e'],
+  // fix pass (review finding 1): the body ends at its source line, whatever crosses the line end
+  [['IF 0 THEN PRINT "a": REM c', 'PRINT "b"', 'PRINT "z"'], 'b|z'],
+  [['IF 0 THEN REM x', 'PRINT "b"', 'PRINT "z"'], 'b|z'],
+  [['IF 0 THEN PRINT "a":', 'PRINT "b"', 'PRINT "z"'], 'b|z'],
+  [['IF 1 THEN PRINT "a":', 'PRINT "b"'], 'a|b'],
+  [['IF 0 THEN REM x:', 'PRINT "b"'], 'b'],
+  [['FOR i = 1 TO 2', 'IF i = 1 THEN PRINT "a": REM x', 'PRINT "b"', 'NEXT i'], 'a|b|b'],
+  [['FOR i = 1 TO 2', 'IF i = 1 THEN PRINT "a":', 'PRINT "b"', 'NEXT i'], 'a|b|b'],
+  [['i = 0', 'REPEAT a', 'IF i >= 3 THEN EXIT a: REM done', 'i = i + 1', 'END REPEAT a', 'PRINT i'], '3'],
+  [['i = 0', 'REPEAT a', 'IF i >= 3 THEN EXIT a:', 'i = i + 1', 'END REPEAT a', 'PRINT i'], '3'],
+  [['IF 1 THEN PRINT 1 ELSE', 'PRINT 2', 'PRINT 3'], '1|2|3'],   // a bare ELSE at a line end is an empty ELSE body (it closes at the line end)
+  [['IF 0 THEN PRINT 1 ELSE', 'PRINT 2', 'PRINT 3'], '2|3'],
 ];
 const ERR = [
   [['FOR i = 1 TO 2', 'IF i THEN NEXT i', 'NEXT i'], 56, 1],
@@ -41,6 +53,8 @@ const ERR = [
   [['IF 1 THEN PRINT 1', 'ENDIF'], 64, 1],
   [['IF 1 THEN PRINT 1', 'PRINT 2', 'ELSE'], 64, 2],
   [['IF 1 THEN', 'PRINT 1'], 9, 2],
+  [['x = 0', 'IF 1 THEN IF x THEN', 'PRINT "p"', 'ENDIF'], 9, 1],   // fix pass (finding 2): a block IF straight inside a one-line IF is error 9, at the IF
+  [['IF 1 THEN PRINT 1 ELSE IF 1 THEN', 'PRINT 2', 'ENDIF'], 9, 0],
 ];
 const norm = (r) => (r.t3r.rows ?? []).map((x) => String(x).trim()).filter(Boolean).join('|');
 

@@ -13,7 +13,9 @@ const RUN = [
   [SEL(5, ['= 1', 'PRINT "one"', '= 2', 'PRINT "two"']), 'end'],                                                                   // no match, no ELSE
   [SEL(2, ['= 1', 'PRINT "one"', '= 1 TO 3', 'PRINT "range"', '= 2', 'PRINT "two"']), 'range|end'],                              // the first matching arm only
   [SEL(1, ['= 1', '= 2', 'PRINT "two"']), 'end'],                                                                                 // an empty arm
-  [['x = 2.5', 'SELECT ON x', '= 2', 'PRINT 2', '= 2.5', 'PRINT "half"', 'END SELECT'], 'half'],                                  // a float selector
+  [['x = 2.5', 'SELECT ON x', '= 2', 'PRINT 2', '= 2.5', 'PRINT "half"', 'END SELECT'], 'half'],
+  [['x = 1', 'SELECT ON x', 'REM arms', '= 1', 'PRINT "one"', 'END SELECT'], 'one'],   // fix pass (finding 3): a comment line between SELECT ON x and the first arm
+  [['x = 1', 'SELECT ON x : REM arms', 'REM more', '= 1', 'PRINT "one"', 'END SELECT'], 'one'],                                  // a float selector
   [['x = 3', 'SELECT ON x * 2 + 1', '= 7', 'PRINT "seven"', '= 8', 'PRINT 8', 'END SELECT'], 'seven'],                            // an expression selector, an expression in an arm
   [['x = 3: y = 4', 'SELECT ON x', '= y - 1, y + 1', 'PRINT "near"', 'ELSE', 'PRINT "far"', 'END SELECT'], 'near'],
   [['x = 3', 'SELECT ON x', '= 2 + 1 TO 2 * 3', 'PRINT "r"', 'END SELECT'], 'r'],                                                  // range ends are expressions

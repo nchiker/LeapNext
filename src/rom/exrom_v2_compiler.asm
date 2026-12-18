@@ -3840,7 +3840,15 @@ COMPILE_IF:
         call IF_OPEN
         ld a,(TOK_TYPE)
         cp TOK_COLON
-        jr z,COMPILE_IF_BLOCK   ; a line end or ':' straight after THEN: a block IF (R8.5 Group 3, see COMPILE_IF_BLOCK's header)
+        jr z,.block
+        cp TOK_KW_ELSEIF        ; IF c THEN ELSEIF d THEN ...: an empty THEN-body and a block IF (P6.5, as before OD21-a)
+        jr nz,.oneline
+.block:
+        call ONELINE_TOP        ; a block IF straight inside a one-line IF's body: error 9 (design point 6; review finding 2)
+        jr nz,COMPILE_IF_BLOCK  ; a line end or ':' straight after THEN: a block IF (R8.5 Group 3, see COMPILE_IF_BLOCK's header)
+        ld a,9
+        jp COMPILE_RAISE_ERROR
+.oneline:
         ; OD21-a: anything else after THEN is a one-line IF: its body runs to the line end (or to an ELSE / ELSEIF / ENDIF on the line). The frame (kind $20) tells
         ; .after_stmt to end the statement list at the line end; COMPILE_IF_BLOCK then closes the IF's slots there as ENDIF does.
         call CSTK_OPEN           ; carry = no room (error 62)
@@ -3920,7 +3928,9 @@ COMPILE_IF_BLOCK:
         cp TOK_COLON
         jr z,.line
         or a
-        jr nz,.e9
+        jr z,.line
+        call ONELINE_PAST       ; a body that ended at the first token of a later line
+        jr nc,.e9
 .line:
         call CSTK_TOP
         jr z,.e9
@@ -4332,7 +4342,7 @@ COMPILE_SELECT:
         rst $08                 ; consume SELECT
         ld a,(TOK_TYPE)
         cp TOK_IDENT
-        jr nz,.e58
+        jp nz,.e58
         ld a,(TOK_LEN)
         cp 2
         jr nz,.e58
@@ -4353,6 +4363,12 @@ COMPILE_SELECT:
         call CHK_ERR
 .colons:
         ld a,(TOK_TYPE)         ; the separator after the selector
+        cp TOK_KW_REM           ; P12.1 fix pass (review finding 3): a comment line between SELECT ON x and the first arm
+        jr nz,.nrem
+        call SKIP_REM_LINE
+        rst $08                 ; the line end (or the next line's first token)
+        jr .colons
+.nrem:
         cp TOK_COLON
         jr nz,.first
         rst $08
@@ -4638,6 +4654,70 @@ CSTK_RESTORE:
         ld (FOR_LOOP_TOP_OFFSET),de
         ret
 
+; ONELINE_TOP -- Z = the innermost compile-stack frame is a one-line IF's (kind $20). Destroys AF, DE, HL.
+ONELINE_TOP:
+        call CSTK_TOP
+        jr nz,.have
+        or 1                     ; no frame: NZ
+        ret
+.have:
+        call CSTK_KIND
+        cp $20
+        ret
+
+; ONELINE_PAST -- carry = the innermost frame is a one-line IF's and the current token is on a later line than the IF (a line that ended in ':' leaves no line-end token). Destroys AF, DE, HL.
+ONELINE_PAST:
+        call ONELINE_TOP
+        jr nz,.no
+        ld de,7
+        add hl,de                ; ONELINE_TOP keeps HL = the frame (CSTK_KIND keeps HL)
+        ld e,(hl)
+        inc hl
+        ld d,(hl)                ; DE = the opener's line (frame+7)
+        ld hl,(LEX_LINE)
+        res 7,h
+        or a
+        sbc hl,de
+        jr z,.no
+        scf
+        ret
+.no:
+        or a
+        ret
+
+; ONELINE_EOL -- the current token is a TOK_COLON. Z = it ends a source line (a CR: LEX_NEWLINE_PENDING; or a ':' followed by the LF of a line that ends in ':') AND the innermost frame is a
+; one-line IF's: the IF's body ends there (P12.1 fix pass, review finding 1). Destroys AF, DE, HL.
+ONELINE_EOL:
+        ld a,(LEX_LINE+1)
+        bit LEX_NEWLINE_PENDING,a
+        jr nz,ONELINE_TOP
+        ld hl,(SRC_PTR)
+.sp:
+        ld a,(hl)
+        inc hl
+        cp ' '
+        jr z,.sp
+        cp $0A
+        ret nz
+        jr ONELINE_TOP
+
+; SKIP_REM_LINE -- a REM's comment: SRC_PTR to the end of the line. Out: HL = SRC_PTR, A = the byte there (0, CR or LF).
+SKIP_REM_LINE:
+        ld hl,(SRC_PTR)
+.scan:
+        ld a,(hl)
+        or a
+        jr z,.done
+        cp $0D
+        jr z,.done
+        cp $0A                   ; R10.9 2D: end of a line that ends in ':'
+        jr z,.done
+        inc hl
+        jr .scan
+.done:
+        ld (SRC_PTR),hl
+        ret
+
 ; ===========================================================================
 ; PROGRAM COMPILER — dispatches each statement to the right compiler,
 ; separated by ':', terminated by EOF, followed by a HALT opcode and one
@@ -4658,6 +4738,8 @@ COMPILE_STATEMENT_LIST:
         call COMPILE_STACK_CHECK
         ret c
 .loop:
+        call ONELINE_PAST        ; P12.1 fix pass: a statement on a later line than its one-line IF ends the body (a line that ended in ':', a bare ELSE at a line end)
+        ret c
         ; P6.5 e: a 2-byte table, one word per token 0-77 (was a chain of cp / jp z, about 340 B). Each handler is entered as if called from here: .after_stmt is pushed,
         ; so a handler's ret comes back to it (the same 2 B of Z80 stack a call used). The paths that go back to .loop or leave the list drop that return first.
         ; A = the token on entry to the handler (and B, D for the fixed-argument words). A token over 77 is a word of P3-P12 with no handler yet: error NOT_YET_CODE. Tokens that start no statement: error 64.
@@ -4694,6 +4776,8 @@ COMPILE_STATEMENT_LIST:
         jp ERR_UNEXPECTED_TOKEN
 .colon:
         pop hl
+        call ONELINE_EOL         ; P12.1 fix pass: a line end inside a one-line IF's body ends the list, the colon left current
+        ret z
 .skip_separator:
         rst $08
         jp .loop
@@ -4726,20 +4810,18 @@ COMPILE_STATEMENT_LIST:
         ; rendering" bar -- a REM's own comment text was never
         ; semantically meaningful to begin with).
         pop hl
-        ld hl,(SRC_PTR)
-.rem_scan:
-        ld a,(hl)
-        or a
-        jr z,.rem_done
-        cp $0D
-        jr z,.rem_done
-        cp $0A                   ; R10.9 2D: end of a line that ends in ':'
-        jr z,.rem_done
-        inc hl
-        jr .rem_scan
+.rem_scan:                       ; (the scan is SKIP_REM_LINE now; the labels stay for the removed-names gate)
+        call SKIP_REM_LINE
 .rem_done:
+        cp $0A
+        jr nz,.skip_separator    ; a CR (or the end): the next token is the line end, as ever
+        inc hl                   ; P12.1 fix pass: a comment that ends at an LF is a line end too: take it as the CR colon it stands for, so a one-line IF's body ends here (.colon)
         ld (SRC_PTR),hl
-        jr .skip_separator       ; R10.9 2D: not .after_stmt -- a comment that ends at an LF is followed by the next line's first token with no ':' between them
+        ld hl,LEX_LINE+1
+        set LEX_NEWLINE_PENDING,(hl)
+        ld a,TOK_COLON
+        ld (TOK_TYPE),a
+        jp .loop
 .ident_stmt:
         ; P2.1: there is no package registry. An identifier that starts a statement
         ; is a label definition (`name:`) or an assignment (`name = ...`), looked up as
@@ -4773,13 +4855,7 @@ COMPILE_STATEMENT_LIST:
         ld a,(TOK_TYPE)
         cp TOK_COLON
         jr nz,.not_colon
-        ld a,(LEX_LINE+1)       ; OD21-a: a line end (not a ':') ends the list when the innermost frame is a one-line IF's
-        bit LEX_NEWLINE_PENDING,a
-        jr z,.consume
-        call CSTK_TOP
-        jr z,.consume
-        call CSTK_KIND
-        cp $20
+        call ONELINE_EOL        ; OD21-a: a line end (a CR, or a ':' before an LF) ends the list when the innermost frame is a one-line IF's
         ret z
 .consume:
         rst $08

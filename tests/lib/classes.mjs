@@ -57,7 +57,7 @@ export const CLASSES = [
     detect: (text, base, witness) => {
       const id = witness?.id;
       if (J_COMPILE.has(id)) return base?.ce === ({ 'corpus:if.single_line': 9, 'corpus:lex.ident.underscore': 2, 'corpus:ns.pow': 64, 'corpus:input.array': 64 })[id];
-      if (J_DEL.has(id)) return true;
+      if (J_DEL.has(id)) return (base?.rows ?? []).some((r) => /\babc\b/.test(String(r)));   // review nit 5: the oracle shows the kept "abc" (OD21-f: LeapNext shows "ac")
       return J_INT.has(id) && /(?<![A-Za-z0-9_$])INT\s*\(/i.test(text);
     },
     fields: (f, base, witness) => (J_COMPILE.has(witness?.id) ? ['ce', 'stop', 'line', 'bytecode', 'status', 've', 'msg'].includes(f) || SCREEN_FIELDS(f) : SCREEN_FIELDS(f)) },
