@@ -953,12 +953,15 @@ LEX_SCAN_IDENT:
 .maybe_digit:
         ld a,b
         or a
-        jr z,.done            ; a digit can't START an identifier
+        jr z,.done            ; a digit (or '_') can't START an identifier
         ld a,(hl)
+        cp '_'                ; OD21-b: '_' continues a name (the raw byte: the fold above maps $7F and $FF to it too)
+        jr z,.cont
         cp '0'
         jr c,.done
         cp '9'+1
         jr nc,.done
+.cont:
         inc hl
         inc b
         jr .loop

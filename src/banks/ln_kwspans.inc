@@ -39,6 +39,8 @@ V2_KW_DETECT_SPANS:
     inc hl                  ; string identifier suffix ("To$"): part of
     jr .wordlen_done        ; the word, so it can never equal a keyword
 .not_dollar:
+    cp '_'                  ; OD21-b: '_' continues a name
+    jr z,.wordlen
     cp '0'
     jr c,.wordlen_done
     cp '9'+1

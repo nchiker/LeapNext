@@ -43,6 +43,8 @@ FA_QUAL:
         or a
         jr z,.end
         ld a,(hl)
+        cp '_'                               ; OD21-b: '_' continues a name
+        jr z,.take
         cp '0'
         jr c,.end
         cp '9'+1
