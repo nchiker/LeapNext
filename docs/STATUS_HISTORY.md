@@ -384,3 +384,4 @@ specific problem (RUNBOOK section 3).
 2026-12-17 | P7.1 | built (step 3) | 2,274 pass, 1 fail (`t4:p35-sel-isr` SIGKILL under `--jobs 8` load; PASS alone, 6.0 min); build --selftest PASS | code review, T5 at step close. Not tried on a Pi 400.
 2026-12-17 | P7.2 | built (step 3) | 2,266 pass, 0 fail, 14 skip; then 6 pass after a test tightening; T5 13/13 | code review. Not tried on a Pi 400.
 2026-12-17 | step 3 | closed: review fixes 8f81468, faster FLIP wait 1b3bfcc, ref-p72 | 2,280 pass 1 fail, then impacted 8 pass 0 fail 2,273 skip; T5 13/13 | owner T6 due. Not tried on a Pi 400.
+2026-12-18 | P8.1 | built (step 4) | 2,288 pass, 0 fail; bank 6 free 4,438, bank 3 1,914, HOME below shim 1,951 | code review. Not tried on a Pi 400.

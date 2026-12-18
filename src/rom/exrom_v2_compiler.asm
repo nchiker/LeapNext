@@ -3346,10 +3346,19 @@ COMPILE_COPY:
         rst $08                 ; consume COPY
         ld a,(TOK_TYPE)
         cp TOK_STRING           ; COPY "a" TO "b": the file copy, P8.1
-        jr z,.not_yet
+        jr z,.file
         cp TOK_STR_IDENT
-        jr z,.not_yet
-        ld b,4
+        jr nz,.box
+.file:  call COMPILE_STR_EXPR
+        call CHK_ERR
+        call EXPECT
+        DB TOK_KW_TO, 24|$80
+        call COMPILE_STR_EXPR
+        call CHK_ERR
+        ld a,OPC_COPY_FILE
+        rst $20
+        ret
+.box:   ld b,4
         call COMPILE_ARGS
         call CHK_ERR
         call EXPECT
@@ -3366,6 +3375,32 @@ COMPILE_COPY:
 .not_yet:
         ld a,NOT_YET_CODE
         jp COMPILE_RAISE_ERROR
+
+; P8.1: FILES ["volume"]: the opcode takes one string; a bare FILES pushes "" (OPC 17 = push string literal, length 0). DELETE s$.
+COMPILE_FILES:
+        rst $08                 ; consume FILES
+        ld a,(TOK_TYPE)
+        cp TOK_STRING
+        jr z,.arg
+        cp TOK_STR_IDENT
+        jr z,.arg
+        ld a,17
+        rst $20
+        xor a
+        rst $20
+        jr .emit
+.arg:   call COMPILE_STR_EXPR
+        call CHK_ERR
+.emit:  ld a,OPC_FILES
+        rst $20
+        ret
+COMPILE_DELETE:
+        rst $08                 ; consume DELETE
+        call COMPILE_STR_EXPR
+        call CHK_ERR
+        ld a,OPC_DELETE
+        rst $20
+        ret
 
 ; P7.1: FLIP, no arguments.
 COMPILE_FLIP:
@@ -4110,7 +4145,7 @@ COMPILE_STATEMENT_LIST:
         ; so a handler's ret comes back to it (the same 2 B of Z80 stack a call used). The paths that go back to .loop or leave the list drop that return first.
         ; A = the token on entry to the handler (and B, D for the fixed-argument words). A token over 77 is a word of P3-P12 with no handler yet: error NOT_YET_CODE. Tokens that start no statement: error 64.
         ld a,(TOK_TYPE)
-        cp 86
+        cp 89                    ; P8.1: tokens 86-88 (FILES DELETE RAMDISK) have rows; CLOSE and FPRINT (P8.3) and the rest stay NOT YET
         jr nc,.not_yet
         ld hl,STMT_TABLE
         add a,a
@@ -4244,7 +4279,8 @@ STMT_TABLE:
         DW ($84<<8)|OPC_BLOCK, ($84<<8)|OPC_FRAME, ($84<<8)|OPC_INVERT, ($82<<8)|OPC_CPLOT, COMPILE_COPY, COMPILE_STATEMENT_LIST.end   ; tokens 72-77
         DW ($82<<8)|OPC_PICTURE, COMPILE_FLIP, ($82<<8)|OPC_CAMERA   ; tokens 78-80 (P7.1)
         DW COMPILE_SPRITE, ($83<<8)|OPC_MOVE, ($81<<8)|OPC_SHOW, ($81<<8)|OPC_HIDE, ($83<<8)|OPC_GRAB   ; tokens 81-85 (P7.2)
-        ASSERT $ - STMT_TABLE == 172
+        DW COMPILE_FILES, COMPILE_DELETE, ($81<<8)|OPC_RAMDISK   ; tokens 86-88 (P8.1)
+        ASSERT $ - STMT_TABLE == 178
 
 ; COMPILE_PROGRAM — the top-level entry point. Primes the first token,
 ; compiles the whole program via COMPILE_STATEMENT_LIST (which must stop

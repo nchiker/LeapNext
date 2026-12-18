@@ -1,7 +1,7 @@
 // P3.5 t2:p35-copy: COPY x0,y0,x1,y1 TO tx,ty (chip command 5) in modes 2, 3 and 5. COPY has no Leap oracle (PLAN 3.2: HW's copy), so the expectation is computed here [G design choice]: the source box is ordered and each
 // corner moved to the nearest edge; every source pixel colour lands at (tx + i, ty + j) from the ORIGINAL picture (overlap-safe), whatever falls outside the screen is dropped. Cases: an unaligned box, a whole-cell
 // (multiple of 8) box, an overlapping copy, a destination partly off the right/bottom and partly off the left/top, unordered corners, a source corner off the screen. Modes 1-2: I1 holds after each (the shadow cells follow the
-// chip's records, also after the whole-cell copy that moves records). Compile: a 7th value or a string first argument is NOT YET (ce 72), a missing TO is ce 24, a wrong count ce 28.
+// chip's records, also after the whole-cell copy that moves records). Compile: a 7th value is NOT YET (ce 72); a string first argument is the file COPY (P8.1), a missing TO is ce 24, a wrong count ce 28.
 import { pathToFileURL } from 'node:url';
 import { textKit, chipWide, peek, typeKeys, runUntil } from '../../tools/machine.mjs';
 import { ctxEnv, runCase } from '../lib/t3.mjs';
@@ -33,11 +33,11 @@ export default async function run(ctx) {
   }
   notes.push(`${n} copies (8 cases in modes 2, 3 and 5: unaligned, whole-cell, overlapping, clipped at both ends, unordered and off-screen corners, one pixel) equal the model pixel for pixel; I1 in mode 2`);
   const env = ctxEnv(ctx);
-  for (const [lines, ce, why] of [[['COPY 1,2,3,4 TO 5,6,7'], 72, 'a 7th value'], [['COPY "a" TO "b"'], 72, 'a string first argument'], [['COPY 1,2,3,4 5,6'], 24, 'no TO'], [['COPY 1,2,3 TO 5,6'], 28, 'three values before TO'], [['COPY 1,2,3,4 TO 5'], 28, 'one destination value']]) {
+  for (const [lines, ce, why] of [[['COPY 1,2,3,4 TO 5,6,7'], 72, 'a 7th value'], [['COPY 1,2,3,4 5,6'], 24, 'no TO'], [['COPY 1,2,3 TO 5,6'], 28, 'three values before TO'], [['COPY 1,2,3,4 TO 5'], 28, 'one destination value']]) {
     const got = runCase(env, { id: 'cp', set: 'p35', lines, keys: [], maxi: 60_000_000, packages: [], post_lost: false, tags: [] }, 'compile').t3c.ce;
     if (got !== ce) bad.push(`${why}: compile error ${got}, want ${ce}`);
   }
-  notes.push('compile: a 7th value and a string first argument give 72, no TO 24, a wrong count 28');
+  notes.push('compile: a 7th value gives 72, no TO 24, a wrong count 28');
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

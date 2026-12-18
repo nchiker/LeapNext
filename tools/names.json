@@ -51,7 +51,8 @@
   {
    "name": "COPY_FILE",
    "op": 87,
-   "part": "P8.1"
+   "part": "P8.1",
+   "row": "COPY"
   },
   {
    "name": "PICTURE",
@@ -952,7 +953,7 @@
    "cls": "KW",
    "tok": 86,
    "sym": "TOK_KW_FILES",
-   "ny": true,
+   "ny": false,
    "part": "P8.1"
   },
   {
@@ -960,7 +961,7 @@
    "cls": "KW",
    "tok": 87,
    "sym": "TOK_KW_DELETE",
-   "ny": true,
+   "ny": false,
    "part": "P8.1"
   },
   {
@@ -968,7 +969,7 @@
    "cls": "KW",
    "tok": 88,
    "sym": "TOK_KW_RAMDISK",
-   "ny": true,
+   "ny": false,
    "part": "P8.1"
   },
   {

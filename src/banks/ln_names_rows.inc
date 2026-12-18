@@ -37,7 +37,7 @@ G_D:
     DB 3|$00, "DEF", 56   ; built
     DB 3|$20, "DIV", 2, 3, $00   ; built
     DB 3|$20, "DEG", 1, 23, $00   ; built
-    DB 6|$10, "DELETE", 87   ; P8.1
+    DB 6|$00, "DELETE", 87   ; P8.1
     DB 0
 G_E:
     DB 4|$00, "ENDP", 21   ; built
@@ -57,7 +57,7 @@ G_F:
     DB 4|$00, "FILL", 71   ; P3.5
     DB 5|$00, "FRAME", 73   ; P3.5
     DB 4|$00, "FLIP", 79   ; P7.1
-    DB 5|$10, "FILES", 86   ; P8.1
+    DB 5|$00, "FILES", 86   ; P8.1
     DB 6|$10, "FPRINT", 90   ; P8.3
     DB 6|$20, "FRAMES", 0, 40, $00   ; P7.1
     DB 5|$30, "FLINE", 1, 44, $80   ; P8.3
@@ -137,7 +137,7 @@ G_R:
     DB 3|$20, "RND", 1, 4, $00   ; built
     DB 5|$20, "RIGHT", 2, 18, $81   ; built
     DB 3|$20, "RAD", 1, 22, $00   ; built
-    DB 7|$10, "RAMDISK", 88   ; P8.1
+    DB 7|$00, "RAMDISK", 88   ; P8.1
     DB 3|$10, "REG", 94   ; P10.3
     DB 6|$10, "REPEAT", 96   ; P12.1
     DB 0

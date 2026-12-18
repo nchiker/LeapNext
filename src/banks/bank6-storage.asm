@@ -55,10 +55,12 @@ FS_TAB_RESET: JP FS_RESET                    ; $2025
     JP FS_PRESENT                            ; $202B
 FS_TAB_FILE: JP FS_FILE                      ; $202E  P2.5: SAVE / LOAD / VERIFY
 FS_TAB_PARSE: JP FS_PARSE                    ; $2031  P2.5: the name rules, no file access
+FS_TAB_WORD: JP FS_WORD                      ; $2034  P8.1: the file words (DELETE, COPY, RAMDISK, FILES), A = the operation
     ASSERT FS_TAB_UNWIND == FS_E_UNWIND
     ASSERT FS_TAB_RESET == FS_E_RESET
     ASSERT FS_TAB_FILE == FS_E_FILE
     ASSERT FS_TAB_PARSE == FS_E_PARSE
+    ASSERT FS_TAB_WORD == FS_E_WORD
     DS $2040 - $, $FF
 
 FS_START:
@@ -615,10 +617,12 @@ FS_PRESENT: RDREG R_VER
         ret
 FS_END:
     INCLUDE "banks/ln_files.inc"             ; P2.5: SAVE / LOAD / VERIFY (FP_END)
+    INCLUDE "banks/ln_words.inc"             ; P8.1: FS_WORD (FW_END)
     ASSERT $ <= $4000
     ASSERT FS_END - $2000 <= 1228
     ASSERT FP_END - $2000 <= 2369           ; P2.5: driver + file commands (measured 2,240); P6.1: 255-character lines, the lines through the source blocks (+46, 2,356); code review H1: FP_RANGE refuses $F228-$F4FF (+8) and the pads of P5.3/P6.1 that no longer help are gone (measured 2,357); P6.5 b: FP_RESET releases the data and compile banks (+12, 2,369)
     ASSERT FP_END - FS_END <= 1376          ; P6.5 b: +12 (two far calls in FP_RESET, 1,376); P6.1 code review H1 (+8 FP_RANGE, pads removed: 1,364); P6.1 code review H1: +7 (FP_RANGE); P6.1: 1,363 (+46); P2.5: 1290; the part was 1,286 B at the P4.2 baseline and is 1,297 B now (+6 FP_RANGE, +5 pad); (docs/parts/P4.2.md 13). P5.3: both bounds +17, the array hooks' bytes; 1,314 of 1,317
+    ASSERT FW_END - FA_END <= 586           ; P8.1: FILES, DELETE, COPY, RAMDISK (banks/ln_words.inc; measured 586, the note's budget 700; P8.2 and P8.3 renew it)
     ASSERT FA_END - FP_END <= 815          ; P5.3: SAVE / LOAD ... ARRAY (measured 803; over the note's 700, docs/parts/P5.3.md 14)
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

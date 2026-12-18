@@ -4,3 +4,11 @@ FS_E_RESET      EQU $2025        ; entry 7, FS_RESET: called by NEW (PLAN 1.9)
 ; P2.5: the file command's entries in the pad after P2.4's table (entries 10 and 11).
 FS_E_FILE       EQU $202E        ; entry 10, FS_FILE: A = word (0 SAVE, 1 LOAD, 2 VERIFY), HL -> the opening quote
 FS_E_PARSE      EQU $2031        ; entry 11, FS_PARSE: the name rules only, no file access
+; P8.1: the file words' one entry (docs/parts/P8.1.md 1): A = the operation, HOME calls it by far call. Out: NC, or carry and A = the BASIC run-time code (21-31, 14, 66).
+FS_E_WORD       EQU $2034        ; entry 12, FS_WORD
+FW_O_DELETE     EQU 0            ; the quoted name at DETOK_BUF + 128
+FW_O_COPY       EQU 1            ; the quoted names at DETOK_BUF + 128 (from) and + 192 (to)
+FW_O_RAMDISK    EQU 2            ; DE = kilobytes
+FW_O_DIR        EQU 3            ; B = volume, DE = first entry; out B = entries (0-16) in CHUNK_BUF, C = 1 when more follow
+FW_O_FMT        EQU 4            ; B = entry 0-15 of CHUNK_BUF -> its line at DETOK_BUF
+FW_O_FREE       EQU 5            ; B = volume -> the free-bytes line at DETOK_BUF

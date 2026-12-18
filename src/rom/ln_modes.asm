@@ -31,8 +31,7 @@ VM_OP_TABLE2:
         dw OP_INVERT                    ; 84
         dw OP_CPLOT                     ; 85
         dw OP_COPY_BOX                  ; 86 (87, COPY_FILE, is P8.1)
-        ; 87 (COPY_FILE, P8.1) and 91-105: not built: the illegal opcode until the owning part puts its handler in
-        dw VM_ERR_ILLEGAL_OPCODE
+        dw OP_COPY_FILE                 ; 87 (P8.1); 99-105 are not built: the illegal opcode until the owning part puts its handler in
         dw OP_PICTURE                   ; 88 (P7.1)
         dw OP_FLIP                      ; 89
         dw OP_CAMERA                    ; 90
@@ -41,9 +40,11 @@ VM_OP_TABLE2:
         dw OP_SHOW                      ; 93
         dw OP_HIDE                      ; 94
         dw OP_GRAB                      ; 95
+        dw OP_FILES                     ; 96 (P8.1)
+        dw OP_DELETE                    ; 97
+        dw OP_RAMDISK                   ; 98
         dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
-        dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
-        dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
+        dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
         dw ARR_OP_LOADN                 ; 106 (P5.2) a(i,j[,k[,l]])
         dw ARR_OP_STOREN                ; 107
         dw ARR_OP_DIMN                  ; 108
@@ -354,3 +355,174 @@ VM_AT_ROW:
         ld a,c
         dec a
         ret
+
+; ============================================================================
+; P8.1: FILES ["vol"], DELETE s$, COPY a$ TO b$, RAMDISK kb (docs/parts/P8.1.md). The work is bank 6's FS_WORD; HOME pops the operands, writes the names as quoted text
+; (FW_NAMEA, FW_NAMEB), prints the FILES lines and raises the errors (GATE_ERR: it also DISCARDs an owned handle, R6 step 8).
+; ============================================================================
+FW_NAMEA        EQU DETOK_BUF + 128
+FW_NAMEB        EQU DETOK_BUF + 192
+FW_VOL          EQU DETOK_BUF + 240     ; FILES: the volume, the next entry (2), the entries of this page, the next to print, more
+FW_NEXT         EQU DETOK_BUF + 241
+FW_CNT          EQU DETOK_BUF + 243
+FW_I            EQU DETOK_BUF + 244
+FW_MORE         EQU DETOK_BUF + 245
+
+; FW_FAR: A = the operation; the far call of FS_E_WORD. Carry = failed (A = the code: GATE_ERR). Returns the operation's B, C, HL.
+FW_FAR:
+        rst $30
+        DB 6
+        DW FS_E_WORD
+        ret
+FW_RUN: call FW_FAR
+        jp c,GATE_ERR
+        jp (iy)
+
+; FW_QUOTE: pops a string and writes it at DE as "text" and a zero. A name over 40 characters, with a quote or a zero in it, is run-time error 23 (status 3).
+FW_QUOTE:
+        push de                         ; (the pop and the address call lose DE)
+        rst $10
+        ld a,l
+        call VM_STR_ADDR                ; HL -> [length][content]
+        pop de
+        ld a,'"'
+        ld (de),a
+        inc de
+        ld b,(hl)
+        inc hl
+        ld a,b
+        cp 41
+        jr nc,FW_BADNAME
+        inc b
+.l:     dec b
+        jr z,.e
+        ld a,(hl)
+        or a
+        jr z,FW_BADNAME
+        cp '"'
+        jr z,FW_BADNAME
+        ld (de),a
+        inc hl
+        inc de
+        jr .l
+.e:     ld a,'"'
+        ld (de),a
+        inc de
+        xor a
+        ld (de),a
+        ret
+FW_BADNAME:
+        ld a,23
+        jp GATE_ERR
+
+OP_DELETE:
+        ld de,FW_NAMEA
+        call FW_QUOTE
+        ld a,FW_O_DELETE
+        jr FW_RUN
+OP_COPY_FILE:
+        ld de,FW_NAMEB
+        call FW_QUOTE
+        ld de,FW_NAMEA
+        call FW_QUOTE
+        ld a,FW_O_COPY
+        jr FW_RUN
+OP_RAMDISK:
+        call VM_POP_COERCE_INT          ; HL = kb, a fraction dropped
+        bit 7,h
+        jp nz,VM_ERR_RANGE14
+        ex de,hl
+        ld a,FW_O_RAMDISK
+        jr FW_RUN
+
+; FILES [vol]: "", "c:" or "m:" (any case); anything else is error 23. The listing is 16 entries a page; BREAK is polled between lines.
+OP_FILES:
+        rst $10
+        ld a,l
+        call VM_STR_ADDR
+        ld a,(hl)
+        or a
+        ld b,0
+        jr z,.go
+        cp 2
+        jr nz,FW_BADNAME
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld c,(hl)
+        ld b,0
+        or $20
+        cp 'c'
+        jr z,.col
+        cp 'm'
+        jr nz,FW_BADNAME
+        inc b
+.col:   ld a,c
+        cp ':'
+        jr nz,FW_BADNAME
+.go:    ld a,b
+        ld (FW_VOL),a
+        ld hl,0
+        ld (FW_NEXT),hl
+.page:  ld a,(FW_VOL)
+        ld b,a
+        ld de,(FW_NEXT)
+        ld a,FW_O_DIR
+        call FW_FAR
+        jp c,GATE_ERR
+        ld a,b
+        ld (FW_CNT),a
+        ld a,c
+        ld (FW_MORE),a
+        xor a
+        ld (FW_I),a
+.line:  ld a,(VM_HALTED)
+        or a
+        jp nz,VM_RUN_LOOP
+        ld a,(FW_I)
+        ld hl,FW_CNT
+        cp (hl)
+        jr z,.pend
+        ld b,a
+        inc a
+        ld (FW_I),a
+        ld a,FW_O_FMT
+        call FW_FAR
+        call FW_PRINTLN
+        jr .line
+.pend:  ld a,(FW_MORE)
+        or a
+        jr z,.free
+        ld hl,(FW_NEXT)
+        ld de,16
+        add hl,de
+        ld (FW_NEXT),hl
+        jr .page
+.free:  ld a,(FW_VOL)
+        ld b,a
+        ld a,FW_O_FREE
+        call FW_FAR
+        jp c,GATE_ERR
+        call FW_PRINTLN
+        jp (iy)
+
+; FW_PRINTLN: DETOK_BUF = zero-ended text: printed at the output position as PRINT does, then a new line. Loses all but IY.
+FW_PRINTLN:
+        ld hl,DETOK_BUF
+        ld (VM_PRINT_TEXT_TMP),hl
+        call VM_COMPUTE_PRINT_ATTR
+        ld e,a
+        ld a,(VM_OUTPUT_ROW)
+        ld b,a
+        ld a,(VM_OUTPUT_COL)
+        ld c,a
+        ld a,(CURRENT_OVER)
+        ld d,a
+        ld a,e
+        ld hl,(VM_PRINT_TEXT_TMP)
+        call TXT_PVEC
+        ld a,b
+        ld (VM_OUTPUT_ROW),a
+        ld a,c
+        ld (VM_OUTPUT_COL),a
+        jp VM_ADVANCE_OUTPUT_ROW

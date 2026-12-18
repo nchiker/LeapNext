@@ -220,6 +220,8 @@ const FROZEN = {
   "home.lst|BUILTIN_FN_ABS.have_sign|VM_FLOAT_PUSH_OPERAND": 1,
   "home.lst|BUILTIN_FN_CASE.done|VM_PUSH_STR_RESULT": 1,
   "home.lst|BUILTIN_FN_CASE|VM_STR_ADDR": 1,
+  "home.lst|FW_QUOTE|VM_STR_ADDR": 1,
+  "home.lst|OP_FILES|VM_STR_ADDR": 1,
   "home.lst|BUILTIN_FN_CHR|VM_PUSH_STR_RESULT": 1,
   "home.lst|BUILTIN_FN_CODE|VM_STR_ADDR": 1,
   "home.lst|BUILTIN_FN_INKEY|VM_PUSH_STR_RESULT": 1,

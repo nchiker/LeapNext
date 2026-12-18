@@ -351,6 +351,8 @@ export const R3_ALLOW = [
   { listing: 'home', label: 'MOT_SET_DRAWN', count: 0, reason: 'video register $47 (the drawn picture), by constant', part: 'none (P7.1; OP_MODE is HOME code)' },
   ...['B5_MOTION', 'B4_ED_LEAVE'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers (select $27, data $2F); the pictures part', part: 'none (P7.1)' })),
+  // P8.1: the file words' register writes in bank 6 (FS_WORD, include banks/ln_words.inc): the part's argument ($C8-$CB, FW_ARG) and the INFO result read (FW_FREE's RDREG). No OUT (C) or block-out site.
+  ...['FW_ARG', 'FW_FREE'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'the storage part registers $C0-$CF (select $27, data $2F); the file words', part: 'none (P8.1 driver words)' })),
   { listing: 'banks', label: 'SRC_DMA', count: 0, reason: 'the DMA registers $F1-$F3 (select $27, data $2F); the line store moves its tails and halves by place and address (DMA.md)', part: 'none (P6.1; the first and only user of the DMA)' },
 ];
 const OUT_C = new Set([0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x71, 0x79]), OUT_BLK = new Set([0xA3, 0xB3, 0xAB, 0xBB]);
