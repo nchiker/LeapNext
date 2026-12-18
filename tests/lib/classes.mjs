@@ -12,6 +12,9 @@ const K_FLOAT = new Set(['corpus:arr.float_value', 'corpus:arr.promoted_value', 
 const S_CASES = new Set(['corpus:str.instr', 'corpus:lit.str.32', 'manual:app.cerr.ce70', 'corpus:str.concat_cap', 'corpus:print.wrap', 'manual:con.str.1']);
 // P7.2: class G is these cases only (the old forms and the words used as names, as found at step 3)
 const G_CASES = new Set(['corpus:proc.fn_arg2', 'corpus:pkg.sprite.cycle', 'corpus:pkg.sprite.badslot', 'corpus:pkg.sprite.move_restore', 'corpus:ns.hit', 'manual:kw.grab.1', 'manual:kw.hide.1', 'manual:kw.move.1', 'manual:kw.show.1', 'manual:pkg.sprite.1', 'manual:pkg.sprite.2', 'manual:pkg.sprite.3', 'manual:prog.ship.1', 'manual:app.verr.ve15.g', 'manual:app.verr.ve16', 'manual:app.verr.ve17', 'manual:app.verr.ve18', 'manual:app.verr.ve19', 'manual:app.verr.ve20']);
+// P12.1 (OD21, step 7): class J is these cases only (the one-line IF, `_` in names, `^`, INPUT into an array element, INT rounding down); each has its own outcome condition on the oracle
+const J_COMPILE = new Set(['corpus:if.single_line', 'corpus:lex.ident.underscore', 'corpus:ns.pow', 'corpus:input.array']);
+const J_INT = new Set(['corpus:fn.int.fneg', 'corpus:fn.int.neg_trunc', 'manual:kw.int.1', 'manual:kw.plot.1', 'manual:prog.spiral.1']);
 const strip = (lines) => lines.join('\n').replace(/"[^"]*"/g, '""');
 const word = (text, names) => new RegExp(`(?<![A-Za-z0-9_])(${names})(?![A-Za-z0-9_$])`, 'i').test(text);
 const shows = (base) => (base.rows ?? []).slice(0, 23).some((r) => String(r).trim() !== '');   // the oracle's screen has text in rows 0-22
@@ -46,6 +49,16 @@ function numTrimmed(base, w) {
 }
 
 export const CLASSES = [
+  // P12.1 (OD21, step 7): the language changes of OD21 a-e. Detector exact: the case is one of J_COMPILE (the oracle stopped at the compile error Leap gave: 9 for a one-line IF, 2 for an underscore, 64 for ^ and for INPUT a(1))
+  // or one of J_INT (the text calls INT(); the rounding differs, so the rows and the pixels do). Anything else stays a failure.
+  { id: 'J', name: 'OD21 step 7 language changes', ends: 'permanent', tiers: ['t3c', 't3r'],
+    reason: 'class J (OD21, step 7, P12.1): a one-line IF (IF c THEN statement, the body to the line end; Leap: compile error 9), _ inside a name (Leap: error 2), ^ as power (Leap: error 64), INPUT a(i) into an array element (Leap: error 64) now compile and run, and INT rounds down (INT(-3.5) = -4; Leap truncates toward zero), so the programs that print a negative INT, or plot with one, show different rows and pixels; the compile error, the stop, the line, the message and the screen differ by construction',
+    detect: (text, base, witness) => {
+      const id = witness?.id;
+      if (J_COMPILE.has(id)) return base?.ce === ({ 'corpus:if.single_line': 9, 'corpus:lex.ident.underscore': 2, 'corpus:ns.pow': 64, 'corpus:input.array': 64 })[id];
+      return J_INT.has(id) && /(?<![A-Za-z0-9_$])INT\s*\(/i.test(text);
+    },
+    fields: (f, base, witness) => (J_COMPILE.has(witness?.id) ? ['ce', 'stop', 'line', 'bytecode', 'status', 've', 'msg'].includes(f) || SCREEN_FIELDS(f) : SCREEN_FIELDS(f)) },
   // P7.2 (OD17): the picture and sprite words are keywords now. Leap's cell sprites (GRAB slot,row,col,w,h; SHOW and MOVE slot,row,col; HIDE slot) are gone, and SHOW, MOVE, HIDE, GRAB, SPRITE are no longer free names.
   { id: 'G', name: 'cell sprites replaced', ends: 'permanent', tiers: ['t3c', 't3r'],
     reason: 'class G (cell sprites replaced, P7.2, OD17): SPRITE, MOVE, SHOW, HIDE and GRAB are the chip\'s sprite statements; Leap\'s package forms stop at compile error 64 or run with the new meaning (HIDE n and MOVE n,x,y), and a program that used one of the words as a name (PROC show) no longer compiles; HIT( and TOUCH( are built functions, where the oracle stopped at compile error 64',
