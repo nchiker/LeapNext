@@ -120,8 +120,8 @@ exist only because of memory.
 | P8.2 | Picture files | F | P8.1 | 0.6K | ok | - | **done 2026-12-18** (step 4): bank 6 +1,064 B (module 1,058 B), bank 3 +55, HOME +139; code review fixes (M2 `t2:p82-hw-file`) |
 | P8.3 | Handles | F | P8.2 | 0.8K | ok | - | **done 2026-12-18** (step 4): bank 6 -515 B free (module 381 B), HOME -210, bank 3 -17; T5 13/13; code review fixes H1, M1 (bank 6 free 2,837 B) |
 | P8.4 | Speed check | L | P8.3 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
-| P9.1 | Web | C | P8.4 | 0.6K | - | - | not started (step 5) |
-| P9.2 | Link | C | P9.1 | 0.9K | - | - | not started (step 5) |
+| P9.1 | Web | C | P8.4 | 0.6K | - | - | done, `7c6ada4` (step 5) |
+| P9.2 | Link | C | P9.1 | 0.9K | - | - | done, `f83e720` (step 5) |
 | P9.3 | Speed check | L | P9.2 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
 | P10.1 | Sound | F | P9.3 | 0.3K bank 7 | - | - | not started (step 6) |
 | P10.2 | Speed words | F | P10.1 | 0.3K | - | - | not started (step 6) |
