@@ -6,13 +6,13 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 ## Now
 | Item | Value |
 |---|---|
-| Last closed step | **Step 5 (P9.1 web, P9.2 link)**: P9.1 `7c6ada4`, P9.2 `f83e720`, review fixes `971bf3d`, build `51dd19c597fa`, ref `ref-p92`. Step 4 closed `8641f57`/`ref-p83` |
-| In progress | Nothing. Next is step 6 (P10.1 sound, P10.2 speed words, P10.3 keys, `REG`, `MEMCOPY`; level F) after the owner's T6 for steps 2-5 is asked for |
-| Last full run | Step 5 fix pass 2: 2,325 pass, 0 fail. T5 `--part P9.2 --column Final`: 13/13, ticks equal to ref-p83, boot 82.26 frames. Free: bank 2 5,561 B, bank 3 1,840 B, bank 4 904 B, bank 5 2,463 B, bank 6 1,699 B, HOME below the shim 1,553 B |
+| Last closed step | **Step 6 (P10.1 sound, P10.2 speed words, P10.3 keys/REG/MEMCOPY)**: `eb8b532`, `5080d0f`, `60c47ce`, review fixes `0786a6b`, build `a5fbc7d0a67a`, ref `ref-p103`. Step 5 closed `0018cb8`/`ref-p92` |
+| In progress | Nothing. Next is step 7 (P12.1 `REPEAT`/named `EXIT`, P12.2 `SELECT ON`, OD21 items; level C) after the owner's T6 for steps 2-6 is asked for |
+| Last full run | Step 6 fix pass: about 2,333 pass, 0 fail. T5 `--part P10.3 --column Final`: 13/13, every run row about +5,350 ticks vs P9.2 (the exit hook's far call), boot 82.26 frames. Free: bank 2 5,561 B, bank 3 1,801 B, bank 4 904 B, bank 5 1,708 B, bank 6 1,699 B, HOME below the shim about 1,373 B |
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 has been tried on a Pi 400 |
 
 ## Start here (next session)
-Read this file, then PLAN 5.3 (step 6) with the P10.1-P10.3 rows in 5.1 and RUNBOOK 12. Step 5 is closed (`ref-p92`). Step 6 is level F: its Opus plan review covers the error, `BREAK` and `NEW` paths. The owner's T6 typed test for steps 2-5 is pending (owner away, 2026-12-18); it does not block step 6, but ask for it at the end of step 6 and remind the owner it is still owed. Rules: Sonnet builds; Opus only for reviews and night-rule decisions; Fable only by the P6.2b escalation or the owner's word; impacted tests only, foreground, one run at a time, no `pgrep` wait loops; check CPU load before a parallel run (normally `--jobs 4`); one commit per part with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`, push `main`; never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Hard stops: a unit failing twice, baseline mismatch, disk writes, more than 8 command banks, the Pi 400, T6. A bank-7 compile bank, `--rebuild-baseline` and a `--make-ref` refusal go to the owner. Name the model on every subagent call.
+Read this file, then PLAN 5.3 (step 7) and RUNBOOK 12. Step 6 is closed (`ref-p103`). Step 7 is level C. The owner's T6 typed test for steps 2-6 is owed (owner away); ask for it, do not fake it. Rules as before: Sonnet builds; Opus only for reviews; impacted tests only, foreground, one run at a time; check CPU load (`--jobs 4`); one commit per part with the Co-Authored-By trailer, push `main`; never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Hard stops: a unit failing twice, baseline mismatch, disk writes, more than 8 command banks, the Pi 400, T6. Name the model on every subagent call. Bank 3 has 1,801 B; steps 7-12 need about 1,300 B [E].
 
 ## Next
 1. Step 6 (P10.1 sound onward, PLAN 5.3). The step-5 reference `ref-p92` is made (build `51dd19c597fa`). Ask the owner for T6 (steps 2-5).
@@ -27,6 +27,7 @@ Read this file, then PLAN 5.3 (step 6) with the P10.1-P10.3 rows in 5.1 and RUNB
 1. Offered improvements not yet picked: `docs/IMPROVEMENTS.md`.
 
 ## For the owner to know
+- **Step 6**: `SOUND chip,r,v`, `SPEED n`, `SPEED()`, `MAXSPEED()`, `CBEEP ms,semitones,border` (built in, `$08` = 0 around the beep), `KEY(n)`, `REG r,v` (PLAN 1.7 guards) and `MEMCOPY sb,sa,tb,ta,n` (banks 255 own RAM `$4000-$9FFF`, 256-319 video, 254 fill) are built. Every VM exit stops the DMA and silences AY 2; NEW also resets `$08` to the ceiling. **Your call (class G):** a Leap array or scalar named `key`, `speed` or `maxspeed` now reads the built-in first; say if the lookup order should change. Manual still owes: registers outside the REG list (`$45`, `$24`, storage, network) can break the machine; a low `CBEEP` holds interrupts off up to about 33 s; `MEMCOPY` does not update cell records. Not tried on a Pi 400. Opus review: `docs/parts/P10.1_code_review.md`.
 - **Step 5**: `w:` (read only: `LOAD`, `COPY`, `OPEN`, `FLINE# LeapNext status (2026-12-18)
 
 Keep this file to one page (OD20). At each close, replace what changed; do not add blocks. Everything older is in
