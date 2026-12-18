@@ -673,7 +673,7 @@ FS_END:
     ASSERT FP_END - FS_END <= 1379          ; P6.5 b: +12 (two far calls in FP_RESET, 1,376); P6.1 code review H1 (+8 FP_RANGE, pads removed: 1,364); P6.1 code review H1: +7 (FP_RANGE); P6.1: 1,363 (+46); P2.5: 1290; the part was 1,286 B at the P4.2 baseline and is 1,297 B now (+6 FP_RANGE, +5 pad); (docs/parts/P4.2.md 13). P5.3: both bounds +17, the array hooks' bytes; 1,314 of 1,317
     ASSERT FW_END - FA_END <= 604           ; P8.1: FILES, DELETE, COPY, RAMDISK (banks/ln_words.inc; measured 586, the note's budget 700; P8.2 and P8.3 renew it)
     ASSERT FWP_END - FW_END <= 1060         ; P8.2: the picture files (banks/ln_pic.inc; measured 1,058; the note's estimate was 800: the block framing and the two directions are separate paths)
-    ASSERT FWH_END - FWP_END <= 410          ; P8.3: the user handles (banks/ln_hand.inc; the note's estimate 800 B for all of P8.3's bank 6 work)
+    ASSERT FWH_END - FWP_END <= 440          ; P8.3: the user handles (banks/ln_hand.inc; the note's estimate 800 B for all of P8.3's bank 6 work)
     ASSERT FA_END - FP_END <= 815          ; P5.3: SAVE / LOAD ... ARRAY (measured 803; over the note's 700, docs/parts/P5.3.md 14)
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

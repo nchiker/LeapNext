@@ -1,6 +1,6 @@
 // P2.4 T2 t2:p24-hung-host: a host that never answers (slow: 1e12): FS_OPEN -> 11 within 178-182 frames, ABORT sent, no owned handle left (also a host hung after its first OPEN: hangAfter); a host that hangs after the open: an owned read
 // -> 11, owned bit clear, at most 392 frames in all [P2.4 note: 389]; a hung owned write FS_CLOSE at most 392 [388]; a second call on the hung host returns 11 again within 182 frames;
-// FS_RESET with everything hung at most 105 frames [104]; P8.3: 106 [106 measured: the FW_CLOSEALL test at the start of FS_RESET and the larger FS_CLEAR put the long waits across one more frame boundary, 0.02 s].
+// FS_RESET with everything hung at most 105 frames [104]; P8.3: 107 [106 measured, 107 allowed: plus or minus one frame of start phase (code review L2): the FW_CLOSEALL test at the start of FS_RESET and the larger FS_CLEAR put the long waits across one more frame boundary, 0.02 s].
 import { pathToFileURL } from 'node:url';
 import { storageKit, diskHost, part, poke, FS_ENTRY } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -38,7 +38,7 @@ export default async function run(ctx) {
     if (!r.carry || r.a !== 11 || r.frames > 392) bad.push(`hung owned write CLOSE: ${JSON.stringify({ carry: r.carry, a: r.a, frames: r.frames })}`);
     notes.push(`hung owned write CLOSE: 11 in ${r.frames} frames`);
     r = K.call(FS_ENTRY.reset);
-    if (r.carry || r.frames > 106) bad.push(`FS_RESET everything hung: ${JSON.stringify({ carry: r.carry, frames: r.frames })}`);
+    if (r.carry || r.frames > 107) bad.push(`FS_RESET everything hung: ${JSON.stringify({ carry: r.carry, frames: r.frames })}`);
     notes.push(`FS_RESET with everything hung: ${r.frames} frames`);
   }
   {   // a host that stops answering part-way (diskHost hangAfter): the first OPEN is served, the second never is

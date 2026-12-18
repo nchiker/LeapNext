@@ -4,8 +4,10 @@
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { kit, diskHost } from '../lib/p81.mjs';
-import { runFrames, poke, partHandle } from '../../tools/machine.mjs';
+import { runFrames, poke, peek, partHandle } from '../../tools/machine.mjs';
 
+let waitN = 0;
+const peekFrames = (k) => peek(k.m, k.S('FRAMES'), 2);
 const text = (d, n) => Buffer.from(d.get(n) || []).toString('latin1');
 
 export default async function run(ctx) {
@@ -37,6 +39,27 @@ export default async function run(ctx) {
   k.program(['PRINT 3']);   // (NEW)
   if (k.user() !== 0 || text(d, 'N.TXT').length !== 300) bad.push(`NEW: FS_USER ${k.user()}, the file holds ${text(d, 'N.TXT').length} B, want 300`);
   notes.push('NEW finishes a queued 300 B user write');
+  // code review H1: BREAK in a user CLOSE BEFORE the CLOSE command is sent (the barrier or FLUSH wait): the part still holds the handle open, so FS_USER keeps it; the next RUN closes it and OPEN, COPY work
+  r = broke(['h = OPEN("H.TXT", "w")', `FPRINT h, "${s300}"`, `FPRINT h, "${s300}"`, 'CLOSE h', 'PRINT 2'], () => k.user() === 1 && partHandle(k.m, 0).state === 'write' && ++waitN > 3);
+  const ph = partHandle(k.m, 0);
+  if (r.err !== 66 || r.user !== 1 || ph.closing) bad.push(`BREAK before the CLOSE command: ${JSON.stringify(r)}, part closing ${ph.closing}`);
+  notes.push(`BREAK before CLOSE was sent (after ${r.f} frames): error ${r.err}, FS_USER ${r.user}, part ${ph.state}`);
+  k.key([32]); k.wait(); k.ran = false; k.run();
+  if (k.err() !== 0 || k.user() !== 0) bad.push(`RUN after that BREAK: error ${k.err()}, FS_USER ${k.user()} (the stale handle gave 30)`);
+  k.program(['COPY "H.TXT" TO "I.TXT"', 'h = OPEN("J.TXT", "w")', 'FPRINT h, "j"', 'CLOSE h']); k.run();
+  if (k.err() !== 0 || text(d, 'H.TXT').length !== 300 || text(d, 'I.TXT').length !== 300 || text(d, 'J.TXT') !== 'j\r') bad.push(`after that: error ${k.err()}, H.TXT ${text(d, 'H.TXT').length} B, I.TXT ${text(d, 'I.TXT').length} B, J.TXT ${text(d, 'J.TXT').length} B`);
+  notes.push('RUN, COPY and OPEN work afterwards, the file keeps its 300 B');
+  // code review M1: a hung host and three user handles open: NEW stops waiting after the first timeout (the rest is discarded)
+  {
+    const d2 = diskHost(), k2 = kit(ctx, { disk: d2 }), fr = () => { const [lo, hi] = peekFrames(k2); return lo | (hi << 8); };
+    k2.program(['a = OPEN("A.TXT", "w")', 'b = OPEN("B.TXT", "w")', 'c = OPEN("C.TXT", "w")', 'FPRINT a, "a"', 'FPRINT b, "b"', 'FPRINT c, "c"', 'x = 1 / 0']); k2.run();
+    if (k2.user() !== 7) bad.push(`three handles: FS_USER ${k2.user()}, want 7`);
+    d2.setHung(true);
+    const f0 = fr(); k2.program(['PRINT 3']); const used = (fr() - f0) & 0xFFFF;   // NEW with the typing of the next line
+    // measured 511 (was 1,487): one timeout (180) plus FS_RESET's own sweep of the three handles still open in the part (about 110 each, the P2.4 path), plus the typing; the bound has a margin of 19
+    if (k2.user() !== 0 || used > 530) bad.push(`NEW on a hung host with three handles: FS_USER ${k2.user()}, ${used} frames (was 1,487; one timeout 180 plus the reset sweep about 105)`);
+    notes.push(`hung host, three user handles: NEW and the next line took ${used} frames`);
+  }
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p83-break');

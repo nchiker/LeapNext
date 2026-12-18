@@ -59,7 +59,8 @@ FW_OPEN:
         or a
         ret
 
-; CLOSE: C = the handle. A failure DISCARDs it (the old file stays); BREAK counts it closed (the CLOSE stays queued in the part).
+; CLOSE: C = the handle. A failure DISCARDs it (the old file stays). BREAK: the handle counts as closed only when the part shows it closing or closed (the CLOSE went out and stays queued);
+; while the part still shows it open (BREAK in the barrier or the FLUSH wait, before CLOSE was sent) it stays the user's (FS_USER kept; code review H1).
 FW_CLOSE:
         call FWH_CHECK
         ret c
@@ -70,7 +71,13 @@ FW_CLOSE:
         jr z,.brk
         call FS_UNWIND_ONE
         jr .d
-.brk:   call FS_CLEAR
+.brk:   ld a,(FS_H)
+        ld c,a
+        call FS_SELH
+        call FS_RD_STAT
+        and $20
+        jr nz,.d
+        call FS_CLEAR
 .d:     pop af
         scf
         ret
@@ -246,11 +253,16 @@ FW_CLOSE3:
         push de
         ld c,d
         call FS_CLOSE
-        call c,FS_UNWIND_ONE
-        pop de
+        jr nc,.ok
+        cp E_TIMEOUT
+        jr z,.stop                            ; code review M1: after the first timeout (ABORT already sent) no more waits: the handles left keep their FS_USER bits; NEW's ABORT and CLOSE sweep ends them
+        call FS_UNWIND_ONE
+.ok:    pop de
 .nx:    inc d
         ld a,d
         cp 3
         jr nz,.l
+        ret
+.stop:  pop de
         ret
 FWH_END:
