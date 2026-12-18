@@ -313,13 +313,14 @@ ARR_DIM:
 .pop:                           ; B = dimensions left
     rst $10
     or a
-    jp nz,VM_ERR_ARRAY_TYPE     ; (a size of 32,768 or more is a float: error 11)
+    jr nz,.fsize                ; OD21-g: a FLOAT size (every number of 32,768 or more is one): a whole number 1..65,535 is a size
     ld a,h
     rla
     jp c,VM_ERR_ARRAY_BOUNDS    ; negative
     ld a,h
     or l
     jp z,VM_ERR_ARRAY_BOUNDS    ; 0
+.have:
     ex de,hl
     ld a,b
     add a,a
@@ -336,6 +337,42 @@ ARR_DIM:
     DW ARR_E_DIM                ; the rest of DIM: size, claim, zero, publish; carry = refused (nothing changed), A = 64 or 65
     jp c,VM_ERR_COMMON
     jp (iy)
+; OD21-g: A = the tag of a size that is not an INT, HL = its value. Not a FLOAT: error 11 (as before). A negative or zero FLOAT: error 10 (as an INT); 65,536 or more: error 64; a fraction: error 11;
+; else HL = the size (VM_POP_ADDR.float: 32,768..65,535 as an unsigned number) and on with the dimension. DIM a(FREE()/16) is a size of this kind (a division gives a FLOAT, though a whole one).
+.fsize:
+    cp TAG_FLOAT
+    jp nz,VM_ERR_ARRAY_TYPE
+    push bc
+    push hl                     ; the FLOAT's index
+    ld a,TAG_FLOAT
+    call VM_FLOAT_PUSH_FIRST    ; [x]
+    call VM_CALC_CLASSIFY
+    or a
+    jp m,VM_ERR_ARRAY_BOUNDS
+    jp z,VM_ERR_ARRAY_BOUNDS
+    ld a,(CALC_STACK)
+    cp $91
+    jp nc,VM_ERR_ARRAY_SPACE    ; 65,536 or more
+    ld hl,CALC_STACK
+    ld de,CALC_STACK+5
+    ld bc,5
+    ldir                        ; [1] = x
+    ld hl,CALC_STACK
+    call FP_TRUNC               ; [0] = trunc x: the five bytes are the same exactly when x is whole
+    ld hl,CALC_STACK
+    ld de,CALC_STACK+5
+    ld b,5
+.fwhole:
+    ld a,(de)
+    cp (hl)
+    jp nz,VM_ERR_ARRAY_TYPE     ; a fraction
+    inc hl
+    inc de
+    djnz .fwhole
+    pop hl
+    call VM_POP_ADDR.float      ; HL = the size
+    pop bc
+    jr ARR_DIM.have
 
 ; ---- FREE() (note 1.8, P5.5): the figure is bank 0's (ARR_B_FREE): HL up to 32,767, else a float (carry) ----
 ARR_FREE:

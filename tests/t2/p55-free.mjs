@@ -1,7 +1,7 @@
 // P5.5 t2:p55-free (docs/parts/P5.5.md 4): FREE() = the largest array a DIM can still take, in bytes, a multiple of 16:
 //   (free banks above the floor + the claimed data banks) x 8192 - DS_NEXT - 16 (the next descriptor). An INT up to 32,767, a FLOAT above (PRINT shows four decimals).
 // Pinned: a fresh machine (458,720), k banks above the floor (k x 8192 - 32), after a DIM, FREE(1) the same figure, a DIM of exactly FREE() bytes taking all of it and the next 16 B refused
-// with error 64 and nothing changed, the 1,792K layout, and the float-size rule (review L7: DIM a(FREE()/16) is error 11, DIM a(INT(FREE()/16)) runs).
+// with error 64 and nothing changed, the 1,792K layout, and the float-size rule (review L7, renewed by OD21-g: DIM a(FREE()/16) runs, a fraction is error 11).
 import { pathToFileURL } from 'node:url';
 import { fileKit, textKit, peek, poke } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -43,14 +43,16 @@ export default async function run(ctx) {
     const before = cells(); F.type('RUN'); const r = { err: byte('VM_ERROR_CODE') };
     if (r.err !== 64) bad.push(`DIM over FREE(): error ${r.err}, want 64`);
     if (cells() !== before) bad.push(`the refused DIM changed the manager's cells: ${before} -> ${cells()}`); }
-  // review L7: a float size is refused (error 11); INT() makes it an integer
-  check('DIM a(FREE()/16) is error 11 (a float size)', ['DIM a(FREE() / 16)', 'PRINT 1'], 'RUNTIME ERROR 11 LINE 1', { err: 11 });
+  // review L7, renewed by OD21-g (P12.1): a whole FLOAT size is a size (DIM a(FREE()/16) runs: 27,646 elements); a fraction is still error 11, a size of 65,536 or more error 64
+  check('DIM a(FREE()/16) runs (a whole float size, OD21-g)', ['DIM a(FREE() / 16)', 'PRINT 1'], '1');
+  check('DIM a(FREE()/16 + 0.5) is error 11 (a fraction)', ['DIM a(FREE() / 16 + 0.5)', 'PRINT 1'], 'RUNTIME ERROR 11 LINE 1', { err: 11 });
+  check('DIM a(FREE()) is error 64 (65,536 or more)', ['DIM a(FREE())', 'PRINT 1'], 'OUT OF MEMORY LINE 1', { err: 64 });
   check('DIM a(INT(FREE()/16)) runs', ['DIM a(INT(FREE() / 16))', 'PRINT FREE() < 458720'], '1');
   // 1,792K: the figure after boot is pinned (216 free banks above the floor: 216 x 8192 - 32)
   fresh({ memory: 'plus-1792k' });
   { const k = byte('MGR_FREE_CNT') - byte('MGR_FLOOR'); const r = go(['PRINT FREE(); " "; BANKS()']), want = `${(k - 2) * 8192 - 32} 224`;   // k is read before the program's block (2 banks with the floor)
     if (r.rows.join(' ') !== want) bad.push(`1,792K: "${r.rows.join(' ')}", want "${want}" (${k} banks above the floor)`); if (k * 8192 - 32 !== 1769440) bad.push(`1,792K: ${k} banks above the floor, the figure ${k * 8192 - 32}, pinned 1,769,440 (216 banks)`); }
-  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : 'FREE() = k x 8192 - 32 B (458,720 with no program, 442,336 with one, 1,769,440 before it on 1,792K), INT to 32,767 and float above, FREE(1) the same, a DIM of exactly FREE() bytes fits and 16 B more is error 64 with nothing changed, DIM with a float size is error 11 and INT() fixes it' };
+  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : 'FREE() = k x 8192 - 32 B (458,720 with no program, 442,336 with one, 1,769,440 before it on 1,792K), INT to 32,767 and float above, FREE(1) the same, a DIM of exactly FREE() bytes fits and 16 B more is error 64 with nothing changed, DIM with a whole float size runs, a fraction is error 11 and 65,536 or more error 64' };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p55-free');

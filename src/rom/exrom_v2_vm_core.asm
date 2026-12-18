@@ -3160,6 +3160,7 @@ VM_POP_ADDR:
         rst $10                 ; HL = value, A = tag
         cp TAG_FLOAT
         ret nz
+.float:                         ; OD21-g: entry with HL = the popped FLOAT's index (DIM's size: ln_arr.asm)
         push hl
         ld a,l
         call VM_FLOAT_ADDR      ; HL -> its 5 bytes
