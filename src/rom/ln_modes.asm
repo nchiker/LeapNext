@@ -724,7 +724,7 @@ OP_CBEEP:
         DB 5
         DW B5_E_HW
         jp c,VM_ERR_RANGE
-        jp (iy)
+        jp VM_RUN.loop                  ; not jp (iy): a BREAK during a run of CBEEP lines stops it at the next statement (the 5.2 waits rule)
 ; P10.3: REG r,v (r and v 0-255, else 14; a register the PLAN 1.7 list refuses is 15, nothing written) and MEMCOPY sb,sa,tb,ta,n (bank 5 checks all five numbers, then moves in goes of up to 4,096 B; 14 = a number out of range or a range past
 ; its place's end, 15 = a place that is not allowed). Bank 5 returns carry = error, A = 14 or 15; no carry = done, or ended by BREAK (VM_HALTED is set and VM_RUN.loop sees it).
 OP_REG:

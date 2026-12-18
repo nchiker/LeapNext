@@ -83,6 +83,15 @@ export default async function run(ctx) {
   const k2 = kit(ctx); k2.program(['CBEEP 10,0']); k2.run();
   if (!k2.text().some((r) => /ERROR|EXPECT|SYNTAX/i.test(r))) bad.push(`CBEEP 10,0: no compile error: ${k2.text().filter((r) => r.trim()).join(' / ')}`);
   notes.push('semitones -60 and 69 and ms 0 run; CBEEP with two arguments is a compile error');
+  // 7. BREAK between CBEEP lines (OP_CBEEP ends at VM_RUN.loop): BREAK set at the first edge of the first beep ends the run after that beep, error 66, not five beeps
+  const one = beep(ctx, 1, 10, 0, 5).e.length;
+  const kb = kit(ctx); kb.m.setSpeed(8);
+  kb.program(['CBEEP 10,0,5', 'CBEEP 10,0,5', 'CBEEP 10,0,5', 'CBEEP 10,0,5', 'CBEEP 10,0,5', 'INPUT a$']);
+  let armed = false, seen = 0, total = 0;
+  watchOuts(kb.m, (p) => { if ((p & 255) === 0xFE && armed) { total++; if (++seen === 1) kb.brk(); } });
+  armed = true; kb.run(); armed = false;
+  if (total !== one) bad.push(`BREAK in a run of CBEEP lines: ${total} edge writes (one beep is ${one}; five lines would be ${5 * one})`);
+  notes.push(`BREAK during the first of five CBEEP lines stops the run after that beep (${total} edge writes = one beep, not five)`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 5).join('; ') : notes.join('; ') };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p102-cbeep');

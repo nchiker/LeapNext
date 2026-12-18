@@ -3,6 +3,7 @@
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { kit } from '../lib/p101.mjs';
+import { watchOuts } from '../../tools/machine.mjs';
 
 export default async function run(ctx) {
   const bad = [], notes = [];
@@ -47,6 +48,20 @@ export default async function run(ctx) {
   k.type('NEW');
   if (k.hw(0x08) !== k.hw(0x09)) bad.push(`NEW after SPEED 1: $08 = ${k.hw(0x08)}, the ceiling $09 = ${k.hw(0x09)}`);
   notes.push('typed NEW after SPEED 1 puts $08 at the ceiling');
+  // 5b. at a lower ceiling (4x): the value NEW writes to $08 is the ceiling itself (not a literal 9 that the machine clamps)
+  k.m.setSpeed(4); k.setHw(0x08, 0);
+  let sel = 0; const w8 = [];
+  watchOuts(k.m, (p, v) => { if ((p & 255) === 0x27) sel = v; else if ((p & 255) === 0x2F && sel === 0x08) w8.push(v); });
+  k.type('NEW');
+  if (k.hw(0x09) !== 2 || k.hw(0x08) !== 2 || w8.length !== 1 || w8[0] !== 2) bad.push(`NEW at the ceiling 4x: $08 = ${k.hw(0x08)}, $09 = ${k.hw(0x09)}, writes to $08: [${w8}] (want one write of 2)`);
+  notes.push('typed NEW at a 4x ceiling writes $08 = 2 (the ceiling itself, one write)');
+  // 6. SPEED SPEED(): the argument is the current speed, so nothing changes; SPEED SPEED() * 2 doubles it
+  k.m.setSpeed(8); k.setHw(0x08, 3);
+  k.program(['SPEED 2', 'SPEED SPEED()', 'PRINT "<";SPEED();">"', 'SPEED SPEED() * 2', 'PRINT "<";SPEED();">"', 'INPUT a$']); k.run();
+  const nn = k.text().join(' ').match(/<\d+>/g)?.join('') ?? '';
+  if (k.err() !== 0 || nn !== '<2><4>' || k.hw(0x08) !== 2) bad.push(`SPEED SPEED(): error ${k.err()}, screen ${nn}, $08 = ${k.hw(0x08)}`);
+  k.enter(); k.enter();
+  notes.push('SPEED SPEED() keeps the speed and SPEED SPEED() * 2 doubles it');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 5).join('; ') : notes.join('; ') };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p102-speed');

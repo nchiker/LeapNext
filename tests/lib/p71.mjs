@@ -5,7 +5,7 @@ export const PIC = 196608;   // bytes of picture memory per picture
 export function kit(ctx, { patch = null } = {}) {
   const SY = ctx.syms('build-exrom', 'build-home'), S = (n) => SY.get(n);
   let opts = { images: 'build' };
-  if (patch) { const img = ctx.images('build'), banks = Uint8Array.from(img.banks); patch(banks); opts = { home: img.home, ex: img.ex, banks }; }
+  if (patch) { const img = ctx.images('build'), banks = Uint8Array.from(img.banks), home = Uint8Array.from(img.home); patch(banks, home); opts = { home, ex: img.ex, banks }; }
   const m = ctx.machine('full', opts), K = textKit(m, S); K.boot();
   const iok = S('IO_READ_KEY');
   const wait = () => { if (runUntil(m, [iok], { maxInstr: 300_000_000 }).status !== 'HIT') throw new Error('no key wait'); };

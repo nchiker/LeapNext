@@ -10,6 +10,18 @@ const LOUD = ['SOUND 2,7,0', 'SOUND 2,8,15', 'SOUND 2,9,16', 'SOUND 2,10,12', 'S
 export default async function run(ctx) {
   const bad = [], notes = [];
   const k = kit(ctx);
+  // 0. the cold start (V2_SHELL_ENTRY's HW_RESET, before any NEW is typed): CB_SAVED = $FF and AY 2 silent (R7 = $FF); the mutant with that call patched out must show neither
+  if (k.cell('CB_SAVED')[0] !== 255 || k.sil() !== SILENT2) bad.push(`cold start: CB_SAVED = ${k.cell('CB_SAVED')[0]}, AY 2 ${k.sil()}`);
+  const SYS = ctx.syms('build-exrom', 'build-home');
+  const noReset = (banks, home) => {
+    const at = SYS.get('V2_SHELL_ENTRY'), hr = SYS.get('HW_RESET');
+    let i = at; while (i < at + 16 && !(home[i] === 0xCD && home[i + 1] === (hr & 255) && home[i + 2] === (hr >> 8))) i++;
+    if (i >= at + 16) throw new Error('noReset: the call of HW_RESET was not found');
+    home[i] = home[i + 1] = home[i + 2] = 0;
+  };
+  const cm = kit(ctx, { patch: noReset });
+  if (cm.cell('CB_SAVED')[0] === 255 || cm.ay2()[7] === 255) bad.push(`cold-start control: with the call patched out CB_SAVED = ${cm.cell('CB_SAVED')[0]}, R7 = ${cm.ay2()[7]}: the test cannot see the call`);
+  notes.push('after the cold start, before any NEW: CB_SAVED = $FF and AY 2 silent; the control without the HW_RESET call shows neither');
   const loudNow = () => { const a = k.ay2(); return a[8] === 15 && a[9] === 16 && a[10] === 12 && a[7] === 0; };
   const check = (tag, wantErr) => {
     if (k.sil() !== SILENT2) bad.push(`${tag}: AY 2 R7,R8,R9,R10 = ${k.sil()}`);
@@ -28,9 +40,15 @@ export default async function run(ctx) {
   if (k.err() === 0) bad.push('bank error: FEOF(0) on a closed handle raised no error');
   check('error raised in a bank', undefined); k.dismiss();
   // 4. a typed immediate line, and a compile error after it
-  k.type(':SOUND 2,7,0 : SOUND 2,8,15'); check('typed SOUND 2 line', undefined);
-  k.type(':PRINT (');
-  check('compile error after an immediate SOUND 2', undefined);
+  const loud2 = () => { const a = k.ay2(); return a[7] === 0 && a[8] === 15; };
+  k.type(':SOUND 2,7,0 : SOUND 2,8,15 : INPUT a$');
+  if (!loud2()) bad.push(`typed SOUND 2 line: not loud while it waits: ${k.ay2().join()}`);
+  k.enter(); check('typed SOUND 2 line', undefined); k.key([32]); k.wait();
+  k.type(':SOUND 2,7,0 : SOUND 2,8,15 : INPUT a$');
+  if (!loud2()) bad.push(`before the compile error: AY 2 not loud: ${k.ay2().join()}`);
+  k.enter(); k.key([32]); k.wait();
+  k.type(':PRINT (');   // a line that does not compile (the VM does not run: AY 2 must still be the silence the previous line's exit made)
+  check('compile error after an immediate SOUND 2', undefined); k.key([32]); k.wait();
   k.type(':SOUND 2,9,16 : x = 1 / 0'); check('typed line with an error', 5);
   k.key([32]); k.wait();
   // 5. BREAK in a loop: loud while it runs, silent after

@@ -24,8 +24,9 @@ export default async function run(ctx) {
   setOwn(0x5000, A); setVid(VBASE + 100, new Array(200).fill(0)); setOwn(0x6000, new Array(200).fill(0));
   go([`MEMCOPY 255, 20480, ${VB}, 100, 200`]);
   if (!eq(vid(VBASE + 100, 200), A) || vram[VBASE + 99] !== 0 || vram[VBASE + 300] !== 0) bad.push('own to video: the 200 bytes are not there, or a neighbour changed');
+  setOwn(0x5FFF, [0x5A]);
   go([`MEMCOPY ${VB}, 100, 255, 24576, 200`]);
-  if (!eq(own(0x6000, 200), A) || own(0x5FFF, 1)[0] === 3 && false) bad.push('video to own: the 200 bytes are not back');
+  if (!eq(own(0x6000, 200), A) || own(0x5FFF, 1)[0] !== 0x5A) bad.push('video to own: the 200 bytes are not back');
   if (own(0x6000 + 200, 1)[0] !== 0) bad.push('video to own: the byte after the range changed');
   notes.push('own RAM to video memory and back: the bytes arrive, the neighbours do not change');
   // 2. the address counts on past the bank's 8 K: bank 312 address 8192 + 5 is bank 313 address 5
@@ -100,8 +101,9 @@ export default async function run(ctx) {
   setVid(VBASE + 65534, [1, 2]); setOwn(0x9FFE, [0, 0]);
   go([`MEMCOPY ${VB}, 65534, 255, 40958, 2`, `MEMCOPY 254, 6, ${VB}, 65534, 2`, 'MEMCOPY 254, 4, 255, 16384, 1']);
   if (own(0x9FFE, 2).join() !== '1,2' || vid(VBASE + 65534, 2).join() !== '6,6' || own(0x4000, 1)[0] !== 4) bad.push('edges: $9FFF, 524,287, $4000');
-  setVid(55 * 8192 + 8191, [0x77]); setOwn(0x6000, [0]);
+  setVid(55 * 8192 + 8191, [0x77]); setVid(56 * 8192, [0x88]); setOwn(0x6000, [0, 0, 0xEE]);
   go(['MEMCOPY 311, 8191, 255, 24576, 1', `MEMCOPY ${VB - 1}, 8192, 255, 24577, 1`]);
+  if (own(0x6000, 3).join() !== '119,136,238') bad.push(`edges: bank 311 address 8191 and 8192 gave ${own(0x6000, 3)} (want 119,136,238)`);
   notes.push('the last byte of video memory, $9FFF and $4000 are accepted');
   // 9. BREAK between goes: the third go is the last (the flag is set as it starts), the statement ends, the next one does not run, and the exit's DMA STOP follows
   let n = 0, armed = false, stops = 0;
@@ -113,7 +115,7 @@ export default async function run(ctx) {
   k.program(['MEMCOPY 254, 77, ' + VB + ', 0, 65535', 'MEMCOPY 254, 1, 255, 24576, 1', 'INPUT a$']);
   armed = true; k.run(); armed = false;
   const filled = vid(VBASE, 65535).findIndex((x) => x !== 77);
-  if (n !== 3 || filled !== 3 * 4096 || own(0x6000, 1)[0] !== 0xEE || stops < 1) bad.push(`BREAK after the third go: ${n} go(es), ${filled} bytes filled (want ${3 * 4096}), next statement ${own(0x6000, 1)[0] === 0xEE ? 'did not run' : 'ran'}, ${stops} DMA STOP(s)`);
+  if (n !== 3 || filled !== 3 * 4096 || own(0x6000, 1)[0] !== 0xEE || stops < 1 || (k.hw(0xF1) & 1) !== 0) bad.push(`BREAK after the third go: ${n} go(es), ${filled} bytes filled (want ${3 * 4096}), next statement ${own(0x6000, 1)[0] === 0xEE ? 'did not run' : 'ran'}, ${stops} DMA STOP(s), MORE = ${k.hw(0xF1) & 1}`);
   k.dismiss();
   // the machine copies on afterwards: the same statement without BREAK moves it all
   go(['MEMCOPY 254, 78, ' + VB + ', 0, 65535']);

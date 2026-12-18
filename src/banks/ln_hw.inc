@@ -86,9 +86,14 @@ B5_HW_RESET:
     ld a,$FF
     ld (CB_SAVED),a
     call B5_HW_EXIT
+    ld a,$09
+    out (CH_SEL),a
+    in a,(CH_DAT)
+    and 3                                   ; the ceiling (HARDWARE_CONTROL.md: a $08 above it is clamped there; write the value itself)
+    ld c,a
     ld a,$08
     out (CH_SEL),a
-    ld a,$09
+    ld a,c
     out (CH_DAT),a
     or a
     ret
@@ -232,7 +237,7 @@ B5_CBEEP:
     or a
     ret
 ; Q[n] = 4 x 3528000 / (52 f), F[n] = f x 65536 x 64 / 1000, f = the note in the lowest octave. The index arithmetic above does not carry out of the low byte: the 24 bytes of CB_TQ lie in one page.
-    IF (($ & 255) + 24) > 256
+    IF (($ & 255) + 24) >= 256
         DS 256 - ($ & 255), $FF
     ENDIF
 CB_TQ:
@@ -240,11 +245,14 @@ CB_TQ:
 CB_TF:
     DW 34292, 36331, 38491, 40780, 43205, 45774, 48496, 51380, 54435, 57672, 61101, 64734
     ASSERT high CB_TQ == high (CB_TF - 1)
+    ASSERT high CB_TQ == high (CB_TQ + 24)
     INCLUDE "kernel/sound/sound.asm"
 ; ---- P10.3 (docs/parts/P10.1.md 9): 6 REG r,v (S5_A0, S5_A0+2), 7 MEMCOPY sb,sa,tb,ta,n (S5_A0..S5_A0+8). Carry = error, A = 14 (a number out of range or a range past the end of its place) or 15 (a place or a register that is refused); nothing written or moved. ----
 B5_HW_P103:
     cp 7
     jr z,B5_MEMCOPY
+    cp 6
+    jr nz,B5_E14                            ; 5 and 8 up are not functions: error 14, never REG on stale values
 ; REG r,v: both 0-255, else 14. Refused (15, nothing written): $10-$1F, $30-$3F, $4A, $F0-$FF (PLAN 1.7). The guard and the write are one routine: no entry past the guard.
     ld de,(S5_A0)
     ld hl,(S5_A0+2)
