@@ -28,7 +28,7 @@ export default async function run(ctx) {
       let first = true;
       watchFetches(m, [S('VM_CALL3')], () => { if (first) { first = false; o.H = w16(m, S('RT_BOT')) - w16(m, S('RT_LIMIT')); } });
       for (const n of ['SPILL_CALL', 'SPILL_FOR', 'SPILL_PSP']) watchFetches(m, [S(n)], () => { if (peek(m, S('GATE_SHOWN'))[0] === 0xFF) o.spills++; });   // the HOME stubs, HOME shown (the compile bank has other code at the same addresses)
-      watchFetches(m, [S('VM_ERR_CALL_STACK_OVERFLOW')], () => { o.held = peek(m, S('SPILL_NB'))[0]; });
+      watchFetches(m, [S('VM_ERR_CALL_STACK_OVERFLOW')], () => { if (peek(m, S('GATE_SHOWN'))[0] === 0xFF) o.held = peek(m, S('SPILL_NB'))[0]; });   // P10.2: HOME shown only (a bank's code can lie at the same address: bank 5's exit does since P10.2)
     } }).t3r;
     o.rec = r; o.free1 = peek(o.mach, S('MGR_FREE_CNT'))[0]; o.nb1 = peek(o.mach, S('SPILL_NB'))[0];
     return o;

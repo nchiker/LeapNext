@@ -41,8 +41,10 @@ export const EXCUSED = [
   'manual:app.verr.ve10', 'manual:app.verr.ve11', 'manual:app.verr.ve64', 'manual:app.verr.ve12',
   'manual:app.chars.3',
   // P7.2 (OD17, class G): a lone HIDE n is the chip's sprite statement now (opcode 94), Leap's was its package call
-  'corpus:pkg.sprite.badslot', 'manual:app.verr.ve19'];
-export const EXCUSED_COUNT = 95;
+  'corpus:pkg.sprite.badslot', 'manual:app.verr.ve19',
+  // P10.2: CBEEP is the VM's opcode 103 (Leap: a package call), the four cases that use it
+  'manual:kw.cbeep.1', 'manual:pkg.cbeep.1', 'manual:app.verr.ve15.h', 'manual:app.verr.ve15.i'];
+export const EXCUSED_COUNT = 99;
 export const PIN_COMPARED = 762;   // (2) the cases compared on both sides (Leap compiled, LeapNext compiled in one bank): 669 walk equal, 93 the excused ones when the floor was set (95 now)
 
 // walk(L, N, baseLeap, bank): baseLeap is 0 (Leap's operand is the bytecode offset itself) -> { ok, why }

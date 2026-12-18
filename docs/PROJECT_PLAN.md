@@ -124,7 +124,7 @@ exist only because of memory.
 | P9.2 | Link | C | P9.1 | 0.9K | - | - | done, `f83e720` (step 5) |
 | P9.3 | Speed check | L | P9.2 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
 | P10.1 | Sound | F | P9.3 | 0.3K bank 7 | - | - | built (step 6, bank 5: B5_E_HW, VM-exit hook, `SOUND chip,r,v`), not yet committed |
-| P10.2 | Speed words | F | P10.1 | 0.3K | - | - | not started (step 6) |
+| P10.2 | Speed words | F | P10.1 | 0.3K | - | - | built (step 6, bank 5: `SPEED n`, `SPEED()`, `MAXSPEED()`, `CBEEP`; 387 B in 3 places), not yet committed |
 | P10.3 | Keys, `REG`, `MEMCOPY` | F | P10.2 | 0.5K | - | - | not started (step 6) |
 | P10.4 | Speed check | L | P10.3 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
 | P11.1 | Final speed check, Pi 400 run | L | P10.4 | none | - | - | not started (step 13) |

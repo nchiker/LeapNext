@@ -3,17 +3,13 @@
  "ids": [
   "corpus:pkg.mode.palette",
   "corpus:pkg.printer.lprint",
-  "manual:kw.cbeep.1",
   "manual:kw.llist.1",
   "manual:kw.lprint.1",
   "manual:kw.palette.1",
   "manual:kw.ulaplus.1",
   "manual:pkg.mode.3",
   "manual:pkg.printer.1",
-  "manual:pkg.cbeep.1",
-  "manual:app.verr.ve13",
-  "manual:app.verr.ve15.h",
-  "manual:app.verr.ve15.i"
+  "manual:app.verr.ve13"
  ],
  "pins": {
   "corpus:pkg.mode.palette": {
@@ -27,13 +23,6 @@
    "line": 0,
    "word": "LPRINT",
    "part": "built",
-   "origin": "P2.1"
-  },
-  "manual:kw.cbeep.1": {
-   "ce": 72,
-   "line": 1,
-   "word": "CBEEP",
-   "part": "P10.2",
    "origin": "P2.1"
   },
   "manual:kw.llist.1": {
@@ -74,31 +63,10 @@
    "part": "built",
    "origin": "P2.1"
   },
-  "manual:pkg.cbeep.1": {
-   "ce": 72,
-   "line": 2,
-   "word": "CBEEP",
-   "part": "P10.2",
-   "origin": "P2.1"
-  },
   "manual:app.verr.ve13": {
    "ce": 2,
    "line": 0,
    "word": "ULAPLUS",
-   "origin": "P2.1"
-  },
-  "manual:app.verr.ve15.h": {
-   "ce": 72,
-   "line": 0,
-   "word": "CBEEP",
-   "part": "P10.2",
-   "origin": "P2.1"
-  },
-  "manual:app.verr.ve15.i": {
-   "ce": 72,
-   "line": 0,
-   "word": "CBEEP",
-   "part": "P10.2",
    "origin": "P2.1"
   }
  },
@@ -113,6 +81,7 @@
   "corpus:pkg.shapes.float_radius",
   "manual:guide.pkg.1",
   "manual:kw.block.1",
+  "manual:kw.cbeep.1",
   "manual:kw.circle.1",
   "manual:kw.cplot.1",
   "manual:kw.fill.1",
@@ -124,6 +93,9 @@
   "manual:pkg.printer.2",
   "manual:pkg.shapes.2",
   "manual:pkg.graphics.1",
-  "manual:pkg.graphics.2"
+  "manual:pkg.graphics.2",
+  "manual:pkg.cbeep.1",
+  "manual:app.verr.ve15.h",
+  "manual:app.verr.ve15.i"
  ]
 }

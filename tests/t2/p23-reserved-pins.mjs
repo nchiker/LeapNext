@@ -58,9 +58,9 @@ export function pinRule(lines, words) {
 
 // P2.3 code review L3: the shapes above, checked against the rule itself (no machine). Each row: program lines, then the expected rule result.
 const SHAPES = [
-  [['DEF FN exp(x) = x*2', 'PRINT FN exp(3)'], null], [['cbeep_x = 1'], { ce: 72, line: 0, word: 'CBEEP' }], [['my_cbeep = 1'], { refuse: 1 }], [['INPUT "a"; key'], null],
-  [['INPUT a, key'], { refuse: 1 }], [['DIM a(KEY(1))'], { refuse: 1 }], [['PRINT 1', 'x = KEY(1)'], { ce: 72, line: 1, word: 'KEY' }], [['CBEEP 1,1,1'], { ce: 72, line: 0, word: 'CBEEP' }],
-  [['a_b = 1', 'PRINT 2'], null], [['PRINT 1', 'LPRINT 2', 'CBEEP 1,1,1'], { ce: 32, line: 1, word: 'LPRINT' }],
+  [['DEF FN exp(x) = x*2', 'PRINT FN exp(3)'], null], [['reg_x = 1'], { ce: 72, line: 0, word: 'REG' }], [['my_reg = 1'], { refuse: 1 }], [['INPUT "a"; key'], null],
+  [['INPUT a, key'], { refuse: 1 }], [['DIM a(KEY(1))'], { refuse: 1 }], [['PRINT 1', 'x = KEY(1)'], { ce: 72, line: 1, word: 'KEY' }], [['REG 1,1,1'], { ce: 72, line: 0, word: 'REG' }],
+  [['a_b = 1', 'PRINT 2'], null], [['PRINT 1', 'LPRINT 2', 'REG 1,1,1'], { ce: 32, line: 1, word: 'LPRINT' }],
 ];
 export function shapeProblems(words) {
   const out = [];

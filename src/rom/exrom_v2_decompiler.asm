@@ -3900,6 +3900,10 @@ STR_FLINE_FN:  db "FLINE$"
 STR_FLINE_FN_LEN: equ $-STR_FLINE_FN
 STR_FEOF_FN:   db "FEOF"
 STR_FEOF_FN_LEN: equ $-STR_FEOF_FN
+STR_SPEED_FN:  db "SPEED"
+STR_SPEED_FN_LEN: equ $-STR_SPEED_FN
+STR_MAXSPEED_FN: db "MAXSPEED"
+STR_MAXSPEED_FN_LEN: equ $-STR_MAXSPEED_FN
 STR_MID_FN:    db "MID$"
 STR_MID_FN_LEN: equ $-STR_MID_FN
 
@@ -4013,6 +4017,10 @@ DECOMP_BUILTIN_FN_TABLE:
         db STR_FLINE_FN_LEN, 1, 0
         dw STR_FEOF_FN              ; 45 FEOF(h)
         db STR_FEOF_FN_LEN, 1, 0
+        dw STR_SPEED_FN             ; 46 SPEED() (P10.2)
+        db STR_SPEED_FN_LEN, 0, 0
+        dw STR_MAXSPEED_FN          ; 47 MAXSPEED()
+        db STR_MAXSPEED_FN_LEN, 0, 0
 
 STR_GOTO:      db "GOTO "
 STR_GOTO_LEN:  equ $-STR_GOTO

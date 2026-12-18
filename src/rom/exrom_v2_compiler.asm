@@ -452,6 +452,7 @@ TOK_KW_EXIT:        equ 55   ; R8.5 Group 5 -- EXIT FOR (V1's own real
 ; docs/deffn_design/README.md) -- confirmed free by this same removal.
 TOK_KW_DEF:         equ 56   ; DEF FN name(param) = expr
 TOK_KW_FN:          equ 57   ; FN name(arg), as an expression factor
+TOK_KW_SPEED:       equ 92   ; P10.2: SPEED (statement) and SPEED() (function): the one dual word (names row class $40)
 TOK_KW_FLASH:       equ 58   ; R10.7 attribute setters (R10.25 class B)
 TOK_KW_BRIGHT:      equ 59
 TOK_KW_OVER:        equ 60
@@ -1979,6 +1980,8 @@ COMPILE_FACTOR:
         jr z,.float5
         cp TOK_IDENT
         jr z,.ident
+        cp TOK_KW_SPEED          ; P10.2: SPEED is also a function: in an expression it is SPEED() (fn 46, found by its text as any built-in)
+        jp z,.not_dimn
         cp TOK_KW_FN
         jp z,.udf_call           ; post-R9 DEF FN reintegration
         cp TOK_STRING
@@ -4193,13 +4196,13 @@ COMPILE_STATEMENT_LIST:
         ; so a handler's ret comes back to it (the same 2 B of Z80 stack a call used). The paths that go back to .loop or leave the list drop that return first.
         ; A = the token on entry to the handler (and B, D for the fixed-argument words). A token over 77 is a word of P3-P12 with no handler yet: error NOT_YET_CODE. Tokens that start no statement: error 64.
         ld a,(TOK_TYPE)
-        cp 92                    ; P8.1: tokens 86-88 (FILES DELETE RAMDISK) have rows; P9.2: NETID 91 is entry 91; P8.2: SAVE 100 and LOAD 101 are table entries 92 and 93; CLOSE 89 and FPRINT 90 (P8.3) and the rest stay NOT YET
+        cp 96                    ; P8.1: tokens 86-88 (FILES DELETE RAMDISK) have rows; P9.2: NETID 91 is entry 91; P10.2: SPEED CBEEP REG MEMCOPY 92-95 are entries 92-95; P8.2: SAVE 100 and LOAD 101 are table entries 96 and 97 (sub 4); 96-99 stay NOT YET
         jr c,.tok
         cp 100
         jr c,.not_yet
         cp 102
         jr nc,.not_yet
-        sub 8
+        sub 4
 .tok:   ld hl,STMT_TABLE
         add a,a
         ld e,a
@@ -4222,6 +4225,7 @@ COMPILE_STATEMENT_LIST:
 .go:
         ld a,(TOK_TYPE)
         jp (hl)
+.nyrow: pop hl                   ; P10.2: a table row for a word not built yet (REG, MEMCOPY: P10.3): drop the statement return, then NOT YET
 .not_yet:
         ld a,NOT_YET_CODE        ; no handler is filled in yet (P2.3): each part adds its table word (STMT_TABLE) and its token's row
         jp COMPILE_RAISE_ERROR   ; a tail jump to COMPILE_RAISE_ERROR: returns to the caller of this routine, as ERR_UNEXPECTED_TOKEN does
@@ -4335,8 +4339,9 @@ STMT_TABLE:
         DW COMPILE_FILES, COMPILE_DELETE, ($81<<8)|OPC_RAMDISK   ; tokens 86-88 (P8.1)
         DW ($81<<8)|OPC_CLOSE, COMPILE_FPRINT                    ; tokens 89-90 (CLOSE, FPRINT: P8.3)
         DW ($81<<8)|OPC_NETID                                    ; token 91 (NETID: P9.2)
-        DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2), entries 92-93
-        ASSERT $ - STMT_TABLE == 188
+        DW ($81<<8)|OPC_SPEED, ($83<<8)|OPC_CBEEP, COMPILE_STATEMENT_LIST.nyrow, COMPILE_STATEMENT_LIST.nyrow   ; tokens 92-95 (SPEED CBEEP: P10.2; REG MEMCOPY: P10.3, the lexer refuses them until then)
+        DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2), entries 96-97
+        ASSERT $ - STMT_TABLE == 196
 
 ; COMPILE_PROGRAM — the top-level entry point. Primes the first token,
 ; compiles the whole program via COMPILE_STATEMENT_LIST (which must stop

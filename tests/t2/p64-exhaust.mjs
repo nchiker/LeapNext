@@ -15,9 +15,9 @@ const kase = (id, lines, maxi = 60_000_000) => ({ set: 'p64', id, lines, keys: [
 export default async function run(ctx) {
   const bad = [], notes = [], env = ctxEnv(ctx), SY = ctx.syms('build-exrom', 'build-home'), S = (n) => SY.get(n);
   const base = JSON.parse(Buffer.from(ctx.file('out/baseline/t3r.json')).toString('utf8'));
-  // (1) the runaway, as the harness runs it
+  // (1) the runaway, as the harness runs it. P10.2: the error's address is watched with HOME shown only (bank 5's exit code can lie at the same address)
   { let held = -1, t0 = -1, tEnd = -1, calls = 0, mach = null;   // M-2: the runaway's time, from the first CALL to the error (ticks are 8 to the T)
-    const r = runCase(env, { set: 'corpus', id: 'proc.runaway', lines: RUNAWAY, keys: [], maxi: 60_000_000, packages: [], tags: [] }, 'run', { onRunMachine: (m) => { mach = m; watchFetches(m, [S('VM_CALL3')], () => { if (t0 < 0) t0 = ticks(m); calls++; }); watchFetches(m, [S('VM_ERR_CALL_STACK_OVERFLOW')], () => { held = peek(m, S('SPILL_NB'))[0]; tEnd = ticks(m); }); } }).t3r;
+    const r = runCase(env, { set: 'corpus', id: 'proc.runaway', lines: RUNAWAY, keys: [], maxi: 60_000_000, packages: [], tags: [] }, 'run', { onRunMachine: (m) => { mach = m; watchFetches(m, [S('VM_CALL3')], () => { if (t0 < 0) t0 = ticks(m); calls++; }); watchFetches(m, [S('VM_ERR_CALL_STACK_OVERFLOW')], () => { if (peek(m, S('GATE_SHOWN'))[0] === 0xFF) { held = peek(m, S('SPILL_NB'))[0]; tEnd = ticks(m); } }); } }).t3r;
     const cmp = compare('t3r', kase('proc.runaway', RUNAWAY), base['corpus:proc.runaway'], r, 't2:p64-exhaust:runaway', []);
     if (!cmp.pass) bad.push(`corpus:proc.runaway differs from Leap's record: ${describe(cmp.diffs)}`);
     if (held !== 16) bad.push(`the runaway held ${held} banks at the error, want SPILL_MAX 16`);

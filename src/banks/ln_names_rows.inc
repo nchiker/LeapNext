@@ -30,7 +30,7 @@ G_C:
     DB 4|$00, "COPY", 76   ; P3.5
     DB 6|$00, "CAMERA", 80   ; P7.1
     DB 5|$00, "CLOSE", 89   ; P8.3
-    DB 5|$10, "CBEEP", 93   ; P10.2
+    DB 5|$00, "CBEEP", 93   ; P10.2
     DB 0
 G_D:
     DB 3|$00, "DIM", 52   ; built
@@ -102,7 +102,7 @@ G_M:
     DB 4|$00, "MODE", 68   ; P3.3
     DB 4|$00, "MOVE", 82   ; P7.2
     DB 7|$10, "MEMCOPY", 95   ; P10.3
-    DB 8|$30, "MAXSPEED", 0, 47, $00   ; P10.2
+    DB 8|$20, "MAXSPEED", 0, 47, $00   ; P10.2
     DB 0
 G_N:
     DB 4|$00, "NEXT", 18   ; built
@@ -153,10 +153,10 @@ G_S:
     DB 5|$20, "STICK", 1, 31, $00   ; built
     DB 6|$00, "SPRITE", 81   ; P7.2
     DB 4|$00, "SHOW", 83   ; P7.2
-    DB 5|$50, "SPEED", 92   ; P10.2
+    DB 5|$40, "SPEED", 92   ; P10.2
     DB 6|$10, "SELECT", 97   ; P12.2
     DB 4|$00, "SAVE", 100   ; P8.2
-    DB 5|$30, "SPEED", 0, 46, $00   ; P10.2
+    DB 5|$20, "SPEED", 0, 46, $00   ; P10.2
     DB 0
 G_T:
     DB 2|$00, "TO", 17   ; built

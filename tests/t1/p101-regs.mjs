@@ -4,7 +4,7 @@
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 
-const OK = new Set([0xF1, 0x87, 0x88, 0x89, 0x8A, 0x08]);
+const OK = new Set([0xF1, 0x87, 0x88, 0x89, 0x8A, 0x08, 0x09]);
 export function scan(text, lo, hi) {
   const rows = [], bad = [];
   for (const raw of text.split('\n')) {
@@ -30,7 +30,7 @@ export default async function run(ctx) {
   const at = (n) => parseInt(new RegExp(`^${n}: EQU 0x([0-9A-Fa-f]+)`, 'm').exec(sym)?.[1] ?? 'x', 16);
   const lo = at('B5_HW'), hi = at('B5_HW_END'), r = scan(lst, lo, hi);
   bad.push(...r.bad);
-  if (r.sites !== 7) bad.push(`${r.sites} register selects with out ($27),a, expected 7 (the exit 6, the reset 1): the scan is blind or the code changed`);
+  if (r.sites !== 11) bad.push(`${r.sites} register selects with out ($27),a, expected 11 (the exit 6, the reset 1, SPEED n 2, CBEEP 2): the scan is blind or the code changed`);
   if (r.outc !== 2) bad.push(`${r.outc} out (c) sites, expected 2`);
   const row = (addr, bytes, src) => `  9999${addr.toString(16).toUpperCase().padStart(4, '0')} ${bytes.padEnd(12)} ${src}`;
   for (const [v, tag] of [[0x32, '$32'], [0xC1, '$C1']]) {

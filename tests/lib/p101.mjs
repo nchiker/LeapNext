@@ -33,9 +33,9 @@ export function kit(ctx, opts) {
   });
 }
 
-// The mutant for the negative control: B5_HW answers function 0 (the VM exit) with a return: or a / jr z,B5_HW_EXIT becomes or a / ret z / nop. (Functions 1 and 2 are untouched.)
+// The mutant for the negative control: B5_HW answers function 0 (the VM exit) with a return: or a / jr z,B5_HW_EXIT becomes or a / ret z / nop. (Functions 1-4 are untouched.)
 export const noExit = (banks) => {
-  const pat = [0xB7, 0x28, null, 0xFE, 0x02, 0x28, null, 0x2A];
+  const pat = [0xB7, 0x28, null, 0xFE, 0x02, 0x28, null, 0xD2];   // or a / jr z / cp 2 / jr z / jp nc (P10.2: SPEED and CBEEP are functions 3 and 4)
   let at = -1;
   for (let i = 5 * 8192; i < 6 * 8192 - pat.length && at < 0; i++) if (pat.every((b, j) => b === null || banks[i + j] === b)) at = i;
   if (at < 0) throw new Error('noExit: B5_HW head not found');

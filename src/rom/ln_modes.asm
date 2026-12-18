@@ -46,8 +46,9 @@ VM_OP_TABLE2:
         dw OP_CLOSE                     ; 99 (P8.3)
         dw OP_FPRINT                    ; 100
         dw OP_NETID                     ; 101 (P9.2)
-        dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
-        dw VM_ERR_ILLEGAL_OPCODE
+        dw OP_SPEED                     ; 102 (P10.2)
+        dw OP_CBEEP                     ; 103
+        dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE   ; 104 REG, 105 MEMCOPY (P10.3)
         dw ARR_OP_LOADN                 ; 106 (P5.2) a(i,j[,k[,l]])
         dw ARR_OP_STOREN                ; 107
         dw ARR_OP_DIMN                  ; 108
@@ -702,11 +703,45 @@ OP_SOUND3:
         ld b,3
         call GFX5_ARGS
         ld a,1
+HW_FAR:                                 ; A = the B5_E_HW function, the values in S5_A0..: carry = out of range, error 14 (nothing written)
         rst $30
         DB 5
         DW B5_E_HW
         jp c,VM_ERR_RANGE14
         jp (iy)
+; P10.2: SPEED n (1, 2, 4, 8; above the machine's ceiling the ceiling) and CBEEP ms,semitones,border (the compiler pushed all three; bank 5 checks, then does the beep: out of range is error 15 as Leap's package)
+OP_SPEED:
+        rst $18
+        ld (S5_A0),hl
+        ld a,3
+        jr HW_FAR
+OP_CBEEP:
+        ld b,3
+        call GFX5_ARGS
+        ld a,4
+        rst $30
+        DB 5
+        DW B5_E_HW
+        jp c,VM_ERR_RANGE
+        jp (iy)
+; SPEED() and MAXSPEED(): 1 << $08 (the speed now) and 1 << $09 (the machine's ceiling): 1, 2, 4, 8. The registers are selected by constant.
+BUILTIN_FN_SPEED:
+        ld a,$08
+        out (CH_SEL),a
+        in a,(CH_DAT)
+        jr FN_SPEED_GO
+BUILTIN_FN_MAXSPEED:
+        ld a,$09
+        out (CH_SEL),a
+        in a,(CH_DAT)
+FN_SPEED_GO:
+        and 3
+        ld b,a
+        ld hl,1
+        jp z,VM_PUSH_INT
+.sh:    add hl,hl
+        djnz .sh
+        jp VM_PUSH_INT
 ; Cold start and NEW: AY 2 silent, DMA STOP, the speed ($08) back to $09 and CB_SAVED = $FF (B5_E_HW function 2).
 HW_RESET:
         ld a,2
