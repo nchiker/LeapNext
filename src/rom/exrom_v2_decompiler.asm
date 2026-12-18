@@ -3894,6 +3894,12 @@ STR_TOUCH_FN:  db "TOUCH"
 STR_TOUCH_FN_LEN: equ $-STR_TOUCH_FN
 STR_HIT_FN:    db "HIT"
 STR_HIT_FN_LEN: equ $-STR_HIT_FN
+STR_OPEN_FN:   db "OPEN"
+STR_OPEN_FN_LEN: equ $-STR_OPEN_FN
+STR_FLINE_FN:  db "FLINE$"
+STR_FLINE_FN_LEN: equ $-STR_FLINE_FN
+STR_FEOF_FN:   db "FEOF"
+STR_FEOF_FN_LEN: equ $-STR_FEOF_FN
 STR_MID_FN:    db "MID$"
 STR_MID_FN_LEN: equ $-STR_MID_FN
 
@@ -4001,6 +4007,12 @@ DECOMP_BUILTIN_FN_TABLE:
         db STR_TOUCH_FN_LEN, 1, 0
         dw STR_HIT_FN               ; 42 HIT(n,m)
         db STR_HIT_FN_LEN, 2, 0
+        dw STR_OPEN_FN              ; 43 OPEN(s$,m$) (P8.3)
+        db STR_OPEN_FN_LEN, 2, 3
+        dw STR_FLINE_FN             ; 44 FLINE$(h)
+        db STR_FLINE_FN_LEN, 1, 0
+        dw STR_FEOF_FN              ; 45 FEOF(h)
+        db STR_FEOF_FN_LEN, 1, 0
 
 STR_GOTO:      db "GOTO "
 STR_GOTO_LEN:  equ $-STR_GOTO

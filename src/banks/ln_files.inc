@@ -466,6 +466,7 @@ FP_LOAD_BAS:
 FP_RESET:
         push hl
         push de
+        call FW_CLOSEALL                     ; P8.3: LOAD of a program closes the user handles
         call FARCALL                         ; P6.1: every source block back to the manager (the floor falls to 4)
         DB BANK_SRC
         DW SRC_E_FREE

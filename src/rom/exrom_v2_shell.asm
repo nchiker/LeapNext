@@ -682,6 +682,7 @@ V2_COMPILE_RUN:
     ld a,(V2_RUN_IS_STORED)
     or a
     jr z,.alone_init
+    call V2_CLOSE_USER           ; P8.3: the start of RUN closes the user file handles
     call V2_SESSION_START        ; RC: a RUN starts a new session
     jr .inited
 .alone_init:
@@ -716,7 +717,20 @@ V2_COMPILE_RUN:
     jp V2_SHOW_MESSAGE
 .finished:
     call V2_CODE_HOME
+    ld a,(V2_RUN_IS_STORED)      ; P8.3: the normal end of a stored program closes the user file handles (not after an error or BREAK)
+    or a
+    call nz,V2_CLOSE_USER
     jp KTAB_IO_READ_KEY
+; V2_CLOSE_USER: bank 6 FW_CLOSEALL (the user handles 0-2 closed; a failed close is lost). Cheap test first: no handle open, no far call.
+V2_CLOSE_USER:
+    ld a,(FS_USER)
+    or a
+    ret z
+    ld a,FW_O_CLOSEALL
+    rst $30
+    DB 6
+    DW FS_E_WORD
+    ret
 
 ; Error-message selection (R10.7 P0: memory exhaustion and name/nesting
 ; limits are distinguishable from ordinary syntax/runtime errors).

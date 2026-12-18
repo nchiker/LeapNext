@@ -118,7 +118,7 @@ exist only because of memory.
 | P7.3 | Speed check | L | P7.2 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
 | P8.1 | File words | F | P7.3 | 0.8K bank 6 (as built: bank 6 586 B, HOME 280, bank 3 67) | ok | - | **built 2026-12-18** (step 4): FILES, DELETE, COPY a$ TO b$, RAMDISK; 2,288 pass; `docs/parts/P8.1.md` |
 | P8.2 | Picture files | F | P8.1 | 0.6K | - | - | built (step 4): bank 6 +1,064 B (module 1,058 B), bank 3 +55, HOME +139; 2,293 pass 0 fail; code review pending |
-| P8.3 | Handles | F | P8.2 | 0.8K | - | - | not started (step 4) |
+| P8.3 | Handles | F | P8.2 | 0.8K | - | - | built (step 4): bank 6 -515 B free (module 381 B), HOME -210, bank 3 -17; 2,291 pass 1 fail then fixed; T5 13/13; code review pending |
 | P8.4 | Speed check | L | P8.3 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
 | P9.1 | Web | C | P8.4 | 0.6K | - | - | not started (step 5) |
 | P9.2 | Link | C | P9.1 | 0.9K | - | - | not started (step 5) |

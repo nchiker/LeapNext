@@ -4042,6 +4042,9 @@ BUILTIN_FN_JUMP_TABLE:
         dw BUILTIN_FN_FRAMES    ; fn_index 40 (P7.1)
         dw BUILTIN_FN_TOUCH     ; fn_index 41 (P7.2)
         dw BUILTIN_FN_HIT       ; fn_index 42
+        dw BUILTIN_FN_OPEN      ; fn_index 43 (P8.3)
+        dw BUILTIN_FN_FLINE     ; fn_index 44
+        dw BUILTIN_FN_FEOF      ; fn_index 45
 
 ; BUILTIN_FN_ABS — ABS(x). Pops one value (either tag), pushes its
 ; magnitude. Int path: plain two's-complement negate (always safe, the

@@ -43,8 +43,10 @@ VM_OP_TABLE2:
         dw OP_FILES                     ; 96 (P8.1)
         dw OP_DELETE                    ; 97
         dw OP_RAMDISK                   ; 98
-        dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
+        dw OP_CLOSE                     ; 99 (P8.3)
+        dw OP_FPRINT                    ; 100
         dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
+        dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
         dw ARR_OP_LOADN                 ; 106 (P5.2) a(i,j[,k[,l]])
         dw ARR_OP_STOREN                ; 107
         dw ARR_OP_DIMN                  ; 108
@@ -563,3 +565,101 @@ OP_PICLOAD:
         ld (MOT_WIDE),a
         call VM_SETX
 .done:  jp (iy)
+
+; P8.3: the user handles (docs/parts/P8.1.md 2). FW_H: HL = a handle number -> C (255 when it is over 255: error 27 in bank 6).
+FW_H:
+        ld c,l
+        ld a,h
+        or a
+        ret z
+        ld c,$FF
+        ret
+OP_CLOSE:
+        call VM_POP_COERCE_INT
+        call FW_H
+        ld a,FW_O_CLOSE
+        jp FW_RUN
+OP_FPRINT:
+        rst $10                         ; a$ on top, the handle below it
+        ld a,l
+        call VM_STR_ADDR                ; HL -> [length][content]
+        ld a,(hl)
+        inc hl
+        ld (FW_CNT),a
+        or a
+        jr z,.n
+        ld de,CHUNK_BUF
+        ld c,a
+        ld b,0
+        ldir
+.n:     call VM_POP_COERCE_INT
+        call FW_H
+        ld a,(FW_CNT)
+        ld e,a
+        ld d,0
+        ld a,FW_O_FPRINT
+        jp FW_RUN
+FW_BADMODE:
+        ld a,14
+        jp GATE_ERR
+BUILTIN_FN_OPEN:
+        rst $10                         ; m$ on top, s$ below it
+        ld a,l
+        call VM_STR_ADDR
+        ld a,(hl)
+        dec a
+        jr nz,FW_BADMODE
+        inc hl
+        ld a,(hl)
+        or $20
+        ld b,1
+        cp 'r'
+        jr z,.m
+        inc b
+        cp 'w'
+        jr z,.m
+        inc b
+        cp 'a'
+        jr nz,FW_BADMODE
+.m:     ld a,b
+        ld (FW_I),a
+        ld de,FW_NAMEA
+        call FW_QUOTE
+        ld a,(FW_I)
+        ld b,a
+        ld a,FW_O_OPEN
+        call FW_FAR
+        jp c,GATE_ERR
+        ld l,c
+        ld h,0
+        jp VM_PUSH_INT
+BUILTIN_FN_FLINE:
+        call VM_POP_COERCE_INT
+        call FW_H
+        ld a,FW_O_FLINE
+        call FW_FAR
+        jp c,GATE_ERR
+        ld a,b
+        ld (FW_CNT),a
+        call VM_STR_ALLOC_TEMP          ; HL -> the record, A = its index
+        push af
+        ld a,(FW_CNT)
+        ld (hl),a
+        inc hl
+        or a
+        jr z,.e
+        ex de,hl
+        ld hl,CHUNK_BUF
+        ld c,a
+        ld b,0
+        ldir
+.e:     jp VM_PUSH_STR_RESULT
+BUILTIN_FN_FEOF:
+        call VM_POP_COERCE_INT
+        call FW_H
+        ld a,FW_O_FEOF
+        call FW_FAR
+        jp c,GATE_ERR
+        ld l,c
+        ld h,0
+        jp VM_PUSH_INT

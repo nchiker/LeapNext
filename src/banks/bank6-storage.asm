@@ -262,6 +262,12 @@ FS_CLEAR: ld a,(FS_H)
         ld a,(FS_WR)
         and b
         ld (FS_WR),a
+        ld a,(FS_USER)                        ; P8.3: a user handle's bit and its read-ahead byte too
+        and b
+        ld (FS_USER),a
+        ld a,(FS_PBF)
+        and b
+        ld (FS_PBF),a
         or a
         ret
 
@@ -314,16 +320,20 @@ FS_OPEN: ld (FS_G),a                   ; the mode (FS_G is free here: FS_WAIT lo
         call FS_PRESENT
         cp 1
         ld a,1                                ; no storage part: as "no media"
-        jr nz,.nf
+        jp nz,.nf
         call FS_SELH
-        jr c,.nf
+        jp c,.nf
         push hl                               ; the name (FS_WAIT loses HL)
         call FS_WAIT                          ; idle FIRST: a name written before a failed wait would stay in the part (review H1)
         pop hl
         jp c,.wf
         call FS_CLOSED                        ; an open handle is refused here: the name would go into its file
-        jr c,.nf
+        jp c,.nf
         call FS_CLEAR                         ; the part says closed: any bits are stale (a failed CLOSE leaves them)
+        push hl
+        call FS_BARRIER_O                     ; P8.3 (M1): another handle's failed background job must not show as this OPEN's error
+        pop hl
+        jp c,.nf
         pop bc
         push bc                               ; B = flags
         ld a,(FS_H)
@@ -391,12 +401,14 @@ FS_CLOSE: call FS_SELH
         call FS_BITOF
         ld d,a
         ld a,(FS_OWN)
+        ld hl,FS_USER                         ; P8.3: a user handle is flushed like an owned one
+        or (hl)
         and d
         jr z,.plain
         ld a,(FS_WR)
         and d
         jr z,.plain
-        call FS_INFO
+        call FS_BARRIER
         jp c,FS_FAIL
         ld c,C_FLUSH
         call FS_RUN
@@ -582,7 +594,8 @@ FS_UNWIND: ld d,0
         ret
 
 ; FS_RESET: NEW / MACHINE_RESTORE: ABORT, then CLOSE every open handle (LOOP L8, 4 handles); a CLOSE that times out is ABORTed.
-FS_RESET: ld c,C_ABORT
+FS_RESET: call FW_CLOSEALL                    ; P8.3 (H2): the user handles are closed properly (INFO, FLUSH, CLOSE: a queued write ends) before the ABORT
+        ld c,C_ABORT
         call FS_WR_CMD
         call FS_WAITQ
         ld d,0
@@ -604,6 +617,39 @@ FS_RESET: ld c,C_ABORT
         xor a
         ld (FS_OWN),a
         ld (FS_WR),a
+        ld (FS_USER),a
+        ld (FS_PBF),a
+        ret
+
+; P8.3 (M1): the barrier before an OPEN and inside a CLOSE. INFO is FIFO: it ends after every job queued before it. With another handle open a job of THAT handle may have failed in the
+; background (ERROR shows, globally), so INFO runs twice (a read handle's refill can queue behind the first) and the errors 1-10 are not this call's; 11 and 66 are.
+FS_OTHERS: ld a,(FS_H)                        ; Z = no other handle (user, owned or the ROM's) is open
+        call FS_BITOF
+        cpl
+        ld e,a
+        ld a,(FS_OWN)
+        ld hl,FS_USER
+        or (hl)
+        and e
+        and $0F
+        ret
+FS_BARRIER: call FS_OTHERS
+        jp z,FS_INFO
+        jr FS_BAR2
+FS_BARRIER_O: call FS_OTHERS
+        ret z
+FS_BAR2: call FS_INFO
+        call FS_BARF
+        ret c
+        call FS_INFO
+FS_BARF: ret nc
+        cp E_TIMEOUT
+        jr z,.k
+        cp E_BREAK
+        jr z,.k
+        or a
+        ret
+.k:     scf
         ret
 
 FS_TO_BASIC: cp 12
@@ -615,16 +661,19 @@ FS_TO_BASIC: cp 12
 FS_PRESENT: RDREG R_VER
         or a
         ret
+    DS 6,$FF                                 ; P8.3: moves the code after it so that no instruction starts at $25C8, $25D4, $2AAD or $2AB0 (t1:p25-bank6-watched)
 FS_END:
     INCLUDE "banks/ln_files.inc"             ; P2.5: SAVE / LOAD / VERIFY (FP_END)
     INCLUDE "banks/ln_words.inc"             ; P8.1: FS_WORD (FW_END)
     INCLUDE "banks/ln_pic.inc"               ; P8.2: SAVE / LOAD ... PICTURE (FWP_END)
+    INCLUDE "banks/ln_hand.inc"              ; P8.3: the user handles (FWH_END)
     ASSERT $ <= $4000
     ASSERT FS_END - $2000 <= 1228
-    ASSERT FP_END - $2000 <= 2369           ; P2.5: driver + file commands (measured 2,240); P6.1: 255-character lines, the lines through the source blocks (+46, 2,356); code review H1: FP_RANGE refuses $F228-$F4FF (+8) and the pads of P5.3/P6.1 that no longer help are gone (measured 2,357); P6.5 b: FP_RESET releases the data and compile banks (+12, 2,369)
-    ASSERT FP_END - FS_END <= 1376          ; P6.5 b: +12 (two far calls in FP_RESET, 1,376); P6.1 code review H1 (+8 FP_RANGE, pads removed: 1,364); P6.1 code review H1: +7 (FP_RANGE); P6.1: 1,363 (+46); P2.5: 1290; the part was 1,286 B at the P4.2 baseline and is 1,297 B now (+6 FP_RANGE, +5 pad); (docs/parts/P4.2.md 13). P5.3: both bounds +17, the array hooks' bytes; 1,314 of 1,317
-    ASSERT FW_END - FA_END <= 592           ; P8.1: FILES, DELETE, COPY, RAMDISK (banks/ln_words.inc; measured 586, the note's budget 700; P8.2 and P8.3 renew it)
+    ASSERT FP_END - $2000 <= 2470           ; P8.3: +101 = the 6 B pad and the driver (FS_CLEAR, FS_CLOSE, FS_OPEN, FS_RESET, the barrier) and the FW_CLOSEALL call in FP_RESET; old reasons:           ; P2.5: driver + file commands (measured 2,240); P6.1: 255-character lines, the lines through the source blocks (+46, 2,356); code review H1: FP_RANGE refuses $F228-$F4FF (+8) and the pads of P5.3/P6.1 that no longer help are gone (measured 2,357); P6.5 b: FP_RESET releases the data and compile banks (+12, 2,369)
+    ASSERT FP_END - FS_END <= 1379          ; P6.5 b: +12 (two far calls in FP_RESET, 1,376); P6.1 code review H1 (+8 FP_RANGE, pads removed: 1,364); P6.1 code review H1: +7 (FP_RANGE); P6.1: 1,363 (+46); P2.5: 1290; the part was 1,286 B at the P4.2 baseline and is 1,297 B now (+6 FP_RANGE, +5 pad); (docs/parts/P4.2.md 13). P5.3: both bounds +17, the array hooks' bytes; 1,314 of 1,317
+    ASSERT FW_END - FA_END <= 604           ; P8.1: FILES, DELETE, COPY, RAMDISK (banks/ln_words.inc; measured 586, the note's budget 700; P8.2 and P8.3 renew it)
     ASSERT FWP_END - FW_END <= 1060         ; P8.2: the picture files (banks/ln_pic.inc; measured 1,058; the note's estimate was 800: the block framing and the two directions are separate paths)
+    ASSERT FWH_END - FWP_END <= 410          ; P8.3: the user handles (banks/ln_hand.inc; the note's estimate 800 B for all of P8.3's bank 6 work)
     ASSERT FA_END - FP_END <= 815          ; P5.3: SAVE / LOAD ... ARRAY (measured 803; over the note's 700, docs/parts/P5.3.md 14)
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

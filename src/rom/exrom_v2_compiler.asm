@@ -3405,9 +3405,18 @@ COMPILE_DELETE:
 ; P8.2: SAVE s$ PICTURE and LOAD s$ PICTURE (the opcodes are outside the registry's table: VM_OP_EXT_W). A word without PICTURE is compile error 24.
 OPC_PICSAVE     EQU 120
 OPC_PICLOAD     EQU 121
-COMPILE_NYET:
-        ld a,NOT_YET_CODE
-        jp COMPILE_RAISE_ERROR
+; P8.3: FPRINT h, a$ (the handle, a comma, the string; no comma is error 28).
+COMPILE_FPRINT:
+        rst $08                 ; consume FPRINT
+        call COMPILE_EXPR
+        call CHK_ERR
+        call EXPECT
+        DB TOK_COMMA,28|$80
+        call COMPILE_STR_EXPR
+        call CHK_ERR
+        ld a,OPC_FPRINT
+        rst $20
+        ret
 COMPILE_SAVE:
         rst $08                 ; consume SAVE
         call COMPILE_STR_EXPR
@@ -4310,7 +4319,7 @@ STMT_TABLE:
         DW ($82<<8)|OPC_PICTURE, COMPILE_FLIP, ($82<<8)|OPC_CAMERA   ; tokens 78-80 (P7.1)
         DW COMPILE_SPRITE, ($83<<8)|OPC_MOVE, ($81<<8)|OPC_SHOW, ($81<<8)|OPC_HIDE, ($83<<8)|OPC_GRAB   ; tokens 81-85 (P7.2)
         DW COMPILE_FILES, COMPILE_DELETE, ($81<<8)|OPC_RAMDISK   ; tokens 86-88 (P8.1)
-        DW COMPILE_NYET, COMPILE_NYET                            ; tokens 89-90 (CLOSE, FPRINT: P8.3)
+        DW ($81<<8)|OPC_CLOSE, COMPILE_FPRINT                    ; tokens 89-90 (CLOSE, FPRINT: P8.3)
         DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2), entries 91-92
         ASSERT $ - STMT_TABLE == 186
 

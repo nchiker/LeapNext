@@ -118,6 +118,8 @@ NAMES = (
     "FS_T0",
     "FS_USER",      # P8.1: the user handles' open bits, COPY's destination handle (include/ln_fs_cells.inc)
     "FS_DH",
+    "FS_PBF",       # P8.3: the read-ahead byte of FLINE$ (bit n, byte n)
+    "FS_PB",
     # P2.5: the file command's parse cells (include/ln_fs_cells.inc, HOME only)
     "FS_KIND",
     "FS_VOLN",

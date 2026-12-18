@@ -8,8 +8,6 @@ TOK_NEW_FIRST EQU 68
 BANKS_NEEDED EQU 7
 OPC_POOL_FIRST EQU 109   ; helper opcodes of P4-P6 and the opcodes of P12 come from here in build order (allocation rule b/c/g)
 ; new keyword tokens (reserved; NY until the part named builds the word)
-TOK_KW_CLOSE EQU 89   ; P8.3
-TOK_KW_FPRINT EQU 90   ; P8.3
 TOK_KW_NETID EQU 91   ; P9.2
 TOK_KW_SPEED EQU 92   ; dual: also function FNI_SPEED   ; P10.2
 TOK_KW_CBEEP EQU 93   ; P10.2
@@ -20,9 +18,6 @@ TOK_KW_SELECT EQU 97   ; P12.2
 TOK_KW_WHEN EQU 98   ; P12.3
 TOK_KW_PLAY EQU 99   ; P12.4
 ; new built-in function indices (NY until the part builds the word; the jump table is the part's)
-FNI_OPEN EQU 43   ; P8.3
-FNI_FLINE EQU 44   ; P8.3
-FNI_FEOF EQU 45   ; P8.3
 FNI_SPEED EQU 46   ; P10.2
 FNI_MAXSPEED EQU 47   ; P10.2
 FNI_KEY EQU 48   ; P10.3

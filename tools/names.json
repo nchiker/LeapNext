@@ -977,7 +977,7 @@
    "cls": "KW",
    "tok": 89,
    "sym": "TOK_KW_CLOSE",
-   "ny": true,
+   "ny": false,
    "part": "P8.3"
   },
   {
@@ -985,7 +985,7 @@
    "cls": "KW",
    "tok": 90,
    "sym": "TOK_KW_FPRINT",
-   "ny": true,
+   "ny": false,
    "part": "P8.3"
   },
   {
@@ -1181,7 +1181,7 @@
    "argc": 2,
    "idx": 43,
    "argtype": 3,
-   "ny": true,
+   "ny": false,
    "part": "P8.3"
   },
   {
@@ -1190,7 +1190,7 @@
    "argc": 1,
    "idx": 44,
    "argtype": 128,
-   "ny": true,
+   "ny": false,
    "part": "P8.3"
   },
   {
@@ -1199,7 +1199,7 @@
    "argc": 1,
    "idx": 45,
    "argtype": 0,
-   "ny": true,
+   "ny": false,
    "part": "P8.3"
   },
   {

@@ -34,7 +34,7 @@ FW_JP:  jp (hl)
 FW_BADOP: ld a,30
         scf
         ret
-FW_TAB: DW FW_DELETE, FW_COPY, FW_RAMDISK, FW_DIR, FW_FMT, FW_FREE, FW_PICSAVE, FW_PICL1, FW_PICL2
+FW_TAB: DW FW_DELETE, FW_COPY, FW_RAMDISK, FW_DIR, FW_FMT, FW_FREE, FW_PICSAVE, FW_PICL1, FW_PICL2, FW_OPEN, FW_CLOSE, FW_FPRINT, FW_FLINE, FW_FEOF, FW_CLOSEALL
 FW_NOPS EQU ($ - FW_TAB) / 2
 
 ; FW_PARSE: HL = a quoted name. NC: LN_DETOK_BUF = the name, FS_VOLN. Carry, A = 3 / 14. The closing quote must end the text (a quote inside the string ended it early).

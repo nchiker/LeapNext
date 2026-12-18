@@ -29,7 +29,7 @@ G_C:
     DB 5|$00, "CPLOT", 75   ; P3.5
     DB 4|$00, "COPY", 76   ; P3.5
     DB 6|$00, "CAMERA", 80   ; P7.1
-    DB 5|$10, "CLOSE", 89   ; P8.3
+    DB 5|$00, "CLOSE", 89   ; P8.3
     DB 5|$10, "CBEEP", 93   ; P10.2
     DB 0
 G_D:
@@ -58,10 +58,10 @@ G_F:
     DB 5|$00, "FRAME", 73   ; P3.5
     DB 4|$00, "FLIP", 79   ; P7.1
     DB 5|$00, "FILES", 86   ; P8.1
-    DB 6|$10, "FPRINT", 90   ; P8.3
+    DB 6|$00, "FPRINT", 90   ; P8.3
     DB 6|$20, "FRAMES", 0, 40, $00   ; P7.1
-    DB 5|$30, "FLINE", 1, 44, $80   ; P8.3
-    DB 4|$30, "FEOF", 1, 45, $00   ; P8.3
+    DB 5|$20, "FLINE", 1, 44, $80   ; P8.3
+    DB 4|$20, "FEOF", 1, 45, $00   ; P8.3
     DB 0
 G_G:
     DB 4|$00, "GOTO", 13   ; built
@@ -113,7 +113,7 @@ G_O:
     DB 2|$00, "OR", 48   ; built
     DB 4|$00, "OVER", 60   ; built
     DB 3|$00, "OUT", 65   ; built
-    DB 4|$30, "OPEN", 2, 43, $03   ; P8.3
+    DB 4|$20, "OPEN", 2, 43, $03   ; P8.3
     DB 0
 G_P:
     DB 4|$00, "PROC", 20   ; built

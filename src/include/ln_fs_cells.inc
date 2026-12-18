@@ -10,6 +10,8 @@ FS_T0           EQU SYSVARS_BASE + $111        ; 2: FRAMES at the start of a wai
 ; P8.1: the file words' cells, in the 11 bytes the P2.4 block still had free ($113-$11D).
 FS_USER         EQU SYSVARS_BASE + $113        ; 1: bit n = user handle n (0-2) is open (P8.3)
 FS_DH           EQU SYSVARS_BASE + $114        ; 1: COPY's destination handle
+FS_PBF          EQU SYSVARS_BASE + $115        ; 1: bit n = user handle n holds a byte read ahead (P8.3, FLINE$ after a CR)
+FS_PB           EQU SYSVARS_BASE + $116        ; 3: that byte, one for each user handle
 ; P2.5: the file command's parse cells, in cells P2.1 freed in the $BE7C zone (RAM_SHELL + $0C from P4.2) ("did not reuse", exrom_v2_shell.asm). They cannot overlap the six above (SYSVARS_BASE + $10D..$112). Design choice [G].
 FS_KIND         EQU RAM_SHELL + $0C        ; 1: 0 program, 1 CODE; bit 7 = VERIFY
 FS_VOLN         EQU RAM_SHELL + $0D        ; 1: 0 c:, 1 m:
