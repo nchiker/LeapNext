@@ -1734,6 +1734,8 @@ OP_INPUT_NUM:                   ; RC (Q-15/Q-16): the typed text ('-' first, dig
         call IO_READ_KEY        ; A = translated key code
         cp KEY_ENTER
         jr z,.done
+        cp KEY_DELETE            ; OD21-f: DELETE removes the last typed character
+        jr z,.del
         ld c,a
         ld a,(VM_INPUT_COUNT)
         cp VM_INPUT_TEXT_MAX
@@ -1794,6 +1796,9 @@ OP_INPUT_NUM:                   ; RC (Q-15/Q-16): the typed text ('-' first, dig
         ld a,(VM_INPUT_TARGET_TMP)
         call VM_INPUT_STORE_N        ; INT or FLOAT; P6.2b: a wide target (WIDE_H) is bank 0's store
         jr OP_INPUT_STR.end
+.del:
+        call VM_INPUT_BACK
+        jr .loop
 
 OP_INPUT_STR:
         ld hl,(VM_IP)
@@ -1811,6 +1816,15 @@ OP_INPUT_STR:
         call IO_READ_KEY
         cp KEY_ENTER
         jr z,.done
+        cp KEY_DELETE                ; OD21-f: DELETE removes the last typed character
+        jr nz,.not_del
+        call VM_INPUT_BACK
+        jr c,.loop                   ; none typed
+        ld hl,(VM_INPUT_STR_PTR)
+        dec hl
+        ld (VM_INPUT_STR_PTR),hl
+        jr .loop
+.not_del:
         cp $20                       ; accept printable ASCII only --
         jr c,.loop                    ; same real range check rom/
         cp $7F                         ; exrom_input.asm's own string
@@ -1854,6 +1868,42 @@ OP_INPUT_STR:
 .end:
         call VM_ADVANCE_OUTPUT_ROW
         jp VM_RUN.loop          ; 5.2: a wait polls BREAK (pressed during INPUT: stops after ENTER)
+
+; VM_INPUT_BACK -- OD21-f: DELETE in INPUT. Out: carry = nothing was typed (nothing changes); else the count is one less (the caller drops its own pointer), the cursor is one cell back and that cell is
+; blank. At column 0 (the text wrapped from the line above) the character leaves the buffer but not the screen. Destroys AF, BC, DE, HL.
+VM_INPUT_BACK:
+        ld a,(VM_INPUT_COUNT)
+        or a
+        scf
+        ret z
+        dec a
+        ld (VM_INPUT_COUNT),a
+        ld a,(VM_OUTPUT_COL)
+        or a
+        ret z                        ; NC: the wrapped line's cell is out of reach
+        ld a,' '
+        ld (VM_INPUT_CHARBUF),a
+        xor a
+        ld (VM_INPUT_CHARBUF+1),a
+        call VM_COMPUTE_PRINT_ATTR
+        ld e,a
+        ld a,(VM_OUTPUT_ROW)
+        ld b,a
+        ld a,(VM_OUTPUT_COL)
+        dec a
+        ld c,a
+        ld a,(CURRENT_OVER)
+        ld d,a
+        ld a,e
+        ld hl,VM_INPUT_CHARBUF
+        call TXT_PVEC                ; the blank is printed over the last character
+        ld a,b
+        ld (VM_OUTPUT_ROW),a
+        ld a,c
+        dec a
+        ld (VM_OUTPUT_COL),a         ; back on the cell it erased
+        or a                         ; NC
+        ret
 
 ; R10.5 shrink: OP_ADD/SUB/MUL/DIV shared a near-identical pop/tag-check
 ; prologue and (for ADD/SUB/MUL, and DIV's own float_path) a near-identical
@@ -3174,7 +3224,7 @@ LEX_ACCUM_DIGIT:
 ; NP_FRAC = the number of fraction digits. Destroys AF, BC, DE.
 NP_FRAC:        equ VM_INPUT_COUNT
 NP_FLAGS:       equ VM_INPUT_NEG_TMP     ; bit 0 '-', bit 1 '.' seen
-        DS 1, $FF                ; keeps the .skip loop's `inc hl` off $1A45, a watched fetch address live after the shim (T0 no instruction at $1A45; RUNBOOK 12.3)
+        DS 3, $FF                ; keeps the .skip loop's `inc hl` off $1A45, a watched fetch address live after the shim (T0 no instruction at $1A45; RUNBOOK 12.3). OD21-f: INPUT's DELETE moved this routine; the pad was 1
 NUM_PARSE_CALC:
         xor a
         ld (NP_FLAGS),a
