@@ -12,7 +12,7 @@ export default async function run(ctx) {
   const jt = vm.slice(vm.indexOf('\nBUILTIN_FN_JUMP_TABLE:'), vm.indexOf('\n; BUILTIN_FN_ABS'));
   const jump = [...jt.matchAll(/^\s+dw (BUILTIN_FN_\w+)/gm)].map((m) => m[1]);
   if (rows.length !== jump.length) bad.push(`${rows.length} decompiler rows, ${jump.length} jump-table entries`);
-  const fns = reg.rows.filter((r) => r.cls === 'FN' && !r.ny), byIdx = new Map(fns.map((r) => [r.idx, r]));
+  const fns = [...reg.rows.filter((r) => r.cls === 'FN' && !r.ny), ...(reg.internal_fns ?? [])], byIdx = new Map(fns.map((r) => [r.idx, r]));
   rows.forEach((r, i) => {
     const f = byIdx.get(i);
     if (!f) { bad.push(`fn_index ${i}: a decompiler row (${r.text}) and no built registry row`); return; }

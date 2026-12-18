@@ -391,7 +391,7 @@ TOK_KW_ENDP:        equ 21
 TOK_KW_CALL:        equ 22
 TOK_STRING:         equ 23   ; a "quoted" string literal (R5 addition)
 TOK_STR_IDENT:      equ 24   ; a NAME$ string-variable identifier (R5)
-                             ; 25: was TOK_FLOAT_NUMBER (decimal literals are TOK_FLOAT5 since 5.1)
+TOK_CARET:          equ 25   ; OD21-c: '^' (power). Was TOK_FLOAT_NUMBER (decimal literals are TOK_FLOAT5 since 5.1)
 TOK_COMMA:          equ 26   ; ',' — argument separator (R7 addition,
                                ; needed for PLOT x,y; nothing before R7
                                ; had a multi-argument statement)
@@ -639,6 +639,8 @@ LEX_NEXT_TOKEN_CORE:
         jr z,.single10
         cp ';'
         jr z,.semi
+        cp '^'                   ; OD21-c
+        jr z,.caret
         cp '"'
         jr z,.string_lit
         cp '0'
@@ -756,6 +758,9 @@ LEX_NEXT_TOKEN_CORE:
         jr .advance1
 .semi:
         ld a,TOK_SEMI
+        jr .advance1
+.caret:
+        ld a,TOK_CARET
         jr .advance1
 .number:
         jr LEX_SCAN_NUMBER
@@ -1945,6 +1950,7 @@ COMPILE_ADDITIVE:
 
 COMPILE_TERM:
         call COMPILE_FACTOR
+        call COMPILE_POW_TAIL
 .loop:
         ld a,(TOK_TYPE)
         cp TOK_STAR
@@ -1955,15 +1961,36 @@ COMPILE_TERM:
 .do_mul:
         rst $08
         call COMPILE_FACTOR
+        call COMPILE_POW_TAIL
         ld a,8        ; QUAL shrink: inlined EMIT_OP_MUL
         rst $20
         jr .loop
 .do_div:
         rst $08
         call COMPILE_FACTOR
+        call COMPILE_POW_TAIL
         ld a,9        ; QUAL shrink: inlined EMIT_OP_DIV
         rst $20
         jr .loop
+
+; COMPILE_POW_TAIL -- OD21-c: the powers on the factor just compiled (TERM and the unary minus call it after COMPILE_FACTOR, not through a routine of their own, so a bracket level costs no more Z80 stack
+; than before). `^` binds tighter than * and / and is right-associative: 2^3^2 = 2^(3^2); the exponent is a factor and its own powers, so a unary minus may start it (2^-1) and -x^2 is -(x^2).
+; `x ^ y` is the built-in call fn_index 49 (POW) on x then y (no name row, no new word).
+COMPILE_POW_TAIL:
+        ld a,(TOK_TYPE)
+        cp TOK_CARET
+        ret nz
+        call COMPILE_STACK_CHECK ; a line of 127 carets is 127 levels of this call
+        ret c
+        rst $08                 ; consume '^'
+        call COMPILE_FACTOR
+        call COMPILE_POW_TAIL
+        call CHK_ERR
+        ld a,39                  ; OP_CALL_FN, fn_index 49
+        rst $20
+        ld a,49
+        rst $20
+        ret
 
 ; R8.5 addition: unary minus. Binds to the immediate FACTOR (recurses
 ; into itself, not COMPILE_EXPR/COMPILE_TERM), matching standard
@@ -2000,6 +2027,14 @@ COMPILE_FACTOR:
         ld a,(TOK_TYPE)          ; QUAL (Q-05): -<integer literal> is folded at compile time. With
         cp TOK_NUMBER            ; literal rule L-A, `-32768` used to compile as 0 - $8000, which the
         jr nz,.neg_expr          ; D11 promotion turned into +32768.0000
+        ld hl,(SRC_PTR)          ; OD21-c: -2^2 is -(2^2), not (-2)^2: a literal followed by '^' is not folded
+.fold_sp:
+        ld a,(hl)
+        inc hl
+        cp ' '
+        jr z,.fold_sp
+        cp '^'
+        jr z,.neg_expr
         ld hl,(TOK_VAL)
         ld de,32769
         or a
@@ -2018,7 +2053,8 @@ COMPILE_FACTOR:
         rst $20
         xor a
         rst $20                  ; push literal 0
-        call COMPILE_FACTOR      ; the operand -X applies to
+        call COMPILE_FACTOR      ; the operand -X applies to (OD21-c: with its powers)
+        call COMPILE_POW_TAIL
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         ld a,7        ; QUAL shrink: inlined EMIT_OP_SUB (tail)
         rst $20

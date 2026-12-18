@@ -41,6 +41,7 @@ export function generate() {
     if (r.cls === 'KW') { put('tok', r.tok, 'KW ' + r.name); if (r.ny && (r.tok < RANGES.tok[0] || r.tok > RANGES.tok[1])) problems.push(`NY token ${r.name} ${r.tok} outside ${RANGES.tok}`); }
     else { put('fn', r.idx, 'FN ' + r.name); if (r.ny && (r.idx < RANGES.fn[0] || r.idx > RANGES.fn[1])) problems.push(`NY fn ${r.name} ${r.idx} outside ${RANGES.fn}`); }
   }
+  for (const r of d.internal_fns ?? []) put('fn', r.idx, 'internal FN ' + r.name);   // P12.1 (OD21-c): a function reached by an operator, no name row: its index is checked against the rows'
   for (const o of d.opcodes) { put('op', o.op, 'OP ' + o.name); if (o.op < RANGES.op[0] || o.op >= d.opcode_pool_first) problems.push(`opcode ${o.name} ${o.op} outside ${RANGES.op[0]}-${d.opcode_pool_first - 1}`); }
   const dupName = new Set(); for (const r of d.rows) { const k = r.cls + r.name; if (dupName.has(k) && !(r.part === 'built' && r.name === 'FREE')) problems.push(`row ${k} twice`); dupName.add(k); }
   // ln_names.inc

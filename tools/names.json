@@ -1,5 +1,15 @@
 {
  "note": "P2.3 registry data (docs/parts/P2.3.md). Read by tools/make-names.mjs (writes src/include/ln_names.inc and src/banks/ln_names_rows.inc) and tests/t2/p23-registry.mjs. Rows 'built' are Leap's own (checked by make-names against the build's compiler source); a row with ny:true is reserved, not built: its owning part clears ny, adds its handler and its opcode, and re-runs make-names. argc/argtype of NY function rows are provisional (the owning part may change them); name and index never change.",
+ "internal_fns": [
+  {
+   "name": "POW",
+   "argc": 2,
+   "idx": 49,
+   "argtype": 0,
+   "part": "P12.1",
+   "why": "OD21-c: x ^ y is emitted by COMPILE_POW_TAIL as the call of fn_index 49; no name row (no word POW), so this list is not a registry row: p55-decomp-table reads it with the rows, make-names checks its index"
+  }
+ ],
  "opcode_pool_first": 109,
  "opcodes": [
   {

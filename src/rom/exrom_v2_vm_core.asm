@@ -4048,6 +4048,7 @@ BUILTIN_FN_JUMP_TABLE:
         dw BUILTIN_FN_SPEED     ; fn_index 46 (P10.2)
         dw BUILTIN_FN_MAXSPEED  ; fn_index 47
         dw BUILTIN_FN_KEY       ; fn_index 48 (P10.3)
+        dw BUILTIN_FN_POW       ; fn_index 49 (P12.1, OD21-c: x ^ y; no name row)
 
 ; BUILTIN_FN_ABS — ABS(x). Pops one value (either tag), pushes its
 ; magnitude. Int path: plain two's-complement negate (always safe, the
@@ -4988,6 +4989,93 @@ BUILTIN_FN_NUM:
         DB 1
         DW B1_E_NUM
         jp VM_FLOAT_STORE_RESULT
+; POW -- fn_index 49 (P12.1, OD21-c): x ^ y, emitted only by COMPILE_POW_TAIL (x pushed first, then y); it has no name row, so POW is no word of the language.
+; An INT exponent -127..127: x multiplied |n| - 1 times on the calculator (an INT result while it fits when x is an INT, else a FLOAT), 1 / that for a negative exponent;
+; x^0 = 1 (0^0 too); 0^negative is error 5, 0^positive is 0. Any other exponent: EXP(y * LN x) (bank 1): x < 0 is error 15 (as LN), 67 on overflow.
+BUILTIN_FN_POW:
+        call VM_PREPARE_BINARY_OPERANDS   ; x = VM_FLOAT_A_TAG/VAL, y = VM_FLOAT_B_TAG/VAL
+        ld a,(VM_FLOAT_A_TAG)
+        ld hl,(VM_FLOAT_A_VAL)
+        call VM_FLOAT_TEST_ZERO
+        jr nz,.nonzero
+        ld a,(VM_FLOAT_B_TAG)             ; x = 0: the sign of y
+        ld hl,(VM_FLOAT_B_VAL)
+        call VM_FLOAT_PUSH_FIRST
+        call VM_CALC_CLASSIFY
+        or a
+        jp m,VM_ERR_DIVIDE_BY_ZERO
+        ld hl,0
+        jr nz,.push
+.one:   ld hl,1
+.push:  jp VM_PUSH_INT
+.nonzero:
+        ld a,(VM_FLOAT_B_TAG)
+        or a
+        jr nz,.general
+        ld hl,(VM_FLOAT_B_VAL)
+        ld a,h
+        or a
+        ld a,l
+        jr z,.pos
+        inc h
+        jr nz,.general                    ; not -256..-1
+        neg                               ; A = |n| for n = -127..-1
+        jr z,.general
+.pos:   or a
+        jp m,.general                     ; |n| above 127
+        jr z,.one                         ; x^0
+        push af
+        xor a
+        ld (CALC_SP),a
+        ld a,(VM_FLOAT_A_TAG)
+        ld hl,(VM_FLOAT_A_VAL)
+        call VM_FLOAT_PUSH_TAGGED         ; [x]
+        pop af
+.mul:   dec a
+        jr z,.done
+        push af
+        ld a,(VM_FLOAT_A_TAG)
+        ld hl,(VM_FLOAT_A_VAL)
+        call VM_FLOAT_PUSH_TAGGED         ; [r, x]
+        call VM_CALC_MUL_STUB             ; [r * x]
+        pop af
+        jr .mul
+.done:  ld a,(VM_FLOAT_B_VAL+1)
+        or a
+        jp p,.positive
+        ld hl,1
+        call CALC_INT_TO_FP               ; [r, 1]
+        ld b,0
+        rst $28
+        db $01,$38                        ; exchange: [1, r]
+        call VM_CALC_DIV_STUB             ; [1 / r]
+        jp VM_FLOAT_STORE_RESULT
+.positive:
+        ld a,(VM_FLOAT_A_TAG)
+        or a
+        jp nz,VM_FLOAT_STORE_RESULT       ; a FLOAT base: a FLOAT
+        jp BFN_TRUNC_PUSH                 ; a whole result: an INT when it fits
+.general:
+        ld a,(VM_FLOAT_A_TAG)
+        ld hl,(VM_FLOAT_A_VAL)
+        call VM_FLOAT_PUSH_FIRST
+        call VM_CALC_CLASSIFY
+        or a
+        jp m,BUILTIN_FN_CHR.chr_range_err ; a negative base: error 15
+        ld a,35
+        rst $30
+        DB 1
+        DW B1_E_NUM                       ; [ln x]
+        ld a,(VM_FLOAT_B_TAG)
+        ld hl,(VM_FLOAT_B_VAL)
+        call VM_FLOAT_PUSH_TAGGED         ; [ln x, y]
+        call VM_CALC_MUL_STUB
+        ld a,34
+        rst $30
+        DB 1
+        DW B1_E_NUM                       ; [exp (y ln x)]
+        jp VM_FLOAT_STORE_RESULT
+
 ; BANKS() -- the 8K banks fitted (WIN_FIT, read at cold start)
 BUILTIN_FN_BANKS:
         ld a,(WIN_FIT)
