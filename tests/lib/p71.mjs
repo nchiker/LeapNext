@@ -61,14 +61,44 @@ export const sweep = (verb = '', n = 300, base = 30) => ['FLIP', `FOR i = 0 TO $
 // Samples every frame until the loop's n flips are logged (at most 6,000 frames).
 export function untilFlips(k, log, n, sample) { const out = []; for (let i = 0; i < 6000 && log.length < n; i++) { runFrames(k.m, 1); out.push(sample()); } return out; }
 // Runs a sweep and samples every frame until the loop ends: a frame showing block b must have the motion value of the pass before (value(k) = b - 1, or 12 when b is 1; 0 on the first).
-export function playSweep(k, verb, value, speed = 1, base = 30) {
+export function playSweep(k, verb, value, speed = 1, base = 30, delay = 0) {
   k.program(sweep(verb, 300, base));
   if (speed !== 1) k.m.setSpeed(speed);
   const log = flipLog(k);
+  later(k, delay);   // start phase (docs/parts/P9.1_stop_ruling.md): the RUN key is taken `delay` T later; only the raster phase of the sweep moves
   k.go();
   const seen = untilFlips(k, log, 300, () => [k.v.mode === 2 ? blocks(k, k.v.shown) : [], value(k)]).filter(([b]) => b.length === 1);
   const wrong = seen.filter(([[b], x]) => (b === 1 ? x !== 12 && x !== 0 : x !== b - 1)).map(([[b], x]) => `picture ${b} with ${x}`);
   return { flips: log.length, pictures: new Set(seen.map(([b]) => b[0])).size, wrong, log };
+}
+// Start phases (T of delay before RUN): 36 steps of 4 T, 0-140 T, two periods of the clusters measured for p71-flip-rate (docs/parts/P9.1_stop_ruling.md).
+export const PHASES = Array.from({ length: 36 }, (_, i) => i * 4);
+const BANDS = ['0-38', '39', '40-255', '256-261'];
+// The phase scan of the sweep units. run(patch, delay) is a playSweep. The real ROM must be right at phase 0 (flips, 12 pictures, nothing wrong); a band phase 0 misses is looked for at the other phases (the real ROM must be right at each,
+// first hit wins); each mutant must be caught (a frame wrong) at some phase, and where that is not phase 0 the real ROM is run at that phase as a control. No assertion about the real ROM is weakened.
+export function sweepScan(run, mutants) {
+  const bad = [], notes = [], good = (r) => r.flips >= 290 && r.pictures === 12 && !r.wrong.length;
+  const s = run(null, 0), h = bands(s.log);
+  if (!good(s)) bad.push(`sweep: ${s.flips} flips, ${s.pictures} pictures, ${s.wrong.slice(0, 2).join(', ')}`);
+  for (const b of BANDS) {
+    if (h[b]) continue;
+    let found = null;
+    for (const d of PHASES.slice(1)) {
+      const r = run(null, d);
+      if (!good(r)) { bad.push(`sweep at phase ${d} T: ${r.flips} flips, ${r.pictures} pictures, ${r.wrong.slice(0, 2).join(', ')}`); found = -1; break; }
+      if (bands(r.log)[b]) { found = d; break; }
+    }
+    if (found === null) bad.push(`no write in band ${b} at any of the ${PHASES.length} start phases`);
+    else if (found > 0) notes.push(`band ${b} reached at phase ${found} T`);
+  }
+  for (const [name, patch] of mutants) {
+    let caught = null;
+    for (const d of PHASES) { const r = run(patch, d); if (r.wrong.length) { caught = { d, n: r.wrong.length }; break; } }
+    if (!caught) { bad.push(`the mutant ${name} passes at all ${PHASES.length} start phases (0-140 T)`); continue; }
+    if (caught.d > 0 && !good(run(null, caught.d))) bad.push(`the real ROM is wrong at phase ${caught.d} T (the mutant ${name} was caught there)`);
+    notes.push(`${name}: ${caught.n} frames wrong at phase ${caught.d} T`);
+  }
+  return { bad, notes, s };
 }
 // Mutants of the fast test (cp 39 / jr c, the only one in bank 5): always fast; no test of $67; 40 for 39.
 const fastAt = (banks) => find(banks, [0x20, null, 0xFE, 39, 0x38, null]);

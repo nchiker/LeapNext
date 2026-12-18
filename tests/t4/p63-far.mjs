@@ -111,7 +111,7 @@ export default async function run(ctx) {
     F.setProgram(lines);
     typeKeys(m, SY, [...Buffer.from('RUN', 'latin1'), 13], { maxInstr: 900_000_000 });
     const at = S(label);
-    // P8.2: the compile bank (bank 3, GATE_SHOWN 3) now has an instruction at VM_RET3's address ($37E0, COMPILE_STACK_CHECK): a hit while the compiler is shown is not the handler
+    // P8.2: the compile bank (bank 3, GATE_SHOWN 3) now has an instruction at VM_RET3's address (COMPILE_STACK_CHECK landed there; the address moves whenever bank 3 grows, so none is written here): a hit while the compiler is shown is not the handler
     let hit = runUntil(m, [at], { maxInstr: 900_000_000 });
     while (hit.status === 'HIT' && shown() === 3) { m.stepInstruction(); hit = runUntil(m, [at], { maxInstr: 900_000_000 }); }
     if (hit.status !== 'HIT') throw new Error(`${what}: ${label} was not reached`);
