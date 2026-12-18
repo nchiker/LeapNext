@@ -64,7 +64,7 @@ CSTK_LIMIT:     equ $6000               ; the compile stack's lowest byte (D3: t
     DEFINE PADV_2 2
     ENDIF
     IFNDEF PADV_3
-    DEFINE PADV_3 2
+    DEFINE PADV_3 4
     ENDIF
     IFNDEF PADV_4
     DEFINE PADV_4 2
