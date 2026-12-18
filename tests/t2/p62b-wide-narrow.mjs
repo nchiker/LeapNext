@@ -14,7 +14,9 @@ const LIFTED_X = ['corpus:if.elseif_kw', 'corpus:ns.elseif'];
 const LIFTED_G = ['corpus:pkg.sprite.badslot', 'corpus:ns.hit', 'manual:app.verr.ve19'];
 // P10.2: CBEEP is built (Leap ran it as a package call, the stage-0 build stopped at NOT YET): the four cases that use it compile now
 const LIFTED_P = ['manual:kw.cbeep.1', 'manual:pkg.cbeep.1', 'manual:app.verr.ve15.h', 'manual:app.verr.ve15.i'];
-const LIFTED = [...LIFTED_W, ...LIFTED_X, ...LIFTED_G, ...LIFTED_P];
+// P12.1 (OD21 a, b, c, e, class J): a one-line IF, _ in a name, ^ and INPUT a(1) stopped at a compile error in the stage-0 build and compile now
+const LIFTED_J = ['corpus:if.single_line', 'corpus:lex.ident.underscore', 'corpus:ns.pow', 'corpus:input.array'];
+const LIFTED = [...LIFTED_W, ...LIFTED_X, ...LIFTED_G, ...LIFTED_P, ...LIFTED_J];
 export default async function run(ctx) {
   const rec = JSON.parse(Buffer.from(ctx.file(SHA_FILE)).toString('utf8'));
   const { shas, skipped } = narrowShas(ctx);

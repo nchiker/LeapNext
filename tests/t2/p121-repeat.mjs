@@ -1,4 +1,4 @@
-// P12.1 t2:p121-repeat (docs/parts/P12.1.md): REPEAT name ... END REPEAT name and named EXIT. Programs run on the full machine (compile + run, T3's procedure): names, nesting, EXIT at any depth, EXIT crossing FOR loops, plain END and STOP still halt, EXIT FOR skips REPEAT frames; the errors: 58 name missing, 59 body not closed by END REPEAT of the same name / EXIT of a name not open, 64 stray END REPEAT, 63 EXIT FOR with no FOR, 56 NEXT over a REPEAT.
+// P12.1 t2:p121-repeat (docs/parts/P12.1.md): REPEAT name ... END REPEAT name and named EXIT. Programs run on the full machine (compile + run, T3's procedure): names, nesting, EXIT at any depth, EXIT crossing FOR loops, plain END and STOP still halt, EXIT FOR skips REPEAT frames; the errors: 58 name missing (REPEAT, END REPEAT), 44 EXIT followed by neither FOR nor a name, 59 body not closed by END REPEAT of the same name / EXIT of a name not open, 64 stray END REPEAT, 63 EXIT FOR with no FOR, 56 NEXT over a REPEAT.
 import { pathToFileURL } from 'node:url';
 import { ctxEnv, runCase } from '../lib/t3.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -22,7 +22,7 @@ const RUN = [
   [['CALL p(3)', 'END', 'PROC p(v)', 'n = 0', 'REPEAT a', 'n = n + 1', 'IF n = v THEN', 'EXIT a', 'ENDIF', 'END REPEAT a', 'PRINT n', 'ENDP'], '3'],                        // a REPEAT inside a PROC
 ];
 const ERR = [
-  [['REPEAT', 'END REPEAT a'], 58, 0], [['REPEAT 3'], 58, 0], [['REPEAT a', 'PRINT 1', 'END REPEAT'], 58, 2], [['PRINT 1', 'EXIT'], 58, 1], [['REPEAT a', 'EXIT', 'END REPEAT a'], 58, 1],
+  [['REPEAT', 'END REPEAT a'], 58, 0], [['REPEAT 3'], 58, 0], [['REPEAT a', 'PRINT 1', 'END REPEAT'], 58, 2], [['PRINT 1', 'EXIT'], 44, 1], [['REPEAT a', 'EXIT', 'END REPEAT a'], 44, 1], [['EXIT 5'], 44, 0],
   [['REPEAT a', 'PRINT 1'], 59, 2], [['REPEAT a', 'PRINT 1', 'END REPEAT b'], 59, 2], [['REPEAT a', 'REPEAT b', 'END REPEAT a', 'END REPEAT b'], 59, 2], [['EXIT a'], 59, 0], [['REPEAT a', 'END REPEAT a', 'EXIT a'], 59, 2],
   [['REPEAT a', 'EXIT b', 'END REPEAT a'], 59, 1],
   [['END REPEAT a'], 64, 0], [['PRINT 1', 'END REPEAT a'], 64, 1],
@@ -43,6 +43,6 @@ export default async function run(ctx) {
     const r = one(lines);
     if (r.t3c.ce !== ce || r.t3c.line !== line || r.t3c.stop !== 'message') bad.push(`${JSON.stringify(lines).slice(0, 70)}: ce ${r.t3c.ce} line ${r.t3c.line}, wanted ${ce} at ${line}`);
   }
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join(' | ') + (bad.length > 4 ? ` (+${bad.length - 4} more)` : '') : `${RUN.length} programs run to the expected screen, ${ERR.length} programs stop at the expected compile error and line (58, 59, 64, 63, 56)` };
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join(' | ') + (bad.length > 4 ? ` (+${bad.length - 4} more)` : '') : `${RUN.length} programs run to the expected screen, ${ERR.length} programs stop at the expected compile error and line (58, 59, 44, 64, 63, 56)` };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p121-repeat');

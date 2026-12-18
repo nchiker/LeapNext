@@ -4427,6 +4427,12 @@ COMPILE_EXIT_FOR:
 ; P12.1 EXIT name: the REPEAT of that name, outward through any depth of blocks. Each FOR crossed leaves its run-time frame(s): one OP_FOR_POP, two for a wide id (as NEXT, :4146-4160).
 ; A PROC barrier ends the walk (error 59, as no REPEAT of that name).
 .named:
+        ld a,(TOK_TYPE)
+        cp TOK_IDENT
+        jr z,.nm0
+        ld a,44                  ; EXIT followed by neither FOR nor a name: Leap's error 44 kept
+        jp COMPILE_RAISE_ERROR
+.nm0:
         call LOOP_NAME           ; C = lo, B = h
         ret c
         call CSTK_TOP
