@@ -353,6 +353,9 @@ export const R3_ALLOW = [
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers (select $27, data $2F); the pictures part', part: 'none (P7.1)' })),
   // P8.1: the file words' register writes in bank 6 (FS_WORD, include banks/ln_words.inc): the part's argument ($C8-$CB, FW_ARG) and the INFO result read (FW_FREE's RDREG). No OUT (C) or block-out site.
   ...['FW_ARG', 'FW_FREE'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'the storage part registers $C0-$CF (select $27, data $2F); the file words', part: 'none (P8.1 driver words)' })),
+  // P8.2: the picture files in bank 6 (banks/ln_pic.inc): the video registers $41 $42 $43 $47 $48 $5B $5C and the part's $CC, by constant (t1:p82-regs); no OUT (C) or block-out site except inir/otir after one select.
+  ...['FWP_PALOUT', 'FWP_RECOUT'].map((label) => ({ listing: 'banks', label, count: 1, reason: 'the SCLD 2 palette / cell record data register after one select: one OTIR (R5)', part: 'none (P8.2)' })),
+  ...['FWP_PALIN', 'FWP_RECIN', 'FWP_RDMODE', 'FWP_RDDRAWN', 'FWP_RDBASE', 'FWP_WRBASE', 'FWP_PIDX', 'FWP_RIDX', 'FWP_CLRX', 'FWP_RDX'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers and the storage part XOR register (select $27, data $2F); the picture files', part: 'none (P8.2)' })),
   { listing: 'banks', label: 'SRC_DMA', count: 0, reason: 'the DMA registers $F1-$F3 (select $27, data $2F); the line store moves its tails and halves by place and address (DMA.md)', part: 'none (P6.1; the first and only user of the DMA)' },
 ];
 const OUT_C = new Set([0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x71, 0x79]), OUT_BLK = new Set([0xA3, 0xB3, 0xAB, 0xBB]);

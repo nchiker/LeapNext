@@ -385,3 +385,4 @@ specific problem (RUNBOOK section 3).
 2026-12-17 | P7.2 | built (step 3) | 2,266 pass, 0 fail, 14 skip; then 6 pass after a test tightening; T5 13/13 | code review. Not tried on a Pi 400.
 2026-12-17 | step 3 | closed: review fixes 8f81468, faster FLIP wait 1b3bfcc, ref-p72 | 2,280 pass 1 fail, then impacted 8 pass 0 fail 2,273 skip; T5 13/13 | owner T6 due. Not tried on a Pi 400.
 2026-12-18 | P8.1 | built (step 4) | 2,288 pass, 0 fail; bank 6 free 4,438, bank 3 1,914, HOME below shim 1,951 | code review. Not tried on a Pi 400.
+2026-12-18 | P8.2 | built (step 4) | 2,293 pass, 0 fail (after two fix passes: typed-word pins, a T0 selftest address, t4:p63-far address clash); bank 6 free 3,374, bank 3 1,859, HOME below shim 1,812; module 1,058 B over its 800 B estimate | code review. Not tried on a Pi 400.

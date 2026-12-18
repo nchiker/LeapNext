@@ -19,7 +19,15 @@ V2_FILE_CMD:
     or a
     jr z,.bare
     cp '"'
-    jr nz,V2_FILE_PLAIN                  ; `save = 1`, `LOAD(3)`: stored as text, as before
+    jp nz,V2_FILE_PLAIN                  ; `save = 1`, `LOAD(3)`: stored as text, as before
+    ld a,c
+    cp 2
+    jr nc,.cmd
+    push hl
+    call V2_FILE_ISPIC                   ; P8.2: SAVE "x" PICTURE / LOAD "x" PICTURE are program lines (compiled), not commands; `:SAVE "x" PICTURE` runs at once
+    pop hl
+    jp z,V2_FILE_PLAIN
+.cmd:
     call V2_HIST_REC                     ; P4.7b (keeps C)
     xor a
     ld (VM_HALTED),a                     ; an immediate statement clears the BREAK flag and the error code once (P2.4 "Immediate versus run mode")
@@ -73,6 +81,31 @@ V2_FILE_CMD:
     call V2_SHOW_MESSAGE
     or a
     ret
+
+; Z = the typed line ends with PICTURE (any case, trailing spaces ignored). Keeps C.
+V2_FILE_ISPIC:
+    ld hl,EDIT_LINE_BUF
+.e: ld a,(hl)
+    or a
+    jr z,.back
+    inc hl
+    jr .e
+.back:
+    dec hl
+    ld a,(hl)
+    cp ' '
+    jr z,.back
+    ld de,V2_FILE_KW_PICT + 6
+    ld b,7
+.c: ld a,(de)
+    xor (hl)
+    and $DF
+    ret nz
+    dec hl
+    dec de
+    djnz .c
+    ret
+V2_FILE_KW_PICT: DB "PICTURE",0
 
 V2_FILE_TRY:
     ld hl,EDIT_LINE_BUF

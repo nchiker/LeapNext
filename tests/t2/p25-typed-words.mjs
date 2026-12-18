@@ -1,6 +1,6 @@
 // P2.5 T2 t2:p25-typed-words (replaces t2:p21-typed-tape-words): the typed file commands on a fresh full machine, typed with typeKeys. `SAVE "A"` makes A.BAS, shows SAVED, stores nothing, FS_OWN 0; NEW; `LOAD "A"` brings the program back
 // (LOADED); `VERIFY "A"` (VERIFIED). Kept from the P2.1 unit's second half: `:PRINT 7*6` runs and is not stored (row shows 42), a plain line is stored and LIST shows it. `save = 1`, `LOAD(3)` and `save"x"` are stored as text
-// (PROG_END + length + 3); bare SAVE -> SYNTAX ERROR, nothing stored; `SAVE "Z" ALL`, `... ARRAY x`, `... EXT`, `... PICTURE` -> SYNTAX ERROR and no file made; `LOAD "NONE"` -> RUNTIME ERROR 22.
+// (PROG_END + length + 3); bare SAVE -> SYNTAX ERROR, nothing stored; `SAVE "Z" ALL`, `... ARRAY x`, `... EXT` -> SYNTAX ERROR and no file made (P8.2: `... PICTURE` is a program line now); `LOAD "NONE"` -> RUNTIME ERROR 22.
 import { pathToFileURL } from 'node:url';
 import { fileKit, diskHost } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -36,14 +36,14 @@ export default async function run(ctx) {
   }
   notes.push('`save = 1`, `LOAD(3)`, `save"x"` stored as text');
   F.type('NEW');
-  for (const [line, want] of [['SAVE', 'SYNTAX ERROR'], ['SAVE "Z" ALL', 'SYNTAX ERROR'], ['SAVE "Z" ARRAY x', 'ARRAY NOT DIMD'], ['SAVE "Z" EXT', 'SYNTAX ERROR'], ['SAVE "Z" PICTURE', 'SYNTAX ERROR'], ['LOAD "NONE"', 'RUNTIME ERROR 22'], ['save "bad name"', 'RUNTIME ERROR 23'], ['verify', 'SYNTAX ERROR']]) {
+  for (const [line, want] of [['SAVE', 'SYNTAX ERROR'], ['SAVE "Z" ALL', 'SYNTAX ERROR'], ['SAVE "Z" ARRAY x', 'ARRAY NOT DIMD'], ['SAVE "Z" EXT', 'SYNTAX ERROR'], ['LOAD "NONE"', 'RUNTIME ERROR 22'], ['save "bad name"', 'RUNTIME ERROR 23'], ['verify', 'SYNTAX ERROR']]) {
     t = F.cmd(line);
     if (t !== want) bad.push(`${line}: row 23 "${t}", wanted "${want}"`);
     if (F.end() !== start) bad.push(`${line}: stored`);
     if (F.own() !== 0) bad.push(`${line}: FS_OWN ${F.own()}`);
   }
   if (d.names().some((n) => n.startsWith('Z'))) bad.push(`a file Z* was made: ${d.names()}`);
-  notes.push('bare SAVE/VERIFY and ALL/ARRAY/EXT/PICTURE -> SYNTAX ERROR, no file; missing file 22; bad name 23; nothing stored');
+  notes.push('bare SAVE/VERIFY and ALL/ARRAY/EXT -> SYNTAX ERROR, no file (P8.2: SAVE "Z" PICTURE is a stored program line, t2:p82-errors); missing file 22; bad name 23; nothing stored');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

@@ -93,6 +93,7 @@ G_L:
     DB 3|$20, "LEN", 1, 10, $01   ; built
     DB 5|$20, "LOWER", 1, 16, $81   ; built
     DB 4|$20, "LEFT", 2, 17, $81   ; built
+    DB 4|$00, "LOAD", 101   ; P8.2
     DB 2|$20, "LN", 1, 35, $00   ; P5.5
     DB 0
 G_M:
@@ -154,6 +155,7 @@ G_S:
     DB 4|$00, "SHOW", 83   ; P7.2
     DB 5|$50, "SPEED", 92   ; P10.2
     DB 6|$10, "SELECT", 97   ; P12.2
+    DB 4|$00, "SAVE", 100   ; P8.2
     DB 5|$30, "SPEED", 0, 46, $00   ; P10.2
     DB 0
 G_T:

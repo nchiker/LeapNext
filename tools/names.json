@@ -1061,6 +1061,22 @@
    "part": "P12.4"
   },
   {
+   "name": "SAVE",
+   "cls": "KW",
+   "tok": 100,
+   "sym": "TOK_KW_SAVE",
+   "ny": false,
+   "part": "P8.2"
+  },
+  {
+   "name": "LOAD",
+   "cls": "KW",
+   "tok": 101,
+   "sym": "TOK_KW_LOAD",
+   "ny": false,
+   "part": "P8.2"
+  },
+  {
    "name": "PIXEL",
    "cls": "FN",
    "argc": 2,

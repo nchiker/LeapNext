@@ -255,6 +255,8 @@ export function editorText(m) {
 // P4.7a: a mode-4 screen with text beyond column 31: row 23 alone as chipPicture reads it (the status row and messages), every other byte $FF.
 export const chipPictureRow23 = (m) => chipNarrow4(m, m.added.video, 23);
 // P4.7a: the screen's text as it is: the editor's 64 columns in mode 4, else chipText.
+// P8.2: the chip's video object after the pending marks are flushed (a unit may not read m.bus itself): ram, record(i), colour(n), mode, drawn, windowBase.
+export const chipSettled = (m) => { const v = m.added.video; v.freeAt(m.bus.ticks); return v; };
 export const screenRows = (m) => (m.added?.video?.mode === 4 ? editorText(m) : chipText(m));
 // P3.3: the chip's picture in any mode, for units that compute their own expectations (the wide modes have no oracle; PLAN review finding 21). cell(row, col) gives the eight pattern bytes
 // ("set" = not the cell's paper, as chipPicture), the cell's record (ink, paper, flags) and the ink pixel colours found; pixel(x, y) the palette index; shape = { cols, rows, width, height, colours }.

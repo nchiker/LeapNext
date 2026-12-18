@@ -11,4 +11,7 @@ FW_O_COPY       EQU 1            ; the quoted names at DETOK_BUF + 128 (from) an
 FW_O_RAMDISK    EQU 2            ; DE = kilobytes
 FW_O_DIR        EQU 3            ; B = volume, DE = first entry; out B = entries (0-16) in CHUNK_BUF, C = 1 when more follow
 FW_O_FMT        EQU 4            ; B = entry 0-15 of CHUNK_BUF -> its line at DETOK_BUF
+FW_O_PICSAVE    EQU 6            ; P8.2: SAVE s$ PICTURE (the quoted name at DETOK_BUF + 128)
+FW_O_PICL1      EQU 7            ; P8.2: LOAD s$ PICTURE part 1: out B = the file's mode, C = the drawn picture, D = the chip's mode
+FW_O_PICL2      EQU 8            ; P8.2: part 2, after HOME has switched the mode when it differs
 FW_O_FREE       EQU 5            ; B = volume -> the free-bytes line at DETOK_BUF

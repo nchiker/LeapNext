@@ -6,10 +6,10 @@ import { pathToFileURL } from 'node:url';
 import { makeEnv, runCase, parseSyms, SYM_FILES, glyphPath } from '../lib/t3.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
-const NY = [72, 'NOTYET'], E2 = [2, 'SYNTAX ERROR 2'], E32 = [32, 'SYNTAX ERROR 32'], E64 = [64, 'UNEXPECTED'];
+const NY = [72, 'NOTYET'], E2 = [2, 'SYNTAX ERROR 2'], E32 = [32, 'SYNTAX ERROR 32'], E64 = [64, 'UNEXPECTED'], E24 = [24, 'SYNTAX ERROR 24'], E3 = [3, 'SYNTAX ERROR 3'];   // P8.2: SAVE and LOAD are reserved words (owner 2026-12-18): without PICTURE they are compile error 24, with no string 3
 const WORDS = [['CBEEP 100,0,1', NY], ['ULAPLUS 1', E2], ['LPRINT 1', E32], ['LLIST', E64],
-  ['a = FOO(1)', E64], ['SAVE "A"', E2], ['LOAD "A"', E2], ['VERIFY "A"', E2], ['SAVE', E64]];   // each as line 1 after `INK 1`: compile error at line 1
-const OK = ['a = POINT(1,2)', 'PRINT DIV(7,2)', 'PRINT MOD(7,2)', 'SAVE = 1'];                    // compile cleanly (core words, or a plain variable named SAVE)
+  ['a = FOO(1)', E64], ['SAVE "A"', E24], ['LOAD "A"', E24], ['VERIFY "A"', E2], ['SAVE', E3], ['SAVE = 1', E3]];   // each as line 1 after `INK 1`: compile error at line 1
+const OK = ['a = POINT(1,2)', 'PRINT DIV(7,2)', 'PRINT MOD(7,2)'];                    // compile cleanly (core words)
 
 export default async function run(ctx) {
   const sym = (n) => { try { return ctx.sym('build-exrom', n); } catch { return ctx.sym('build-home', n); } };

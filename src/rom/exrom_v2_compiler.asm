@@ -3402,6 +3402,31 @@ COMPILE_DELETE:
         rst $20
         ret
 
+; P8.2: SAVE s$ PICTURE and LOAD s$ PICTURE (the opcodes are outside the registry's table: VM_OP_EXT_W). A word without PICTURE is compile error 24.
+OPC_PICSAVE     EQU 120
+OPC_PICLOAD     EQU 121
+COMPILE_NYET:
+        ld a,NOT_YET_CODE
+        jp COMPILE_RAISE_ERROR
+COMPILE_SAVE:
+        rst $08                 ; consume SAVE
+        call COMPILE_STR_EXPR
+        call CHK_ERR
+        call EXPECT
+        DB 78,24|$80            ; PICTURE
+        ld a,OPC_PICSAVE
+        rst $20
+        ret
+COMPILE_LOAD:
+        rst $08                 ; consume LOAD
+        call COMPILE_STR_EXPR
+        call CHK_ERR
+        call EXPECT
+        DB 78,24|$80
+        ld a,OPC_PICLOAD
+        rst $20
+        ret
+
 ; P7.1: FLIP, no arguments.
 COMPILE_FLIP:
         rst $08                 ; consume FLIP
@@ -4145,9 +4170,14 @@ COMPILE_STATEMENT_LIST:
         ; so a handler's ret comes back to it (the same 2 B of Z80 stack a call used). The paths that go back to .loop or leave the list drop that return first.
         ; A = the token on entry to the handler (and B, D for the fixed-argument words). A token over 77 is a word of P3-P12 with no handler yet: error NOT_YET_CODE. Tokens that start no statement: error 64.
         ld a,(TOK_TYPE)
-        cp 89                    ; P8.1: tokens 86-88 (FILES DELETE RAMDISK) have rows; CLOSE and FPRINT (P8.3) and the rest stay NOT YET
+        cp 91                    ; P8.1: tokens 86-88 (FILES DELETE RAMDISK) have rows; P8.2: SAVE 100 and LOAD 101 are table entries 91 and 92; CLOSE 89 and FPRINT 90 (P8.3) and the rest stay NOT YET
+        jr c,.tok
+        cp 100
+        jr c,.not_yet
+        cp 102
         jr nc,.not_yet
-        ld hl,STMT_TABLE
+        sub 9
+.tok:   ld hl,STMT_TABLE
         add a,a
         ld e,a
         ld d,0
@@ -4280,7 +4310,9 @@ STMT_TABLE:
         DW ($82<<8)|OPC_PICTURE, COMPILE_FLIP, ($82<<8)|OPC_CAMERA   ; tokens 78-80 (P7.1)
         DW COMPILE_SPRITE, ($83<<8)|OPC_MOVE, ($81<<8)|OPC_SHOW, ($81<<8)|OPC_HIDE, ($83<<8)|OPC_GRAB   ; tokens 81-85 (P7.2)
         DW COMPILE_FILES, COMPILE_DELETE, ($81<<8)|OPC_RAMDISK   ; tokens 86-88 (P8.1)
-        ASSERT $ - STMT_TABLE == 178
+        DW COMPILE_NYET, COMPILE_NYET                            ; tokens 89-90 (CLOSE, FPRINT: P8.3)
+        DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2), entries 91-92
+        ASSERT $ - STMT_TABLE == 186
 
 ; COMPILE_PROGRAM — the top-level entry point. Primes the first token,
 ; compiles the whole program via COMPILE_STATEMENT_LIST (which must stop

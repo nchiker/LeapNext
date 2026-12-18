@@ -677,7 +677,13 @@ VM_FLOAT_ADDR16:    equ VM_FLOAT_ADDR + 3   ; HL = id16 -> HL = RT_FLOATTAB + 5 
 ; VM_OP_EXT_W: VM_OP_EXT's out-of-range exit (A = opcode - 78): the eleven cold wide opcodes 109-119 are OP_WIDE, all else is illegal.
 VM_OP_EXT_W:
         cp 31 + 11
+        jr c,OP_WIDE
+        sub 42                          ; P8.2: 120 SAVE ... PICTURE, 121 LOAD ... PICTURE (outside the registry's table)
+        cp 2
         jp nc,VM_ERR_ILLEGAL_OPCODE
+        or a
+        jp z,OP_PICSAVE
+        jp OP_PICLOAD
 OP_WIDE:                        ; bank 0 reads the opcode at VM_IP - 1 and its operands. Carry clear: done. Carry set: A = 0 skip (OP_JMP), 1 FOR_NEXT's branch, 2 DIM, 3 DIM$, 4 INPUT n, 5 INPUT n$ (their operands are read, the narrow routine runs from its post-operand label)
         rst $30
         DB 0

@@ -64,6 +64,9 @@ OP_MODE:
         jr nz,.go
         ld a,2
 .go:
+        call MODE_APPLY
+        jp (iy)
+MODE_APPLY:                             ; A = the mode 1-6 (P8.2: also LOAD ... PICTURE of another mode): the switch, both pictures cleared, drawn = shown = 0
         rst $30
         DB 4
         DW B4_E_MODE
@@ -78,8 +81,7 @@ OP_MODE:
         pop af
         call GFX_CLS_ATTR
         xor a
-        call MOT_SET_DRAWN
-        jp (iy)
+        jp MOT_SET_DRAWN
 ; A -> the drawn picture register. Destroys AF.
 MOT_SET_DRAWN:
         push af
@@ -526,3 +528,38 @@ FW_PRINTLN:
         ld a,c
         ld (VM_OUTPUT_COL),a
         jp VM_ADVANCE_OUTPUT_ROW
+
+; P8.2: SAVE s$ PICTURE; LOAD s$ PICTURE: part 1 (bank 6) returns B = the file's mode, C = the picture drawn on, D = the chip's mode; a different mode switches (owner 4) and the drawn picture is put back;
+; part 2 reads the rest. Modes 1-2: the cell records changed behind the shadow, so the wide path (MOT_WIDE) is taken until the next mode write.
+OP_PICSAVE:
+        ld de,FW_NAMEA
+        call FW_QUOTE
+        ld a,FW_O_PICSAVE
+        jp FW_RUN
+OP_PICLOAD:
+        ld de,FW_NAMEA
+        call FW_QUOTE
+        ld a,FW_O_PICL1
+        call FW_FAR
+        jp c,GATE_ERR
+        ld a,b
+        ld (FW_VOL),a
+        ld e,a
+        ld a,c
+        ld (FW_I),a                     ; the drawn picture
+        ld a,e
+        cp d
+        jr z,.same
+        call MODE_APPLY
+        ld a,(FW_I)
+        call MOT_SET_DRAWN
+.same:  ld a,FW_O_PICL2
+        call FW_FAR
+        jp c,GATE_ERR
+        ld a,(FW_VOL)
+        cp 3
+        jr nc,.done
+        ld a,1
+        ld (MOT_WIDE),a
+        call VM_SETX
+.done:  jp (iy)
