@@ -3746,10 +3746,25 @@ COMPILE_IF:
         ld a,(IF_SKIP_BANK)
         ld b,$40
         call IF_OPEN
-        jr COMPILE_IF_BLOCK      ; R8.5 Group 3 -- anything other than
-                                    ; GOTO after THEN is the start of a
-                                    ; block IF's own THEN-body (see
-                                    ; COMPILE_IF_BLOCK's own header)
+        ld a,(TOK_TYPE)
+        cp TOK_COLON
+        jr z,COMPILE_IF_BLOCK   ; a line end or ':' straight after THEN: a block IF (R8.5 Group 3, see COMPILE_IF_BLOCK's header)
+        ; OD21-a: anything else after THEN is a one-line IF: its body runs to the line end (or to an ELSE / ELSEIF / ENDIF on the line). The frame (kind $20) tells
+        ; .after_stmt to end the statement list at the line end; COMPILE_IF_BLOCK then closes the IF's slots there as ENDIF does.
+        call CSTK_OPEN           ; carry = no room (error 62)
+        ret c
+        ld de,CSTK_FRAME_LEN-1
+        add hl,de
+        ld (hl),$20
+        call COMPILE_IF_BLOCK
+        ld a,(COMPILE_ERROR_CODE)
+        or a
+        ret nz
+        call CSTK_TOP
+        call CSTK_KIND
+        cp $20
+        jp nz,ERR_OPEN_FRAME     ; a FOR or REPEAT opened in the body and never closed
+        jp CSTK_CLOSE
 .have_goto:
         rst $08                 ; consume GOTO
         call EXPECT
@@ -3809,6 +3824,22 @@ COMPILE_IF_BLOCK:
         cp TOK_KW_ENDIF
         jr z,.endif
 .bad:
+        ld a,(TOK_TYPE)         ; OD21-a: a one-line IF's body ends at the line end (a TOK_COLON .after_stmt left unconsumed) or at EOF: it closes as ENDIF does, consuming nothing
+        cp TOK_COLON
+        jr z,.line
+        or a
+        jr nz,.e9
+.line:
+        call CSTK_TOP
+        jr z,.e9
+        call CSTK_KIND
+        cp $20
+        jr nz,.e9
+.lclose:
+        call IF_CLOSE
+        jr z,.lclose
+        ret
+.e9:
         ld a,9                   ; expected ELSE, ELSEIF or ENDIF (ENDIF after ELSE)
         ld (COMPILE_ERROR_CODE),a
         ret
@@ -4644,6 +4675,15 @@ COMPILE_STATEMENT_LIST:
         ld a,(TOK_TYPE)
         cp TOK_COLON
         jr nz,.not_colon
+        ld a,(LEX_LINE+1)       ; OD21-a: a line end (not a ':') ends the list when the innermost frame is a one-line IF's
+        bit LEX_NEWLINE_PENDING,a
+        jr z,.consume
+        call CSTK_TOP
+        jr z,.consume
+        call CSTK_KIND
+        cp $20
+        ret z
+.consume:
         rst $08
         jp .loop
 .not_colon:
