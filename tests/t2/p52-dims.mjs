@@ -35,7 +35,8 @@ export default async function run(ctx) {
   go('size 0', ['n = 0', 'DIM a(n)'], { ve: 10 });
   go('size -1', ['n = 0 - 1', 'DIM a(3, n)'], { ve: 10 });
   go('string count 0', ['n = 0', 'DIM a$(n)'], { ve: 10 });
-  go('size 32768', ['DIM a(32768)'], { ve: 11 });
+  go('size 32768 (a whole float: a size since OD21-g, P12.1)', ['DIM a(32768)', 'a(32767) = 3', 'PRINT a(32767)'], { out: ['3'] });
+  go('size 65536 (a float of 65,536 or more)', ['DIM a(65536)'], { ve: 64 });
   go('size 1.5', ['DIM a(1.5)'], { ve: 11 });
   go('string width from a variable', ['w = 9', 'DIM a$(3, w)'], { ce: 34 });
   go('the same name twice', ['DIM a(3)', 'DIM a(4)'], { ce: 38 });
