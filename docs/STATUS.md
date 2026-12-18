@@ -15,7 +15,7 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 Read this file, then PLAN 5.3 (step 5) with the P9.1 row in 5.1 and RUNBOOK 12. Step 4 is closed. Rules: Sonnet builds; Opus only for reviews and night-rule decisions; Fable only by the P6.2b escalation or the owner's word; impacted tests only, foreground, one run at a time, no `pgrep` wait loops; check CPU load before a parallel run (normally `--jobs 4`); one commit per part with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`, push `main`; never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Hard stops: a unit failing twice, baseline mismatch, disk writes, more than 8 command banks, the Pi 400, T6. A bank-7 compile bank, `--rebuild-baseline` and a `--make-ref` refusal go to the owner. Name the model on every subagent call.
 
 ## Next
-1. Step 5 (P9.1 Web onward, PLAN 5.3). The step-4 reference (`--make-ref`, `ref-p83`) is not made yet: it is the owner's or the step-5 start's call.
+1. Step 5 (P9.1 Web onward, PLAN 5.3). The step-4 reference `ref-p83` is made (`--make-ref P8.3`, build `254e07c1361b`; T5 13/13 inside PLAN 6.1, boot 82.26 frames).
 2. Compile-bank budget (note P6.5 "As built (f)"): bank 3 has 1,842 B; steps 5-12 need about 1,430 B at the middle estimate [E]. Step 7 is the swing item. Re-check the watched `$3D00 $3D03 $3D06` when bank 3 grows past `$3D00`.
 3. The owner's typed test (T6) is due for steps 3 and 4 (no record of one for step 2). It does not block step 5.
 4. Left open from the step-4 code review (docs/parts/P8.1.md 15): L1 (OPEN barrier timeout skips ABORT), L3 (stale address in a comment), L5 (a not-yet-function case in `t2:p23-notyet`), L6 (FILES and COPY first argument: literal or variable only).
