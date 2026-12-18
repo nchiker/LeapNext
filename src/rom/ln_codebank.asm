@@ -166,6 +166,10 @@ SPILL_RET:                           ; the oldest RAM frame returned: refill fro
     jp   SPILL_FAR
 ; V2_SPILL_EXIT: the shell's VM exit (replaces the call CHIP_IDLE after KTAB_VM_RUN): the spill banks go back (end, error and BREAK all pass here)
 V2_SPILL_EXIT:
+    xor  a                       ; P10.1: DMA STOP, AY 2 silent, $08 back (bank 5, B5_E_HW function 0): on every exit, so USR code, REG and a CBEEP that was cut short are covered too
+    rst  $30
+    DB   5
+    DW   B5_E_HW
     ld   a, (MOT_USED)           ; P7.1: a program that used a motion word: the chip's drawn picture and "with flip" go back
     or   a
     call nz, MOT_EXIT

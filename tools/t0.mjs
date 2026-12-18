@@ -359,6 +359,9 @@ export const R3_ALLOW = [
   // P9.1: the network part's registers $D0-$D9 in bank 6 (banks/ln_net.inc): one row per enclosing label that selects or writes them, by constant (t1:p91-regs checks the numbers); no OUT (C) or block-out site (INIR only).
   ...['FN_SELH', 'FN_WR_CMD', 'FN_WAIT', 'FN_ERR', 'FN_AVAIL', 'FN_OPENED', 'FN_OPEN', 'FN_READ', 'FN_CLOSEU', 'FN_ABORTALL', 'FN_EOF', 'FN_WRITE', 'FN_NETID'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the network part registers $D0-$D9 (select $27, data $2F); the only user', part: 'none (P9.1; P9.2 adds FN_EOF, FN_WRITE, FN_NETID: the link)' })),
+  // P10.1: the hardware words (bank 5, banks/ln_hw.inc): DMA STOP, AY 2 and the speed by constant; B5_HW's SOUND chip 2 selects a run-time register by OUT (C): two sites (t1:p101-regs checks the rest).
+  { listing: 'banks', label: 'B5_HW', count: 2, reason: 'AY 2 register $80 + r (select $27, data $2F) of SOUND chip,r,v: r is a run-time value (0-15, checked), so an OUT (C) pair', part: 'none (P10.1)' },
+  ...['B5_HW_EXIT', 'B5_HW_RESET'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'DMA STOP $F1, AY 2 $87-$8A and the speed $08 (select $27, data $2F), by constant: the VM exit and NEW', part: 'none (P10.1)' })),
   { listing: 'banks', label: 'SRC_DMA', count: 0, reason: 'the DMA registers $F1-$F3 (select $27, data $2F); the line store moves its tails and halves by place and address (DMA.md)', part: 'none (P6.1; the first and only user of the DMA)' },
 ];
 const OUT_C = new Set([0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x71, 0x79]), OUT_BLK = new Set([0xA3, 0xB3, 0xAB, 0xBB]);

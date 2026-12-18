@@ -693,3 +693,24 @@ BUILTIN_FN_FEOF:
         ld l,c
         ld h,0
         jp VM_PUSH_INT
+; P10.1 (docs/parts/P10.1.md): VM_OP_EXT_W's tail (A = opcode - 120, 2 or more): 122 is SOUND chip,r,v, all else is illegal.
+VM_OP_EXT_W2:
+        cp 2
+        jp nz,VM_ERR_ILLEGAL_OPCODE
+; SOUND chip,r,v (the compiler pushed chip, r, v; bank 5 checks and writes; carry = out of range, error 14, nothing written).
+OP_SOUND3:
+        ld b,3
+        call GFX5_ARGS
+        ld a,1
+        rst $30
+        DB 5
+        DW B5_E_HW
+        jp c,VM_ERR_RANGE14
+        jp (iy)
+; Cold start and NEW: AY 2 silent, DMA STOP, the speed ($08) back to $09 and CB_SAVED = $FF (B5_E_HW function 2).
+HW_RESET:
+        ld a,2
+        rst $30
+        DB 5
+        DW B5_E_HW
+        ret

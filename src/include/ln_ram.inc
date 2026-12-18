@@ -55,6 +55,11 @@ MOT_USED            EQU RAM_MOT          ; 1: a motion word ran since the last m
 MOT_WIDE            EQU RAM_MOT + 1      ; 1: the drawn picture has changed in modes 1-2: TXT_X stays set (the attribute copy describes one picture)
 MOT_TOUCH           EQU RAM_MOT + 2      ; 16: the touch bits not yet told (TOUCH), 8 "a sprite" then 8 "the picture"
     ASSERT RAM_VM2 + RAM_VM2_SIZE <= RAM_MOT && RAM_MOT + RAM_MOT_SIZE <= RAM_VM
+; P10.1 (docs/parts/P10.1.md 7): the hardware words' cells. CB_SAVED = the speed ($08) CBEEP took away, to be put back at a VM exit ($FF = nothing to put back; set by HW_RESET at cold start and NEW). 2 B: one spare.
+RAM_HW              EQU $EBE2
+RAM_HW_SIZE         EQU 2
+CB_SAVED            EQU RAM_HW
+    ASSERT RAM_MOT + RAM_MOT_SIZE <= RAM_HW && RAM_HW + RAM_HW_SIZE <= RAM_VM
 RAM_SYM             EQU $ED00     ; symbol, run-table, array-store and session cells + the compile zone (382 B; SYM_COUNTS..SESS_SAVE+22 share a page)
 RAM_SYM_SIZE        EQU 382
 RAM_FOR             EQU $EBA0     ; FOR_FRAME_ADDR_TMP (2 B; 23 kept)

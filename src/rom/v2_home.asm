@@ -134,6 +134,7 @@ MGR_STMT_DROP:
 ; the cold start's end (was the EXROM's entry)
 V2_SHELL_ENTRY:
     call ARR_RESET               ; P5.2: the data space and the descriptor cache (RAM holds noise on hardware)
+    call HW_RESET                ; P10.1: the banks are checked by now: CB_SAVED = $FF, AY 2 silent, DMA STOP
     jp V2_COMMAND_LOOP
     INCLUDE "rom/exrom_v2_shell.asm"
     INCLUDE "rom/exrom_files.asm"            ; P2.5: SAVE / LOAD / VERIFY

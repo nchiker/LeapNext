@@ -680,7 +680,7 @@ VM_OP_EXT_W:
         jr c,OP_WIDE
         sub 42                          ; P8.2: 120 SAVE ... PICTURE, 121 LOAD ... PICTURE (outside the registry's table)
         cp 2
-        jp nc,VM_ERR_ILLEGAL_OPCODE
+        jp nc,VM_OP_EXT_W2              ; P10.1: 122 SOUND chip,r,v (ln_modes.asm); the rest is illegal
         or a
         jp z,OP_PICSAVE
         jp OP_PICLOAD

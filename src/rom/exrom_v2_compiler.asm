@@ -3555,9 +3555,23 @@ COMPILE_BEEP:
 
 ; COMPILE_SOUND — SOUND <register>,<data>  (matches V1's own
 ; BASIC_STMT_SOUND argument order)
+; P10.1: SOUND chip,register,data: a comma after the second argument starts a third and the opcode is 122 (outside the registry's table: VM_OP_EXT_W); two arguments compile as before (opcode 30).
 COMPILE_SOUND:
-        ld a,30        ; QUAL shrink: the opcode of EMIT_OP_SOUND
-        jr COMPILE_2ARG_STMT
+        rst $08                 ; consume SOUND
+        call COMPILE_EXPR
+        call COMPILE_EXPECT_COMMA_EXPR
+        call CHK_ERR
+        ld b,30
+        ld a,(TOK_TYPE)
+        cp TOK_COMMA
+        jr nz,.emit
+        call COMPILE_EXPECT_COMMA_EXPR
+        call CHK_ERR
+        ld b,122
+.emit:
+        ld a,b
+        rst $20
+        ret
 
 ; COMPILE_POKE — POKE <address>,<value>  (matches V1's own
 ; BASIC_STMT_POKE argument order)

@@ -1077,6 +1077,7 @@ V2_REC_NEW:
     rst $30                      ; P6.1: and every source block (the floor falls back to 4)
     DB BANK_SRC
     DW SRC_E_FREE
+    call HW_RESET                ; P10.1: AY 2 silent, DMA STOP, $08 = $09 (PLAN 1.9)
     jp MEM_INIT_V2
 V2_REC_IMM:
     call V2_HIST_REC
