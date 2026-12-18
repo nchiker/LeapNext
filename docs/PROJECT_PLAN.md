@@ -123,9 +123,9 @@ exist only because of memory.
 | P9.1 | Web | C | P8.4 | 0.6K | - | - | done, `7c6ada4` (step 5) |
 | P9.2 | Link | C | P9.1 | 0.9K | - | - | done, `f83e720` (step 5) |
 | P9.3 | Speed check | L | P9.2 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
-| P10.1 | Sound | F | P9.3 | 0.3K bank 7 | - | - | built (step 6, bank 5: B5_E_HW, VM-exit hook, `SOUND chip,r,v`), not yet committed |
-| P10.2 | Speed words | F | P10.1 | 0.3K | - | - | built (step 6, bank 5: `SPEED n`, `SPEED()`, `MAXSPEED()`, `CBEEP`; 387 B in 3 places), not yet committed |
-| P10.3 | Keys, `REG`, `MEMCOPY` | F | P10.2 | 0.5K | - | - | built (step 6: `KEY()` in HOME, `REG` and `MEMCOPY` in bank 5; 0.37K in 3 places), T5 13/13, not yet committed; Opus code review of the whole step follows |
+| P10.1 | Sound | F | P9.3 | 0.3K bank 7 | - | - | done (step 6, bank 5: B5_E_HW, VM-exit hook, `SOUND chip,r,v`), `eb8b532`, fixes `0786a6b` |
+| P10.2 | Speed words | F | P10.1 | 0.3K | - | - | done (step 6: `SPEED n`, `SPEED()`, `MAXSPEED()`, `CBEEP`), `5080d0f`, fixes `0786a6b` |
+| P10.3 | Keys, `REG`, `MEMCOPY` | F | P10.2 | 0.5K | - | - | done (step 6: `KEY()`, `REG`, `MEMCOPY`), `60c47ce`, fixes `0786a6b`, T5 13/13, `ref-p103` |
 | P10.4 | Speed check | L | P10.3 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
 | P11.1 | Final speed check, Pi 400 run | L | P10.4 | none | - | - | not started (step 13) |
 | P11.2 | Release (first) | L | P11.1 | - | - | - | not started (step 13) |
