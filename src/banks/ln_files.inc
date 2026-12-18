@@ -80,8 +80,19 @@ FS_PARSE:
         pop de
         ret c
         bit 0,c
-        ret nz
-        ld hl,FX_BAS
+        jr z,.def
+        ld a,(FS_VOLN)                       ; P9.1: a name with its own extension; a net name (C = 1 from FN_NAME) takes no CODE or ARRAY (23)
+        cp 2
+        jr c,.ok
+        ld a,(FS_KIND)
+        or a
+        jr z,.ok
+        ld a,3
+        scf
+        ret
+.ok:    or a
+        ret
+.def:   ld hl,FX_BAS
         ld a,(FS_KIND)
         or a
         jr z,.cpy
@@ -105,7 +116,7 @@ FP_SKIP: ld a,(hl)
 FP_NAME: inc hl
         ld a,(hl)
         or a
-        jr z,.syn                            ; a quote at the very end of the line: no name, no closing quote (review L5: never read past the line's zero)
+        jp z,.syn                            ; a quote at the very end of the line: no name, no closing quote (review L5: never read past the line's zero)
         xor a
         ld (FS_VOLN),a
         inc hl
@@ -120,7 +131,9 @@ FP_NAME: inc hl
         ld a,1
         ld (FS_VOLN),a
         jr .sk
-.nm:    cp 'c'
+.nm:    cp 'w'
+        jp z,FN_NAME                         ; P9.1: w: (P9.2 adds n:): the text is not copied (banks/ln_net.inc)
+        cp 'c'
         jr nz,.bad
 .sk:    inc hl
         inc hl
@@ -811,4 +824,5 @@ FX_BAS: DB ".BAS",0
 FX_TAP: DB ".TAP",0
 FK_CODE: DB "code",0
 FP_END:
+    DS 2,$FF                             ; P9.1: keeps the code after it off $2AAD and $2AB0 (t1:p25-bank6-watched)
     INCLUDE "banks/ln_arrfile.inc"       ; P5.3: SAVE / LOAD ... ARRAY

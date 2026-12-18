@@ -230,6 +230,8 @@ FS_BITOF: ld b,a
 FS_UNWIND_ONE:
         ld a,(FS_H)
         ld c,a
+        call FN_ISNET                         ; P9.1: a net handle is ABORTed and cleared (banks/ln_net.inc)
+        jp nz,FN_UNWIND
         call FS_SELH
         ld b,2
 .p:     push bc
@@ -268,6 +270,12 @@ FS_CLEAR: ld a,(FS_H)
         ld a,(FS_PBF)
         and b
         ld (FS_PBF),a
+        ld a,(FS_NETU)                        ; P9.1: the net bits (HL and DE are kept: FS_OPEN and FW_DIR need them)
+        and b
+        ld (FS_NETU),a
+        ld a,(FS_NETL)
+        and b
+        ld (FS_NETL),a
         or a
         ret
 
@@ -311,7 +319,9 @@ FS_VOL: ld a,R_VOL                           ; B bit 0 = volume
 ; FS_OPEN: A = 1 read / 2 write / 3 append, B = volume (bit 0) | $80 owned, C = handle, HL = name.
 ; Out: NC, HL = size low, DE = size high; or C, A = status.
 ; The handle's bits (owned, write, volume) are set BEFORE the OPEN is sent, so that FS_FAIL can unwind an OPEN that is still queued.
-FS_OPEN: ld (FS_G),a                   ; the mode (FS_G is free here: FS_WAIT loses DE)
+FS_OPEN: bit 1,b                        ; P9.1: B bit 1 = a net volume (w:, n:): banks/ln_net.inc
+        jp nz,FN_OPEN
+        ld (FS_G),a                   ; the mode (FS_G is free here: FS_WAIT loses DE)
         dec a
         cp 3
         ld a,E_STATE                          ; A must be 1-3: anything else would be sent as another command
@@ -395,7 +405,10 @@ FS_OPEN: ld (FS_G),a                   ; the mode (FS_G is free here: FS_WAIT lo
 
 ; FS_CLOSE: C = handle. An owned handle opened for writing first drains the part's queue with INFO (a background piece that
 ; failed shows as ERROR), then is FLUSHed; a failure at either DISCARDs (the old file stays).
-FS_CLOSE: call FS_SELH
+FS_CLOSE: call FN_ISNET                 ; P9.1: a net handle waits at most W1 (NE_W1 frames)
+        ld hl,NE_W1
+        jp nz,FN_CLOSEU
+        call FS_SELH
         ret c
         ld a,(FS_H)
         call FS_BITOF
@@ -455,7 +468,9 @@ FS_AVAIL: push de
         ret
 
 ; FS_READ: C = handle, HL = destination, DE = count. Out: NC, HL advanced, DE = bytes NOT read (not 0 = end of file); or C, A = status.
-FS_READ: call FS_SELH
+FS_READ: call FN_ISNET
+        jp nz,FN_READ
+        call FS_SELH
         ret c
         ld b,0
         call FS_DIR
@@ -517,7 +532,9 @@ FS_FAIL_C: scf
         jp FS_FAIL
 
 ; FS_WRITE: C = handle, HL = source, DE = count. Out: NC, HL advanced, DE = 0; or C, A = status.
-FS_WRITE: call FS_SELH
+FS_WRITE: call FN_ISNET
+        jp nz,FN_WRITE
+        call FS_SELH
         ret c
         ld b,1
         call FS_DIR
@@ -594,7 +611,8 @@ FS_UNWIND: ld d,0
         ret
 
 ; FS_RESET: NEW / MACHINE_RESTORE: ABORT, then CLOSE every open handle (LOOP L8, 4 handles); a CLOSE that times out is ABORTed.
-FS_RESET: call FW_CLOSEALL                    ; P8.3 (H2): the user handles are closed properly (INFO, FLUSH, CLOSE: a queued write ends) before the ABORT
+FS_RESET: call FW_CLOSEALL_N                  ; P8.3 (H2): the user handles are closed properly (INFO, FLUSH, CLOSE: a queued write ends) before the ABORT; P9.1: a net CLOSE waits at most 100 frames
+        call FN_ABORTALL                      ; P9.1: every net handle ABORTed, the net cells zero
         ld c,C_ABORT
         call FS_WR_CMD
         call FS_WAITQ
@@ -661,19 +679,21 @@ FS_TO_BASIC: cp 12
 FS_PRESENT: RDREG R_VER
         or a
         ret
-    DS 6,$FF                                 ; P8.3: moves the code after it so that no instruction starts at $25C8, $25D4, $2AAD or $2AB0 (t1:p25-bank6-watched)
+    DS 15,$FF                                ; P9.1: 15 (was 6; t1:p25-bank6-watched, with the 2 B pad after FP_END). P8.3: moves the code after it so that no instruction starts at $25C8, $25D4, $2AAD or $2AB0 (t1:p25-bank6-watched)
 FS_END:
     INCLUDE "banks/ln_files.inc"             ; P2.5: SAVE / LOAD / VERIFY (FP_END)
     INCLUDE "banks/ln_words.inc"             ; P8.1: FS_WORD (FW_END)
     INCLUDE "banks/ln_pic.inc"               ; P8.2: SAVE / LOAD ... PICTURE (FWP_END)
     INCLUDE "banks/ln_hand.inc"              ; P8.3: the user handles (FWH_END)
+    INCLUDE "banks/ln_net.inc"               ; P9.1: the network part, web side (FN_END)
     ASSERT $ <= $4000
     ASSERT FS_END - $2000 <= 1228
-    ASSERT FP_END - $2000 <= 2470           ; P8.3: +101 = the 6 B pad and the driver (FS_CLEAR, FS_CLOSE, FS_OPEN, FS_RESET, the barrier) and the FW_CLOSEALL call in FP_RESET; old reasons:           ; P2.5: driver + file commands (measured 2,240); P6.1: 255-character lines, the lines through the source blocks (+46, 2,356); code review H1: FP_RANGE refuses $F228-$F4FF (+8) and the pads of P5.3/P6.1 that no longer help are gone (measured 2,357); P6.5 b: FP_RESET releases the data and compile banks (+12, 2,369)
-    ASSERT FP_END - FS_END <= 1379          ; P6.5 b: +12 (two far calls in FP_RESET, 1,376); P6.1 code review H1 (+8 FP_RANGE, pads removed: 1,364); P6.1 code review H1: +7 (FP_RANGE); P6.1: 1,363 (+46); P2.5: 1290; the part was 1,286 B at the P4.2 baseline and is 1,297 B now (+6 FP_RANGE, +5 pad); (docs/parts/P4.2.md 13). P5.3: both bounds +17, the array hooks' bytes; 1,314 of 1,317
-    ASSERT FW_END - FA_END <= 604           ; P8.1: FILES, DELETE, COPY, RAMDISK (banks/ln_words.inc; measured 586, the note's budget 700; P8.2 and P8.3 renew it)
+    ASSERT FP_END - $2000 <= 2554           ; P8.3: +101 = the 6 B pad and the driver (FS_CLEAR, FS_CLOSE, FS_OPEN, FS_RESET, the barrier) and the FW_CLOSEALL call in FP_RESET; old reasons:           ; P2.5: driver + file commands (measured 2,240); P6.1: 255-character lines, the lines through the source blocks (+46, 2,356); code review H1: FP_RANGE refuses $F228-$F4FF (+8) and the pads of P5.3/P6.1 that no longer help are gone (measured 2,357); P6.5 b: FP_RESET releases the data and compile banks (+12, 2,369)
+    ASSERT FP_END - FS_END <= 1405          ; P6.5 b: +12 (two far calls in FP_RESET, 1,376); P6.1 code review H1 (+8 FP_RANGE, pads removed: 1,364); P6.1 code review H1: +7 (FP_RANGE); P6.1: 1,363 (+46); P2.5: 1290; the part was 1,286 B at the P4.2 baseline and is 1,297 B now (+6 FP_RANGE, +5 pad); (docs/parts/P4.2.md 13). P5.3: both bounds +17, the array hooks' bytes; 1,314 of 1,317
+    ASSERT FW_END - FA_END <= 633           ; P8.1: FILES, DELETE, COPY, RAMDISK (banks/ln_words.inc; measured 586, the note's budget 700; P8.2 and P8.3 renew it)
     ASSERT FWP_END - FW_END <= 1060         ; P8.2: the picture files (banks/ln_pic.inc; measured 1,058; the note's estimate was 800: the block framing and the two directions are separate paths)
-    ASSERT FWH_END - FWP_END <= 440          ; P8.3: the user handles (banks/ln_hand.inc; the note's estimate 800 B for all of P8.3's bank 6 work)
+    ASSERT FWH_END - FWP_END <= 479          ; P8.3: the user handles (banks/ln_hand.inc; the note's estimate 800 B for all of P8.3's bank 6 work)
     ASSERT FA_END - FP_END <= 815          ; P5.3: SAVE / LOAD ... ARRAY (measured 803; over the note's 700, docs/parts/P5.3.md 14)
+    ASSERT FN_END - FWH_END <= 592           ; P9.1: the network part, web side (banks/ln_net.inc; measured 592, the note's estimate 700 B for all P9.1 bank 6 work: this plus the prologues and direct-caller branches in the driver, ln_hand.inc, ln_files.inc and ln_words.inc)
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

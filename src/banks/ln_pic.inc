@@ -100,7 +100,7 @@ FWP_TAP: DB ".TAP", 0
 
 ; the name rules; a name without a dot gets .TAP (owner decision 6)
 FWP_NAME: ld hl,FW_NAMEA
-        call FW_PARSE
+        call FW_PARSEC
         ret c
         bit 0,c
         ret nz

@@ -39,7 +39,11 @@ FW_NOPS EQU ($ - FW_TAB) / 2
 
 ; FW_PARSE: HL = a quoted name. NC: LN_DETOK_BUF = the name, FS_VOLN. Carry, A = 3 / 14. The closing quote must end the text (a quote inside the string ended it early).
 FW_PARSE:
-        call FP_NAME
+        ld a,(hl)
+        inc a                                 ; P9.1: $FF first = a net name (HOME wrote it quoted at LN_CHUNK_BUF: up to 255 characters)
+        jr nz,.n
+        ld hl,LN_CHUNK_BUF
+.n:     call FP_NAME
         ret c
         ld a,(hl)
         or a
@@ -48,9 +52,19 @@ FW_PARSE:
         scf
         ret
 
+; FW_PARSEC: FW_PARSE for the words that take c: and m: only (DELETE, PICTURE): a net volume is status 3 (23).
+FW_PARSEC:
+        call FW_PARSE
+        ret c
+        ld a,(FS_VOLN)
+        cp 2
+        ccf                                   ; carry = a net volume
+        ld a,3
+        ret
+
 FW_DELETE:
         ld hl,FW_NAMEA
-        call FW_PARSE
+        call FW_PARSEC
         ret c
         ld a,(FS_VOLN)
         ld b,a
@@ -106,12 +120,17 @@ FW_COPY:
         ld hl,FW_NAMEB
         call FW_PARSE
         ret c
+        ld a,(FS_VOLN)
+        cp 2
+        ccf
+        ld a,5                                ; P9.1: the destination is on a net volume: w: is read only (25); P9.2 gives n: 23
+        ret c
         call FW_FREEH
         ret c
         ld (FS_DH),a
         ld hl,FW_TMP
         ld a,(FW_TMPV)
-        or $80
+        or $88                               ; $80 owned, $08 raw (a w: source: the bytes as they are, OPEN_WEB)
         ld b,a
         ld c,FH
         ld a,1

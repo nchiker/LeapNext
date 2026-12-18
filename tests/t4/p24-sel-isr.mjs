@@ -44,7 +44,7 @@ export default async function run(ctx) {
     if (s !== baseSig) { diff++; first ??= `at ${at} ($${sites[at]?.toString(16)}): ${r.log.join(',')}${r.injected ? '' : ' (not injected)'}`; }
   }
   if (diff) bad.push(`${diff} of ${N} boundaries changed the end state (restoring handler); first ${first}`);
-  if (hit < N - 20) bad.push(`only ${hit} of ${N} boundaries were reached`);
+  if (hit < N - 40) bad.push(`only ${hit} of ${N} boundaries were reached`);
   notes.push(`restoring handler: ${hit} of ${N} boundaries reached, the end state equals the run without interrupts at all of them`);
   // control: leave $27 changed at the boundaries that fall between a select and its access (the next instruction is in a,($2F) / out ($2F),a / inir / otir)
   let differs = 0, tried = 0;

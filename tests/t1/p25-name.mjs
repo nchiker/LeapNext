@@ -11,7 +11,7 @@ const CASES = [
   ['"A"', { vol: 0, name: 'A.BAS' }], ['"a"', { vol: 0, name: 'A.BAS' }], ['"c:x"', { vol: 0, name: 'X.BAS' }], ['"C:X"', { vol: 0, name: 'X.BAS' }], ['"m:Foo"', { vol: 1, name: 'FOO.BAS' }], ['"M:foo.txt"', { vol: 1, name: 'FOO.TXT' }],
   ['"x.txt"', { vol: 0, name: 'X.TXT' }], ['"12345678"', { vol: 0, name: '12345678.BAS' }], ['"12345678.123"', { vol: 0, name: '12345678.123' }], ['"A-B_1.T-1"', { vol: 0, name: 'A-B_1.T-1' }], ['"x.a"', { vol: 0, name: 'X.A' }],
   ['"123456789"', { err: 3 }], ['"12345678.1234"', { err: 3 }], ['"abc.abcd"', { err: 3 }], ['"a.b.c"', { err: 3 }], ['"a."', { err: 3 }], ['".a"', { err: 3 }], ['""', { err: 3 }], ['"c:"', { err: 3 }], ['"m:"', { err: 3 }],
-  ['"t:x"', { err: 3 }], ['"w:x"', { err: 3 }], ['"n:x"', { err: 3 }], ['"a:x"', { err: 3 }], ['"a b"', { err: 3 }], ['"a/b"', { err: 3 }], ['"a*"', { err: 3 }], ['"a$"', { err: 3 }], ['"a:b"', { err: 3 }], ['"\xE9"', { err: 3 }],
+  ['"t:x"', { err: 3 }], ['"n:x"', { err: 3 }], ['"a:x"', { err: 3 }], ['"a b"', { err: 3 }], ['"a/b"', { err: 3 }], ['"a*"', { err: 3 }], ['"a$"', { err: 3 }], ['"a:b"', { err: 3 }], ['"\xE9"', { err: 3 }],
   ['"abc', { err: 14 }], ['"c:abc', { err: 14 }],
   ['"x"   ', { vol: 0, name: 'X.BAS', kind: 0 }],
   ['"x" CODE', { vol: 0, name: 'X.TAP', kind: 1, start: 0, len: 0 }], ['"x" CODE 32768', { vol: 0, name: 'X.TAP', kind: 1, start: 32768, len: 0 }], ['"x" CODE 32768,100', { vol: 0, name: 'X.TAP', kind: 1, start: 32768, len: 100 }],
@@ -45,6 +45,9 @@ export default async function run(ctx) {
     }
     if (!peek(m, DB + 13, 4).every((v) => v === 0xEE)) bad.push(`${tag}: the guard bytes after DETOK_BUF's 13th byte changed`);
   }
+  // P9.1: w: is a volume now (the name stays in the text, FN_P; the name checks are t2:p91-names): the parse is accepted and FS_VOLN is 2
+  poke(m, K.NAME, [...Buffer.from('"w:x"'), 0]);
+  { const r = K.call(FS_E_PARSE, { h: K.NAME >> 8, l: K.NAME & 255, a: 0x5A }); n++; if (r.carry || peek(m, CELL.vol, 1)[0] !== 2) bad.push(`"w:x": carry ${r.carry} a ${r.a} volume ${peek(m, CELL.vol, 1)[0]}, wanted ok and volume 2`); }
   // L5: a quote at the very end of the line, with a stale ':' just past the line's zero: still 14 (no closing quote), never 3 (the parse must not read past the zero)
   poke(m, K.NAME, [0x22, 0, 0x3A, 0x58, 0]);
   { const r = K.call(FS_E_PARSE, { h: K.NAME >> 8, l: K.NAME & 255, a: 0x5A }); n++; if (!r.carry || r.a !== 14) bad.push(`quote at the end + stale ':' : carry ${r.carry} a ${r.a}, wanted 14`); }

@@ -389,14 +389,31 @@ FW_QUOTE:
         ld a,l
         call VM_STR_ADDR                ; HL -> [length][content]
         pop de
-        ld a,'"'
-        ld (de),a
-        inc de
         ld b,(hl)
         inc hl
+        ld c,40
         ld a,b
-        cp 41
-        jr nc,FW_BADNAME
+        cp 2
+        jr c,.lim
+        ld a,(hl)
+        or $20
+        cp 'w'                          ; P9.1: a name that starts w: (any case) is quoted at CHUNK_BUF, up to 255 characters, and FW_NAMEA gets $FF (bank 6's FW_PARSE reads it there)
+        jr nz,.lim
+        inc hl
+        ld a,(hl)
+        dec hl
+        cp ':'
+        jr nz,.lim
+        ld a,$FF
+        ld (de),a
+        ld de,CHUNK_BUF
+        ld c,255
+.lim:   ld a,'"'
+        ld (de),a
+        inc de
+        ld a,c
+        cp b
+        jr c,FW_BADNAME
         inc b
 .l:     dec b
         jr z,.e

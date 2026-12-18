@@ -120,6 +120,9 @@ NAMES = (
     "FS_DH",
     "FS_PBF",       # P8.3: the read-ahead byte of FLINE$ (bit n, byte n)
     "FS_PB",
+    "FS_NETU",      # P9.1: the network cells (include/ln_fs_cells.inc)
+    "FS_NETL",
+    "FN_P",
     # P2.5: the file command's parse cells (include/ln_fs_cells.inc, HOME only)
     "FS_KIND",
     "FS_VOLN",

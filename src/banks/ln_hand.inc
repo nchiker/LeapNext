@@ -64,7 +64,12 @@ FW_OPEN:
 FW_CLOSE:
         call FWH_CHECK
         ret c
-        call FS_CLOSE
+        ld a,(FS_NETU)                        ; P9.1: a net handle: the failure keeps FS_USER and the link (a second CLOSE closes); BREAK and 31 too
+        and b
+        jr z,.st
+        ld hl,NE_W1
+        jp FN_CLOSEU
+.st:    call FS_CLOSE
         ret nc
         push af
         cp E_BREAK
@@ -203,6 +208,9 @@ FW_FEOF:
         ld a,(FS_PBF)
         and b
         jr nz,.no
+        ld a,(FS_NETU)                        ; P9.1: a net handle (B = its bit)
+        and b
+        jp nz,FN_EOF
         ld a,FS_NOPROG
         ld (FS_G),a
         call FS_SELH
@@ -229,7 +237,12 @@ FW_FEOF:
         ret
 
 ; every user handle closed (RUN, the end of a program, LOAD, NEW): a failed close is lost (the handle is discarded)
+FW_CLOSEALL_N:                                ; NEW: a net CLOSE waits at most 100 frames
+        ld e,100
+        jr FW_CLOSEALL_E
 FW_CLOSEALL:
+        ld e,240                              ; P9.1: RUN, the end of a program and LOAD: a net CLOSE waits 240 frames (a link retries 5 x 600 ms, about 180 frames; a lost block must not drop the last line)
+FW_CLOSEALL_E:
         ld a,(FS_USER)
         or a
         ret z
@@ -242,7 +255,7 @@ FW_CLOSEALL:
         ld (VM_HALTED),a
         or a
         ret
-FW_CLOSE3:
+FW_CLOSE3:                                   ; E = the net CLOSE's frames (240; NEW 100)
         ld d,0
 .l:     ld a,d
         call FS_BITOF
@@ -252,11 +265,25 @@ FW_CLOSE3:
         jr z,.nx
         push de
         ld c,d
+        ld a,(FS_NETU)
+        and b
+        jr nz,.net
         call FS_CLOSE
         jr nc,.ok
         cp E_TIMEOUT
         jr z,.stop                            ; code review M1: after the first timeout (ABORT already sent) no more waits: the handles left keep their FS_USER bits; NEW's ABORT and CLOSE sweep ends them
         call FS_UNWIND_ONE
+        jr .ok
+.net:   ld h,0                                ; P9.1: a net handle; after a timeout every net handle is ABORTed and no more waits are made
+        ld l,e
+        call FN_CLOSEU
+        jr nc,.ok
+        cp NE_TMO
+        jr z,.nto
+        call FS_UNWIND_ONE
+        jr .ok
+.nto:   call FN_ABORTALL
+        jr .stop
 .ok:    pop de
 .nx:    inc d
         ld a,d

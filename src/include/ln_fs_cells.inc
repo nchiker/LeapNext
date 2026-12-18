@@ -12,6 +12,10 @@ FS_USER         EQU SYSVARS_BASE + $113        ; 1: bit n = user handle n (0-2) 
 FS_DH           EQU SYSVARS_BASE + $114        ; 1: COPY's destination handle
 FS_PBF          EQU SYSVARS_BASE + $115        ; 1: bit n = user handle n holds a byte read ahead (P8.3, FLINE$ after a CR)
 FS_PB           EQU SYSVARS_BASE + $116        ; 3: that byte, one for each user handle
+; P9.1: the network part's cells, in the 5 bytes the P2.4 block had left ($119-$11D; $11D is free). Design choice [G].
+FS_NETU         EQU SYSVARS_BASE + $119        ; 1: bit h = handle h (0-2 user, 3 the statements') is a net handle (bank 6, banks/ln_net.inc)
+FS_NETL         EQU SYSVARS_BASE + $11A        ; 1: bit h = net handle h is a link (P9.2; cleared with the bits above)
+FN_P            EQU SYSVARS_BASE + $11B        ; 2: the address of a net name's text (the name is never copied: it ends at the closing quote)
 ; P2.5: the file command's parse cells, in cells P2.1 freed in the $BE7C zone (RAM_SHELL + $0C from P4.2) ("did not reuse", exrom_v2_shell.asm). They cannot overlap the six above (SYSVARS_BASE + $10D..$112). Design choice [G].
 FS_KIND         EQU RAM_SHELL + $0C        ; 1: 0 program, 1 CODE; bit 7 = VERIFY
 FS_VOLN         EQU RAM_SHELL + $0D        ; 1: 0 c:, 1 m:
