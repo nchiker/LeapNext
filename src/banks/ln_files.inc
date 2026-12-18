@@ -131,10 +131,9 @@ FP_NAME: inc hl
         ld a,1
         ld (FS_VOLN),a
         jr .sk
-.nm:    cp 'w'
-        jp z,FN_NAME                         ; P9.1: w: (P9.2 adds n:): the text is not copied (banks/ln_net.inc)
-        cp 'c'
-        jr nz,.bad
+.nm:    cp 'c'
+        jp nz,FN_NAME                        ; P9.1: w: and P9.2: n: (any other letter is status 3 there): the text is not copied (banks/ln_net.inc)
+        DS 4,0                               ; 4 NOPs: P9.2 saved 4 B here and every later address stays (t1:p25-bank6-watched)
 .sk:    inc hl
         inc hl
 .nopfx: ld de,LN_DETOK_BUF

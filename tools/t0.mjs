@@ -357,8 +357,8 @@ export const R3_ALLOW = [
   ...['FWP_PALOUT', 'FWP_RECOUT'].map((label) => ({ listing: 'banks', label, count: 1, reason: 'the SCLD 2 palette / cell record data register after one select: one OTIR (R5)', part: 'none (P8.2)' })),
   ...['FWP_PALIN', 'FWP_RECIN', 'FWP_RDMODE', 'FWP_RDDRAWN', 'FWP_RDBASE', 'FWP_WRBASE', 'FWP_PIDX', 'FWP_RIDX', 'FWP_CLRX', 'FWP_RDX'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers and the storage part XOR register (select $27, data $2F); the picture files', part: 'none (P8.2)' })),
   // P9.1: the network part's registers $D0-$D9 in bank 6 (banks/ln_net.inc): one row per enclosing label that selects or writes them, by constant (t1:p91-regs checks the numbers); no OUT (C) or block-out site (INIR only).
-  ...['FN_SELH', 'FN_WR_CMD', 'FN_WAIT', 'FN_ERR', 'FN_AVAIL', 'FN_OPENED', 'FN_OPEN', 'FN_READ', 'FN_CLOSEU', 'FN_ABORTALL'].map((label) => ({
-    listing: 'banks', label, count: 0, reason: 'the network part registers $D0-$D9 (select $27, data $2F); the only user', part: 'none (P9.1; P9.2 adds its own rows)' })),
+  ...['FN_SELH', 'FN_WR_CMD', 'FN_WAIT', 'FN_ERR', 'FN_AVAIL', 'FN_OPENED', 'FN_OPEN', 'FN_READ', 'FN_CLOSEU', 'FN_ABORTALL', 'FN_EOF', 'FN_WRITE', 'FN_NETID'].map((label) => ({
+    listing: 'banks', label, count: 0, reason: 'the network part registers $D0-$D9 (select $27, data $2F); the only user', part: 'none (P9.1; P9.2 adds FN_EOF, FN_WRITE, FN_NETID: the link)' })),
   { listing: 'banks', label: 'SRC_DMA', count: 0, reason: 'the DMA registers $F1-$F3 (select $27, data $2F); the line store moves its tails and halves by place and address (DMA.md)', part: 'none (P6.1; the first and only user of the DMA)' },
 ];
 const OUT_C = new Set([0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x71, 0x79]), OUT_BLK = new Set([0xA3, 0xB3, 0xAB, 0xBB]);

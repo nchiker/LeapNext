@@ -45,8 +45,9 @@ VM_OP_TABLE2:
         dw OP_RAMDISK                   ; 98
         dw OP_CLOSE                     ; 99 (P8.3)
         dw OP_FPRINT                    ; 100
+        dw OP_NETID                     ; 101 (P9.2)
         dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
-        dw VM_ERR_ILLEGAL_OPCODE, VM_ERR_ILLEGAL_OPCODE
+        dw VM_ERR_ILLEGAL_OPCODE
         dw ARR_OP_LOADN                 ; 106 (P5.2) a(i,j[,k[,l]])
         dw ARR_OP_STOREN                ; 107
         dw ARR_OP_DIMN                  ; 108
@@ -395,10 +396,16 @@ FW_QUOTE:
         ld a,b
         cp 2
         jr c,.lim
+        ld a,e
+        cp FW_NAMEB & $FF
+        jr z,.lim                       ; P9.2: COPY's destination (quoted first) is read in place: a w: one is 25, an n: one 23, and it does not overwrite the source at CHUNK_BUF
         ld a,(hl)
         or $20
-        cp 'w'                          ; P9.1: a name that starts w: (any case) is quoted at CHUNK_BUF, up to 255 characters, and FW_NAMEA gets $FF (bank 6's FW_PARSE reads it there)
+        cp 'w'                          ; P9.1: a name that starts w: (any case; P9.2: or n:) is quoted at CHUNK_BUF, up to 255 characters, and FW_NAMEA gets $FF (bank 6's FW_PARSE reads it there)
+        jr z,.net
+        cp 'n'
         jr nz,.lim
+.net:
         inc hl
         ld a,(hl)
         dec hl
@@ -454,7 +461,7 @@ OP_RAMDISK:
         jp nz,VM_ERR_RANGE14
         ex de,hl
         ld a,FW_O_RAMDISK
-        jr FW_RUN
+        jp FW_RUN
 
 ; FILES [vol]: "", "c:" or "m:" (any case); anything else is error 23. The listing is 16 entries a page; BREAK is polled between lines.
 OP_FILES:
@@ -595,6 +602,12 @@ OP_CLOSE:
         call VM_POP_COERCE_INT
         call FW_H
         ld a,FW_O_CLOSE
+        jp FW_RUN
+; P9.2: NETID k: this machine takes the number k (1-64) in the link; bank 6 asks the part (error 43 outside 1-64, 51 taken, 41 no network).
+OP_NETID:
+        call VM_POP_COERCE_INT
+        call FW_H
+        ld a,FW_O_NETID
         jp FW_RUN
 OP_FPRINT:
         rst $10                         ; a$ on top, the handle below it

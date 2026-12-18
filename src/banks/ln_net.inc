@@ -1,5 +1,6 @@
-; LeapNext P9.1: the network part (registers $D0-$D9 through the same pair $27 / $2F), web side, in bank 6 after ln_hand.inc (docs/parts/P9.1.md). w: is read only: a text program (LOAD), COPY to c: (raw bytes), OPEN(s$, "r")
-; with FLINE$ and FEOF. P9.2 adds the link (n:) in this module: the hooks are FN_WRITE (a stub: status 10), FS_NETL (cleared with the other bits) and FN_NAME (w only now).
+; LeapNext P9.1 and P9.2: the network part (registers $D0-$D9 through the same pair $27 / $2F), in bank 6 after ln_hand.inc (docs/parts/P9.1.md). w: is read only: a text program (LOAD), COPY to c: (raw bytes), OPEN(s$, "r")
+; with FLINE$ and FEOF. P9.2 (the link, n:): SAVE / LOAD "n:k" (a program link, handle 3), OPEN("n:k", m$) (a text link, both ways, whatever the mode letter), FPRINT, FLINE$, FEOF, CLOSE, and NETID k (FN_NETID).
+; FS_NETL bit h = the net handle h is a link (cleared with the other bits). Everything from FN_LINK on is P9.2 (t1:p92-regs, t1:p92-loops).
 ; Every net error is the part's code + 40 (41-51, FS_TO_BASIC passes 12 and over); 31 = the W1 deadline (NE_W1 frames), 66 = BREAK. Contract of the routines: A, F, BC, DE, HL lost unless said otherwise; IX, IY untouched.
 ; Net handle h (0-3) is the part's handle h; user handles 0-2 and the statements' handle 3 use them. FS_NETU bit h = handle h is a net handle; FS_H = the handle of the call in progress.
 ; The name is never copied: FN_P points at its text (in EDIT_LINE_BUF for typed words, in LN_CHUNK_BUF for OPEN and COPY) and FN_OPEN sends the bytes to $D7 up to the closing quote.
@@ -11,18 +12,29 @@ N_HAND      EQU $D4
 N_AVL       EQU $D5
 N_AVH       EQU $D6
 N_DATA      EQU $D7
+N_NUM       EQU $D8                          ; P9.2: this machine's number / take this one (written on a closed handle)
 NC_WEBR     EQU 1                            ; OPEN_WEB: the bytes as they are
 NC_WEBT     EQU 2                            ; OPEN_WEB_TEXT
+NC_LINK     EQU 3                            ; P9.2: OPEN_LINK (lines of text, both ways)
+NC_RECV     EQU 5                            ; RECEIVE
 NC_CLOSE    EQU 6
 NC_ABORT    EQU 7
+NC_DROP     EQU 9                            ; a link stays open; the message being written, any waiting and the error are given up
+NC_FILE     EQU 10                           ; OPEN_FILE_LINK (a program)
 NE_W1       EQU 3700                         ; W1: web opens and reads, link SEND and CLOSE: 61.7 s at 60 Hz, past the host's 60 s total
 NE_TMO      EQU 31                           ; the deadline
 NE_BASE     EQU 40
 NE_STATE    EQU 10                           ; status 10 (30): not open that way
 
-; FN_NAME: P9.1 FP_NAME's w: branch: HL -> the prefix letter. The text up to the closing quote (1-255 characters) is left in place: FN_P = its address, FS_VOLN = 2.
-; Out: NC, HL after the quote, C = 1 (no default extension), DE = DETOK_BUF; or carry, A = 3 (empty, or over 255) / 14 (no closing quote).
-FN_NAME: ld a,2
+; FN_NAME: FP_NAME's w: and n: branch (A = the prefix letter in lower case, HL -> it; any other letter is status 3). The text up to the closing quote (1-255 characters) is left in place: FN_P = its address, FS_VOLN = 2 (w:) or 3 (n:).
+; n: takes 1 or 2 digits (the number itself, 0-99, is the part's to refuse: 43). Out: NC, HL after the quote, C = 1 (no default extension), DE = DETOK_BUF; or carry, A = 3 (empty, over 255, a bad n: number, another letter) / 14 (no closing quote).
+FN_NAME: ld e,2
+        cp 'w'
+        jr z,.v
+        inc e
+        cp 'n'
+        jr nz,.bad
+.v:     ld a,e
         ld (FS_VOLN),a
         inc hl
         inc hl
@@ -36,18 +48,33 @@ FN_NAME: ld a,2
         inc hl
         inc b
         jr nz,.l                              ; LOOP: at most 255 characters
-        ld a,3
-        scf
-        ret
+        jr .bad                               ; a 256th
 .d:     inc hl
         ld a,b
         or a
-        ld a,3
-        scf
-        ret z                                 ; "w:" and nothing after it
-        ld c,1
+        jr z,.bad                             ; "w:" and nothing after it
+        ld a,e
+        cp 3
+        jr nz,.ok
+        ld a,b
+        cp 3
+        jr nc,.bad                            ; n: takes 1 or 2 digits
+        push hl
+        ld hl,(FN_P)
+.dg:    ld a,(hl)
+        sub '0'
+        cp 10
+        jr nc,.bd                             ; LOOP: at most 2
+        inc hl
+        djnz .dg
+        pop hl
+.ok:    ld c,1
         ld de,LN_DETOK_BUF
         or a
+        ret
+.bd:    pop hl
+.bad:   ld a,3
+        scf
         ret
 .syn:   ld a,S_SYNTAX
         scf
@@ -58,6 +85,14 @@ FN_ISNET: ld a,c
         call FS_BITOF
         ld b,a
         ld a,(FS_NETU)
+        and b
+        ret
+
+; FN_ISLINK: the handle in FS_H. Out: NZ = a link (P9.2). Loses A, B.
+FN_ISLINK: ld a,(FS_H)
+        call FS_BITOF
+        ld b,a
+        ld a,(FS_NETL)
         and b
         ret
 
@@ -142,8 +177,11 @@ FN_DONE: call FN_WAIT
 ; FN_AVAIL: wait (W1); Out: NC, BC = AVAIL, A = status; or C, A. Keeps DE, HL.
 FN_AVAIL: push de
         push hl
+        call FN_ISLINK                        ; W1 for a web handle; W2 (no deadline, BREAK only) for a link
+        ld de,0
+        jr nz,.w
         ld de,NE_W1
-        call FN_WAIT
+.w:     call FN_WAIT
         jr c,.x
         bit 1,a
         jr z,.ok
@@ -198,10 +236,14 @@ FN_UNWIND: ld a,(FS_H)
 
 ; FN_OPEN: FS_OPEN's net branch. A = 1 (read; 2 and 3 are status 5: the web is read only), B = flags (bit 3 raw, bit 7 owned), C = the handle; the name at FN_P.
 ; The part's handle must be closed. Out: NC, HL = DE = 0; or C, A (41 = no part or the switch is off).
-FN_OPEN: cp 1
-        ld a,5
-        jr nz,.bad
-        push bc
+FN_OPEN: bit 0,b                             ; P9.2: a link (n:, B bit 0) takes every mode: handle 3 is a program link (1 LOAD, 2 SAVE), a user handle a text link
+        jr nz,.go
+        cp 1
+        jr z,.go
+        ld a,5                                ; the web is read only
+        scf
+        ret
+.go:    push bc
         RDREG N_VER
         cp 1
         ld a,NE_BASE + 1
@@ -222,7 +264,13 @@ FN_OPEN: cp 1
         ld (hl),a
         pop bc
         push bc
-        bit 7,b
+        bit 0,b
+        jr z,.nl
+        ld a,d
+        ld hl,FS_NETL
+        or (hl)
+        ld (hl),a
+.nl:    bit 7,b
         jr z,.no
         ld a,(FS_OWN)
         or d
@@ -244,7 +292,14 @@ FN_OPEN: cp 1
         bit 3,b
         jr z,.cm
         ld c,NC_WEBR
-.cm:    call FN_WR_CMD
+.cm:    bit 0,b
+        jr z,.sc
+        ld c,NC_LINK
+        ld a,(FS_H)
+        cp FH
+        jr nz,.sc
+        ld c,NC_FILE
+.sc:    call FN_WR_CMD
         ld de,NE_W1
         call FN_DONE
         jr c,.pf
@@ -255,7 +310,7 @@ FN_OPEN: cp 1
         or a
         ret
 .nf:    pop bc
-.bad:   scf
+        scf
         ret
 .pf:    pop bc
         call FN_FAIL
@@ -275,7 +330,7 @@ FN_READ: call FN_SELH
         or a
         ld a,E_BREAK
         jp nz,FN_FAIL
-        call FN_AVAIL
+        call FN_RAV
         jp c,FN_FAIL
         push af
         ld a,b
@@ -298,15 +353,12 @@ FN_READ: call FN_SELH
         call FS_SUBDE
         jr .next
 
-; FN_WRITE: FS_WRITE's net branch. P9.1: a web handle is read only: status 10 (30). P9.2 writes to links here.
-FN_WRITE: ld a,NE_STATE
-        scf
-        ret
-
 ; FN_EOF: FW_FEOF's net branch: C = handle. Out: NC, C = 1 at the end, else 0; or C, A.
 FN_EOF: call FN_SELH
         call FN_OPENED
         jp c,FN_FAIL
+        call FN_ISLINK
+        jr nz,.lk
         call FN_AVAIL
         jp c,FN_FAIL
         ld d,a
@@ -314,6 +366,15 @@ FN_EOF: call FN_SELH
         or c
         jr nz,.no
         bit 2,d
+        jr nz,.yes
+        jr .no
+.lk:    RDREG N_AVL                           ; P9.2: a link never waits here: the end mark is known only once a FLINE$ has fetched it
+        ld b,a
+        RDREG N_AVH
+        or b
+        jr nz,.no
+        RDREG N_STAT
+        bit 2,a
         jr nz,.yes
 .no:    ld c,0
         or a
@@ -365,5 +426,128 @@ FN_ABORTALL: RDREG N_VER
         xor a
         ld (FS_NETU),a
         ld (FS_NETL),a
+        ret
+
+; ---- P9.2: the link ------------------------------------------------------------------------------------------------------------------------------------------------------------------
+FN_LINK:
+; FN_RAV: the read pass's wait: FN_AVAIL for a web handle, FN_LAVAIL for a link. Same in and out as FN_AVAIL.
+FN_RAV: call FN_ISLINK
+        jp z,FN_AVAIL
+; FN_LAVAIL: a link's AVAIL. AVAIL 0 and not at an end mark: RECEIVE and look again (W2, BREAK only: FN_AVAIL). An end mark (END, AVAIL 0) counts as the end only when this call has asked (FS_G = 1): at
+; the start of a call an old end mark is used up, so the next FLINE$ waits for more. Out: NC, BC = AVAIL, A = status (BC = 0 and bit 2 set: the end); or C, A.
+FN_LAVAIL: xor a
+        ld (FS_G),a
+.l:     call FN_AVAIL
+        ret c
+        push af
+        ld a,b
+        or c
+        jr nz,.have
+        ld a,(FS_G)
+        or a
+        jr z,.ask
+        pop af
+        push af
+        bit 2,a
+        jr nz,.have
+.ask:   ld a,1
+        ld (FS_G),a
+        pop af
+        ld c,NC_RECV
+        call FN_WR_CMD
+        jr .l                                 ; LOOP N5: each pass is a RECEIVE then a wait that ends in data, an end mark, an error or BREAK
+.have:  pop af
+        or a
+        ret
+
+; FN_WRITE: FS_WRITE's net branch: B = the handle's bit, C = the handle, HL = the source, DE = the count. A web handle is read only: status 10 (30). A link: the part's OPEN bit first (R1: a byte to a closed handle would be taken
+; as an address; the BREAK of a send wait ABORTs the handle and nothing is written after it). A text link (a user handle) starts with DROP (a stale error and any waiting go) and every CR on it sends the message: the wait is W1
+; (a CR inside the text sends there; the rest follows). A program link (handle 3) only writes; the CLOSE sends. BREAK in a send wait ABORTs the handle (a write during the send is part error 8: it cannot resume).
+; Out: NC, HL advanced, DE = 0; or C, A.
+FN_WRITE: ld a,(FS_NETL)
+        and b
+        ld a,NE_STATE
+        scf
+        ret z
+        call FN_SELH
+        call FN_OPENED
+        jp c,FN_FAIL
+        ld b,0
+        ld a,c
+        cp FH
+        jr z,.l
+        inc b                                 ; B = 1: a text link
+        push bc
+        ld c,NC_DROP
+        call FN_WR_CMD
+        pop bc
+.l:     ld a,d
+        or e
+        jr z,.e
+        ld a,N_DATA                           ; LOOP N6: one byte a pass, at most the count
+        out (FS_SEL),a
+        ld a,(hl)
+        out (FS_DAT),a
+        inc hl
+        dec de
+        cp 13
+        jr nz,.l
+        bit 0,b
+        jr z,.l
+        push bc
+        push de
+        push hl
+        ld de,NE_W1
+        call FN_DONE
+        pop hl
+        pop de
+        pop bc
+        jr nc,.l
+        cp E_BREAK
+        jr nz,.f
+        push af
+        ld c,NC_ABORT
+        call FN_WR_CMD
+        pop af
+        jr .f
+.e:     RDREG N_STAT                          ; a program link: the part's refusal (64 KB, error 4) shows here
+        bit 1,a
+        ret z
+        call FN_ERR
+.f:     push af                               ; a send that failed: the part's error is cleared (DROP), the link stays; a timeout is ABORTed by FN_FAIL
+        cp NE_TMO
+        jr z,.t
+        cp E_BREAK
+        jr z,.t
+        ld c,NC_DROP
+        call FN_WR_CMD
+.t:     pop af
+        jp FN_FAIL
+
+; FN_NETID: FS_WORD's NETID k: C = k (0-255). The claim is written on the closed handle 3 and waited for (W1); any failure ABORTs handle 3 (the claim is given up in the part). 41 no network, 43 outside 1-64, 51 taken.
+; Out: NC; or C, A.
+FN_NETID: push bc
+        RDREG N_VER
+        cp 1
+        ld a,NE_BASE + 1
+        jr nz,.nf
+        ld c,FH
+        call FN_SELH
+        pop bc
+        ld a,N_NUM
+        out (FS_SEL),a
+        ld a,c
+        out (FS_DAT),a
+        ld de,NE_W1
+        call FN_DONE
+        ret nc
+        push af
+        ld c,NC_ABORT
+        call FN_WR_CMD
+        pop af
+        scf
+        ret
+.nf:    pop bc
+        scf
         ret
 FN_END:

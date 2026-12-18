@@ -34,7 +34,7 @@ FW_JP:  jp (hl)
 FW_BADOP: ld a,30
         scf
         ret
-FW_TAB: DW FW_DELETE, FW_COPY, FW_RAMDISK, FW_DIR, FW_FMT, FW_FREE, FW_PICSAVE, FW_PICL1, FW_PICL2, FW_OPEN, FW_CLOSE, FW_FPRINT, FW_FLINE, FW_FEOF, FW_CLOSEALL
+FW_TAB: DW FW_DELETE, FW_COPY, FW_RAMDISK, FW_DIR, FW_FMT, FW_FREE, FW_PICSAVE, FW_PICL1, FW_PICL2, FW_OPEN, FW_CLOSE, FW_FPRINT, FW_FLINE, FW_FEOF, FW_CLOSEALL, FN_NETID
 FW_NOPS EQU ($ - FW_TAB) / 2
 
 ; FW_PARSE: HL = a quoted name. NC: LN_DETOK_BUF = the name, FS_VOLN. Carry, A = 3 / 14. The closing quote must end the text (a quote inside the string ended it early).
@@ -111,6 +111,11 @@ FW_COPY:
         ld hl,FW_NAMEA
         call FW_PARSE
         ret c
+        ld a,(FS_VOLN)
+        cp 3                                  ; P9.2: a COPY from n: is refused (23)
+        ld a,3
+        scf
+        ret z
         ld hl,LN_DETOK_BUF
         ld de,FW_TMP
         ld bc,14
@@ -122,10 +127,13 @@ FW_COPY:
         ret c
         ld a,(FS_VOLN)
         cp 2
-        ccf
-        ld a,5                                ; P9.1: the destination is on a net volume: w: is read only (25); P9.2 gives n: 23
-        ret c
-        call FW_FREEH
+        jr c,.dok
+        ld a,5                                ; P9.1: the destination is on a net volume: w: is read only (25); P9.2: n: is 23
+        jr z,.dno
+        ld a,3
+.dno:   scf
+        ret
+.dok:   call FW_FREEH
         ret c
         ld (FS_DH),a
         ld hl,FW_TMP

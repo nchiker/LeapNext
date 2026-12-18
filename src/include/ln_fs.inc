@@ -20,4 +20,5 @@ FW_O_FPRINT     EQU 11           ; C = the handle, DE = the length, the text in 
 FW_O_FLINE      EQU 12           ; C = the handle; out B = the length, the text in CHUNK_BUF
 FW_O_FEOF       EQU 13           ; C = the handle; out C = 1 at the end of the file
 FW_O_CLOSEALL   EQU 14           ; every user handle closed (RUN, the end of a program)
+FW_O_NETID      EQU 15           ; P9.2: C = the number (255 when over 255): NETID k
 FW_O_FREE       EQU 5            ; B = volume -> the free-bytes line at DETOK_BUF

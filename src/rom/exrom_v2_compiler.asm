@@ -4179,13 +4179,13 @@ COMPILE_STATEMENT_LIST:
         ; so a handler's ret comes back to it (the same 2 B of Z80 stack a call used). The paths that go back to .loop or leave the list drop that return first.
         ; A = the token on entry to the handler (and B, D for the fixed-argument words). A token over 77 is a word of P3-P12 with no handler yet: error NOT_YET_CODE. Tokens that start no statement: error 64.
         ld a,(TOK_TYPE)
-        cp 91                    ; P8.1: tokens 86-88 (FILES DELETE RAMDISK) have rows; P8.2: SAVE 100 and LOAD 101 are table entries 91 and 92; CLOSE 89 and FPRINT 90 (P8.3) and the rest stay NOT YET
+        cp 92                    ; P8.1: tokens 86-88 (FILES DELETE RAMDISK) have rows; P9.2: NETID 91 is entry 91; P8.2: SAVE 100 and LOAD 101 are table entries 92 and 93; CLOSE 89 and FPRINT 90 (P8.3) and the rest stay NOT YET
         jr c,.tok
         cp 100
         jr c,.not_yet
         cp 102
         jr nc,.not_yet
-        sub 9
+        sub 8
 .tok:   ld hl,STMT_TABLE
         add a,a
         ld e,a
@@ -4320,8 +4320,9 @@ STMT_TABLE:
         DW COMPILE_SPRITE, ($83<<8)|OPC_MOVE, ($81<<8)|OPC_SHOW, ($81<<8)|OPC_HIDE, ($83<<8)|OPC_GRAB   ; tokens 81-85 (P7.2)
         DW COMPILE_FILES, COMPILE_DELETE, ($81<<8)|OPC_RAMDISK   ; tokens 86-88 (P8.1)
         DW ($81<<8)|OPC_CLOSE, COMPILE_FPRINT                    ; tokens 89-90 (CLOSE, FPRINT: P8.3)
-        DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2), entries 91-92
-        ASSERT $ - STMT_TABLE == 186
+        DW ($81<<8)|OPC_NETID                                    ; token 91 (NETID: P9.2)
+        DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2), entries 92-93
+        ASSERT $ - STMT_TABLE == 188
 
 ; COMPILE_PROGRAM — the top-level entry point. Primes the first token,
 ; compiles the whole program via COMPILE_STATEMENT_LIST (which must stop

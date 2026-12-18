@@ -107,7 +107,7 @@ G_M:
 G_N:
     DB 4|$00, "NEXT", 18   ; built
     DB 3|$00, "NOT", 49   ; built
-    DB 5|$10, "NETID", 91   ; P9.2
+    DB 5|$00, "NETID", 91   ; P9.2
     DB 0
 G_O:
     DB 2|$00, "OR", 48   ; built

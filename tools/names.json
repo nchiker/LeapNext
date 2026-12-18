@@ -993,7 +993,7 @@
    "cls": "KW",
    "tok": 91,
    "sym": "TOK_KW_NETID",
-   "ny": true,
+   "ny": false,
    "part": "P9.2"
   },
   {

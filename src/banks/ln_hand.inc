@@ -186,7 +186,13 @@ FW_FLINE:
 .long:  ld a,c
         call FWH_PUSH
         jr .end
-.cr:    call FWH_GETB
+.cr:    ld a,(FWH_H)                          ; P9.2: a net handle's text has only CR line ends (the part folds LF and CRLF): no read ahead (it would wait for the next line)
+        call FS_BITOF
+        ld b,a
+        ld a,(FS_NETU)
+        and b
+        jr nz,.end
+        call FWH_GETB
         ret c
         ld c,a
         ld a,e

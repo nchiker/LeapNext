@@ -1,5 +1,5 @@
-// P9.1 t1:p91-loops: the loops of bank 6's network module (banks/ln_net.inc, FN_NAME to FN_END). THE LISTING SCAN of out/build/banks/6/bank.lst: the backward jr/djnz are exactly those named in WANT, each in its routine (a plant of
-// one more must fail the scan). Every loop is bounded: FN_NAME by the 255-character count (a 256th is status 3) and the end of the text, FN_WAIT's .look by 65,536 looks without a frame tick and its two rearm jumps by the
+// P9.1 t1:p91-loops: the loops of bank 6's network module (banks/ln_net.inc, FN_NAME to FN_LINK: the P9.1 part; P9.2's routines from FN_LINK on are t1:p92-loops; P9.2: FN_NAME has the 2-digit check of n:, a second loop of at most 2). THE LISTING SCAN of out/build/banks/6/bank.lst: the backward jr/djnz are exactly those named in WANT, each in its routine (a plant of
+// one more must fail the scan). Every loop is bounded: FN_NAME by the 255-character count and the 2 digits of n: (a 256th is status 3) and the end of the text, FN_WAIT's .look by 65,536 looks without a frame tick and its two rearm jumps by the
 // 3,700-frame deadline (or BREAK), FN_OPEN's name copy by 255 characters, FN_READ by the bytes asked for (each pass moves 1-256 bytes or ends in FN_FAIL) and BREAK, FN_ABORTALL by 4 handles. The simulator cases: a hung host gives 31
 // after 3,700 frames (t2:p91-hung), BREAK ends the waits (t2:p91-break), a 255-character name passes and 256 do not (t2:p91-names); interrupts at every access are t4:p91-sel-isr.
 import { pathToFileURL } from 'node:url';
@@ -22,8 +22,8 @@ export default async function run(ctx) {
   const bad = [], notes = [];
   const lst = Buffer.from(ctx.file('out/build/banks/6/bank.lst')).toString('latin1'), sym = Buffer.from(ctx.file('out/build/banks/6/bank.sym')).toString('latin1');
   const at = (n) => parseInt(new RegExp(`^${n}: EQU 0x([0-9A-Fa-f]+)`, 'm').exec(sym)?.[1] ?? 'x', 16);
-  const lo = at('FN_NAME'), hi = at('FN_END');
-  const per = scan(lst, lo, hi), WANT = { FN_NAME: 1, FN_WAIT: 4, FN_DONE: 1, FN_OPEN: 1, FN_READ: 1, FN_ABORTALL: 1 };
+  const lo = at('FN_NAME'), hi = at('FN_LINK');
+  const per = scan(lst, lo, hi), WANT = { FN_NAME: 2, FN_WAIT: 4, FN_DONE: 1, FN_OPEN: 1, FN_READ: 1, FN_ABORTALL: 1 };
   if (JSON.stringify(Object.entries(per).sort()) !== JSON.stringify(Object.entries(WANT).sort())) bad.push(`backward jumps ${JSON.stringify(per)}, wanted ${JSON.stringify(WANT)}`);
   const row = (addr, bytes, src) => `  9999${addr.toString(16).toUpperCase().padStart(4, '0')} ${bytes.padEnd(12)} ${src}`;
   const more = scan(lst + '\n' + row(lo + 3, '20 FA', 'jr nz,$-4') + '\n', lo, hi);

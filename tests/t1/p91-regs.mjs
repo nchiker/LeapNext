@@ -1,4 +1,4 @@
-// P9.1 t1:p91-regs: the register numbers of bank 6's network module (banks/ln_net.inc, FN_NAME to FN_END): the constants N_* of the listing equal the part's NET table (vendored core/net-part.js, through hw-net); every `out ($27),a`
+// P9.1 t1:p91-regs: the register numbers of bank 6's network module (banks/ln_net.inc, FN_NAME to FN_LINK: the P9.1 part, P9.2's link routines are t1:p92-regs): the constants N_* of the listing equal the part's NET table (vendored core/net-part.js, through hw-net); every `out ($27),a`
 // is directly after `ld a,n` with n one of the registers the module uses ($D1-$D7 and the version $D0), never $32 (the gate's) nor a storage register; no out (c) or block out (only INIR after one select, which reads).
 // The command numbers NC_* equal NET_COMMAND (OPEN_WEB 1, OPEN_WEB_TEXT 2, CLOSE 6, ABORT 7). Plants of $32 and $C1 must be flagged. Read from out/build/banks/6/bank.lst and bank.sym.
 import { pathToFileURL } from 'node:url';
@@ -23,7 +23,7 @@ export default async function run(ctx) {
   const bad = [];
   const lst = Buffer.from(ctx.file('out/build/banks/6/bank.lst')).toString('latin1'), sym = Buffer.from(ctx.file('out/build/banks/6/bank.sym')).toString('latin1');
   const at = (n) => parseInt(new RegExp(`^${n}: EQU 0x([0-9A-Fa-f]+)`, 'm').exec(sym)?.[1] ?? 'x', 16);
-  const lo = at('FN_NAME'), hi = at('FN_END'), r = scan(lst, lo, hi);
+  const lo = at('FN_NAME'), hi = at('FN_LINK'), r = scan(lst, lo, hi);
   bad.push(...r.bad);
   if (r.sites < 14) bad.push(`only ${r.sites} register selects: the scan is blind`);
   for (const [n, v] of [['N_VER', NET.version], ['N_STAT', NET.status], ['N_CMD', NET.command], ['N_ERR', NET.error], ['N_HAND', NET.handle], ['N_AVL', NET.availLow], ['N_AVH', NET.availHigh], ['N_DATA', NET.data]]) if (at(n) !== v) bad.push(`${n} is ${at(n)}, the part's is ${v}`);
@@ -35,6 +35,6 @@ export default async function run(ctx) {
   }
   const planted2 = lst + '\n' + row(lo + 1, 'ED B3', 'otir') + '\n';
   if (scan(planted2, lo, hi).bad.length === 0) bad.push('a planted otir was not flagged');
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : `${r.sites} register selects in FN_NAME..FN_END, each after ld a,n of $D0-$D7; the N_* and NC_* constants equal NET and NET_COMMAND; plants of $32, $C1 and an OTIR flagged` };
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : `${r.sites} register selects in FN_NAME..FN_LINK, each after ld a,n of $D0-$D7; the N_* and NC_* constants equal NET and NET_COMMAND; plants of $32, $C1 and an OTIR flagged` };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't1:p91-regs');

@@ -1,6 +1,6 @@
 // P9.1 t2:p91-web-copy: COPY "w:host/path" TO "c:NAME" copies the bytes as they are (OPEN_WEB, not text): all 256 byte values exactly, a page over 70,000 bytes, an empty page, a name of 255 characters
 // (the source is quoted at LN_CHUNK_BUF); the source handle (3) is closed after; a full disk keeps the old file (error 24) and FS_OWN, FS_NETU are clear; a 404 makes no file (42); a destination on w: is 25,
-// COPY from w: to w: too; n: is 23 (not built yet); COPY with three user handles open is 27.
+// COPY from w: to w: too; n: is 23 (P9.2 refuses both ways); COPY with three user handles open is 27.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { kit, diskHost, createPretendWeb, netHandle, str } from '../lib/p91.mjs';
@@ -44,9 +44,9 @@ export default async function run(ctx) {
   k3.program(['COPY "w:h.test/all" TO "w:h.test/x"']); k3.run();
   if (k3.err() !== 25) bad.push(`COPY w: to w:: ${k3.err()}`);
   k3.program(['COPY "w:h.test/all" TO "n:3"']); k3.run();
-  if (k3.err() !== 23) bad.push(`COPY to n: (not built): ${k3.err()}`);
+  if (k3.err() !== 23) bad.push(`COPY to n: (P9.2 refuses): ${k3.err()}`);
   k3.program(['COPY "n:3" TO "c:N.DAT"']); k3.run();
-  if (k3.err() !== 23) bad.push(`COPY from n: (not built): ${k3.err()}`);
+  if (k3.err() !== 23) bad.push(`COPY from n: (P9.2 refuses): ${k3.err()}`);
   notes.push('COPY to w: 25 (also w: to w:), n: 23');
   // three user handles open: COPY is 27
   k3.program(['a = OPEN("w:h.test/all", "r")', 'b = OPEN("w:h.test/all", "r")', 'c = OPEN("w:h.test/all", "r")', 'COPY "w:h.test/all" TO "c:Z.DAT"']); k3.run();
