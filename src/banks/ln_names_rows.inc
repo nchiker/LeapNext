@@ -140,7 +140,7 @@ G_R:
     DB 3|$20, "RAD", 1, 22, $00   ; built
     DB 7|$00, "RAMDISK", 88   ; P8.1
     DB 3|$00, "REG", 94   ; P10.3
-    DB 6|$10, "REPEAT", 96   ; P12.1
+    DB 6|$00, "REPEAT", 96   ; P12.1
     DB 0
 G_S:
     DB 5|$00, "SOUND", 34   ; built

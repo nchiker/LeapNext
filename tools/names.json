@@ -1033,7 +1033,7 @@
    "cls": "KW",
    "tok": 96,
    "sym": "TOK_KW_REPEAT",
-   "ny": true,
+   "ny": false,
    "part": "P12.1"
   },
   {

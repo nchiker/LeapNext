@@ -408,6 +408,7 @@ TOK_KW_FRAME:       equ 73
 TOK_KW_INVERT:      equ 74
 TOK_KW_CPLOT:       equ 75
 TOK_KW_COPY:        equ 76
+TOK_KW_REPEAT:      equ 96   ; P12.1: built (ny false in tools/names.json)
 TOK_KW_PLOT:        equ 31
 TOK_KW_LINE:        equ 32   ; R7 Phase 2: the REAL remainder of this
 TOK_KW_BEEP:        equ 33    ; ROM's own graphics/system statement set
@@ -3909,25 +3910,8 @@ IF_CLOSE:
 ; COMPILE_FOR — FOR <ident> = <expr> TO <expr>  (explicit STEP optional,
 ; defaults to a literal 1)
 COMPILE_FOR:
-        call CSTK_PUSH           ; R10.7 P2: loop frames live on the memory-limited
-        ret c                    ; compile stack (no FOR_NEST_MAX); carry = no room
-        ld (FOR_FRAME_ADDR_TMP),hl
-        inc hl
-        inc hl
-        inc hl
-        inc hl                   ; HL -> frame+4 (exit-chain head, P6.3: [lo][hi][bank])
-        xor a
-        ld (hl),a
-        inc hl
-        ld (hl),a
-        inc hl
-        ld (hl),a                ; no EXIT FOR recorded yet
-        inc hl
-        ld de,(LEX_LINE)         ; STUDY: the line of this FOR (frame+7), for a missing NEXT
-        res 7,d
-        ld (hl),e
-        inc hl
-        ld (hl),d
+        call CSTK_OPEN           ; R10.7 P2: loop frames live on the memory-limited compile stack (no FOR_NEST_MAX); P12.1: the opening is shared with REPEAT; carry = no room
+        ret c
         rst $08                 ; consume FOR
         call EXPECT
         DB TOK_IDENT, 10   ; expected a loop variable
@@ -3992,6 +3976,38 @@ COMPILE_FOR:
         ld (hl),d
         inc hl
         ld (hl),a                ; (the chain head: this slot; a high byte of 0 ends the chain)
+        jp CSTK_SET_TOP          ; P12.1: the loop body's start is the frame's top
+
+; ---------------------------------------------------------------------------
+; P12.1: the compile-stack frames of REPEAT, PROC and FOR share the 10-byte layout; frame+9 is the KIND: FOR 0-15 (the id's h), a one-line IF $20 (OD21-a, later),
+; PROC barrier $40, REPEAT $80 + the name's h. frame+0 is the id's lo (FOR, REPEAT).
+; ---------------------------------------------------------------------------
+; CSTK_OPEN -- opens a frame (CSTK_PUSH): no exit recorded (frame+4..6 = 0), the line of its opener at frame+7. Out: carry = no room (error 62); else HL = FOR_FRAME_ADDR_TMP = the frame. Destroys AF, DE.
+CSTK_OPEN:
+        call CSTK_PUSH           ; carry = no room
+        ret c
+        ld (FOR_FRAME_ADDR_TMP),hl
+        inc hl
+        inc hl
+        inc hl
+        inc hl                   ; HL -> frame+4 (exit-chain head, P6.3: [lo][hi][bank])
+        xor a
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        inc hl
+        ld (hl),a                ; no EXIT recorded yet
+        inc hl
+        ld de,(LEX_LINE)         ; STUDY: the line of this opener (frame+7), for a missing NEXT / END REPEAT / ENDP
+        res 7,d
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ld hl,(FOR_FRAME_ADDR_TMP)
+        ret
+
+; CSTK_SET_TOP -- the current code position is the top of the frame FOR_FRAME_ADDR_TMP (frame+1..3), and the cells FOR_LOOP_TOP_OFFSET / FOR_TOP_BANK. Destroys AF, DE, HL.
+CSTK_SET_TOP:
         call COMPILE_HERE        ; HL = loop body's start
         ld (FOR_LOOP_TOP_OFFSET),hl
         ld (FOR_TOP_BANK),a
@@ -4005,14 +4021,193 @@ COMPILE_FOR:
         ld (hl),a                  ; frame+3 = its bank
         ret
 
+; CSTK_KIND -- A = the kind of the frame HL (frame+9). Keeps HL; destroys DE and the flags.
+CSTK_KIND:
+        push hl
+        ld de,CSTK_FRAME_LEN-1
+        add hl,de
+        ld a,(hl)
+        pop hl
+        ret
+
+; CSTK_OUT -- HL = the next frame outward. Z = it is past the outermost one (no frame). Destroys DE.
+CSTK_OUT:
+        ld de,CSTK_FRAME_LEN
+        add hl,de
+        push hl
+        ld de,V2_SOURCE_END
+        or a
+        sbc hl,de
+        pop hl
+        ret
+
+; CSTK_CLOSE -- pops the innermost frame, then CSTK_RESTORE. Destroys AF, DE, HL.
+CSTK_CLOSE:
+        ld hl,(CSTK_SP)
+        ld de,CSTK_FRAME_LEN
+        add hl,de
+        ld (CSTK_SP),hl
+        jp CSTK_RESTORE
+
+; ERR_OPEN_FRAME -- HL = a frame that was never closed: error 65 at its opener's line (frame+7).
+ERR_OPEN_FRAME:
+        ld de,7
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (LEX_LINE),de
+        ld a,65
+        jp COMPILE_RAISE_ERROR
+
+; LOOP_NAME -- the loop name after REPEAT, END REPEAT, EXIT: an identifier (a numeric id like a FOR's variable). Out: carry clear, C = its id's lo, B = its h, the name consumed;
+; else error 58, carry set, nothing consumed. Destroys AF, DE, HL.
+LOOP_NAME:
+        ld a,(TOK_TYPE)
+        cp TOK_IDENT
+        jr z,.ok
+        ld a,58                  ; the loop name is missing
+        call COMPILE_RAISE_ERROR
+        scf
+        ret
+.ok:
+        call TOK_NAME_LOAD
+        call CSYM_FIND_OR_CREATE ; A = lo, B = h
+        ld c,a
+        rst $08                  ; consume the name (BC survive, as COMPILE_NEXT relies on)
+        or a
+        ret
+
+; COMPILE_REPEAT -- REPEAT name <body> END REPEAT name. The frame (kind $80 + h) lives while the body compiles (a recursive COMPILE_STATEMENT_LIST, as a block IF); the body
+; ends at END REPEAT (the list's .end_stmt leaves REPEAT current), and anything else (EOF, ENDP, ELSE, ENDIF, END SELECT) is error 59. END REPEAT emits JMP top and
+; patches the EXIT chain (named EXITs) here. REPEAT has no run-time frame.
+COMPILE_REPEAT:
+        call CSTK_OPEN
+        ret c
+        rst $08                 ; consume REPEAT
+        call LOOP_NAME
+        ret c
+        ld hl,(FOR_FRAME_ADDR_TMP)
+        ld (hl),c                ; frame+0 = the name's lo
+        ld de,CSTK_FRAME_LEN-1
+        add hl,de
+        ld a,b
+        or $80
+        ld (hl),a                ; frame+9 = REPEAT kind + h
+        call CSTK_SET_TOP
+        call COMPILE_STATEMENT_LIST
+        call CHK_ERR
+        ld a,(TOK_TYPE)
+        cp TOK_KW_REPEAT         ; the list stopped at END REPEAT
+        jr nz,.e59
+        rst $08                 ; consume REPEAT
+        call LOOP_NAME
+        ret c
+        call CSTK_TOP            ; the innermost frame must be this REPEAT (a FOR left open inside is not)
+        ld a,(hl)
+        cp c
+        jr nz,.e59
+        call CSTK_KIND
+        ld d,a
+        ld a,b
+        or $80
+        cp d
+        jr nz,.e59               ; another name, or a FOR/PROC frame
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,(hl)                ; the top [DE][A]
+        push af
+        ld a,6                   ; JMP top
+        rst $20
+        ld a,e
+        rst $20
+        ld a,d
+        rst $20
+        pop af
+        rst $20
+        call COMPILE_HERE        ; HL = the exit address, A = its bank
+        ld c,a
+        push hl
+        call CSTK_TOP
+        pop de
+        inc hl
+        inc hl
+        inc hl
+        inc hl                   ; the head of this REPEAT's EXIT chain
+        call CHAIN_PATCH
+        jp CSTK_CLOSE
+.e59:
+        ld a,59                  ; the body is not closed by END REPEAT of this name
+        jp COMPILE_RAISE_ERROR
+
 COMPILE_EXIT_FOR:
         rst $08                 ; consume EXIT
-        call EXPECT
-        DB TOK_KW_FOR, 44
-        call CSTK_TOP            ; innermost open FOR frame
-        jr nz,.record
-        ld a,63                  ; EXIT FOR with no FOR open
+        ld a,(TOK_TYPE)
+        cp TOK_KW_FOR
+        jr nz,.named
+        call CSTK_TOP            ; P12.1: the innermost FOR frame: the walk outward skips REPEAT frames, a PROC barrier ends it
+.ff:
+        jr z,.nofor
+        call CSTK_KIND
+        cp $20
+        jr c,.found              ; a FOR frame
+        cp $40
+        jr z,.nofor              ; the PROC barrier
+        call CSTK_OUT            ; a REPEAT frame (or a one-line IF's $20)
+        jr .ff
+.nofor:
+        ld a,63                  ; EXIT FOR with no FOR open (in this PROC)
         jp COMPILE_RAISE_ERROR
+.found:
+        call .record
+        rst $08          ; consume FOR
+        ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
+; P12.1 EXIT name: the REPEAT of that name, outward through any depth of blocks. Each FOR crossed leaves its run-time frame(s): one OP_FOR_POP, two for a wide id (as NEXT, :4146-4160).
+; A PROC barrier ends the walk (error 59, as no REPEAT of that name).
+.named:
+        call LOOP_NAME           ; C = lo, B = h
+        ret c
+        call CSTK_TOP
+.nm:
+        jr z,.nomatch
+        call CSTK_KIND
+        cp $40
+        jr z,.nomatch
+        jr nc,.rep               ; REPEAT: $80 + h
+        cp $20
+        jr nc,.skip              ; a one-line IF (later): not a loop
+        push hl                  ; a FOR crossed: its run-time frame is popped
+        push af
+        ld a,55
+        rst $20
+        pop af
+        or a
+        jr z,.one
+        ld a,55                  ; a wide loop is a pair of run-time frames
+        rst $20
+.one:
+        pop hl
+.skip:
+        call CSTK_OUT
+        jr .nm
+.rep:
+        ld d,a
+        ld a,b
+        or $80
+        cp d
+        jr nz,.skip
+        ld a,(hl)
+        cp c
+        jr nz,.skip
+        jp .record             ; (returns to the statement list)
+.nomatch:
+        ld a,59                  ; no open REPEAT of that name (in this PROC)
+        jp COMPILE_RAISE_ERROR
+
+; .record -- emits JMP with a placeholder and links it into the exit chain of the frame HL (frame+4..6); EXIT FOR and EXIT name share it (P12.1). Destroys AF, BC, DE, HL.
 .record:
         push hl                  ; the frame
         ld a,6        ; QUAL shrink: inlined EMIT_OP_JMP
@@ -4041,8 +4236,7 @@ COMPILE_EXIT_FOR:
         ld (hl),b
         inc hl
         ld (hl),d                ; slot = the previous head (a high byte of 0 ends the chain)
-        rst $08          ; consume FOR
-        ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
+        ret
 
 ; COMPILE_NEXT — NEXT <ident>
 COMPILE_NEXT:
@@ -4056,6 +4250,9 @@ COMPILE_NEXT:
         ld de,CSTK_FRAME_LEN-1
         add hl,de
         ld b,(hl)                ; B = its h (P6.2b)
+        ld a,b
+        cp $20
+        jr nc,.mismatch          ; P12.1: a REPEAT or PROC frame (kind $20 and up) is not a FOR
         jr .bare                 ; token fetch/emits below preserve BC)
 .have_var:
         call TOK_NAME_LOAD
@@ -4155,6 +4352,10 @@ COMPILE_NEXT:
         rst $20
         pop hl
 .one_pop:
+; CSTK_RESTORE -- P12.1: the FOR cells (var, top, bank) take the innermost frame's values, as NEXT leaves them after its pop; END REPEAT and ENDP end here too. A REPEAT or PROC
+; frame gives them no meaning (nothing reads them until the enclosing loop's own NEXT, by which time its inner frames are closed and this has run again).
+CSTK_RESTORE:
+        ld hl,(CSTK_SP)
         ld de,V2_SOURCE_END
         or a
         sbc hl,de
@@ -4196,13 +4397,8 @@ COMPILE_STATEMENT_LIST:
         ; so a handler's ret comes back to it (the same 2 B of Z80 stack a call used). The paths that go back to .loop or leave the list drop that return first.
         ; A = the token on entry to the handler (and B, D for the fixed-argument words). A token over 77 is a word of P3-P12 with no handler yet: error NOT_YET_CODE. Tokens that start no statement: error 64.
         ld a,(TOK_TYPE)
-        cp 96                    ; P8.1: tokens 86-88 (FILES DELETE RAMDISK) have rows; P9.2: NETID 91 is entry 91; P10.2: SPEED CBEEP REG MEMCOPY 92-95 are entries 92-95; P8.2: SAVE 100 and LOAD 101 are table entries 96 and 97 (sub 4); 96-99 stay NOT YET
-        jr c,.tok
-        cp 100
-        jr c,.not_yet
-        cp 102
+        cp 102                   ; P12.1: the table is direct for tokens 0-101 (was: 96-99 by a range test and 100-101 as entries 96-97 by sub 4)
         jr nc,.not_yet
-        sub 4
 .tok:   ld hl,STMT_TABLE
         add a,a
         ld e,a
@@ -4240,8 +4436,16 @@ COMPILE_STATEMENT_LIST:
         pop hl
         ret
 .end_stmt:
+        cp TOK_KW_END            ; P12.1: A = END or STOP
+        push af
         rst $08                 ; consume END/STOP
-        jp EMIT_OP_HALT         ; (returns to .after_stmt)
+        pop af
+        jp nz,EMIT_OP_HALT      ; STOP (returns to .after_stmt)
+        ld a,(TOK_TYPE)
+        cp TOK_KW_REPEAT         ; END REPEAT closes a block: the list ends with REPEAT current, the handler of the block tests and consumes it
+        jp nz,EMIT_OP_HALT      ; plain END
+        pop hl                  ; drop .after_stmt
+        ret
 .rem:
         ; REM is a pure comment -- everything to the end of this
         ; statement is discarded, matching basic/basic.asm's own
@@ -4339,8 +4543,10 @@ STMT_TABLE:
         DW ($81<<8)|OPC_CLOSE, COMPILE_FPRINT                    ; tokens 89-90 (CLOSE, FPRINT: P8.3)
         DW ($81<<8)|OPC_NETID                                    ; token 91 (NETID: P9.2)
         DW ($81<<8)|OPC_SPEED, ($83<<8)|OPC_CBEEP, ($82<<8)|OPC_REG, ($85<<8)|OPC_MEMCOPY   ; tokens 92-95 (SPEED CBEEP: P10.2; REG MEMCOPY: P10.3)
-        DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2), entries 96-97
-        ASSERT $ - STMT_TABLE == 196
+        DW COMPILE_REPEAT, COMPILE_STATEMENT_LIST.not_yet        ; tokens 96-97 (REPEAT: P12.1; 97 SELECT: P12.2, the lexer refuses it until then)
+        DW COMPILE_STATEMENT_LIST.not_yet, COMPILE_STATEMENT_LIST.not_yet   ; tokens 98-99 (WHEN, PLAY: steps 8 and 10; the lexer refuses them)
+        DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2)
+        ASSERT $ - STMT_TABLE == 204
 
 ; COMPILE_PROGRAM — the top-level entry point. Primes the first token,
 ; compiles the whole program via COMPILE_STATEMENT_LIST (which must stop
@@ -4373,14 +4579,7 @@ COMPILE_PROGRAM:
         jp nz,ERR_UNEXPECTED_TOKEN
         call CSTK_TOP
         jr z,.no_open_for
-        ld de,7                   ; STUDY: report it where the FOR is, not at the end of the source (frame+7, P6.3)
-        add hl,de
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        ld (LEX_LINE),de
-        ld a,65                   ; FOR without NEXT
-        jp COMPILE_RAISE_ERROR
+        jp ERR_OPEN_FRAME         ; STUDY: report it where the FOR is, not at the end of the source (frame+7, P6.3): error 65, FOR without NEXT
 .no_open_for:
         call EMIT_OP_HALT
         call LABEL_CHECK_ALL
@@ -4457,6 +4656,11 @@ COMPILE_PROC:
         ld a,56        ; QUAL shrink: inlined EMIT_OP_PARAM_BIND
         call EMIT_PARAM_OP
         rst $08                 ; consume ':', prime the body's first token
+        call CSTK_OPEN           ; P12.1: the PROC barrier (kind $40): NEXT, EXIT FOR and EXIT name stop at it
+        ret c
+        ld de,CSTK_FRAME_LEN-1
+        add hl,de
+        ld (hl),$40
         ld hl,(PROC_SKIP_PATCH_TMP)  ; QUAL (Q-11): a PROC or DEF FN defined inside this body reuses
         push hl                       ; the cells; park them across the body (the enclosing ENDP
         ld a,(PROC_SKIP_BANK)         ; used to unbind the inner parameter and patch the inner skip)
@@ -4479,6 +4683,11 @@ COMPILE_PROC:
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         call EXPECT
         DB TOK_KW_ENDP, 16   ; unterminated PROC (hit EOF, not ENDP)
+        call CSTK_TOP            ; P12.1: the barrier is the top frame: a FOR left open in the body is error 65 (at its FOR)
+        call CSTK_KIND
+        cp $40
+        jp nz,ERR_OPEN_FRAME
+        call CSTK_CLOSE
         ld a,57        ; QUAL shrink: inlined EMIT_OP_PARAM_UNBIND
         call EMIT_PARAM_OP
         ld a,16        ; QUAL shrink: inlined EMIT_OP_RET
