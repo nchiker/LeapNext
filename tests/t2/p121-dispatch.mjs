@@ -1,6 +1,6 @@
 // P12.1 t2:p121-dispatch (docs/parts/P12.1.md design point 11): the statement table is direct for tokens 0-101 (102 entries, 204 bytes; ASSERT 204 in the source). The unit reads STMT_TABLE
 // from the built compile bank and compares each of the 102 words with the source row (a label from bank 3's symbols, or the packed fixed-argument form ($80 + count) << 8 | opcode, the opcode
-// from tools/names.json), then pins the rows of the words around the old range test: 96 REPEAT, 97 SELECT (a routine once P12.2 builds it, else the NOT YET stub), 98 and 99 the NOT YET stub, 100 SAVE,
+// from tools/names.json), then pins the rows of the words around the old range test: 96 REPEAT, 97 SELECT (P12.2), 98 and 99 the NOT YET stub, 100 SAVE,
 // 101 LOAD. A token over 101 and the unbuilt words stay NOT YET (error 72) when typed.
 import { pathToFileURL } from 'node:url';
 import { ctxEnv, runCase } from '../lib/t3.mjs';
@@ -22,7 +22,7 @@ export default async function run(ctx) {
   items.forEach((e, i) => { try { if (word(i) !== val(e)) bad.push(`entry ${i} (${e}): the bank holds $${word(i).toString(16)}, the source gives $${val(e).toString(16)}`); } catch (x) { bad.push(`entry ${i}: ${x.message}`); } });
   const pin = (i, label) => { if (word(i) !== S.get(label)) bad.push(`token ${i}: not ${label}`); };
   pin(96, 'COMPILE_REPEAT'); pin(98, 'COMPILE_STATEMENT_LIST.not_yet'); pin(99, 'COMPILE_STATEMENT_LIST.not_yet'); pin(100, 'COMPILE_SAVE'); pin(101, 'COMPILE_LOAD');
-  if (!S.has('COMPILE_SELECT')) pin(97, 'COMPILE_STATEMENT_LIST.not_yet'); else pin(97, 'COMPILE_SELECT');
+  pin(97, 'COMPILE_SELECT');
   const env = ctxEnv(ctx), one = (lines) => runCase(env, { set: 'p121', id: 'x', lines, keys: [], maxi: 100_000_000, packages: [], tags: [] }, 'compile').t3c;
   for (const [lines, ce] of [[['WHEN 1'], 72], [['PLAY 1'], 72], [['PRINT 1', 'PLAY 1'], 72], [['SAVE'], 3], [['LOAD'], 3], [['INK 1', 'SPEED 1', 'PRINT 2'], 0]]) {
     const r = one(lines); if (r.ce !== ce) bad.push(`${JSON.stringify(lines)}: ce ${r.ce}, wanted ${ce}`);

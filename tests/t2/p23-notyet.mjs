@@ -12,10 +12,10 @@ import { standalone } from '../lib/standalone.mjs';
 // P3.5: CIRCLE FILL BLOCK FRAME INVERT CPLOT are built (t2:p35-programs); the cases that used them use the still reserved GRAB, HIDE, MOVE; P10.2: CBEEP and SPEED are built (t2:p102-speed, t2:p102-cbeep), the cases that used them use REG and MEMCOPY (P10.3).
 // P6.5: ELSEIF is built (t2:p65-elseif); its row here, IF x THEN ELSEIF y, keeps its shape with a still reserved word (HIDE)
 const ERR = [
-  [['WHEN 1,2,3'], 0], [['PLAY 1'], 0], [['PRINT SELECT'], 0], [['FOR when = 1 TO 2', 'NEXT when'], 0], [['IF x THEN PLAY y'], 0],   // P10.3: REG, MEMCOPY and KEY are built (t2:p103-reg, t2:p103-memcopy, t2:p103-key): the cases use the P12 words
-  [['INK 1', 'PRINT 1', 'PLAY 1,1,1'], 2], [['PRINT 1', 'x = SELECT'], 1], [['PRINT 1', 'FOR i = 1 TO 3', 'PLAY 1,1,1'], 2],
+  [['WHEN 1,2,3'], 0], [['PLAY 1'], 0], [['PRINT PLAY'], 0], [['FOR when = 1 TO 2', 'NEXT when'], 0], [['IF x THEN PLAY y'], 0],   // P10.3: REG, MEMCOPY and KEY are built (t2:p103-reg, t2:p103-memcopy, t2:p103-key): the cases use the P12 words
+  [['INK 1', 'PRINT 1', 'PLAY 1,1,1'], 2], [['PRINT 1', 'x = PLAY'], 1], [['PRINT 1', 'FOR i = 1 TO 3', 'PLAY 1,1,1'], 2],
   [['IF 1 = 1 THEN', 'PLAY 0,1,1', 'ENDIF'], 1], [['CALL p(1)', 'END', 'PROC p(v):', 'PLAY 1,2,3', 'ENDP'], 3], [['PRINT 1', 'LPRINT 2', 'CIRCLE 1,1,1'], 1],   // the last: ce 32, an earlier error line wins
-  [['PRINT select(2)'], 0], [['PRINT 1', 'ULAPLUS 1', 'CIRCLE 1,1,1'], 1],                                                     // ce 2 at line 1, before the CIRCLE
+  [['PRINT play(2)'], 0], [['PRINT 1', 'ULAPLUS 1', 'CIRCLE 1,1,1'], 1],                                                     // ce 2 at line 1, before the CIRCLE
 ];
 const CODE = new Map([[JSON.stringify(['PRINT 1', 'LPRINT 2', 'CIRCLE 1,1,1']), 32], [JSON.stringify(['PRINT 1', 'ULAPLUS 1', 'CIRCLE 1,1,1']), 2]]);
 const OK = [

@@ -409,6 +409,7 @@ TOK_KW_INVERT:      equ 74
 TOK_KW_CPLOT:       equ 75
 TOK_KW_COPY:        equ 76
 TOK_KW_REPEAT:      equ 96   ; P12.1: built (ny false in tools/names.json)
+TOK_KW_SELECT:      equ 97   ; P12.2: built (ny false in tools/names.json)
 TOK_KW_PLOT:        equ 31
 TOK_KW_LINE:        equ 32   ; R7 Phase 2: the REAL remainder of this
 TOK_KW_BEEP:        equ 33    ; ROM's own graphics/system statement set
@@ -4143,6 +4144,141 @@ COMPILE_REPEAT:
         ld a,59                  ; the body is not closed by END REPEAT of this name
         jp COMPILE_RAISE_ERROR
 
+; ---------------------------------------------------------------------------
+; P12.2: SELECT ON expr / = v1, v2 TO v3 [: body] ... [ELSE body] / END SELECT -- compiled as the ELSEIF chain of a block IF (IF_OPEN / IF_ELSE_SKIP / IF_CLOSE). The selector is
+; stored once in the hidden scalar named by the byte $01 (no source name can hold it): every SELECT shares it, because there is no fall-through (the selector is dead once an arm
+; starts, so a nested SELECT may overwrite it). An arm's tests: LOAD hidden, v1, CMP_EQ -- or for v1 TO v2: LOAD hidden, v1, CMP_GE, AND_SC, LOAD hidden, v2, CMP_LE -- joined by OR_SC,
+; then JMPZ to the next arm. A numeric selector only (a string is error 3 from the expression compiler); at least one arm.
+; Errors: 58 SELECT not followed by ON, 69 the list does not end at = / ELSE / END SELECT (or no first arm).
+; ---------------------------------------------------------------------------
+SEL_NAME:
+        DB 1
+; SEL_REF -- A = 3 (LOAD_VAR) or 4 (STORE_VAR): emits it for the hidden scalar (the wide twin for h >= 1). Destroys AF, BC, DE, HL.
+SEL_REF:
+        push af
+        ld hl,SEL_NAME
+        ld b,1
+        call CSYM_FIND_OR_CREATE ; A = lo, B = h, carry = wide
+        ld c,a
+        pop de                   ; D = the narrow opcode (the flags are not touched)
+        ld a,d
+        jr c,.wide
+        rst $20
+        ld a,c
+        rst $20
+        ret
+.wide:
+        add a,OPW_LOAD_N-3       ; 3 -> OPW_LOAD_N, 4 -> OPW_STORE_N
+        jp EMIT_WIDE
+; SEL_ITEMS -- one arm's items after '=': item {, item}, each joined by OR_SC. Destroys everything.
+SEL_ITEMS:
+        call .item
+.more:
+        ld a,(TOK_TYPE)
+        cp TOK_COMMA
+        ret nz
+        ld a,73                  ; OR_SC (consumes the comma)
+        call COMPILE_SC_HEAD
+        call .item
+        call COMPILE_SC_TAIL
+        jr .more
+.item:
+        ld a,3
+        call SEL_REF             ; LOAD hidden
+        call COMPILE_ADDITIVE
+        ld a,(TOK_TYPE)
+        cp TOK_KW_TO
+        jr z,.range
+        ld a,11                  ; CMP_EQ
+        rst $20
+        ret
+.range:
+        ld a,42                  ; CMP_GE: hidden >= v1
+        rst $20
+        ld a,72                  ; AND_SC (consumes TO)
+        call COMPILE_SC_HEAD
+        ld a,3
+        call SEL_REF
+        call COMPILE_ADDITIVE
+        ld a,40                  ; CMP_LE: hidden <= v2
+        rst $20
+        call COMPILE_SC_TAIL     ; (a call: the tail takes its own return address off the stack)
+        ret
+
+COMPILE_SELECT:
+        rst $08                 ; consume SELECT
+        ld a,(TOK_TYPE)
+        cp TOK_IDENT
+        jr nz,.e58
+        ld a,(TOK_LEN)
+        cp 2
+        jr nz,.e58
+        ld hl,(TOK_NAME)
+        ld a,(hl)
+        call FOLD_UPPER
+        cp 'O'
+        jr nz,.e58
+        inc hl
+        ld a,(hl)
+        call FOLD_UPPER
+        cp 'N'
+        jr nz,.e58
+        rst $08                 ; consume ON
+        call COMPILE_EXPR
+        ld a,4
+        call SEL_REF            ; STORE_VAR hidden
+        call CHK_ERR
+.colons:
+        ld a,(TOK_TYPE)         ; the separator after the selector
+        cp TOK_COLON
+        jr nz,.first
+        rst $08
+        jr .colons
+.first:
+        ld b,$40                ; the first arm's mark
+.arm:
+        ld a,(TOK_TYPE)
+        cp TOK_ASSIGN
+        jr nz,.e69              ; (an arm starts with '=')
+        push bc
+        rst $08                 ; consume '='
+        call SEL_ITEMS
+        ld a,12        ; JMPZ
+        rst $20
+        call EMIT_PLACEHOLDER_24
+        pop bc
+        call IF_OPEN
+        call COMPILE_STATEMENT_LIST
+        call CHK_ERR
+        ld a,(TOK_TYPE)
+        cp TOK_ASSIGN
+        jr nz,.notarm
+        call IF_ELSE_SKIP       ; the finished arm jumps to the end; the next arm's tests start after it
+        ld b,0
+        jr .arm
+.notarm:
+        cp TOK_KW_ELSE
+        jr nz,.endsel
+        call IF_ELSE_SKIP
+        rst $08                 ; consume ELSE
+        call COMPILE_STATEMENT_LIST
+        call CHK_ERR
+        ld a,(TOK_TYPE)
+.endsel:
+        cp TOK_KW_SELECT        ; END SELECT: the list ended with SELECT current
+        jr nz,.e69
+.close:
+        call IF_CLOSE           ; every open slot of this SELECT, the last one the marked first slot
+        jr z,.close
+        rst $08                 ; consume SELECT
+        ret
+.e58:
+        ld a,58                 ; SELECT without ON
+        jp COMPILE_RAISE_ERROR
+.e69:
+        ld a,69                 ; expected =, ELSE or END SELECT
+        jp COMPILE_RAISE_ERROR
+
 COMPILE_EXIT_FOR:
         rst $08                 ; consume EXIT
         ld a,(TOK_TYPE)
@@ -4442,8 +4578,11 @@ COMPILE_STATEMENT_LIST:
         pop af
         jp nz,EMIT_OP_HALT      ; STOP (returns to .after_stmt)
         ld a,(TOK_TYPE)
-        cp TOK_KW_REPEAT         ; END REPEAT closes a block: the list ends with REPEAT current, the handler of the block tests and consumes it
+        cp TOK_KW_REPEAT         ; END REPEAT / END SELECT close a block: the list ends with REPEAT / SELECT current, the handler of the block tests and consumes it
+        jr z,.block_end
+        cp TOK_KW_SELECT
         jp nz,EMIT_OP_HALT      ; plain END
+.block_end:
         pop hl                  ; drop .after_stmt
         ret
 .rem:
@@ -4524,7 +4663,7 @@ COMPILE_STATEMENT_LIST:
 
 ; P6.5 e: STMT_TABLE -- the handler of each token that can start a statement, by token value (0-85); .bad = the token starts no statement. A new word adds its row here.
 STMT_TABLE:
-        DW COMPILE_STATEMENT_LIST.end, COMPILE_STATEMENT_LIST.ident_stmt, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.colon, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad   ; tokens 0-5
+        DW COMPILE_STATEMENT_LIST.end, COMPILE_STATEMENT_LIST.ident_stmt, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.colon, COMPILE_STATEMENT_LIST.end, COMPILE_STATEMENT_LIST.bad   ; tokens 0-5 (4 = '=': it ends a list, an arm of SELECT starts with it, P12.2)
         DW COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad   ; tokens 6-11
         DW COMPILE_STATEMENT_LIST.bad, COMPILE_GOTO, COMPILE_IF, COMPILE_STATEMENT_LIST.bad, COMPILE_FOR, COMPILE_STATEMENT_LIST.bad   ; tokens 12-17
         DW COMPILE_NEXT, COMPILE_STATEMENT_LIST.bad, COMPILE_PROC, COMPILE_STATEMENT_LIST.end, COMPILE_CALL_STMT, COMPILE_STATEMENT_LIST.bad   ; tokens 18-23
@@ -4543,7 +4682,7 @@ STMT_TABLE:
         DW ($81<<8)|OPC_CLOSE, COMPILE_FPRINT                    ; tokens 89-90 (CLOSE, FPRINT: P8.3)
         DW ($81<<8)|OPC_NETID                                    ; token 91 (NETID: P9.2)
         DW ($81<<8)|OPC_SPEED, ($83<<8)|OPC_CBEEP, ($82<<8)|OPC_REG, ($85<<8)|OPC_MEMCOPY   ; tokens 92-95 (SPEED CBEEP: P10.2; REG MEMCOPY: P10.3)
-        DW COMPILE_REPEAT, COMPILE_STATEMENT_LIST.not_yet        ; tokens 96-97 (REPEAT: P12.1; 97 SELECT: P12.2, the lexer refuses it until then)
+        DW COMPILE_REPEAT, COMPILE_SELECT                        ; tokens 96-97 (REPEAT: P12.1; SELECT: P12.2)
         DW COMPILE_STATEMENT_LIST.not_yet, COMPILE_STATEMENT_LIST.not_yet   ; tokens 98-99 (WHEN, PLAY: steps 8 and 10; the lexer refuses them)
         DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2)
         ASSERT $ - STMT_TABLE == 204

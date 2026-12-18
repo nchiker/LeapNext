@@ -1041,7 +1041,7 @@
    "cls": "KW",
    "tok": 97,
    "sym": "TOK_KW_SELECT",
-   "ny": true,
+   "ny": false,
    "part": "P12.2"
   },
   {

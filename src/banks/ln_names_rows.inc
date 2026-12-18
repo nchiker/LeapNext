@@ -154,7 +154,7 @@ G_S:
     DB 6|$00, "SPRITE", 81   ; P7.2
     DB 4|$00, "SHOW", 83   ; P7.2
     DB 5|$40, "SPEED", 92   ; P10.2
-    DB 6|$10, "SELECT", 97   ; P12.2
+    DB 6|$00, "SELECT", 97   ; P12.2
     DB 4|$00, "SAVE", 100   ; P8.2
     DB 5|$20, "SPEED", 0, 46, $00   ; P10.2
     DB 0
