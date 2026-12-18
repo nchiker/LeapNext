@@ -2632,6 +2632,13 @@ COMPILE_DIM:
         ld a,32
         jp COMPILE_RAISE_ERROR
 .have_ident:
+        call BUILTIN_FN_FIND      ; class G (OD21, P12.1): a numeric-result function's name is no array name (COMPILE_FACTOR reads it as the function first): error 68
+        jr nc,.name_ok
+        bit 7,e
+        jr nz,.name_ok            ; a string-result function's name (MID, LEFT ...) stays a free array name
+        ld a,68
+        jp COMPILE_RAISE_ERROR
+.name_ok:
         ; R10.7 source-staging-architecture change: this used to stash
         ; TOK_NAME directly into ARRSYM_FIND_NAME_PTR (ARRSYM_FIND_OR_
         ; CREATE's own internal scratch cell, borrowed here as a
