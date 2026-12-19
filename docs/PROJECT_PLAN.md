@@ -129,8 +129,8 @@ exist only because of memory.
 | P10.4 | Speed check | L | P10.3 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
 | P11.1 | Final speed check, Pi 400 run | L | P10.4 | none | - | - | not started (step 13) |
 | P11.2 | Release (first) | L | P11.1 | - | - | - | not started (step 13) |
-| P12.1 | `REPEAT`, named `EXIT` | C | P11.2 | 0.2-0.5K | - | - | not started (step 7) |
-| P12.2 | `SELECT ON` | C | P12.1 | 0.2-0.5K | - | - | not started (step 7) |
+| P12.1 | `REPEAT`, named `EXIT` | C | P11.2 | 0.2-0.5K | - | - | done (step 7), `4c4f421`, fixes `645be75` |
+| P12.2 | `SELECT ON` | C | P12.1 | 0.2-0.5K | - | - | done (step 7), `a796ffe`, fixes `645be75`, `ref-p122` |
 | P12.3 | `WHEN ERROR` | F | P12.2 | 0.2-0.5K | - | - | not started (step 8) |
 | P12.4 | `PLAY` | C | P12.3 | 0.2-0.5K | - | - | not started (step 10) |
 | P12.5 | `PROC`/`DEF FN` with several parameters and locals | F | P12.4 | 0.2-0.5K | - | - | not started (step 9); must re-pin the Spill depth N_CAP 10,602 and re-check the 16-bank cap (`t2:p64-depth`, `t2:p42-depth`) |
