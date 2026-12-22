@@ -131,7 +131,7 @@ exist only because of memory.
 | P11.2 | Release (first) | L | P11.1 | - | - | - | not started (step 13) |
 | P12.1 | `REPEAT`, named `EXIT` | C | P11.2 | 0.2-0.5K | - | - | done (step 7), `4c4f421`, fixes `645be75` |
 | P12.2 | `SELECT ON` | C | P12.1 | 0.2-0.5K | - | - | done (step 7), `a796ffe`, fixes `645be75`, `ref-p122` |
-| P12.3 | `WHEN ERROR` | F | P12.2 | 0.2-0.5K | - | - | not started (step 8) |
+| P12.3 | `WHEN ERROR` | F | P12.2 | 0.2-0.5K | - | - | done (step 8), `6774544`..`d225b38`, fixes `01c9f97`, `ref-p123`; 1,011 B before fixes (accepted) |
 | P12.4 | `PLAY` | C | P12.3 | 0.2-0.5K | - | - | not started (step 10) |
 | P12.5 | `PROC`/`DEF FN` with several parameters and locals | F | P12.4 | 0.2-0.5K | - | - | not started (step 9); must re-pin the Spill depth N_CAP 10,602 and re-check the 16-bank cap (`t2:p64-depth`, `t2:p42-depth`) |
 | P12.6 | `INPUT "prompt"; v` | - | - | none | - | - | **nothing to build**: already in Leap and kept (found 2026-12-16; `corpus:input.prompt`) |

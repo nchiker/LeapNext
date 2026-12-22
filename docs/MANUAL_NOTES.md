@@ -30,6 +30,10 @@ Sprite shapes 0-255 read empty after a cold start [R: the simulator; not tried o
 - **Deeper bracket nesting** was dropped from step 7: brackets stop at 105 levels (error 60).
 
 ## Step 8 (P12.3, WHEN ERROR)
+- **Form.** `WHEN ERROR [c [, n]]`, protected statements, optional `ELSE` and handler, `END WHEN`. `c` and `n` are numeric variables: `c` is 0 on entry; after an error `c` is the run-time error code and `n` the line number the message would show (0 if the failing code has no stored line). With no `ELSE`, the program goes straight on after `END WHEN`.
+- **What is caught.** Run-time errors anywhere inside the block, in PROC and DEF FN calls too; parameters get their old values back. Not caught: BREAK, compile errors. An error in the handler goes to the next outer block, or stops. There is no resume or retry word: retry with a loop round the block. User file handles stay open.
+- **Errors.** `WHEN` without `ERROR`, or a comma with no name: 58. A block not closed by `END WHEN`: 59.
+- **Hidden variable.** A head with a missing name adds one hidden variable to the program.
 - **Sound and DMA.** A caught error stops AY 2 sound and a running DMA, and puts back the speed `CBEEP` had changed, as the end of a run does.
 - **`GOTO` out of a block.** A block left by `GOTO` still catches, also after `EXIT FOR`; the `NEXT` of a loop outside the block ends it.
 - **`GOTO` into a block.** The block does not guard the statements reached that way, and its `END WHEN` does nothing; outer blocks still catch.
