@@ -58,9 +58,9 @@ export function pinRule(lines, words) {
 
 // P2.3 code review L3: the shapes above, checked against the rule itself (no machine). Each row: program lines, then the expected rule result.
 const SHAPES = [
-  [['DEF FN exp(x) = x*2', 'PRINT FN exp(3)'], null], [['when_x = 1'], { ce: 72, line: 0, word: 'WHEN' }], [['my_when = 1'], { refuse: 1 }], [['INPUT "a"; key'], null],
-  [['INPUT a, key'], { refuse: 1 }], [['DIM a(KEY(1))'], { refuse: 1 }], [['PRINT 1', 'x = KEY(1)'], { ce: 72, line: 1, word: 'KEY' }], [['WHEN 1,1,1'], { ce: 72, line: 0, word: 'WHEN' }],
-  [['a_b = 1', 'PRINT 2'], null], [['PRINT 1', 'LPRINT 2', 'WHEN 1,1,1'], { ce: 32, line: 1, word: 'LPRINT' }],
+  [['DEF FN exp(x) = x*2', 'PRINT FN exp(3)'], null], [['play_x = 1'], { ce: 72, line: 0, word: 'PLAY' }], [['my_play = 1'], { refuse: 1 }], [['INPUT "a"; key'], null],
+  [['INPUT a, key'], { refuse: 1 }], [['DIM a(KEY(1))'], { refuse: 1 }], [['PRINT 1', 'x = KEY(1)'], { ce: 72, line: 1, word: 'KEY' }], [['PLAY 1,1,1'], { ce: 72, line: 0, word: 'PLAY' }],
+  [['a_b = 1', 'PRINT 2'], null], [['PRINT 1', 'LPRINT 2', 'PLAY 1,1,1'], { ce: 32, line: 1, word: 'LPRINT' }],
 ];
 export function shapeProblems(words0) {
   const out = [];

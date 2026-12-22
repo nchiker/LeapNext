@@ -1,6 +1,6 @@
 // P6.4 t1:p64-spill (docs/parts/P6.4.md section 8; plan review H1, L1, L2, L3, D-N1, D-N8): the spill engine (SPILL_OUT, SPILL_IN, SPILL_FREE, bank 0) against a JavaScript model, with RT_LIMIT planted so that H is a few hundred bytes
 // (t2:p44b-layout's method). Called through the gate as HOME calls it (FARCALL, bank 0, the fixed SPILL_E_* entries).
-// (1) Frame sequences of T_FOR / T_PARAM / T_CALL, random and in every order the compiler produces: the cut is the newest T_CALL whose end leaves S in [S_min, S_max] older bytes (S_max = H/2, S_min = S_max/4); the block's
+// (1) Frame sequences of T_FOR / T_PARAM / T_CALL / T_WHEN (P12.3), random and in every order the compiler produces: the cut is the newest T_CALL whose end leaves S in [S_min, S_max] older bytes (S_max = H/2, S_min = S_max/4); the block's
 //     header, the stub [0][0][$FE], the slide and VM_CSP equal the model byte for byte; BC and the machine-stack word the caller pushed are unchanged (H1); [RT_BOT, $DFFF] (the run tables and the operand stack) is unchanged (L3).
 // (2) The boundaries (L2): S = S_max, S_max + 1 frame, S_min, S_min - 1 frame; a cut whose kept part is Fk alone.
 // (3) Refusals change nothing (carry, and the whole of $A000-$DFFF, the cells and the manager equal): SPILL_MAX reached, S_max < 64, no cut, an unknown tag, an end past RT_BOT, the floor (no claim).
@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { mgrKit, peek, poke, w16, bankBytes } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
-const T_FOR = 1, T_CALL = 2, T_PARAM = 3, LEN = { 1: 12, 2: 4, 3: 9 };
+const T_FOR = 1, T_CALL = 2, T_PARAM = 3, T_WHEN = 4, LEN = { 1: 12, 2: 4, 3: 9, 4: 4 };   // T_WHEN: P12.3
 export default async function run(ctx) {
   const bad = [], SY = ctx.syms('build-exrom', 'build-home'), S = (n) => { const v = SY.get(n); if (v === undefined) throw new Error(`no symbol ${n}`); return v; };
   const m = ctx.machine('full', { images: 'build' }), k = mgrKit(m, SY), st = m.cpu.state, { K } = k;
@@ -19,7 +19,7 @@ export default async function run(ctx) {
   const BOT = 0xDB00;
   const w = (a, v) => poke(m, a, [v & 255, (v >> 8) & 255]);
   let seed = 12345; const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF; return (seed >> 8) % n; };
-  const mkFrame = (tag, i) => tag === T_FOR ? [1, 65 + (i & 15), ...Array.from({ length: 10 }, (_, j) => (i * 7 + j * 13) & 255)] : tag === T_CALL ? [2, 0x10 + (i & 15), 0x80 + (i & 7), 5 + (i % 3)] : [3, ...Array.from({ length: 8 }, (_, j) => (i * 5 + j * 11 + 1) & 255)];
+  const mkFrame = (tag, i) => tag === T_FOR ? [1, 65 + (i & 15), ...Array.from({ length: 10 }, (_, j) => (i * 7 + j * 13) & 255)] : tag === T_CALL ? [2, 0x10 + (i & 15), 0x80 + (i & 7), 5 + (i % 3)] : tag === T_WHEN ? [4, i & 255, 0x80 + (i & 7), 5 + (i % 3)] : [3, ...Array.from({ length: 8 }, (_, j) => (i * 5 + j * 11 + 1) & 255)];
   // frames: newest first, as tags; the bytes are made once per frame object
   const mkStack = (tags) => tags.map((t, i) => ({ tag: t, bytes: mkFrame(t, i + rnd(200)) }));
   const flat = (frames) => frames.flatMap((f) => f.bytes);
@@ -98,7 +98,7 @@ export default async function run(ctx) {
 
   // (1) random sequences
   for (let t = 0; t < 60; t++) {
-    const n = 8 + rnd(60), tags = Array.from({ length: n }, () => [T_FOR, T_CALL, T_CALL, T_PARAM, T_PARAM][rnd(5)]);
+    const n = 8 + rnd(60), tags = Array.from({ length: n }, () => [T_FOR, T_CALL, T_CALL, T_PARAM, T_PARAM, T_WHEN][rnd(6)]);
     const H = [256, 400, 512, 800][rnd(4)];
     const frames = mkStack(tags); let used = 0, fit = 0; for (const f of frames) { if (used + f.bytes.length > H) break; used += f.bytes.length; fit++; }
     checkSpill(`random ${t}`, H, frames.slice(0, Math.max(fit, 1)), 0, [], true);

@@ -44,7 +44,7 @@ export default async function run(ctx) {
     const bin = ctx.file('out/build/banks/0/bank.bin'); let end = 0x1FDB; while (end > 0 && bin[end - 1] === 0xFF) end--;
     if (r.hits.length) bad.push('bank 0 entry block: an instruction starts at a watched address');
     const growth = end + 12 * 3 - 3861;   // the stage-0 measure (S1): the last code byte below the lowest entry + 3 B for each of the 12 entries - 3,861 (the P6.2 end)
-    // P12.3 renews S1's cap (P6.2b size review: 1,600 B, "a temporary rule: it ends at P6.2b's close"): WHEN ERROR's frames and unwind are bank 0's (note: 290 B; step 8's row of S1's table). 2,200 B keeps over 2,000 B free, above S1's 1,500 B reserve for steps 2-12.
+    // P12.3 renews S1's cap (P6.2b size review: 1,600 B, "a temporary rule: it ends at P6.2b's close"): WHEN ERROR's frames and unwind are bank 0's (505 B as built, P12.3 note; accepted by the owner 2026-12-22). 2,200 B keeps over 2,000 B free, above S1's 1,500 B reserve for steps 2-12.
     if (growth > 2200) bad.push(`bank 0 grew ${growth} B by the stage-0 measure, over the 2,200 B cap (S1, renewed by P12.3)`);
     notes.push(`bank 0: entry block $3FDB-$3FFE, last code byte below it at $${(0x2000 + end - 1).toString(16)}; growth by the stage-0 measure ${growth} B of the 2,200 B cap`);
   }
