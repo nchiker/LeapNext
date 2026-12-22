@@ -44,7 +44,8 @@ export default async function run(ctx) {
   const H = built.home, runEnd = (end) => { let s = end; while (s >= 0 && H[s] === 0xFF) s--; return end - s; };
   for (let a = 0x40; a <= 0xFF; a++) if (a !== 0x55 && !(a >= B.get('GATE_START') && a < B.get('GATE_END')) && H[a] !== 0xFF) { problems.push(`(4) HOME ${hex(a)} is ${hex(H[a])}, not $FF`); break; }
   if (H[0x55] !== B.get('V2_KTAB_MAGIC') || B.get('V2_KTAB_MAGIC_ADDR') !== 0x55) problems.push(`(4) $0055 is ${hex(H[0x55])}, V2_KTAB_MAGIC ${hex(B.get('V2_KTAB_MAGIC') ?? -1)} at ${hex(B.get('V2_KTAB_MAGIC_ADDR') ?? -1)}`);
-  for (const [what, end, min] of [['room 1 after the gate', 0xFF, 0x100 - B.get('GATE_END')], ['the run below the shim', B.get('SHIM_START') - 1, 893]]) if (runEnd(end) < min) problems.push(`(4) ${what}: the $FF run ending at ${hex(end)} is ${runEnd(end)} B, expected at least ${min}`);
+  // the floor below the shim: 893 B (P3.5's measure) until P12.3; 775 B is P12.3's measure (owner, 2026-12-22, code review ruling 1). Step 9's note reviews and renews it.
+  for (const [what, end, min] of [['room 1 after the gate', 0xFF, 0x100 - B.get('GATE_END')], ['the run below the shim', B.get('SHIM_START') - 1, 775]]) if (runEnd(end) < min) problems.push(`(4) ${what}: the $FF run ending at ${hex(end)} is ${runEnd(end)} B, expected at least ${min}`);
   for (let a = B.get('SHIM_END') + 1; a <= 0x3FFF; a++) if (H[a] !== 0xFF) { problems.push(`(4) HOME ${hex(a)} is not $FF`); break; }
   // (5)
   const P63_SLOTS = { 6: 'VM_JMP3', 47: 'VM_JMP3', 52: 'VM_JMP3', 15: 'VM_CALL3', 53: 'VM_CALL3', 16: 'VM_RET3', 54: 'VM_RET3' };   // P6.3 (plan review D-N2): by name, the 7 slots that go to the chunk-1 bodies directly (OP_JMP/OP_CALL/OP_RET stay at Leap's addresses as 3-B jp stubs for the fall-ins)
