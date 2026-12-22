@@ -56,6 +56,10 @@ V2_COMMAND_LOOP:
     DB 4
     DW B4_E_EDSTAT               ; VER: the ROM's version on row 23 (V2_VER_FLAG, armed by V2_COLD_START), up
                                  ; before the chime's first note and kept to the first key's redraw
+    ld a,5                       ; SC17: sprite shapes 0-255 read empty. This one-time head only: NEW keeps
+    rst $30                      ; video memory
+    DB 5
+    DW B5_E_HW
     rst $30
     DB 0
     DW CHIME_E                   ; P5.3b: the boot chime, in bank 0

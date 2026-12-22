@@ -251,8 +251,10 @@ CB_TF:
 B5_HW_P103:
     cp 7
     jr z,B5_MEMCOPY
+    cp 5
+    jp z,B5_SHCLR                           ; cold start only (SC17)
     cp 6
-    jr nz,B5_E14                            ; 5 and 8 up are not functions: error 14, never REG on stale values
+    jr nz,B5_E14                            ; 8 up is not a function: error 14, never REG on stale values
 ; REG r,v: both 0-255, else 14. Refused (15, nothing written): $10-$1F, $30-$3F, $4A, $F0-$FF (PLAN 1.7). The guard and the write are one routine: no entry past the guard.
     ld de,(S5_A0)
     ld hl,(S5_A0+2)

@@ -27,9 +27,10 @@ export default async function run(ctx) {
     else if (tT > 90_000_000) bad.push(`the runaway took ${tT} T (${(tT / 3_528_000).toFixed(1)} s), over the 90 M T pin (measured 44.7 M T, about 13 s)`);
     notes.push(`corpus:proc.runaway: error 6, line ${r.line}, the screen equals Leap's, 16 banks held at the error and given back; ${tT} T from the first CALL to the error (${(tT / 3_528_000).toFixed(1)} s at 3.528 MHz; pin 90 M T), ${calls} calls`); }
   // (3) the refused push, by kind
+  // the watch counts with HOME shown only: a bank's code can lie at VM_CALL3's address and run first (the compiler, bank 3)
   const plant = (lines, X, want) => {
     let first = true;
-    const r = runCase(env, kase(`exh.${want}`, lines), 'run', { onRunMachine: (m) => watchFetches(m, [S('VM_CALL3')], () => { if (first) { first = false; poke(m, S('RT_LIMIT'), [(w16(m, S('RT_BOT')) - X) & 255, (w16(m, S('RT_BOT')) - X) >> 8]); } }) }).t3r;
+    const r = runCase(env, kase(`exh.${want}`, lines), 'run', { onRunMachine: (m) => watchFetches(m, [S('VM_CALL3')], () => { if (first && peek(m, S('GATE_SHOWN'))[0] === 0xFF) { first = false; poke(m, S('RT_LIMIT'), [(w16(m, S('RT_BOT')) - X) & 255, (w16(m, S('RT_BOT')) - X) >> 8]); } }) }).t3r;
     return r;
   };
   // the lines reported are the last line of the program (the ENDP) for all three, as Leap reports line 5 for the runaway

@@ -433,3 +433,36 @@ B5_MOTION:
     out (CH_DAT),a
     or a
     ret
+; SC17, cold start only (V2_COMMAND_LOOP's head, after the first mode switch; never at NEW): sprite shapes 0-255 (banks 48-55, never cleared by the machine) are GRABbed at x = y = -16, where every pixel is outside the picture
+; and reads 0, the see-through colour. Parameters keep their values, so x and y are written once. NC.
+B5_SHCLR:
+    IDLE
+    SELR CR_PIDX
+    xor a
+    out (CH_DAT),a
+    SELR CR_PDAT
+    ld hl,$FFF0                             ; -16
+    ld a,l
+    out (CH_DAT),a                          ; x
+    ld a,h
+    out (CH_DAT),a
+    ld a,l
+    out (CH_DAT),a                          ; y
+    ld a,h
+    out (CH_DAT),a
+    ld e,0                                  ; the shape
+.shape:
+    IDLE
+    SELR CR_PIDX
+    ld a,8
+    out (CH_DAT),a
+    SELR CR_PDAT
+    ld a,e
+    out (CH_DAT),a
+    SELR CR_CMD
+    ld a,11
+    out (CH_DAT),a
+    inc e
+    jr nz,.shape
+    or a
+    ret
