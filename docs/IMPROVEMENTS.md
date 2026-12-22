@@ -38,3 +38,29 @@ approved:** nothing is built until the owner picks it.
 
 - **P6.3 review follow-ups:** (a) extend the H1 rule to the compile (`CMAP_E` writes `WIN_CODE := EMIT_BANK`, `CODE_SHOW_HEAD` writes it back) so any future compile-time remap is safe; (b) block IF keeps its patch slot on the Z80 stack (8 B a level): move it to the compile stack in P6.5 (ELSEIF) to get Leap's 212 levels back; (c) `LOAD` should release the code chain before it claims source blocks (a load into nearly full memory is refused too early by the old program's code banks). **Fable (2026-12-16, followed): do it at `FP_RESET` (the first successful read), not before the open, and release the compile banks and the run data banks too; P6.6.**
 | 2026-12-17 | Move the `WARR` element tails (int / float / string load and store of a wide array element) from bank 0 to HOME (P6.2b size review option 1, S6): bank 0 saves about 150-190 B, HOME spends about 40-45 B of glue (dispatch codes, wide `STOREN` / string-store tails) out of its 2,295 B free run below the shim (floor 893 B); deferred because it spends HOME, the binding resource, to save bank 0, which is not binding (bank 0 grew 1,538 B of its 1,600 B cap; 1,500 B reserve for steps 2-12) | Sonnet builder, P6.2b stage B |
+
+## FPGA board checks (2026-12-22)
+From the FPGA session's answers (Hardware-IDE), checked against the source and reviewed by Opus (corrections included). Nothing tried on the board or a Pi 400. **Offered, not approved.**
+
+**Video memory read while the engine works (SC3): no LeapNext change.** The busy flag is `$52` bit 7. `SAVE ... PICTURE` is the only ROM path where the CPU reads picture memory through a window, and it polls before each 8K block (`banks/ln_pic.inc` `FWP_MAP`). `MEMCOPY` does not poll and need not: the DMA waits for the engine itself (`core/dma.js` calls `freeAt` in `core/scld2.js`). **On the board today the DMA refuses video memory (SC6), so `MEMCOPY` with banks 256-319 gives error 15.** FPGA step R3 is to add it with the same wait, but that commit may be dropped.
+
+**Video memory not cleared at power-on (SC17).** Pictures are cleared before a program can show them (`B4_SETMODE`, `B4_ED_LEAVE`, `MODE`). Sprite shapes (banks 48-55, 64K) are never cleared: on the board a shape never `GRAB`bed would show noise, and `HIT()`/`TOUCH()` could answer 1 for it (no sprites on the board until FPGA step R2). Also uncleared: video memory outside the current mode's pictures (seen by `MEMCOPY`, once the board has it) and a mode set by `REG 65,n`.
+- **Recommended (Opus):** at cold start, after the first mode switch, run command 11 (`GRAB`) for shapes 0-255 at x = y = -16; outside pixels are written as 0, which is see-through. Plus a manual sentence for `REG 65,n` and `MEMCOPY`.
+- Other options: `LDIR` through the video window (about 1.4 M T, 0.4 s at 1x), DMA fill (needs R3), or a manual sentence only (`FOR s=0 TO 255: GRAB s,-16,-16: NEXT s`).
+
+**`CBEEP` on the board (SC18).** In an SCLD 2 mode the board forces 1x and `$08` reads 0, though writes are stored. `CBEEP` reads `$08`, writes 0, then writes back what it read (`banks/ln_hw.inc`), so the wanted speed becomes 0. Small effect today: it shows only after leaving SCLD 2 modes (`REG 65,0` or `USR`), and `NEW` or `SPEED n` repairs it.
+- **Proposed fix:** when `$08` reads 0, skip **both** the write of 0 and the write-back, and leave `CB_SAVED` at `$FF`. Skipping only the first would write `$FF` to `$08` afterwards, which means top speed. The write-back becomes a call to the restore tail of `B5_HW_EXIT` (new label), then `or a` (the tail returns carry, which `OP_CBEEP` reads as error 15). About 9 B smaller (review estimate), no RAM. Check for tests that pin `CBEEP`'s `$08` writes.
+```
+    and 3
+    jr z,.beep              ; already 1x: CB_SAVED stays $FF
+    ld (CB_SAVED),a
+    xor a
+    out (CH_DAT),a
+.beep:
+    call SOUND_BEEP
+    call B5_HW_SPDBACK
+    or a
+    ret
+```
+
+**Affects LeapNext, not fixed here:** the board would run LeapNext at 1x (SC2; the owner is addressing speed in the FPGA build). There `SPEED()` gives 1 in a picture mode even after `SPEED 4`, while `MAXSPEED()` gives the ceiling, so a program that waits for them to match never ends (manual sentence). The `c:` storage door, the second AY, the `$20-$25` keys and the network are not built there; unowned registers read `$00`.

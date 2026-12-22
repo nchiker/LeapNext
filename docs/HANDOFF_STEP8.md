@@ -20,6 +20,16 @@ Written 2026-12-19 after step 7 closed. Repo `/home/charlie.day/Projects/LeapNex
 | Pi 400 | Nothing from P6 on has been tried on a Pi 400 or in HW's own ROM |
 | T6 | Owed for steps 2-7 (owner away). Never run or fake it; remind at the end of step 8. Checklist: HANDOFF_STEP7 3(a) plus step 7: `REPEAT`/`EXIT name`, `SELECT ON`, one-line `IF`, `2^3`, `INT(-2.5)`, `_` in names, `INPUT a(1)`, DELETE in `INPUT` |
 
+## 1a. Do first: two FPGA board fixes (owner, 2026-12-22)
+Small, separate from step 8, each its own commit before the step 8 note. Full facts: `docs/IMPROVEMENTS.md`, "FPGA board checks" (Opus-reviewed). Nothing built or tested yet; byte counts are estimates [E].
+
+1. **Sprite shapes cleared at cold start (SC17).** After the first mode switch (`B4_SETMODE`'s cold path), run command 11 (`GRAB`) for shapes 0-255 at x = y = -16: outside pixels are written as 0, which is see-through [R review: `scld2.js:591`, FPGA `scld2_mc.uc`]. Poll `$52` bit 7 as `.grab` does (`banks/ln_motion.inc`). Cold start only (the lab keeps video memory across `NEW`). Bank space and the added boot time are not measured: check boot stays under 90 frames. Test: shapes read empty after cold start on video memory planted non-zero.
+2. **`CBEEP` leaves `$08` alone when it reads 0 (SC18).** Skip **both** the write of 0 and the write-back and leave `CB_SAVED` at `$FF`; the write-back becomes a call to the restore tail of `B5_HW_EXIT` (`banks/ln_hw.inc`, new label), then `or a` (the tail returns carry, which `OP_CBEEP` reads as error 15). Code sketch in IMPROVEMENTS. Skipping only the first write would set top speed. Test: `$08` forced to read 0 gets no write; `SPEED 1` then `CBEEP` still ends at 1x.
+
+Add to `docs/MANUAL_NOTES.md`: `REG 65,n` does not clear video memory, nor is memory outside the current mode's pictures cleared (`MEMCOPY` can read it); on the FPGA board `SPEED()` is 1 in a picture mode while `MAXSPEED()` gives the ceiling; `MEMCOPY` with banks 256-319 gives error 15 there until the FPGA's DMA to video memory is built.
+
+Both change the build, so run impacted tests after them. Speed reference and expected diffs: same rules as section 4.
+
 ## 2. Step 8 scope
 - `WHEN ERROR` only (P12.3, level F: **Opus plan review of the note, then Opus code review**). Budget in PLAN: 0.2-0.5K, interplay with R6/unwind. Syntax is not fixed in PLAN: the note must choose it from existing words only. `WHEN` is token 98, `ny: true`, part P12.3 [R tools/names.json:1058]; SELECT arms start with `=` so `WHEN` was left free [D P12.1.md]. The sub-word `ERROR` is matched as text after the head word (P2.3 rule f); **no new reserved head word** (stop and ask).
 - Not in step 8: eight float temporaries and several PROC parameters (step 9), PLAY (step 10).
@@ -56,8 +66,8 @@ Written 2026-12-19 after step 7 closed. Repo `/home/charlie.day/Projects/LeapNex
 10. Close: STATUS (replace, one page), `STATUS_HISTORY.md` line (appendix C), PROJECT_PLAN row (P12.3), `docs/MANUAL_NOTES.md` (add the WHEN ERROR rules), commit, push. Remind the owner of T6.
 
 ## 6. Rules (unchanged)
-- Models: Sonnet builds and writes; Haiku routine/tests; **Opus only for the plan and code review (pre-approved)**; Fable only via RUNBOOK 3's exception or the owner's word. Name the model in every subagent call (`model: "sonnet"` / `"opus"`); no fork. In auto mode an Agent/SendMessage call must come from a script of tool calls with every value literal; put long briefs in files and name the path (scratchpad is fine).
-- Commit specific paths only (never `examples/`, never `git add -A`), trailer `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`; push `main` after each part.
+- Models (`CLAUDE.md`, 2026-12-22): the main session orchestrates; Sonnet builds and writes; Haiku routine/tests; **Opus reviews all design work and anything the orchestrator cannot resolve, plus the step's code review (pre-approved)**; Fable only via RUNBOOK 3's exception or the owner's word. Name the model in every subagent call (`model: "sonnet"` / `"opus"`); no fork. In auto mode an Agent/SendMessage call must come from a script of tool calls with every value literal; put long briefs in files and name the path (scratchpad is fine).
+- Commit specific paths only (never `examples/`, never `git add -A`), trailer as the session's attribution reminder gives it; push `main` after each part.
 - Never touch `~/2068-Leap`, `~/Projects/2068-Hardware-IDE`, `vendor/hw-core`, `tools/pin.mjs`, `PINS.json`; never `--rebuild-baseline`.
 - Hard stops: a unit failing twice; a baseline mismatch; a disk write outside the project; more than 8 command banks; the Pi 400; T6; a new reserved head word; a bank-7 compile bank, `--rebuild-baseline` or `--make-ref` refusal (owner); T5 over a limit or boot over 90 frames; an ASSERT or T0 failure that is not a pin the part renews; `$3D00 $3D03 $3D06` reached without the re-check.
 

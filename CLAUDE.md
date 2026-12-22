@@ -21,10 +21,14 @@ Ids follow PLAN 0.1: H1-H4 = Hardware-IDE changes only; Rev1-xx = review finding
 - Stop and ask on: an owner decision, a test failing twice, a baseline mismatch, any need to change the two existing projects (RUNBOOK section 7).
 
 ## Models
-- Sonnet builds every part. Haiku does routine work and runs tests.
-- Opus reviews each part's design note and code at the part's level (PLAN 5.0): F = Opus plan and code review;
-  C = Opus code review (a fresh Sonnet agent checks the note); L = light check by a fresh Sonnet agent (tooling and
-  speed-check parts).
+- The main session is the orchestrator: it plans, hands work to agents, checks their key claims and reports (owner,
+  2026-12-22).
+- Sonnet builds every part. Routine work (searches, code sweeps, test runs, wording) goes to lower-cost agents such as
+  Haiku.
+- An Opus session reviews **all design work**, at every part level (owner, 2026-12-22).
+- An issue the orchestrator cannot resolve goes to Opus for review (owner, 2026-12-22).
+- Code review follows the part's level (PLAN 5.0): F and C = Opus; L = light check by a fresh Sonnet agent (tooling and
+  speed-check parts). Where PLAN 5.0 has Sonnet checking a design note, Opus reviews it instead.
 - Anything above Opus (Fable) needs the owner's approval. Exception: after the runbook has started, and only for a
   specific problem Opus has called "cannot reasonably fix" in writing; record it in the STATUS.md Fable use log.
 - Name the model in every subagent call. No fork without asking the owner.

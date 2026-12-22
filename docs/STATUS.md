@@ -15,7 +15,7 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 Read `docs/HANDOFF_STEP8.md` in full, then this file, PLAN 5.3 (step 8) and RUNBOOK 12; `docs/parts/P12.1.md` (As built) and `docs/parts/P12.1_code_review.md` for step 7. Step 8 is level F (Opus plan and code review). Bank 3 is near `$3D00`: step 8 must re-check `$3D00 $3D03 $3D06` and the `$1A45` rule when it grows past it; bank 3 pads (PADV_3 = 4) and `p64-exhaust` are layout-sensitive. Step 9 takes the eight float temporaries (OD21-h) with an Opus plan review. Rules: impacted tests only, foreground, `--jobs 4`; one commit per part with the trailer, push `main`; never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Hard stops: a unit failing twice, baseline mismatch, disk writes, more than 8 command banks, the Pi 400, T6. Name the model on every subagent call.
 
 ## Next
-1. Step 8 (P12.3 `WHEN ERROR`; `WHEN` is still free as a head word, SELECT arms start with `=`).
+1. First the two FPGA board fixes (HANDOFF_STEP8 1a: clear sprite shapes at cold start, `CBEEP` and `$08`). Then step 8 (P12.3 `WHEN ERROR`; `WHEN` is still free as a head word, SELECT arms start with `=`).
 2. Owner's typed test (T6) owed for steps 2-7 (checklist: HANDOFF_STEP7 3(a), plus step 7: `REPEAT`/`EXIT name`, `SELECT ON`, one-line `IF`, `2^3`, `INT(-2.5)`, `_` in names, `INPUT a(1)`, DELETE in INPUT). Does not block step 8.
 3. Review items: P8 L1 deferred to step 11; P9 L3 closed (accepted; step 11 re-checks handle 3). Manual sentences are collected in `docs/MANUAL_NOTES.md` for step 13.
 4. Owner may pick: the HW-ROM cross-check, `FILES` with a string expression (L6), the rest of `docs/IMPROVEMENTS.md`.
