@@ -28,6 +28,10 @@ export default async function run(ctx) {
   is('CLEAR in a block', ['WHEN ERROR c', 'CLEAR', 'PRINT 1 / 0', 'END WHEN', 'PRINT c'], '5'); clean('CLEAR');
   is('CLEAR in a block inside a FOR ends in error 7', ['FOR i = 1 TO 3', 'WHEN ERROR c', 'CLEAR', 'END WHEN', 'NEXT i'], 'RUNTIME ERROR 7 LINE 5');
   is('CLEAR in a block round a FOR is caught', ['WHEN ERROR c', 'FOR i = 1 TO 3', 'CLEAR', 'NEXT i', 'END WHEN', 'PRINT c'], '7'); clean('CLEAR round a FOR');
+  // EXIT FOR with no FOR frame under the block (GOTO into the body): error 7, caught, and the first variables (the first one a decimal: its tag reads as a FOR frame's) stay (code review M1)
+  for (const z of ['1.5', '1']) {
+    is(`EXIT FOR after GOTO into a FOR body, z = ${z}`, [`z = ${z}`, 'c = 0 : d = 11 : e = 12 : f = 13 : g = 14', 'WHEN ERROR c', 'GOTO inside', 'FOR i = 1 TO 3', 'inside: EXIT FOR', 'NEXT i', 'END WHEN', 'PRINT c; " "; d; " "; e; " "; f; " "; g'], '7 11 12 13 14'); clean(`GOTO into a FOR body, z = ${z}`);
+  }
   const n = s.exec(['FOR i = 1 TO 3', 'WHEN ERROR c', 'NEXT i', 'END WHEN']);
   if (n.ce !== 56) bad.push(`NEXT of an outer loop inside a block: ce ${n.ce} "${n.text}", wanted 56`);
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join(' | ') : 'EXIT FOR and EXIT name remove the blocks crossed; GOTO out keeps the block, GOTO into does not guard; CLEAR keeps the block and drops the FOR frames; NEXT of an outer loop is 56' };

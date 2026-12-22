@@ -60,6 +60,11 @@ W_FOR_DROP:
 W_FOR_POP:
     ld hl,(SPILL_CSP)
 .l:
+    ld de,(RT_BOT)              ; the bottom: the byte there is a variable's record, whose tag FLOAT reads as T_FOR
+    or a
+    sbc hl,de
+    add hl,de
+    jr z,.err
     ld a,(hl)
     cp T_WHEN
     jr nz,.f
@@ -70,6 +75,7 @@ W_FOR_POP:
     cp T_FOR
     ld de,T_FOR_LEN
     jr z,W_CUT
+.err:
     ld a,7
     jp GATE_ERR
 

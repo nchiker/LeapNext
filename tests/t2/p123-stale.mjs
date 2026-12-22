@@ -36,7 +36,24 @@ export default async function run(ctx) {
   if (x.byte('WH_LIVE') !== 1) bad.push(`control: without the exit's clear WH_LIVE is ${x.byte('WH_LIVE')}`);
   x.out('NEW');
   if (x.byte('WH_LIVE') !== 1) bad.push(`control: without the reset's clear WH_LIVE after NEW is ${x.byte('WH_LIVE')}`);
-  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.join(' | ') : 'WH_LIVE is clear after END, STOP, an error in the handler, a normal end, NEW and a cold start on noise; typed file commands fail with their own error; control (no clears) leaves it set' };
+  // code review ruling 3: the one path to a stale frame: an immediate statement whose new variables do not fit (error 64 in the carve, before VM_CSP is reset); VM_INIT_REGS's clear protects it
+  const carve = (k2) => {
+    k2.exec(GUARD(['END']));
+    const at = k2.word('RT_BOT') - 1000;
+    poke(k2.m, k2.S('RT_LIMIT'), [at & 255, at >> 8]);
+    const text = k2.out(':newv = 1').join('|');
+    return { text, ve: k2.ve() };
+  };
+  const real = carve(kit(ctx));
+  if (real.ve !== 64 || !real.text.includes('OUT OF MEMORY')) bad.push(`a refused carve after a run that ended inside a block: error ${real.ve}, "${real.text.slice(-60)}", wanted OUT OF MEMORY`);
+  const noInit = (banks, home, c, S) => {
+    const a = S('WH_LIVE'), pat = [0x32, a & 255, a >> 8];
+    patchAt(home, S('V2_SPILL_EXIT'), 8, pat, [0, 0, 0]);
+    patchAt(home, S('VM_INIT_REGS'), 24, pat, [0, 0, 0]);
+  };
+  const jumped = carve(kit(ctx, { patch: noInit }));
+  if (jumped.ve !== 0 || jumped.text.includes('OUT OF MEMORY')) bad.push(`control: without the exit's and VM_INIT_REGS's clears the refused carve still gives error ${jumped.ve}, "${jumped.text.slice(-60)}"`);
+  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.join(' | ') : 'WH_LIVE is clear after END, STOP, an error in the handler, a normal end, NEW and a cold start on noise; typed file commands fail with their own error; a refused carve is OUT OF MEMORY; controls: without the exit and reset clears the cell stays set, without the exit and VM_INIT_REGS clears the refused carve is caught by the dead block' };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p123-stale');

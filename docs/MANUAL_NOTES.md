@@ -28,3 +28,11 @@ Sprite shapes 0-255 read empty after a cold start [R: the simulator; not tried o
 - **REPEAT (P12.1).** `REPEAT name` ... `END REPEAT name` (the name is required); `EXIT name` leaves the open REPEAT of that name from any depth (inner FOR loops are left cleanly); `EXIT FOR` is unchanged; `NEXT` and `EXIT FOR` do not reach out of a PROC. `EXIT` with neither FOR nor a name is error 58; a REPEAT not closed by `END REPEAT` of its own name is error 59.
 - **SELECT ON (P12.2).** `SELECT ON expr`, then arms `= v1, v2 TO v3` followed by statements (on the arm's line after `:` or on the next lines), an optional `ELSE`, and `END SELECT`. A numeric selector only (a string selector is error 3); the first matching arm runs and there is no fall-through; an `END` or `STOP` in an arm still halts. `WHEN` is not used.
 - **Deeper bracket nesting** was dropped from step 7: brackets stop at 105 levels (error 60).
+
+## Step 8 (P12.3, WHEN ERROR)
+- **Sound and DMA.** A caught error stops AY 2 sound and a running DMA, and puts back the speed `CBEEP` had changed, as the end of a run does.
+- **`GOTO` out of a block.** A block left by `GOTO` still catches, also after `EXIT FOR`; the `NEXT` of a loop outside the block ends it.
+- **`GOTO` into a block.** The block does not guard the statements reached that way, and its `END WHEN` does nothing; outer blocks still catch.
+- **Text before the error** stays on its row, so the handler prints after it: `PRINT "ab"; 1/0` and then `PRINT "h"` in the handler shows `abh`.
+- **One line.** `WHEN ERROR c : IF x THEN ... : END WHEN` on one line is error 9, as for `REPEAT`.
+- **`CLEAR` in a block** keeps the block and removes the open `FOR` loops.
