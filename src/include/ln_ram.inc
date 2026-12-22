@@ -59,6 +59,8 @@ MOT_TOUCH           EQU RAM_MOT + 2      ; 16: the touch bits not yet told (TOUC
 RAM_HW              EQU $EBE2
 RAM_HW_SIZE         EQU 2
 CB_SAVED            EQU RAM_HW
+; P12.3 (docs/parts/P12.3.md 7): WHEN ERROR. WH_LIVE: 1 = a WHEN_ON ran in this program run, the error trap searches the control stack. Cleared by VM_INIT_REGS, every VM exit and HW_RESET.
+WH_LIVE             EQU RAM_HW + 1
     ASSERT RAM_MOT + RAM_MOT_SIZE <= RAM_HW && RAM_HW + RAM_HW_SIZE <= RAM_VM
 RAM_SYM             EQU $ED00     ; symbol, run-table, array-store and session cells + the compile zone (382 B; SYM_COUNTS..SESS_SAVE+22 share a page)
 RAM_SYM_SIZE        EQU 382
@@ -245,6 +247,13 @@ WIDE_E_CARVE        EQU $3FF0             ; VM_CARVE_PTRS (carry = refused)
 WIDE_E_WIDE         EQU $3FED             ; OP_WIDE: the eleven wide opcodes (carry set = HOME finishes, A = what)
 WIDE_E_IN           EQU $3FEA             ; INPUT's store into a wide target (C = 0 number, 1 string)
 WIDE_E_BASE         EQU WIDE_E_IN
+; P12.3: bank 0's WHEN entries, below the wide ones
+WHEN_E_OP           EQU $3FE7             ; WHEN_ON / WHEN_OFF (A = 3 / 4)
+WHEN_E_FORDROP      EQU $3FE4             ; FOR's re-entry: HL = the loop's old frame, DE = its length
+WHEN_E_FORPOP       EQU $3FE1             ; FOR_POP with T_WHEN frames on top
+WHEN_E_CLEAR        EQU $3FDE             ; CLEAR's removal of the FOR frames
+WHEN_E_TRAP         EQU $3FDB             ; the error trap: carry = no handler; else HL = its address, A = its bank
+WHEN_E_BASE         EQU WHEN_E_TRAP
 H_MIN               EQU 1100              ; P6.2b (plan review D4): the carve refuses (error 64) when RT_BOT - RT_LIMIT would be below it, so every runnable program keeps 755 levels or more
 W_ID                EQU $EBA2             ; 2: the wide id16 of the opcode in hand [lo][h] (RAM_FOR's spare tail: nothing at run time reads it)
 W_P                 EQU $EBA4             ; 2: a saved value

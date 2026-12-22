@@ -409,7 +409,12 @@ W_FIND_FW:
     add hl,de
     ld a,(hl)
     cp T_FOR
+    jr z,.for
+    cp T_WHEN
     ret nz
+    ld de,T_WHEN_LEN            ; P12.3: stepped over
+    jr .skip
+.for:
     inc hl
     ld a,(hl)
     inc a                       ; Z iff the var byte is $FF
@@ -441,9 +446,8 @@ W_FOR_INIT:
     call W_FETCH                ; VM_IP at the skip operand
     call W_FIND_FW
     jr nz,.alloc
-    ld de,24                    ; re-entered: drop the old pair of this variable and any loop abandoned above it
-    add hl,de
-    ld (WC_CSP),hl
+    ld de,24                    ; re-entered: drop the old pair of this variable and any loop abandoned above it (P12.3: only the pair, if a T_WHEN lies above)
+    call W_FOR_DROP
 .alloc:
     ld a,24
     call W_ALLOC
@@ -623,6 +627,19 @@ W_PARAM_BIND:
     pop de
     ld bc,5
     ldir
+    ld hl,-8                    ; P12.3: a saved record that is not FLOAT has dead float bytes: the id goes into the first two
+    add hl,de
+    ld a,(hl)
+    cp TAG_FLOAT
+    jr z,.s
+    inc hl
+    inc hl
+    inc hl
+    ld bc,(W_ID)
+    ld (hl),c
+    inc hl
+    ld (hl),b
+.s:
     jp W_STORE_N_CORE
 
 ; 116 WPARAM_UNBIND: the nearest T_PARAM frame (FOR frames of both kinds above it are dropped) is restored
@@ -640,11 +657,24 @@ W_PARAM_UNBIND:
     jr z,.f
     ld de,T_FOR_LEN
     cp T_FOR
+    jr z,.over
+    ld de,T_WHEN_LEN            ; P12.3: stepped over
+    cp T_WHEN
     jr nz,.err
+.over:
     add hl,de
     jr .l
 .f:
     inc hl
+    call W_PREST
+    ld (WC_CSP),hl
+    jp W_OK
+.err:
+    ld a,7
+    jp GATE_ERR
+
+; W_PREST: HL = a T_PARAM frame's saved record, W_ID = its variable -> the record and the float bytes back; HL = the frame's end. Destroys AF, BC, DE.
+W_PREST:
     push hl
     call W_SYM
     ex de,hl
@@ -657,11 +687,7 @@ W_PARAM_UNBIND:
     pop hl
     ld bc,5
     ldir
-    ld (WC_CSP),hl
-    jp W_OK
-.err:
-    ld a,7
-    jp GATE_ERR
+    ret
 
 ; 117 / 118 WINPUT_N / WINPUT_S: the target is set up and HOME runs the narrow input routine from after its operand; its store comes back through W_IN
 W_INPUT_N:

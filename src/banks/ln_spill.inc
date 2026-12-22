@@ -5,6 +5,9 @@ SPILL_CSP           EQU RAM_SYM + $19       ; the control stack pointer: the sam
 T_FOR               EQU 1                   ; the frame tags (HOME's, exrom_v2_vm_core.asm)
 T_CALL              EQU 2
 T_PARAM             EQU 3
+T_WHEN              EQU 4                   ; P12.3
+T_WHEN_LEN          EQU 4
+    ASSERT T_WHEN_LEN == T_CALL_LEN
 ; SPILL_OUT: a push did not fit. Keeps BC and the machine stack. Out: carry = refused (nothing changed); carry clear = one block was spilled, the caller retries its push.
 ; S_max = H / 2 (H = RT_BOT - RT_LIMIT, at most 15,360 B, so it always fits one block), S_min = S_max / 4. The cut is the newest T_CALL whose end leaves S = RT_BOT - end in [S_min, S_max] older bytes.
 SPILL_OUT:
@@ -36,6 +39,8 @@ SPILL_OUT:
     jr   z, .len
     ld   e, T_CALL_LEN
     cp   T_CALL
+    jr   z, .len
+    cp   T_WHEN                     ; P12.3 (ASSERT below: the same length as T_CALL)
     jr   z, .len
     ld   e, T_PARAM_LEN
     cp   T_PARAM

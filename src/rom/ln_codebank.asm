@@ -116,9 +116,13 @@ VM_RET3:
     jp   SPILL_FAR                   ; P6.4: a return to bank $FE is a refill (the magic test comes before VM_FAR_C); the jp (iy) below is not reached
     jp   (iy)
 .other:
-    cp   T_FOR
-    jp   nz, VM_ERR_CALL_STACK_UNDERFLOW
     ld   de, VM_FOR_FRAME_LEN
+    cp   T_FOR
+    jr   z, .skip
+    ld   de, T_WHEN_LEN              ; P12.3: RET steps over (and so discards) a block's frame
+    cp   T_WHEN
+    jp   nz, VM_ERR_CALL_STACK_UNDERFLOW
+.skip:
     add  hl, de
     jr   .u
 

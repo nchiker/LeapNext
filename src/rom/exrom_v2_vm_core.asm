@@ -1102,7 +1102,8 @@ VM_POP_CHECK_INT:
 ; Frames (tag first, lowest address = top):
 ;   T_FOR   [1][var][limit:5][step:5]  (QUAL: calculator form)  12 B
 ;   T_CALL  [2][return address:2][return bank:1] (P6.3)         4 B
-;   T_PARAM [3][SYMTAB record:3][FLOATTAB record:5]             9 B
+;   T_PARAM [3][SYMTAB record:3][FLOATTAB record:5]             9 B (P12.3: a record that is not FLOAT has its variable's id lo,h in the first two float bytes)
+;   T_WHEN  [4][handler lo][hi][bank] (P12.3, WHEN ERROR)      4 B
 ; RET / PARAM_UNBIND skip FOR frames above their owner (a GOTO out of a loop
 ; leaks its FOR frame); the owner's pop then discards them. Exhaustion is the
 ; same clean VM_ERR_CALL_STACK_OVERFLOW; the Z80 hardware stack is separate.
@@ -1110,6 +1111,8 @@ VM_POP_CHECK_INT:
 T_FOR:                  equ 1
 T_CALL:                 equ 2
 T_PARAM:                equ 3
+T_WHEN:                 equ 4
+T_WHEN_LEN:             equ 4
 
 ; VM_CS_ALLOC -- A = frame size. Out: HL = new frame, CSP lowered; carry set
 ; (nothing changed) if it would go below RT_LIMIT. Destroys: AF, DE, HL.
@@ -1147,7 +1150,7 @@ VM_CS_UNWIND:
         add hl,de
         ld a,(hl)
         cp T_FOR
-        ret nz                  ; carry clear
+        jp nz,VM_CSU_OTHER      ; P12.3: a T_WHEN is stepped over; else carry clear, A = the tag
         ld de,VM_FOR_FRAME_LEN  ; QUAL: FOR frames are [T_FOR][var][limit:2][step:2]
         add hl,de
         jr .next
@@ -1177,7 +1180,7 @@ VM_PARAM_SAVE_PUSH:
         pop hl                  ; HL = float record
         ld bc,5
         ldir
-        ret
+        jp VM_PARAM_ID          ; P12.3: DE = the frame's end
 .fail:
         jp SPILL_PSP            ; P6.4: was pop hl / pop de / jp VM_ERR_CALL_STACK_OVERFLOW (5 B); the same three instructions run in SPILL_PSP on a refusal
 
@@ -2319,7 +2322,7 @@ VM_FIND_FOR:
         add hl,de
         ld a,(hl)
         cp T_FOR
-        ret nz
+        jp nz,VM_FF_OTHER       ; P12.3: a T_WHEN is stepped over
         inc hl
         ld a,(hl)
         dec hl
@@ -2339,9 +2342,8 @@ OP_FOR_INIT:
         ld (VM_IP),hl           ; VM_IP -> the 2-byte skip operand
         call VM_FIND_FOR
         jr nz,.fresh
-        ld de,VM_FOR_FRAME_LEN  ; re-entered: drop the old frame of this variable and
-        add hl,de               ; any loop abandoned above it
-        ld (VM_CSP),hl
+        call FOR_DROP           ; re-entered: drop the old frame of this variable and
+                                ; any loop abandoned above it (P12.3: only that frame, if a T_WHEN lies above)
 .fresh:
         ld a,VM_FOR_FRAME_LEN
         call VM_CS_ALLOC        ; HL = new frame (C survives)
@@ -2618,7 +2620,7 @@ OP_FOR_POP:
         ld hl,(VM_CSP)
         ld a,(hl)
         cp T_FOR
-        jp nz,VM_ERR_CALL_STACK_UNDERFLOW
+        jp nz,VM_FOR_POP_OTHER  ; P12.3: T_WHEN frames above the loop's stay; else the underflow
         ld de,VM_FOR_FRAME_LEN  ; QUAL: no enclosing state to restore any more
         add hl,de
         ld (VM_CSP),hl
@@ -3225,7 +3227,7 @@ LEX_ACCUM_DIGIT:
 ; NP_FRAC = the number of fraction digits. Destroys AF, BC, DE.
 NP_FRAC:        equ VM_INPUT_COUNT
 NP_FLAGS:       equ VM_INPUT_NEG_TMP     ; bit 0 '-', bit 1 '.' seen
-        DS 3, $FF                ; keeps the .skip loop's `inc hl` off $1A45, a watched fetch address live after the shim (T0 no instruction at $1A45; RUNBOOK 12.3). OD21-f: INPUT's DELETE moved this routine; the pad was 1
+        DS 1, $FF                ; P12.3 (was 3): keeps the .skip loop's `inc hl` off $1A45, a watched fetch address live after the shim (T0 no instruction at $1A45; RUNBOOK 12.3). OD21-f: INPUT's DELETE moved this routine; the pad was 1
 NUM_PARSE_CALC:
         xor a
         ld (NP_FLAGS),a
@@ -3589,13 +3591,12 @@ OP_TAB:
 ; EXROM_OUT/IN needed, unlike OP_CALL_EXT's package-window case).
 OP_CLEAR:
         call MEM_CLEAR_V2
-        call VM_CS_UNWIND          ; RC (Q-21): drop the FOR frames above the innermost CALL/PARAM frame
-        jr nc,.keep              ; (a FOR loop around CLEAR then ends at its NEXT: error 7, as a
-        ld hl,(RT_BOT)           ; cleared loop variable does on the Spectrum; it looped forever)
-.keep:
-        ld (VM_CSP),hl
+        rst $30                  ; RC (Q-21): bank 0 removes the FOR frames down to the innermost CALL/PARAM frame (P12.3: those below a T_WHEN too;
+        DB 0                     ; the T_WHEN frames stay). A FOR loop around CLEAR then ends at its NEXT: error 7, as a cleared loop variable does on the Spectrum
+        DW WHEN_E_CLEAR
         jp (iy)
 
+; ---------------------------------------------------------------------------
 ; OP_PLOT — pops y then x (compiler pushes x, then y, matching "PLOT
 ; x,y"'s reading order; VM_POP is LIFO, so y comes off first). Every
 ; value that must survive past the NEXT call is parked in its own

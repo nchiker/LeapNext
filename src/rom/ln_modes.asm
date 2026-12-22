@@ -698,7 +698,7 @@ BUILTIN_FN_FEOF:
 ; P10.1 (docs/parts/P10.1.md): VM_OP_EXT_W's tail (A = opcode - 120, 2 or more): 122 is SOUND chip,r,v, all else is illegal.
 VM_OP_EXT_W2:
         cp 2
-        jp nz,VM_ERR_ILLEGAL_OPCODE
+        jp nz,VM_OP_EXT_W3               ; P12.3: 123 WHEN_ON, 124 WHEN_OFF (rom/ln_when.asm)
 ; SOUND chip,r,v (the compiler pushed chip, r, v; bank 5 checks and writes; carry = out of range, error 14, nothing written).
 OP_SOUND3:
         ld b,3
