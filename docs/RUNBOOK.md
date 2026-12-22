@@ -112,6 +112,7 @@ reviewer checks the note's pass criteria and says what it checked.
 - Details, tiers, baseline, skip rule: `docs/TEST_PLAN.md`.
 - After the run an agent reads **only** `out/tests/summary.txt` (one line per unit: PASS / FAIL / SKIP with reason, then totals, pins and build id).
 - `node tests/run.mjs --why FILE` shows what a change would rerun. `--force` is for a stated reason only.
+- **Jobs** (owner, 2026-12-22): measure before every full run, never assume. Look at `uptime`, `nproc` and the process list (`ps -eo pcpu,pid,args --sort=-pcpu | head -15`), including other sessions' tests and FPGA benches or simulations. The machine is idle when no such work is running and the 1-minute load is below 2: then `--jobs 6`. Otherwise `--jobs` = the free cores (`nproc` minus the load, rounded), at least 2 and at most 4. A session being open is not load; a running process is. Watch memory.
 - A full re-baseline is allowed only in the cases in TEST_PLAN section 7.
 
 ## 6. Recording results
@@ -128,7 +129,7 @@ Docs rule (as HW): one STATUS line per part; the rest of the docs at a phase's e
 ## 7. Stop rules
 Stop, write the state into STATUS.md, and tell the owner when any of these happens:
 - [ ] A decision is needed that PLAN or the owner has not made (including PLAN 11 items that block the part).
-- [ ] A test fails **twice** (same unit, after a fix attempt). Do not loop.
+- [ ] A unit fails twice. **Existing unit:** it goes to Opus, whose ruling is followed and logged in `STATUS_HISTORY.md`. **New unit** (it counts as existing after its first PASS): the orchestrator may correct mistakes in the test; each corrected value must come from the note, the source or another unit, never just from the failing output; after three failed runs, or if the ROM may be wrong, it goes to Opus. The owner is asked only if Opus cannot resolve it, or a check would be removed or weakened, or approved behaviour would change (owner, 2026-12-22). Do not loop.
 - [ ] **Baseline mismatch:** the pins do not match, the stock ROM + HW `commands.bin` or Leap no longer reaches its prompt
   on the pinned core, the oracle differs from a recorded run without an `expected_diffs.json` line.
 - [ ] **Any need to change the two existing projects** (`~/2068-Leap`, `~/Projects/2068-Hardware-IDE`) other than
@@ -355,7 +356,10 @@ test stay as they are: no test is removed, weakened or skipped.
 | **Plan review (Opus)** | Only for memory layout, file formats, interrupts or error handling, and only on the subject PLAN 5.3 names. Other steps are level C: a fresh Sonnet checks the note |
 | **Code review (Opus)** | One a step, on the whole diff. Fix the findings in one pass |
 | **Speed** | T5 runs once at the step's close. The only speed stops are a row over its PLAN 6.1 limit against Leap, and boot over 90 frames. Shares and the caps against `ref-p37` are reported. Add no new `PART_SHARE` entry |
-| **Tests** | One full run on the step's finished ROM, then only what the fixes change |
+| **Tests** | **One full run, last** (owner, 2026-12-22). Before the code review: T0, the new and edited units alone, then `--tier t3c --tier t3r`. After the fix pass: one `--all`, then T5. The step closes only on 0 fail. A later ROM change reruns what the runner selects, and Opus checks its diff |
+| **Small fixes** | A small fix between steps gets T0, its own units and T3, and is marked "full run pending" in STATUS until the next step's full run. No card or ROM refresh is made while one is pending |
+| **Test counts and lists** | If a count or address list is out of date, renew it with a reason. Move code only for a ROM reason |
+| **Failing units** | Section 7 |
 | **Commits** | One commit for each word or part inside a step, so a fault can be traced, with the note's short "As built" |
 | **Recording** | STATUS stays one page. The part-log line goes to `STATUS_HISTORY.md` |
 | **Temporary rules** | Any pin, cap, reserved gap or interim limit is written with the step that ends it. That step removes it or renews it with a reason |
@@ -363,8 +367,8 @@ test stay as they are: no test is removed, weakened or skipped.
 ### 12.2 One step
 1. Write the note. The next step's note may be written while this one is built (section 4, speed-up 3).
 2. Plan review or note check, by level. Answer the findings and build in one run if none needs the owner.
-3. One full test run, T5, then the Opus code review.
-4. One fix pass, with a rerun of what changed.
+3. T0, new and edited units alone, T3c and T3r, then the Opus code review.
+4. One fix pass, then one full run (`--all`) and T5.
 5. Commit, push, `--make-ref`, and update STATUS.
 
 At the end of steps 2 to 6 and at step 13, ask the owner for the typed test (T6). It does not block the next step.

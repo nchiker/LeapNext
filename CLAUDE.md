@@ -18,7 +18,8 @@ Ids follow PLAN 0.1: H1-H4 = Hardware-IDE changes only; Rev1-xx = review finding
 - **Do not commit or push** unless the owner has said so.
 - Write only inside `~/Projects/LeapNext`.
 - Do not invent facts; mark claims as read in source, taken from a document, or a design choice (PLAN's marks).
-- Stop and ask on: an owner decision, a test failing twice, a baseline mismatch, any need to change the two existing projects (RUNBOOK section 7).
+- Stop and ask on: an owner decision, a baseline mismatch, any need to change the two existing projects (RUNBOOK section 7).
+- A test failing twice goes to Opus first, and a new test still being written may be corrected (RUNBOOK section 7).
 
 ## Models
 - The main session is the orchestrator: it plans, hands work to agents, checks their key claims and reports (owner,
@@ -35,6 +36,8 @@ Ids follow PLAN 0.1: H1-H4 = Hardware-IDE changes only; Rev1-xx = review finding
 
 ## Tests
 - Impacted tests only, run once: `node tests/run.mjs --all --jobs N`. Read only `out/tests/summary.txt`.
+- One full run a step, after the code review fixes; small fixes between steps wait for it (RUNBOOK 12.1).
+- Choose N by measuring the load first; 6 only when the machine is idle (RUNBOOK section 5).
 - Never rerun unchanged code; `--force` only with a recorded reason. Details: `docs/TEST_PLAN.md`.
 
 ## Conventions (only as PLAN states)

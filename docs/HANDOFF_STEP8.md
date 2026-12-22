@@ -49,19 +49,19 @@ Both change the build, so run impacted tests after them. Speed reference and exp
 - **Layout-sensitive units**: `t2:p64-exhaust` (NOMEM/STACK at every plant offset when bank 3 changes; PADV_3 0,2,3 failed, 4 passed), `t1:p33-banks-watched`, `t1:p25-bank6-watched`, `t1:p62b-id-sites` (frozen label keys: renaming a label such as `COMPILE_IF.oneline` breaks it; renew from `P62B_DUMP=1`), `tools/p44-closure.mjs` RST `$08`/`$20` counts (now 104/136 or as built: renew by the part).
 - **p71-flip-rate**: no start phase catches the `fastAt40` mutant now; the unit falls back to pass-length bases 21-60 (real-ROM control kept). If it fails again, it is a hard stop (twice) and goes to Opus.
 - **Expected diffs**: only through `tools/gen-expected-diffs.mjs`; class J (55 entries, OD21 step 7) is in; free classes: A C M Q T U. If a case outside the note's list changes, stop and report (step 7 hit two: one added to J, one avoided by restoring error 44).
-- The harness hash covers `tests/lib`: finish all lib edits before the one full run. Run each new or edited unit alone first. A unit failing twice in a row is a stop, whatever the cause.
+- The harness hash covers `tests/lib`: finish all lib edits before the one full run. Run each new or edited unit alone first. A unit failing twice: RUNBOOK section 7 (changed 2026-12-22).
 - A `--make-ref` after the push; part name: `P12.3` (check with `node tests/speed.mjs --part P12.3 --column Final`; the tool accepted `P12.2` for step 7).
 - The note check by a fresh Sonnet caught real issues at step 7 (class G count, hidden SELECT name, `OPC_POOL_FIRST`); at level F the Opus plan review replaces it, but keep the builder's table: each review item built or changed, and why.
 
 ## 5. Order of work (RUNBOOK 12.2)
-1. Check CPU load (`uptime`; `nproc` is 8; use `--jobs 4`). `git status` must show only `?? examples/`.
+1. Measure CPU load before any run (RUNBOOK section 5). `git status` must show only `?? examples/`.
 2. Write `docs/parts/P12.3.md` (appendix A, at most about 2,000 words, tables) with a Sonnet writer; give it a brief file with sections 2-4 of this file.
 3. **Opus plan review** (appendix B, type PLAN) to `docs/parts/P12.3_plan_review.md`; answer every finding in the note; stop and ask the owner on a new reserved head word, a layout change beyond the note, a bank-7 compile bank, or anything touching the two other projects.
 4. Sonnet builds: one commit per part with a T0 build after each (`node tools/build.mjs`), new units run alone.
-5. One full run: `node tests/run.mjs --all --jobs 4` foreground with `.timeout(3600000)` (about 35-40 min); read only `out/tests/summary.txt`.
-6. T5: `node tests/speed.mjs --part P12.3 --column Final`; stops only on a row over its PLAN 6.1 limit against Leap or boot over 90 frames.
-7. **Opus code review** (appendix B, CODE) of `git diff 46900e9..HEAD -- src tools tests docs/parts/P12.3.md` to `docs/parts/P12.3_code_review.md`; focus: error path / unwind / R6, handler state at BREAK, NEW, cold start, LOAD.
-8. One fix pass; rerun only what changed (edited units alone first; then one impacted run). Push `main`.
+5. **Opus code review** first (appendix B, CODE) of `git diff 46900e9..HEAD -- src tools tests docs/parts/P12.3.md` to `docs/parts/P12.3_code_review.md`, after T0, the new and edited units alone and `--tier t3c --tier t3r`; focus: error path / unwind / R6, handler state at BREAK, NEW, cold start, LOAD.
+6. One fix pass, then one full run `node tests/run.mjs --all --jobs N` (N: RUNBOOK section 5, measure first), foreground with `.timeout(3600000)`; read only `out/tests/summary.txt`.
+7. T5: `node tests/speed.mjs --part P12.3 --column Final`; stops only on a row over its PLAN 6.1 limit against Leap or boot over 90 frames.
+8. Push `main`.
 9. `node tests/speed.mjs --make-ref P12.3 --column Final` after the push; a refusal goes to the owner.
 10. Close: STATUS (replace, one page), `STATUS_HISTORY.md` line (appendix C), PROJECT_PLAN row (P12.3), `docs/MANUAL_NOTES.md` (add the WHEN ERROR rules), commit, push. Remind the owner of T6.
 
@@ -69,7 +69,7 @@ Both change the build, so run impacted tests after them. Speed reference and exp
 - Models (`CLAUDE.md`, 2026-12-22): the main session orchestrates; Sonnet builds and writes; Haiku routine/tests; **Opus reviews all design work and anything the orchestrator cannot resolve, plus the step's code review (pre-approved)**; Fable only via RUNBOOK 3's exception or the owner's word. Name the model in every subagent call (`model: "sonnet"` / `"opus"`); no fork. In auto mode an Agent/SendMessage call must come from a script of tool calls with every value literal; put long briefs in files and name the path (scratchpad is fine).
 - Commit specific paths only (never `examples/`, never `git add -A`), trailer as the session's attribution reminder gives it; push `main` after each part.
 - Never touch `~/2068-Leap`, `~/Projects/2068-Hardware-IDE`, `vendor/hw-core`, `tools/pin.mjs`, `PINS.json`; never `--rebuild-baseline`.
-- Hard stops: a unit failing twice; a baseline mismatch; a disk write outside the project; more than 8 command banks; the Pi 400; T6; a new reserved head word; a bank-7 compile bank, `--rebuild-baseline` or `--make-ref` refusal (owner); T5 over a limit or boot over 90 frames; an ASSERT or T0 failure that is not a pin the part renews; `$3D00 $3D03 $3D06` reached without the re-check.
+- Hard stops: a unit failing twice that Opus cannot resolve (RUNBOOK section 7); a baseline mismatch; a disk write outside the project; more than 8 command banks; the Pi 400; T6; a new reserved head word; a bank-7 compile bank, `--rebuild-baseline` or `--make-ref` refusal (owner); T5 over a limit or boot over 90 frames; an ASSERT or T0 failure that is not a pin the part renews; `$3D00 $3D03 $3D06` reached without the re-check.
 
 ## 7. Pending for the owner
 T6 for steps 2-7; optional picks: HW-ROM cross-check (HANDOFF_STEP7 3(g)), `FILES` with a string expression (P8 L6), the rest of `docs/IMPROVEMENTS.md`. P8 L1 is deferred to step 11. Step 13 asks for the Pi 400 run (HANDOFF_STEP7 3(g) list).
