@@ -437,7 +437,7 @@ BFN_STR_TMP:        equ RAM_VM + $AE   ; R8.5 Group 6 (string-result functions)
 ; own native format (opaque to the VM — copied to/from CALC_STACK
 ; verbatim, never decoded here). ---
 FLOAT_REC_LEN:      equ 5
-FLOATTAB_TEMP_COUNT: equ 4      ; arithmetic-result temp slots, indices
+FLOATTAB_TEMP_COUNT: equ 8      ; (4 until P12.5, OD21-h) arithmetic-result temp slots, indices
                                   ; FLOATTAB_MAX_VARS.. — round-robin, same
                                   ; "no allocator needed" reasoning as
                                   ; STRTAB's own temps: a temp is only
@@ -4594,6 +4594,11 @@ VM_TEMP_PICK:
 .try:
         ld d,a                   ; D = candidate
         ld hl,(VM_SP)
+        jr .scan
+.skip2:                          ; P12.5: the skip path sits above the scan (no jr at the end of an entry), which pays for the wrap test below
+        inc l
+.next:
+        inc l
 .scan:                           ; P4.4b: the paged stack; the loop is laid out so that the page test costs what inc l saves (speed gate H1)
         ld a,l
         inc a
@@ -4617,17 +4622,13 @@ VM_TEMP_PICK:
         inc l
         ld a,(hl)                ; tag
         cp e
-        jr z,.used
-        jr .next
-.skip2:
-        inc l
-.next:
-        inc l
-        jr .scan
+        jr nz,.next
 .used:
         ld a,d
         inc a
+        jr z,.full               ; P12.5: no index past 255 (249-251 numeric names leave fewer than 8 slots)
         djnz .try
+.full:
         jp VM_ERR_STACK_OVERFLOW
 
 ; CHR$(n) -- the 1-character string with ASCII code n. Int-only

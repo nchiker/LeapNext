@@ -114,7 +114,7 @@ W_CDESC:                        ; kind, bytes per slot, pointer cell, temporarie
     DB 3, 3, LOW WC_STRARRPTR, 0
     DB 2, 3, LOW WC_ARRPTR, 0
     DB 1, 3, LOW WC_STRTAB, 0
-    DB 0, 5, LOW WC_FLOATTAB, 4
+    DB 0, 5, LOW WC_FLOATTAB, 8
     DB 0, 3, LOW WC_SYMTAB, 0
 
 ; W_SESSION: VM_INIT_SESSION's tail. The new bases (W_CARVE), then each table's existing slots moved to its new base, lowest table first (every base only moves down: an ascending LDIR),
@@ -280,7 +280,7 @@ W_LOAD_N:
     ld de,CALC_STACK
     ld bc,5
     ldir
-    WFAR VM_FLOAT_STORE_RESULT  ; a temporary (VM_TEMP_PICK: error 2 when all four are live), its narrow index pushed
+    WFAR VM_FLOAT_STORE_RESULT  ; a temporary (VM_TEMP_PICK: error 2 when all are live), its narrow index pushed
     jp W_OK
 
 ; 110 WSTORE_N (and the store half of FOR_INIT, PARAM_BIND, INPUT)

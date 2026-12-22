@@ -22,13 +22,14 @@ export default async function run(ctx) {
     return { H, held, rows, ve: s.byte('VM_ERROR_CODE'), nb: s.byte('SPILL_NB'), free0, free1: s.byte('MGR_FREE_CNT') };
   };
   const base = (n) => [...fill(n)];
+  // P12.5: the two narrow cases lose 20 B of H (8 float temporaries, was 4); wide cases have none.
   // [name, program, pinned H] (H read from the machine; the carve is deterministic: code review M4 pins the exact values the first draft only bounded)
   const cases = [
     ['1,003 numbers, 5,000 deep', [...base(1003), ...rec(5000)], 7232],
-    ['2,000 strings, 5,000 deep', [...sfill(2000), ...rec(5000)], 9248],
-    ['250 + 250 narrow, 5,000 deep', [...fill(250), ...sfill(250), ...rec(5000)], 12582],
+    ['2,000 strings, 5,000 deep', [...sfill(2000), ...rec(5000)], 9228],
+    ['250 + 250 narrow, 5,000 deep', [...fill(250), ...sfill(250), ...rec(5000)], 12562],
     ['wide loop round the call, 1,200 deep (spills and refills)', [...fill(300), ...rec(1200, wfor)], 12912, true],
-    ['4,095 arrays, 500 deep', [...dimfill(4095, 1), ...rec(500)], 3047],
+    ['4,095 arrays, 500 deep', [...dimfill(4095, 1), ...rec(500)], 3027],   // P12.5: one numeric name (the parameter), so narrow numbers: -20 B like the other narrow cases
   ];
   for (const [name, lines, hPin, spills] of cases) {
     const r = go(name, lines);

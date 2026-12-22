@@ -43,10 +43,13 @@ export default async function run(ctx) {
     if (hi.length) bad.push(`watched address(es) in the bank-0 entry block area $3FDB-$3FFF: ${hi.map((a) => a.toString(16)).join(',')}`);
     const bin = ctx.file('out/build/banks/0/bank.bin'); let end = 0x1FDB; while (end > 0 && bin[end - 1] === 0xFF) end--;
     if (r.hits.length) bad.push('bank 0 entry block: an instruction starts at a watched address');
-    const growth = end + 12 * 3 - 3861;   // the stage-0 measure (S1): the last code byte below the lowest entry + 3 B for each of the 12 entries - 3,861 (the P6.2 end)
-    // P12.3 renews S1's cap (P6.2b size review: 1,600 B, "a temporary rule: it ends at P6.2b's close"): WHEN ERROR's frames and unwind are bank 0's (505 B as built, P12.3 note; accepted by the owner 2026-12-22). 2,200 B keeps over 2,000 B free, above S1's 1,500 B reserve for steps 2-12. Temporary: step 9 renews or ends this cap (RUNBOOK 12.1).
-    if (growth > 2200) bad.push(`bank 0 grew ${growth} B by the stage-0 measure, over the 2,200 B cap (S1, renewed by P12.3)`);
-    notes.push(`bank 0: entry block $3FDB-$3FFE, last code byte below it at $${(0x2000 + end - 1).toString(16)}; growth by the stage-0 measure ${growth} B of the 2,200 B cap`);
+    // P12.5 (owner, 2026-12-22): the growth cap of S1 (2,200 B as renewed by P12.3) is replaced by a floor: bank 0 keeps at least 1,500 B free below the entry block, what step 9b needs and more.
+    const freeOf = (image) => { let e = 0x1FDB; while (e > 0 && image[e - 1] === 0xFF) e--; return 0x1FDB - e; };
+    const free = freeOf(bin);
+    if (free < 1500) bad.push(`bank 0 has ${free} B free below the entry block, under the 1,500 B floor (P12.5)`);
+    const planted = Uint8Array.from(bin); planted[0x1FDB - 1400] = 0;   // control: a bank with 1,399 B free is reported
+    if (!(freeOf(planted) < 1500)) bad.push('control: a bank 0 with under 1,500 B free was not reported');
+    notes.push(`bank 0: entry block $3FDB-$3FFE, last code byte below it at $${(0x2000 + end - 1).toString(16)}; ${free} B free (floor 1,500)`);
   }
   // P6.3 (D-N8, plan review L4): HOME chunk 1's new code (rom/ln_codebank.asm: VM_JMP3 .. the end of V2_CODE_HOME) is in slot 1 as well: no instruction of it starts at a watched address either (named range; its first and last
   // addresses come from home.sym; the listing lines outside it are not scanned)

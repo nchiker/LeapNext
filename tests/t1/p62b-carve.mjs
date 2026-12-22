@@ -1,6 +1,6 @@
 // P6.2b t1:p62b-carve (docs/parts/P6.2b.md 6.2, D-W3, review M1): the run-table carve against a byte-exact model. For programs of n numbers / m strings / a arrays / sa string arrays (counts 0, 251, 252, 253,
 // 504, 505, 1,003 and the arrays 255, 256, 300), after the RUN the table pointers and RT_BOT are read from the machine and compared with the model: from RUN_TOP down STRARR (3 B x count), ARR (3 B x count),
-// STR (3 B x slots), FLOAT (5 B x (slots + 4 temporaries when h = 0)), SYM (3 B x slots); slots = h x 256 + lo when h >= 1 (the four slots 252..255 of each page are holes), else the count. RT_NUM_COUNT and
+// STR (3 B x slots), FLOAT (5 B x (slots + 8 temporaries when h = 0; 4 until P12.5)), SYM (3 B x slots); slots = h x 256 + lo when h >= 1 (the four slots 252..255 of each page are holes), else the count. RT_NUM_COUNT and
 // RT_STR_COUNT = min(count, 252) as a count of one page. The refusals: 3,000 numbers do not fit above RT_LIMIT (the RT_LIMIT refusal; the H_MIN edge itself is t2:p62b-depth's) and give error 64 at RUN with the program kept and the machine still usable.
 import { pathToFileURL } from 'node:url';
 import { session } from '../lib/p53.mjs';
@@ -11,7 +11,7 @@ import { fill, sfill, dimfill } from '../lib/p62b.mjs';
 const slots = (c) => (c >= 252 ? (Math.floor(c / 252) << 8) | (c % 252) : c);
 export const model = (top, n, s, a, sa) => {
   const t = {}; let p = top;
-  t.strarr = p -= 3 * sa; t.arr = p -= 3 * a; t.str = p -= 3 * slots(s); t.float = p -= 5 * (slots(n) + (n >= 252 ? 0 : 4)); t.sym = p -= 3 * slots(n);
+  t.strarr = p -= 3 * sa; t.arr = p -= 3 * a; t.str = p -= 3 * slots(s); t.float = p -= 5 * (slots(n) + (n >= 252 ? 0 : 8)); t.sym = p -= 3 * slots(n);
   return t;
 };
 

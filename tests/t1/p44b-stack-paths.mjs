@@ -72,6 +72,9 @@ export default async function run(ctx) {
   if (sp() !== 0xDEFF) bad.push(`the empty-page set-up: SP ${hex(sp())}`);
   fill([[5, 1], ...ints(254), [6, 1]]); want('a reference four pages down', pick(5, 4, 1), 7);
   fill([[5, 1], [6, 1], [7, 1], [8, 1]]); want('every slot live', pick(5, 4, 1), 'e2');
+  // P12.5: no index past 255 (249-251 numeric names leave fewer than 8 slots); without the wrap test the next candidate would be 0, a variable's own slot
+  fill([[252, 1], [253, 1], [254, 1]]); want('the last index', pick(252, 8, 1), 255);
+  fill([[252, 1], [253, 1], [254, 1], [255, 1]]); want('no wrap past 255', pick(252, 8, 1), 'e2');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `340 entries at their addresses, 341 = error 2, empty pop = error 3, page edge both ways; T push ${T.pushFast} (page change ${T.pushSlow}), pop ${T.popFast} (page change ${T.popSlow}); TEMP_PICK across pages` };
 }
 
