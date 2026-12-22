@@ -2,6 +2,7 @@
 // back), and the order of 57 and 26.
 import { pathToFileURL } from 'node:url';
 import { kit } from '../lib/p123.mjs';
+import { fill } from '../lib/p62b.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 const printed = (text) => text.split('|').filter((r) => !/^(OK|READY)\b/.test(r)).join('|');
@@ -64,6 +65,19 @@ for (const n of [9, 16, 17]) {
   add(`26 backward, ${n} arguments`, [...proc('a'), `CALL p(${list(n)})`], 26, 3);
   add(`26 FN, ${n} arguments`, [`PRINT FN f(${list(n)})`, 'DEF FN f(a) = a'], 26, 1);
 }
+// locals
+add('PROC p(a;)', proc('a;'), 19, 1);
+add('PROC p(;)', proc(';'), 19, 1);
+add('PROC trailing comma in the locals', proc('a; b,'), 19, 1);
+add('a second ;', proc('a; b; c'), 20, 1);
+for (const [n, first] of [[1, 'a'], [8, N8]]) {
+  add(`locals 19 after ${n}`, proc(`; ${first}, 1`), 19, 1);
+  add(`locals 20 after ${n}`, proc(`; ${first} q`), 20, 1);
+  add(`a name as parameter and local after ${n}`, proc(`${first}; a`), 27, 1);
+  add(`a name twice in the locals after ${n}`, proc(`; ${first}, a`), 27, 1);
+}
+add('ninth local', proc(`; ${N8}, i`), 27, 1);
+add('ninth local after parameters', proc(`p, q; ${N8}, i`), 27, 1);
 add('57 before 26, PROC', ['CALL p(1)', ...proc('a'), ...proc('a, b')], 57, 4);
 add('57 before 26, DEF FN', ['DEF FN f(a) = a', 'DEF FN f(a, b) = a'], 57, 2);
 
@@ -79,6 +93,21 @@ export default async function run(ctx) {
     if (sp() !== sp0) bad.push(`${name}: SP ${sp().toString(16)}, was ${sp0.toString(16)}`);
     if (!ok()) bad.push(`${name}: the next program did not run`);
     if (bad.length > 8) break;
+  }
+  // one line of many ENDPs near the end of a code bank. The compile stack guard stops at 26 nested PROCs of 16 values (error 60, nesting), and 26 ENDPs of up to 49 B are 1,274 B, under the 1,280 B a line end keeps free:
+  // so every bank position compiles and runs, or is compile error 55, and nothing is corrupted. The filler steps across a whole bank.
+  {
+    const names = Array.from({ length: 16 }, (_, i) => 'z' + i);
+    const heads = (d) => Array.from({ length: d }, (_, i) => `PROC q${i}(${names.slice(0, 8).join(', ')}; ${names.slice(8).join(', ')}):`);
+    const prog = (d, filler) => [...fill(260), 'f = 0', ...Array.from({ length: filler }, () => 'f = f + 1'), ...heads(d), 'ENDP:'.repeat(d - 1) + 'ENDP', 'PRINT "after"'];
+    for (let filler = 0; filler <= 1800; filler += 60) {
+      const r = k.exec(prog(26, filler));
+      if (!((r.ce === 0 && printed(r.text).endsWith('after')) || r.ce === 55)) bad.push(`26 ENDPs after ${filler} lines: ce ${r.ce} ve ${r.ve} "${r.text.slice(-60)}"`);
+    }
+    const deep = k.exec(prog(27, 0));
+    if (deep.ce !== 60) bad.push(`27 nested PROCs of 16 values: ce ${deep.ce}, want 60`);
+    if (!ok()) bad.push('many ENDPs: the next program did not run');
+    if (sp() !== sp0) bad.push(`many ENDPs: SP ${sp().toString(16)}, was ${sp0.toString(16)}`);
   }
   // immediate statements are checked against the stored record; a refused one changes nothing
   {

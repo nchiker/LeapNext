@@ -322,10 +322,11 @@ const FROZEN = {
   "banks/3/bank.lst|HEAD_ADD|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
   "banks/3/bank.lst|HEAD_ADD.store|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
   "banks/3/bank.lst|HEAD_ID|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
-  "banks/3/bank.lst|EMIT_BINDS.loop|EMIT_PARAM_OP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
   "banks/3/bank.lst|EMIT_UNBINDS|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
   "banks/3/bank.lst|EMIT_UNBINDS.loop|EMIT_PARAM_OP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
   "banks/3/bank.lst|HEAD_DEFINE|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
+  "banks/3/bank.lst|PARSE_HEAD.semi|PROC_PARAM_INDEX_TMP": 1,   // P12.5 locals
+  "banks/3/bank.lst|EMIT_BINDS.bind|EMIT_PARAM_OP": 1,   // P12.5 locals
 };
 // P6.2b stage B (as built): bank 0 gained ARR_B_LOAD.hl (the wide scratch-entry entry), W_ARR.sf / W_STORE_N_CORE.f (float address by id16: VM_FLOAT_ADDR+3); HOME lost VM_CARVE_PTRS / VM_INIT_SESSION
 // bodies to bank 0 (stubs now: W_CARVE / W_SESSION read the counts) and gained the INPUT store stubs; COMPILE_NEXT.one_pop is the second FOR_POP of a wide NEXT (S2).

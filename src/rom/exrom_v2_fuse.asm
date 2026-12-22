@@ -44,6 +44,9 @@ COMPILE_FUSE_ADD_X:
     jr nz,.no
     ld a,76                     ; ADD_VAR_VAR
     jr .emit
+        IF PADV_10 > 0
+         DS PADV_10,$FF        ; P12.5: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
+        ENDIF
 .lit:
     cp 5
     jr z,.i8
@@ -73,9 +76,6 @@ COMPILE_FUSE_ADD_X:
     scf
     ret
 
-        IF PADV_11 > 0
-         DS PADV_11,$FF        ; P12.5: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
-        ENDIF
 ; COMPILE_FUSE_CMP -- IF's condition, HL = where it starts. Out: A = 12 (JMPZ, to emit), or, when the
 ; condition ends with a relational operator (CMP_END = EMIT_PTR), that opcode turned into CMP_JMPZ (74)
 ; and A = its mask, emitted in JMPZ's place (the same length). 5.12: when the whole condition is

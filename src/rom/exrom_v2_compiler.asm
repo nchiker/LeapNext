@@ -4865,9 +4865,6 @@ COMPILE_STATEMENT_LIST:
         ret c
         jp ERR_UNEXPECTED_TOKEN
 
-        IF PADV_10 > 0
-         DS PADV_10,$FF        ; P12.5: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
-        ENDIF
 ; P6.5 e: STMT_TABLE -- the handler of each token that can start a statement, by token value (0-85); .bad = the token starts no statement. A new word adds its row here.
 STMT_TABLE:
         DW COMPILE_STATEMENT_LIST.end, COMPILE_STATEMENT_LIST.ident_stmt, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.colon, COMPILE_STATEMENT_LIST.end, COMPILE_STATEMENT_LIST.bad   ; tokens 0-5 (4 = '=': it ends a list, an arm of SELECT starts with it, P12.2)
@@ -4894,9 +4891,6 @@ STMT_TABLE:
         DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2)
         ASSERT $ - STMT_TABLE == 204
 
-        IF PADV_9 > 0
-         DS PADV_9,$FF        ; P12.5: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
-        ENDIF
 ; COMPILE_PROGRAM — the top-level entry point. Primes the first token,
 ; compiles the whole program via COMPILE_STATEMENT_LIST (which must stop
 ; on EOF, not ENDP — a stray ENDP with no matching PROC is simply where
@@ -5074,6 +5068,8 @@ PARSE_HEAD:
         ld a,(TOK_TYPE)
         cp TOK_RPAREN
         jr z,.close
+        cp TOK_SEMI
+        jr z,.semi
 .name:
         ld a,(TOK_TYPE)
         cp TOK_IDENT
@@ -5085,8 +5081,18 @@ PARSE_HEAD:
         ret c
         rst $08                 ; consume the name
         ld a,(TOK_TYPE)
+        cp TOK_SEMI
+        jr z,.semi
         cp TOK_COMMA
         jr nz,.close
+        rst $08
+        jr .name
+.semi:                          ; ';' starts the locals: once, and only in a PROC (the block's first byte is still 0 then)
+        ld hl,(PROC_PARAM_INDEX_TMP)
+        ld a,(hl)
+        or a
+        jr nz,.e20
+        set 7,(hl)
         rst $08
         jr .name
 .close:                         ; A = the token
@@ -5101,19 +5107,28 @@ PARSE_HEAD:
         ld a,20
 .err:
         ld hl,(PROC_PARAM_INDEX_TMP)
+        bit 7,(hl)
+        jr nz,.raise            ; (only a PROC has locals: no offset to add)
         add a,(hl)
+.raise:
         jp COMPILE_RAISE_ERROR
 
-; HEAD_ADD -- BC = an id: appends it to the block. A ninth name, or a name already in the head: error 27, carry set.
+; HEAD_ADD -- BC = an id: appends it to the block, as a parameter, or a local after ';'. A ninth of either, or a name already in the head: error 27, carry set.
 HEAD_ADD:
         ld hl,(PROC_PARAM_INDEX_TMP)
+        ld a,(hl)               ; bit 7: in the locals
         inc hl
         ld e,(hl)               ; n
         inc hl
         ld d,(hl)               ; m
+        rlca
         ld a,e
+        jr nc,.count
+        ld a,d
+.count:
         cp 8
         jr z,.e27
+        ld a,e
         add a,d                 ; the names so far
         inc hl                  ; -> the ids
         or a
@@ -5137,8 +5152,12 @@ HEAD_ADD:
         inc hl
         ld (hl),b
         ld hl,(PROC_PARAM_INDEX_TMP)
+        bit 7,(hl)
         inc hl
-        inc (hl)                ; n
+        jr z,.bump
+        inc hl
+.bump:
+        inc (hl)                ; n or m
         or a
         ret
 .e27:
@@ -5180,12 +5199,20 @@ HEAD_ID:
         ld b,a
         ret
 
-; EMIT_BINDS -- the entry code: PARAM_BIND pn .. p1 (each pops one argument). EMIT_UNBINDS -- the exact reverse.
+; EMIT_BINDS -- the entry code: PARAM_BIND pn .. p1 (each pops one argument), then per local PUSH_I8 0, PARAM_BIND. EMIT_UNBINDS -- the exact reverse.
 EMIT_BINDS:
         ld e,0
 .loop:
         call HEAD_ID
         ret c
+        ld a,e
+        cp d
+        jr c,.bind              ; a parameter: its argument is on the stack
+        ld a,1                  ; a local starts at 0: PUSH_I8 0
+        rst $20
+        xor a
+        rst $20
+.bind:
         ld a,56        ; QUAL shrink: inlined EMIT_OP_PARAM_BIND
         call EMIT_PARAM_OP
         inc e

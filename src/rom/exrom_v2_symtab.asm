@@ -61,7 +61,7 @@ CSTK_LIMIT:     equ $6000               ; the compile stack's lowest byte (D3: t
     DEFINE PADV_1 0
     ENDIF
     IFNDEF PADV_2
-    DEFINE PADV_2 2
+    DEFINE PADV_2 0
     ENDIF
     IFNDEF PADV_3
     DEFINE PADV_3 0
@@ -81,14 +81,11 @@ CSTK_LIMIT:     equ $6000               ; the compile stack's lowest byte (D3: t
     IFNDEF PADV_8
     DEFINE PADV_8 0
     ENDIF
-    IFNDEF PADV_9               ; P12.5: 9-11 lie in the later part of the bank (COMPILE_STATEMENT_LIST, PROC, fuse), where the grown code had no room to move
-    DEFINE PADV_9 9
+    IFNDEF PADV_9               ; P12.5: 9 (below) and 10 (exrom_v2_fuse.asm), from a search over every point after an unconditional jump: 16 B in all; 1-8 are 0
+    DEFINE PADV_9 2
     ENDIF
     IFNDEF PADV_10
-    DEFINE PADV_10 0
-    ENDIF
-    IFNDEF PADV_11
-    DEFINE PADV_11 14
+    DEFINE PADV_10 14
     ENDIF
 CS_PAD: equ PADV_1
 CS_PAD2: equ PADV_3
@@ -462,6 +459,9 @@ SYM_FIND:
         call CS_SHOW
         ld hl,CS_LOWIN
         jr .lin
+        IF PADV_9 > 0
+         DS PADV_9,$FF        ; P12.5 (found by a search over all cut points): keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
+        ENDIF
 .hashed:
         ld hl,(SS_NAME)
         call CS_HASH
