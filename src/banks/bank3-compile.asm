@@ -34,6 +34,7 @@
     DS B3_CODE - $, $FF
     INCLUDE "rom/exrom_v2_compiler.asm"      ; includes rom/exrom_v2_symtab.asm
     INCLUDE "rom/exrom_v2_fuse.asm"        ; 5.4: the combined-opcode peepholes (step 3: compile-only, so with the compiler)
+    INCLUDE "rom/ln_whencomp.asm"          ; P12.3: COMPILE_WHEN
 
 ; VM_TEST_ARGTYPE_BIT -- moved here from the VM core (P4.4, plan review L2): the compiler is its only caller.
 ; Input: A = argtypes bitmask, B = argument index (0-7). Output: Z flag set if that bit is clear (numeric), NZ if set (string). Destroys: AF, B, D.

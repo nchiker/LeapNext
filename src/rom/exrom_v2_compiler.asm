@@ -410,6 +410,7 @@ TOK_KW_CPLOT:       equ 75
 TOK_KW_COPY:        equ 76
 TOK_KW_REPEAT:      equ 96   ; P12.1: built (ny false in tools/names.json)
 TOK_KW_SELECT:      equ 97   ; P12.2: built (ny false in tools/names.json)
+TOK_KW_WHEN:        equ 98   ; P12.3: built (ny false in tools/names.json)
 TOK_KW_PLOT:        equ 31
 TOK_KW_LINE:        equ 32   ; R7 Phase 2: the REAL remainder of this
 TOK_KW_BEEP:        equ 33    ; ROM's own graphics/system statement set
@@ -4431,6 +4432,8 @@ COMPILE_EXIT_FOR:
         jr c,.found              ; a FOR frame
         cp $40
         jr z,.nofor              ; the PROC barrier
+        cp $60
+        call z,WHEN_CROSS        ; P12.3: the loop's exit leaves this block
         call CSTK_OUT            ; a REPEAT frame (or a one-line IF's $20)
         jr .ff
 .nofor:
@@ -4455,6 +4458,8 @@ COMPILE_EXIT_FOR:
 .nm:
         jr z,.nomatch
         call CSTK_KIND
+        cp $60
+        jr z,.when               ; P12.3: a block crossed
         cp $40
         jr z,.nomatch
         jr nc,.rep               ; REPEAT: $80 + h
@@ -4474,6 +4479,9 @@ COMPILE_EXIT_FOR:
 .skip:
         call CSTK_OUT
         jr .nm
+.when:
+        call WHEN_CROSS
+        jr .skip
 .rep:
         ld d,a
         ld a,b
@@ -4490,8 +4498,9 @@ COMPILE_EXIT_FOR:
 
 ; .record -- emits JMP with a placeholder and links it into the exit chain of the frame HL (frame+4..6); EXIT FOR and EXIT name share it (P12.1). Destroys AF, BC, DE, HL.
 .record:
-        push hl                  ; the frame
         ld a,6        ; QUAL shrink: inlined EMIT_OP_JMP
+CHAIN_EMIT:                      ; P12.3: the same for any opcode A with a 3-B address operand (WHEN_ON, WHEN_OFF)
+        push hl                  ; the frame
         rst $20
         call EMIT_PLACEHOLDER_24 ; HL = this JMP's own operand slot
         ex de,hl                 ; DE = slot
@@ -4793,6 +4802,8 @@ COMPILE_STATEMENT_LIST:
         ld a,(TOK_TYPE)
         cp TOK_KW_REPEAT         ; END REPEAT / END SELECT close a block: the list ends with REPEAT / SELECT current, the handler of the block tests and consumes it
         jr z,.block_end
+        cp TOK_KW_WHEN
+        jr z,.block_end         ; P12.3
         cp TOK_KW_SELECT
         jp nz,EMIT_OP_HALT      ; plain END
 .block_end:
@@ -4897,7 +4908,7 @@ STMT_TABLE:
         DW ($81<<8)|OPC_NETID                                    ; token 91 (NETID: P9.2)
         DW ($81<<8)|OPC_SPEED, ($83<<8)|OPC_CBEEP, ($82<<8)|OPC_REG, ($85<<8)|OPC_MEMCOPY   ; tokens 92-95 (SPEED CBEEP: P10.2; REG MEMCOPY: P10.3)
         DW COMPILE_REPEAT, COMPILE_SELECT                        ; tokens 96-97 (REPEAT: P12.1; SELECT: P12.2)
-        DW COMPILE_STATEMENT_LIST.not_yet, COMPILE_STATEMENT_LIST.not_yet   ; tokens 98-99 (WHEN, PLAY: steps 8 and 10; the lexer refuses them)
+        DW COMPILE_WHEN, COMPILE_STATEMENT_LIST.not_yet                      ; tokens 98-99 (WHEN: P12.3; PLAY: step 10, the lexer refuses it)
         DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2)
         ASSERT $ - STMT_TABLE == 204
 

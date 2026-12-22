@@ -39,25 +39,26 @@ export default async function run(ctx) {
   }
   // P6.2b stage 0 (P6.4 review M-3): bank 0 ends in the entry block $3FF6-$3FFE (HOME names it); no watched address lies in $3FF0-$3FFF (the block and the room for later entries), and the last code byte of bank 0 is below it
   {
-    const lst = Buffer.from(ctx.file('out/build/banks/0/bank.lst')).toString('latin1'), r = scan(lst, watched), hi = watched.filter((a) => a >= 0x3FEA);
-    if (hi.length) bad.push(`watched address(es) in the bank-0 entry block area $3FEA-$3FFF: ${hi.map((a) => a.toString(16)).join(',')}`);
-    const bin = ctx.file('out/build/banks/0/bank.bin'); let end = 0x1FEA; while (end > 0 && bin[end - 1] === 0xFF) end--;
+    const lst = Buffer.from(ctx.file('out/build/banks/0/bank.lst')).toString('latin1'), r = scan(lst, watched), hi = watched.filter((a) => a >= 0x3FDB);
+    if (hi.length) bad.push(`watched address(es) in the bank-0 entry block area $3FDB-$3FFF: ${hi.map((a) => a.toString(16)).join(',')}`);
+    const bin = ctx.file('out/build/banks/0/bank.bin'); let end = 0x1FDB; while (end > 0 && bin[end - 1] === 0xFF) end--;
     if (r.hits.length) bad.push('bank 0 entry block: an instruction starts at a watched address');
-    const growth = end + 7 * 3 - 3861;   // the stage-0 measure (S1): the last code byte below the lowest entry + 3 B for each of the 7 entries - 3,861 (the P6.2 end)
-    if (growth > 1600) bad.push(`bank 0 grew ${growth} B by the stage-0 measure, over the 1,600 B cap (S1)`);
-    notes.push(`bank 0: entry block $3FEA-$3FFE, last code byte below it at $${(0x2000 + end - 1).toString(16)}; growth by the stage-0 measure ${growth} B of the 1,600 B cap`);
+    const growth = end + 12 * 3 - 3861;   // the stage-0 measure (S1): the last code byte below the lowest entry + 3 B for each of the 12 entries - 3,861 (the P6.2 end)
+    // P12.3 renews S1's cap (P6.2b size review: 1,600 B, "a temporary rule: it ends at P6.2b's close"): WHEN ERROR's frames and unwind are bank 0's (note: 290 B; step 8's row of S1's table). 2,200 B keeps over 2,000 B free, above S1's 1,500 B reserve for steps 2-12.
+    if (growth > 2200) bad.push(`bank 0 grew ${growth} B by the stage-0 measure, over the 2,200 B cap (S1, renewed by P12.3)`);
+    notes.push(`bank 0: entry block $3FDB-$3FFE, last code byte below it at $${(0x2000 + end - 1).toString(16)}; growth by the stage-0 measure ${growth} B of the 2,200 B cap`);
   }
   // P6.3 (D-N8, plan review L4): HOME chunk 1's new code (rom/ln_codebank.asm: VM_JMP3 .. the end of V2_CODE_HOME) is in slot 1 as well: no instruction of it starts at a watched address either (named range; its first and last
   // addresses come from home.sym; the listing lines outside it are not scanned)
   {
     const sym = (n) => { const m = new RegExp(`^${n}: EQU 0x([0-9A-Fa-f]+)`, 'm').exec(Buffer.from(ctx.file('out/build/home.sym')).toString('utf8')); if (!m) throw new Error(`no symbol ${n}`); return parseInt(m[1], 16); };
-    const lo = sym('VM_JMP3'), hi = sym('V2_SPILL_EXIT') + 16;   // P6.4: the spill's HOME stubs follow V2_CODE_HOME, V2_SPILL_EXIT is the last
+    const lo = sym('VM_JMP3'), hi = sym('VM_PARAM_ID') + 20;   // P6.4: the spill's HOME stubs follow V2_CODE_HOME; P12.3: rom/ln_when.asm follows them, VM_PARAM_ID is its last routine
     const text = Buffer.from(ctx.file('out/build/home.lst')).toString('latin1').split('\n').filter((raw) => { const m = /^\s*\d+\+*\s*([0-9A-F]{4})\s/.exec(raw.slice(0, 200)); if (!m) return false; const a = parseInt(m[1], 16); return a >= lo && a < hi; }).join('\n');
     const r = scan(text, watched);
     if (r.count < 50) bad.push(`HOME chunk 1: only ${r.count} instruction starts in $${lo.toString(16)}-$${hi.toString(16)}`);
     if (r.hits.length) bad.push(`HOME chunk 1: an instruction starts at a watched address: ${r.hits.join(', ')}`);
     if (scan(text + '\n9999 25C8 00           nop\n', watched).hits.length === 0) bad.push('HOME chunk 1: the plant at $25C8 was not caught');
-    notes.push(`HOME chunk 1 (VM_JMP3..V2_SPILL_EXIT, $${lo.toString(16)}-$${hi.toString(16)}): ${r.count} instruction starts, none at a watched address`);
+    notes.push(`HOME chunk 1 (VM_JMP3..VM_PARAM_ID, $${lo.toString(16)}-$${hi.toString(16)}): ${r.count} instruction starts, none at a watched address`);
   }
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join('; ') : notes.join('; ') };
 }

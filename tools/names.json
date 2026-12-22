@@ -1059,7 +1059,7 @@
    "cls": "KW",
    "tok": 98,
    "sym": "TOK_KW_WHEN",
-   "ny": true,
+   "ny": false,
    "part": "P12.3"
   },
   {

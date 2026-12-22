@@ -173,7 +173,7 @@ G_V:
     DB 3|$20, "VAL", 1, 12, $01   ; built
     DB 0
 G_W:
-    DB 4|$10, "WHEN", 98   ; P12.3
+    DB 4|$00, "WHEN", 98   ; P12.3
     DB 0
 G_X:
     DB 0

@@ -320,10 +320,15 @@ const FROZEN = {
   "banks/3/bank.lst|SEL_REF.wide|EMIT_WIDE": 1,   // P12.1/P12.2/OD21-e (step 7): renewed from P62B_DUMP=1; REPEAT, SELECT, one-line IF and INPUT a(i) use the compile stack and id routines
   "banks/3/bank.lst|CSTK_RESTORE|FOR_LOOP_VAR_INDEX": 1,   // P12.1/P12.2/OD21-e (step 7): renewed from P62B_DUMP=1; REPEAT, SELECT, one-line IF and INPUT a(i) use the compile stack and id routines
   "banks/3/bank.lst|COMPILE_PROC|CSTK_FRAME_LEN": 1,   // P12.1/P12.2/OD21-e (step 7): renewed from P62B_DUMP=1; REPEAT, SELECT, one-line IF and INPUT a(i) use the compile stack and id routines
+  "home.lst|VM_FF_OTHER|VM_FIND_FOR": 1,   // P12.3: renewed from P62B_DUMP=1; WHEN ERROR uses the compile stack and id routines; VM_FF_OTHER steps FOR over a T_WHEN
+  "banks/3/bank.lst|WHEN_HIDDEN|CSYM_FIND_OR_CREATE": 1,   // P12.3: renewed from P62B_DUMP=1; WHEN ERROR uses the compile stack and id routines; VM_FF_OTHER steps FOR over a T_WHEN
+  "banks/3/bank.lst|EMIT_STORE_ID.wide|EMIT_WIDE": 1,   // P12.3: renewed from P62B_DUMP=1; WHEN ERROR uses the compile stack and id routines; VM_FF_OTHER steps FOR over a T_WHEN
+  "banks/3/bank.lst|COMPILE_WHEN|CSTK_FRAME_LEN": 1,   // P12.3: renewed from P62B_DUMP=1; WHEN ERROR uses the compile stack and id routines; VM_FF_OTHER steps FOR over a T_WHEN
 };
 // P6.2b stage B (as built): bank 0 gained ARR_B_LOAD.hl (the wide scratch-entry entry), W_ARR.sf / W_STORE_N_CORE.f (float address by id16: VM_FLOAT_ADDR+3); HOME lost VM_CARVE_PTRS / VM_INIT_SESSION
 // bodies to bank 0 (stubs now: W_CARVE / W_SESSION read the counts) and gained the INPUT store stubs; COMPILE_NEXT.one_pop is the second FOR_POP of a wide NEXT (S2).
 // P12.1 (OD21-f, step 7): OP_INPUT_NUM and OP_INPUT_STR gain the call to VM_INPUT_BACK (HOME, DELETE in INPUT); the rest is unchanged
+// P12.3: the narrow handlers gained their chunk-1 tag-4 slow paths (FOR_DROP, VM_FF_OTHER, VM_CSU_OTHER) and BIND its id tail (VM_PARAM_ID); bank 0 has wide walkers of its own and calls none of them
 const FROZEN_CALLEES = {
   "OP_LOAD_VAR": [
     "D:VM_PUSH@HOME VM_SYM_ADDR@HOME",
@@ -342,20 +347,20 @@ const FROZEN_CALLEES = {
     "C1:STR_STORE"
   ],
   "OP_FOR_INIT": [
-    "D:OP_JMP@HOME SPILL_FOR@chunk1 VM_CS_ALLOC@HOME VM_FIND_FOR@HOME VM_FOR_PAST@HOME VM_FOR_POP5_AT@HOME VM_FOR_VAR@HOME VM_SKIP3@HOME VM_STORE_VAR_BY_INDEX@HOME",
-    "C1:CALC_INT_TO_FP CALC_SP_TO_NEXT_FREE_PTR SPILL_FOR VM_ERR_COMMON VM_JMP3"
+    "D:FOR_DROP@chunk1 OP_JMP@HOME SPILL_FOR@chunk1 VM_CS_ALLOC@HOME VM_FIND_FOR@HOME VM_FOR_PAST@HOME VM_FOR_POP5_AT@HOME VM_FOR_VAR@HOME VM_SKIP3@HOME VM_STORE_VAR_BY_INDEX@HOME",
+    "C1:CALC_INT_TO_FP CALC_SP_TO_NEXT_FREE_PTR FOR_DROP SPILL_FOR VM_ERR_COMMON VM_FF_OTHER VM_JMP3"
   ],
   "OP_FOR_NEXT": [
     "D:MATH_COMPARE16@HOME VM_CALC_ADD_STUB@HOME VM_ERR_CALL_STACK_UNDERFLOW@chunk1 VM_FIND_FOR@HOME VM_FLOAT_PUSH_OPERAND@HOME VM_FLOAT_PUSH_RAW@HOME VM_FLOAT_STORE_RESULT@HOME VM_FN_FAR@chunk1 VM_FN_NEAR@chunk1 VM_FOR_LOAD_VA@HOME VM_FOR_PAST@HOME VM_FOR_VAR@HOME VM_STORE_VAR_BY_INDEX@HOME VM_SYM_ADDR@HOME",
-    "C1:CALC_INT_TO_FP CALC_SP_TO_NEXT_FREE_PTR VM_ERR_CALL_STACK_UNDERFLOW VM_ERR_COMMON VM_ERR_STACK_OVERFLOW VM_FN_FAR VM_FN_NEAR"
+    "C1:CALC_INT_TO_FP CALC_SP_TO_NEXT_FREE_PTR VM_ERR_CALL_STACK_UNDERFLOW VM_ERR_COMMON VM_ERR_STACK_OVERFLOW VM_FF_OTHER VM_FN_FAR VM_FN_NEAR"
   ],
   "OP_PARAM_BIND": [
     "D:VM_FLOAT_ADDR@HOME VM_PARAM_SAVE_PUSH@HOME VM_STORE_VAR_LOOP@HOME VM_SYM_ADDR@HOME",
-    "C1:SPILL_PSP"
+    "C1:SPILL_PSP VM_PARAM_ID"
   ],
   "OP_PARAM_UNBIND": [
     "D:ARR_REMAP_A@HOME F:ARR_RESET@HOME VM_ERR_ARRAY_BOUNDS@chunk1 VM_FLOAT_ADDR@HOME VM_PARAM_SAVE_POP@HOME VM_SYM_ADDR@HOME",
-    "C1:VM_ERR_ARRAY_BOUNDS VM_ERR_CALL_STACK_UNDERFLOW"
+    "C1:VM_CSU_OTHER VM_ERR_ARRAY_BOUNDS VM_ERR_CALL_STACK_UNDERFLOW"
   ],
   "OP_INPUT_NUM": [
     "D:IO_READ_KEY@HOME NUM_PARSE_CALC@HOME NUM_PUSH_CALC@HOME VM_COMPUTE_PRINT_ATTR@HOME VM_INPUT_BACK@HOME VM_INPUT_STORE_N@HOME",
