@@ -86,6 +86,8 @@ B5_HW_SPDBACK:                              ; CB_SAVED to $08 if there is one; a
 B5_HW_RESET:
     ld a,$FF
     ld (CB_SAVED),a
+    inc a
+    ld (WH_LIVE),a                          ; P12.3: cold start and NEW
     call B5_HW_EXIT
     ld a,$09
     out (CH_SEL),a

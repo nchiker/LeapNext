@@ -639,10 +639,12 @@ VM_INIT_REGS:
         ld hl,VM_STACK_TOP
         ld (VM_SP),hl
         xor a
-        ld (VM_ERROR_CODE),a
-        ld (VM_HALTED),a
-        ld (VM_OUTPUT_ROW),a    ; R8.5 -- PRINT/LPRINT's own output cursor;
-        ld (VM_OUTPUT_COL),a
+        ld h,a
+        ld l,a                  ; P12.3: word stores (4 B saved: the first hole below $0E40 is full)
+        ld (VM_ERROR_CODE),hl   ; and VM_HALTED
+        ld (WH_LIVE),a          ; P12.3: frames of an earlier run or statement are dead
+        ld (VM_OUTPUT_ROW),hl   ; R8.5 -- PRINT/LPRINT's own output cursor, and VM_OUTPUT_COL
+    ASSERT VM_HALTED == VM_ERROR_CODE + 1 && VM_OUTPUT_COL == VM_OUTPUT_ROW + 1
         ld (ARR2_SWAPPED),a     ; = WIDE_H (asserted equal below): the dead P5.2 cell now clears the wide-target h at every VM_INIT / VM_INIT_SESSION (an error between a wide DIM or INPUT's first byte and its store leaves it set)
         ret
 
@@ -3227,7 +3229,7 @@ LEX_ACCUM_DIGIT:
 ; NP_FRAC = the number of fraction digits. Destroys AF, BC, DE.
 NP_FRAC:        equ VM_INPUT_COUNT
 NP_FLAGS:       equ VM_INPUT_NEG_TMP     ; bit 0 '-', bit 1 '.' seen
-        DS 1, $FF                ; P12.3 (was 3): keeps the .skip loop's `inc hl` off $1A45, a watched fetch address live after the shim (T0 no instruction at $1A45; RUNBOOK 12.3). OD21-f: INPUT's DELETE moved this routine; the pad was 1
+        DS 2, $FF                ; P12.3 (was 3): keeps the .skip loop's `inc hl` off $1A45, a watched fetch address live after the shim (T0 no instruction at $1A45; RUNBOOK 12.3). OD21-f: INPUT's DELETE moved this routine; the pad was 1
 NUM_PARSE_CALC:
         xor a
         ld (NP_FLAGS),a
@@ -5280,7 +5282,9 @@ VM_ERR_COMMON:
         call CHIP_ERR_RESET          ; P3.1 (PLAN 1.8 R6 step 4): the chip's engine idle, the ROM's register set back; every error path comes here
     IFDEF V2_PRODUCTION
         call MGR_STMT_DROP           ; P5.1: a statement's banks released (after the windows are back)
+        call WHEN_TRAP               ; P12.3: WHEN ERROR (returns when the error is not caught)
     ENDIF
+VM_ERR_STOP:
         ld a,1
         ld (VM_HALTED),a
         ld sp,(VM_RUN_SP)       ; QUAL (Q-03/Q-18): unwind. An error used to return into whatever

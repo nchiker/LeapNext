@@ -58,7 +58,8 @@ export function checkCompileBank(b) {
 const GONE = /^(V2_EXROM_\S*|BANK_PAGE_EXROM\S*|BANK_EXROM_DEPTH)$/;
 // P4.4b: $C000-$DFFF is now the top of the run tables ($DC00) and the paged operand stack ($DC00-$DFFF). The only instructions that may name an address there are
 // these, in HOME, by their exact text and value, and at most this many times each; a literal, another name, another listing or one more site still fails.
-export const RUN_REGION_SITES = [['ld hl,VM_STACK_TOP', 0xDFFF, 1], ['ld hl,RUN_TOP', 0xDC00, 3], ['ld de,RUN_TOP', 0xDC00, 1], ['ld hl,RUN_TOP', 0xDC00, 2, 'bank 0']];   // 4th field: the listing (default HOME). P6.2b stage B (size review L1): bank 0's carve and session move name the top of the run region twice (banks/ln_wide.inc)
+// P12.3: the second ld hl,VM_STACK_TOP is WHEN_TRAP's (rom/ln_when.asm): a caught error empties the operand stack.
+export const RUN_REGION_SITES = [['ld hl,VM_STACK_TOP', 0xDFFF, 2], ['ld hl,RUN_TOP', 0xDC00, 3], ['ld de,RUN_TOP', 0xDC00, 1], ['ld hl,RUN_TOP', 0xDC00, 2, 'bank 0']];   // 4th field: the listing (default HOME). P6.2b stage B (size review L1): bank 0's carve and session move name the top of the run region twice (banks/ln_wide.inc)
 export function checkNoExrom(b) {
   const bad = [], used = new Map();
   const lists = [['HOME', b.homeLst], ['EXROM', b.exromLst], ...(b.bankLsts ?? []).map((t, i) => [`bank ${i}`, t])];

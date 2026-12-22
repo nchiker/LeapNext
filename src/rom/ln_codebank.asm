@@ -171,6 +171,7 @@ SPILL_RET:                           ; the oldest RAM frame returned: refill fro
 ; V2_SPILL_EXIT: the shell's VM exit (replaces the call CHIP_IDLE after KTAB_VM_RUN): the spill banks go back (end, error and BREAK all pass here)
 V2_SPILL_EXIT:
     xor  a                       ; P10.1: DMA STOP, AY 2 silent, $08 back (bank 5, B5_E_HW function 0): on every exit, so USR code, REG and a CBEEP that was cut short are covered too
+    ld   (WH_LIVE), a            ; P12.3: no error outside a run jumps into a finished run's block
     rst  $30
     DB   5
     DW   B5_E_HW

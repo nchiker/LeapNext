@@ -1,5 +1,66 @@
 ; LeapNext P12.3 (docs/parts/P12.3.md): WHEN ERROR, the HOME side (chunk 1). The control stack frame is T_WHEN [4][handler lo][hi][bank]; bank 0 (banks/ln_when.inc) edits it.
 
+; The error trap, called by VM_ERR_COMMON after the R6 steps (FS_UNWIND, CHIP_ERR_RESET, MGR_STMT_DROP). Returns when the error is not to be caught (no WHEN_ON ran, BREAK); else the SP goes back
+; to VM_RUN's first, and either a handler is found (the run resumes there) or today's path goes on at VM_ERR_STOP. VM_HALTED is never written.
+WHEN_TRAP:
+    ld a,(WH_LIVE)
+    or a
+    ret z
+    ld a,(VM_ERROR_CODE)
+    cp 66                       ; BREAK is not caught
+    ret z
+    ld a,(VM_HALTED)
+    or a
+    ret nz
+    ld sp,(VM_RUN_SP)           ; a HOME raiser arrives on a deep stack
+    xor a
+    ld (WH_LIVE),a              ; no re-entry while unwinding
+    rst $30
+    DB BANK_COMPILE
+    DW B3_E_ERRLINE             ; carry clear: HL = the failing line's index (reads VM_ERROR_CODE, VM_IP, WIN_CODE: all still the error's)
+    jr c,.noline
+    inc hl
+    jr .line
+.noline:
+    ld hl,0
+.line:
+    push hl
+    rst $30
+    DB 0
+    DW WHEN_E_TRAP              ; search, then unwind: HL = the handler, A = its bank
+    jp c,VM_ERR_STOP            ; no handler: today's path (it reloads SP)
+    push af
+    push hl
+    xor a                       ; what the VM exit does: DMA STOP, AY 2 silent, $08 back
+    rst $30
+    DB 5
+    DW B5_E_HW
+    call MAP_POOL               ; after the unwind: a refill leaves its block in slot 3
+    pop hl
+    ld (VM_IP),hl
+    pop af
+    call VM_FAR_C               ; WIN_CODE and slot 4: the handler's bank
+    ld hl,VM_STACK_TOP
+    ld (VM_SP),hl
+    xor a
+    ld (WIDE_H),a
+    pop hl
+    call VM_PUSH_INT            ; the line, then the code on top: the handler stores c, then n
+    ld a,(VM_ERROR_CODE)
+    ld l,a
+    ld h,0
+    call VM_PUSH_INT
+    ld a,1
+    ld (WH_LIVE),a
+    di
+    ld a,(VM_HALTED)            ; a BREAK since the test above keeps its code and stops at VM_RUN
+    or a
+    jr nz,.brk
+    ld (VM_ERROR_CODE),a
+.brk:
+    ei
+    jp VM_RUN
+
 ; VM_CS_UNWIND's and VM_FIND_FOR's exit for a tag that is not T_FOR (A = the tag, HL = the frame): both step over a T_WHEN.
 VM_CSU_OTHER:                   ; else: carry clear, A = the tag
     cp T_WHEN
