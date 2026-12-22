@@ -361,7 +361,7 @@ export const R3_ALLOW = [
     listing: 'banks', label, count: 0, reason: 'the network part registers $D0-$D9 (select $27, data $2F); the only user', part: 'none (P9.1; P9.2 adds FN_EOF, FN_WRITE, FN_NETID: the link)' })),
   // P10.1: the hardware words (bank 5, banks/ln_hw.inc): DMA STOP, AY 2 and the speed by constant; B5_HW's SOUND chip 2 selects a run-time register by OUT (C): two sites (t1:p101-regs checks the rest).
   { listing: 'banks', label: 'B5_HW', count: 2, reason: 'AY 2 register $80 + r (select $27, data $2F) of SOUND chip,r,v: r is a run-time value (0-15, checked), so an OUT (C) pair', part: 'none (P10.1)' },
-  ...['B5_HW_EXIT', 'B5_HW_RESET'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'DMA STOP $F1, AY 2 $87-$8A and the speed $08 (select $27, data $2F), by constant: the VM exit and NEW', part: 'none (P10.1)' })),
+  ...['B5_HW_EXIT', 'B5_HW_SPDBACK', 'B5_HW_RESET'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'DMA STOP $F1, AY 2 $87-$8A and the speed $08 (select $27, data $2F), by constant: the VM exit and NEW', part: 'none (P10.1)' })),
   // P10.2: SPEED and CBEEP (bank 5, B5_HW_MORE and B5_CBEEP: the speed $08 and its ceiling $09, by constant) and SPEED() and MAXSPEED() (HOME, ln_modes.asm: reads of $08 and $09); no OUT (C) or block-out site.
   ...['B5_HW_MORE', 'B5_CBEEP'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'the speed $08 and its ceiling $09 (select $27, data $2F), by constant: SPEED n and CBEEP', part: 'none (P10.2)' })),
   ...['BUILTIN_FN_SPEED', 'BUILTIN_FN_MAXSPEED'].map((label) => ({ listing: 'home', label, count: 0, reason: 'a read of $08 or $09 by constant: SPEED() and MAXSPEED()', part: 'none (P10.2)' })),

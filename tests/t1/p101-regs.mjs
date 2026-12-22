@@ -30,7 +30,7 @@ export default async function run(ctx) {
   const at = (n) => parseInt(new RegExp(`^${n}: EQU 0x([0-9A-Fa-f]+)`, 'm').exec(sym)?.[1] ?? 'x', 16);
   const lo = at('B5_HW'), hi = at('B5_HW_END'), r = scan(lst, lo, hi);
   bad.push(...r.bad);
-  if (r.sites !== 15) bad.push(`${r.sites} register selects with out ($27),a, expected 15 (the exit 6, the reset 2, SPEED n 2, CBEEP 2, MEMCOPY $F2 $F3 $F1): the scan is blind or the code changed`);
+  if (r.sites !== 14) bad.push(`${r.sites} register selects with out ($27),a, expected 14 (the exit 6, the reset 2, SPEED n 2, CBEEP 1 (its end is the exit's tail), MEMCOPY $F2 $F3 $F1): the scan is blind or the code changed`);
   if (r.outc !== 3) bad.push(`${r.outc} out (c) sites, expected 3 (SOUND chip 2's register select and data, REG's run-time select)`);
   const row = (addr, bytes, src) => `  9999${addr.toString(16).toUpperCase().padStart(4, '0')} ${bytes.padEnd(12)} ${src}`;
   for (const [v, tag] of [[0x32, '$32'], [0xC1, '$C1']]) {

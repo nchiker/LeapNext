@@ -71,6 +71,7 @@ B5_HW_EXIT:
     out (CH_SEL),a
     xor a
     out (CH_DAT),a
+B5_HW_SPDBACK:                              ; CB_SAVED to $08 if there is one; also CBEEP's end
     ld a,(CB_SAVED)
     cp $FF
     ret z
@@ -140,8 +141,8 @@ B5_HW_RANGE:
     scf
     ret
 ; CBEEP ms,semitones,border (S5_A0..A2): Leap's package body (ext_cbeep_module.asm CB_EXEC) with its tables and the beeper loop (kernel/sound/sound.asm). The checks and the table arithmetic come first and may
-; return carry (error 15) with nothing touched. Only then: the border into the PORT_FE shadow, $08 read into CB_SAVED and written 0 (the loop runs at the 1x rate at every speed, so a note has one pitch), the loop
-; (interrupts off), $08 written back from CB_SAVED, CB_SAVED = $FF. No VM exit lies between the two $08 writes; the exit's restore (B5_HW_EXIT) is a safety net.
+; return carry (error 15) with nothing touched. Only then: the border into the PORT_FE shadow, $08 read and, unless it reads 0, saved in CB_SAVED and written 0 (the loop runs at the 1x rate at every speed, so a note has one pitch), the loop
+; (interrupts off), $08 written back from CB_SAVED if it was saved, CB_SAVED = $FF. No VM exit lies between the two $08 writes; the exit's restore (B5_HW_EXIT) is a safety net.
 B5_CBEEP:
     ld de,(S5_A0)
     bit 7,d
@@ -224,17 +225,14 @@ B5_CBEEP:
     out (CH_SEL),a
     in a,(CH_DAT)
     and 3
+    jr z,.beep                              ; 1x already, or $08 reads 0 whatever was written (the FPGA board in an SCLD 2 mode, SC18): no write, CB_SAVED stays $FF
     ld (CB_SAVED),a
     xor a
     out (CH_DAT),a                          ; $08 = 0: the machine's own clock rate for the loop
+.beep:
     call SOUND_BEEP
-    ld a,$08
-    out (CH_SEL),a
-    ld a,(CB_SAVED)
-    out (CH_DAT),a
-    ld a,$FF
-    ld (CB_SAVED),a
-    or a
+    call B5_HW_SPDBACK
+    or a                                    ; the tail returns carry, which OP_CBEEP reads as error 15
     ret
 ; Q[n] = 4 x 3528000 / (52 f), F[n] = f x 65536 x 64 / 1000, f = the note in the lowest octave. The index arithmetic above does not carry out of the low byte: the 24 bytes of CB_TQ lie in one page.
     IF (($ & 255) + 24) >= 256

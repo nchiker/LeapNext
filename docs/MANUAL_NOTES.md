@@ -11,6 +11,12 @@ LeapNext has no manual yet. These are the sentences owed to it, collected where 
 6. **Error 6 example** [D STATUS_HISTORY.md:37 item 11]: carried from step 4; check the wording when the manual quotes error 6.
 7. **Words that are no longer free names:** `save`, `load` (statements since P8.2), the sprite words `SPRITE MOVE SHOW HIDE GRAB` and the functions `TOUCH`, `HIT` (class G, P7.2), `REPEAT`, `SELECT` (step 7) and every other keyword of PLAN 2.
 
+## FPGA board checks (SC17, SC18; 2026-12-22)
+Sprite shapes 0-255 read empty after a cold start [R: the simulator; not tried on the board or a Pi 400].
+- **Video memory is not all cleared.** `REG 65,n` sets a mode without clearing video memory, and memory outside the current mode's pictures is not cleared either (`MEMCOPY` can read it).
+- **Speed on the FPGA board.** In a picture mode `SPEED()` is 1, also after `SPEED 4`, while `MAXSPEED()` gives the ceiling: a program that waits for them to match never ends.
+- **`MEMCOPY` on the FPGA board.** Banks 256-319 (video memory) give error 15 until the board's DMA to video memory is built.
+
 ## Step 7 (P12.1, P12.2, OD21 a-g)
 - **One-line IF (OD21-a).** If the token after THEN is not a line end or `:`, the body runs to the end of the line (or to an `ELSE`, `ELSEIF` or `ENDIF` on it, which closes it as before): `IF x THEN PRINT 1 ELSE PRINT 2` needs no ENDIF. `IF c THEN GOTO l`, `IF c THEN PRINT "y" ENDIF` and `IF c THEN : ... : ENDIF` keep their meaning. **Changed meaning:** a program that had `IF c THEN PRINT 1` with more lines and an `ENDIF` after it now ends the IF at the end of the first line (the `ENDIF` is error 64); `IF c THEN NEXT i` inside a FOR no longer compiles (error 56: write it as a block IF). A one-line IF's body ends where its source line ends, also after `REM`, after a trailing `:`, and at a bare `ELSE` at a line end (an empty ELSE body). A block IF straight inside a one-line IF's body is error 9.
 - **`_` in names (OD21-b).** A name may contain `_` after its first character (`my_var`, `n_1`); `_x` is still an error. `my_var` and `myvar` are two names.

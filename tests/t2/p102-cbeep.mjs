@@ -18,12 +18,30 @@ export function model(ms, semi) {
 }
 // a mutant for the negative control: CBEEP's xor a (the $08 = 0 write) becomes a nop, so the loop runs at the speed in force
 const noSlow = (banks) => {
-  const pat = [0xE6, 0x03, 0x32, null, null, 0xAF, 0xD3, 0x2F];
+  const pat = [0xE6, 0x03, 0x28, null, 0x32, null, null, 0xAF, 0xD3, 0x2F];
   const hits = [];
   for (let i = 5 * 8192; i < 6 * 8192 - pat.length; i++) if (pat.every((b, j) => b === null || banks[i + j] === b)) hits.push(i);
   if (hits.length !== 1) throw new Error(`noSlow: pattern found ${hits.length} times`);
-  banks[hits[0] + 5] = 0;
+  banks[hits[0] + 7] = 0;
 };
+// the FPGA board in an SCLD 2 mode (SC18): $08 reads 0 whatever was written. CBEEP's read (in a,($2F) before and 3 / jr z) becomes xor a / nop
+const reads0 = (banks) => {
+  const pat = [0x3E, 0x08, 0xD3, 0x27, 0xDB, 0x2F, 0xE6, 0x03, 0x28];
+  const hits = [];
+  for (let i = 5 * 8192; i < 6 * 8192 - pat.length; i++) if (pat.every((b, j) => banks[i + j] === b)) hits.push(i);
+  if (hits.length !== 1) throw new Error(`reads0: pattern found ${hits.length} times`);
+  banks[hits[0] + 4] = 0xAF; banks[hits[0] + 5] = 0;
+};
+// the values written to $08 while a program runs
+function speedWrites(ctx, lines, patch = null) {
+  const k = kit(ctx, patch ? { patch } : {});
+  k.m.setSpeed(8);
+  k.program(lines);
+  const w = []; let sel = 0;
+  watchOuts(k.m, (p, v) => { if ((p & 255) === 0x27) sel = v; else if ((p & 255) === 0x2F && sel === 0x08) w.push(v); });
+  k.run();
+  return { w: w.join(), hw8: k.hw(0x08), err: k.err(), saved: k.cell('CB_SAVED')[0] };
+}
 // one run of "SPEED sp : CBEEP ms,semi,border" on a machine whose ceiling is 8x: the edge ticks, $08 after, the error
 function beep(ctx, sp, ms, semi, border, patch = null) {
   const k = kit(ctx, patch ? { patch } : {});
@@ -92,6 +110,12 @@ export default async function run(ctx) {
   armed = true; kb.run(); armed = false;
   if (total !== one) bad.push(`BREAK in a run of CBEEP lines: ${total} edge writes (one beep is ${one}; five lines would be ${5 * one})`);
   notes.push(`BREAK during the first of five CBEEP lines stops the run after that beep (${total} edge writes = one beep, not five)`);
+  // 8. $08 reads 0 (SC18): CBEEP writes nothing to it, so the speed asked for stays; after SPEED 1, CBEEP writes nothing and ends at 1x
+  for (const [tag, sp, patch, writes, hw8] of [['$08 reads 0, SPEED 4', 4, reads0, '2', 2], ['SPEED 1', 1, null, '0', 0], ['SPEED 4', 4, null, '2,0,2', 2]]) {
+    const r = speedWrites(ctx, [`SPEED ${sp}`, 'CBEEP 5,0,0', 'INPUT a$'], patch);
+    if (r.err !== 0 || r.w !== writes || r.hw8 !== hw8 || r.saved !== 255) bad.push(`${tag}: error ${r.err}, writes to $08 = ${r.w} (wanted ${writes}), $08 = ${r.hw8}, CB_SAVED = ${r.saved}`);
+  }
+  notes.push('a $08 that reads 0 gets no write from CBEEP; SPEED 1 then CBEEP ends at 1x with no write; at SPEED 4 the writes are 0 and the value back');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 5).join('; ') : notes.join('; ') };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p102-cbeep');
