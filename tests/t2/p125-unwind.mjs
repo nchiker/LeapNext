@@ -23,6 +23,10 @@ export default async function run(ctx) {
   const clean = (name, k) => { if (k.word('VM_CSP') !== k.word('RT_BOT')) bad.push(`${name}: the control stack holds ${k.word('RT_BOT') - k.word('VM_CSP')} B after the run`); if (k.byte('SPILL_NB') !== 0) bad.push(`${name}: SPILL_NB ${k.byte('SPILL_NB')}`); };
   clean('trap', is('a trapped error restores 16', [...set, 'WHEN ERROR c', CALL, 'END WHEN', 'PRINT c', ...show, 'END', ...inside('l1 = 1 : l8 = 2', 'PRINT 1 / 0')], `5|${SHOWN}`));
   clean('goto', is('a WHEN block inside left by GOTO, then ENDP', [...set, CALL, ...show, 'END', ...inside('WHEN ERROR c', 'GOTO done', 'END WHEN', 'done: l1 = 0', 'ENDP')].slice(0, -1), SHOWN));
+  // narrow and wide ids mixed in a trapped head (values 258+ follow one another on the control stack)
+  clean('wide trap', is('a trapped error restores narrow and wide ids', [...fill(260), 'v1 = 1.5 : v2 = 2 : v258 = 3.5 : v259 = 4', 'WHEN ERROR c', 'CALL p(11.5, 22, 33)', 'END WHEN', 'PRINT c; " "; v1; " "; v2; " "; v258; " "; v259', 'END', 'PROC p(v1, v258, v2; v259):', 'PRINT 1 / 0', 'ENDP'], '5 1.5 2 3.5 4'));
+  // the arguments left waiting by a trapped error are dropped: 300 errors with four floats waiting, then eight waiting floats still fit
+  clean('waiting floats', is('300 trapped errors with arguments waiting', ['z = 0 : n = 0', 'FOR i = 1 TO 300', 'WHEN ERROR c', 'CALL p(1.5, 2.5, 3.5, 4.5, 1 / z)', 'END WHEN', 'n = n + c', 'NEXT i', 'PRINT n', 'PRINT 1.5 + (1.5 + (1.5 + (1.5 + (1.5 + (1.5 + (1.5 + 0.5))))))', 'END', 'PROC p(a, b, c, d, e):', 'ENDP'], '1500|11'));
   // error 6 between two binds: recursion with no end, caught; the depth differs by a frame so some level fails between binds
   for (const extra of [[], ['q = 1'], ['q = 1 : r = 2'], ['q = 1 : r = 2 : s = 3']]) {
     clean('error 6', is(`error 6 caught, ${extra.length ? extra[0].split(':').length : 0} more names`, [...extra, ...set, 'WHEN ERROR c', CALL, 'END WHEN', 'PRINT c', ...show, 'END', ...inside(CALL)], `6|${SHOWN}`));

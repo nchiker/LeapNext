@@ -111,14 +111,14 @@ FILL's touched-cell table (`F5_TCH`, 384 B) is in fixed RAM only because the wri
 - P4's mappers must save and restore the window shadows around FILL's slot use (a slot-0 mapper of 15 B is used from P3.5) [D P3.5.md:125].
 
 **Recursion depth: the one rule (Rev1-M3).**
-- Depth is **never below Leap's 739** [R LP 07_appendices.md:323]. P4.4b measured 1,267 frames (`CALL r(1266)`, `t2:p42-depth`); from P5.4 the 128 B of string temporaries leave the run tables and the measured maximum is 1,276 frames [M P5.4.md 13].
-- The control stack shares the 15K run-time region with the run tables. With an empty program it holds about **1,097** frames of 14 B (Leap's 12 B frame plus 3-byte code addresses from P6) [E, review H1]; every added name takes table room from it. The 739 rule above still holds. The 14 B figure is the P6 estimate; today's 12 B frames give the measured 1,267 above.
-- From P6.4 (as built, `docs/parts/P6.4.md`), frames spill to claimed banks: when a push finds the stack full, the oldest part (at most H/2 bytes, where H is the stack's room; never more than one bank) moves to a bank, cut at a T_CALL frame, and refills when the RAM stack empties. Depth is limited by `SPILL_MAX` = 16 banks (about 9H bytes of frames: 10,602 levels of `CALL r(n)` with an empty program, measured) and by the manager's floor, not by 739. [M P6.4]
-- Every other place in the LeapNext documents says "at least 739".
+- Depth is **never below Leap's 739** for a one-parameter `PROC` (more saved values divide the same space, P12.5) [R LP 07_appendices.md:323]. P4.4b measured 1,267 frames (`CALL r(1266)`, `t2:p42-depth`); from P5.4 the 128 B of string temporaries leave the run tables and the measured maximum is 1,276 frames [M P5.4.md 13].
+- The control stack shares the 15K run-time region with the run tables. With an empty program it holds about **1,097** frames of 14 B (Leap's 12 B frame plus 3-byte code addresses from P6) [E, review H1]; every added name takes table room from it. The 739 rule above still holds for a one-parameter `PROC`. The 14 B figure is the P6 estimate; today's 12 B frames give the measured 1,267 above.
+- From P6.4 (as built, `docs/parts/P6.4.md`), frames spill to claimed banks: when a push finds the stack full, the oldest part (at most H/2 bytes, where H is the stack's room; never more than one bank) moves to a bank, cut at a T_CALL frame, and refills when the RAM stack empties. Depth is limited by `SPILL_MAX` = 16 banks (about 9H bytes of frames: 10,602 levels of `CALL r(n)` with an empty program, measured) and by the manager's floor, not by 739. With k saved values (P12.5) a level is 4 + 9k B, not 13. [M P6.4]
+- Every other place in the LeapNext documents says "at least 739", meaning for a one-parameter `PROC`.
 
 **Names (run-time region, 15K shared with the control stack):**
 - All of Leap's maximums at once (251 numbers, 251 strings, 255 arrays) need 2.8K and fit.
-- WIDE ids raise the id limit to 4,095 per kind. The total is bounded by the region: with the stack at its 739-frame minimum (about 10.3K) about 5.0K is left for tables, which is about 1,000 numbers or 1,670 strings or arrays [G, arithmetic: 15,360 - 739 x 14 = 5,014 B; /5 and /3]. P4.4b did not measure the name totals (WIDE ids come at P6).
+- WIDE ids raise the id limit to 4,095 per kind. The total is bounded by the region: with the stack at its 739-frame minimum (one-parameter `PROC`) (about 10.3K) about 5.0K is left for tables, which is about 1,000 numbers or 1,670 strings or arrays [G, arithmetic: 15,360 - 739 x 14 = 5,014 B; /5 and /3]. P4.4b did not measure the name totals (WIDE ids come at P6).
 
 ### 1.5 Program data and window use
 | Thing | Where | Format |
@@ -261,7 +261,7 @@ halts.
 | Run-time `DIM` size; float array elements | fixed allocation; `DIM AS FLOAT` deferred [R V2_LANGUAGE_SPEC.md:111] | memory / room | **add**, P5.2-P5.3 |
 | Strings over 31 characters | deferred heap [R V2_LANGUAGE_SPEC.md:100-105] | memory / room | **add**, up to 255, P5.4 |
 | `REPEAT ... END REPEAT` with named `EXIT`, `SELECT ON`, `WHEN ERROR`, `PLAY` | OPTIONAL/DEFERRED with ROM costs [R V2_LANGUAGE_SPEC.md:108-112] | cut for room | **add** (OD17), P12.1-P12.4 |
-| `PROC`/`DEF FN` with several parameters and locals | `PROC` "downgraded ... ROM budget" [R V2_LANGUAGE_SPEC.md:82-96]; one parameter [R R10_8_GAP_ANALYSIS.md:99] | cut for room | **add** (OD17), P12.5 |
+| `PROC`/`DEF FN` with several parameters and locals | `PROC` "downgraded ... ROM budget" [R V2_LANGUAGE_SPEC.md:82-96]; one parameter [R R10_8_GAP_ANALYSIS.md:99] | cut for room | **add** (OD17), P12.5 in two steps: 9a numbers; 9b strings by value, arrays by reference |
 | `INPUT "prompt"; v` | **already in Leap**: `INPUT "N? "; n` and the `,` form compile and run [M baseline `corpus:input.prompt`, `input.prompt_comma`; R LP V2_LANGUAGE_REFERENCE.md section 5]. The older R10_8_GAP_ANALYSIS.md:99 (compile error 43) is out of date | present | kept; P12.6 has nothing to build. Several variables in one `INPUT` stay out (Leap's one-variable design) |
 | Operand nesting of about 40 | 124-byte operand stack [R LP R9_CUTOVER_LEDGER.md:178] | memory | **lift**: 1K stack, built at P4.4b (340 entries; a program reaches 105 bracket levels before the compiler's stack guard, error 60 [M t2:p65-maxima]; an earlier text said "error 66 at 64 levels") |
 | One-line `IF ... THEN stmt` | Leap: "deferred; an optional item, not built" [R LP V2_1_2_RELEASE_STATUS.md:125], estimated at 40-60 B [R LP V2_FEATURE_COST_STUDY.md:128]. PLAN had called it deliberate, wrongly | not built in Leap | **add**, step 7 (OD21). If the token after `THEN` is not a line end, the body runs to the end of that line |
@@ -340,10 +340,10 @@ Limit tests name their machine: 512K by default; 1,792K for maximums (Rev1-L8). 
 | Strings | 31 | 255 (P5.4); a string-array element holds width - 1, up to 254 in width 255 (owner's overnight order, 2026-12-14) |
 | Names | 251 / 251 / 255 | ids up to 4,095 per kind; the total is limited by the 15K run-time region it shares with the control stack (Leap's maximums all fit) |
 | Out of memory | error 64 for `DIM`, string growth, `LOAD`, source insert and `FILL`; error 6 `STACK` for runaway recursion; compile codes 5, 6, 55, 62 | kept as Leap's (OD19): the manager raises them where memory truly runs out; the floor keeps the editor able to delete a line |
-| Recursion | 739 | **at least 739** from P4 (1.4); 10,602 (`CALL r(n)`, empty program) from P6.4, bounded by `SPILL_MAX` 16 banks and the floor |
+| Recursion | 739 | **at least 739** for a one-parameter `PROC` from P4 (1.4); 10,602 (`CALL r(n)`, empty program) from P6.4, bounded by `SPILL_MAX` 16 banks and the floor |
 | Operand nesting | about 40 | about 300 [G] |
 | Labels, waiting `GOTO`s, session names | 440 / 274 / about 10 | memory-limited (compile space) |
-| Brackets / `IF` / `FOR` nesting | 105 / 211 / 141 | brackets and `FOR` kept; block `IF` **159** from P6.3 (was kept at 211 in P6.2; block `IF` costs 8 B of Z80 stack a level, 6 + the slot's bank, so 212 x 6 = 159 x 8: class N, accepted by Opus in `P6.3_code_review.md` M-1). P6.2, as built: the compile stack is in the pool's slot-3 half, **910 frames of 9 B since P6.3** (1,170 frames of 7 B before it); the next gives error 62. A one-parameter `PROC` level costs 13 B |
+| Brackets / `IF` / `FOR` nesting | 105 / 211 / 141 | brackets and `FOR` kept; block `IF` **159** from P6.3 (was kept at 211 in P6.2; block `IF` costs 8 B of Z80 stack a level, 6 + the slot's bank, so 212 x 6 = 159 x 8: class N, accepted by Opus in `P6.3_code_review.md` M-1). P6.2, as built: the compile stack is in the pool's slot-3 half, **910 frames of 9 B since P6.3** (1,170 frames of 7 B before it); the next gives error 62. A one-parameter `PROC` level costs 13 B (4 + 9 per saved value). P12.5: 0-8 parameters and 0-8 locals |
 | Text screen | 32 x 23 | 64 x 48 (modes 5-6) |
 | File names | 10 characters, tape | 8.3 plus device |
 | Number format | 16-bit ints, 5-byte floats | kept |
@@ -466,7 +466,8 @@ Budgets are [G]. "Tests" are acceptance tests; "T3c, T3r" means both tiers pass 
 | **P12.2** `SELECT ON` | F | own design note | 0.2-0.5K | per note | grammar / dispatch |
 | **P12.3** `WHEN ERROR` | F | own design note | 0.2-0.5K | per note | interplay with R6 / unwind |
 | **P12.4** `PLAY` | F | own design note | 0.2-0.5K | per note | music string format / timing |
-| **P12.5** `PROC`/`DEF FN` with several parameters and locals | F | own design note; **must re-pin the Spill depth N_CAP (10,602 at P6.4; `t2:p64-depth`, `t2:p42-depth`) and re-check the 16-bank cap** | 0.2-0.5K | per note | frame layout (keeps at least 739) / unwind |
+| **P12.5a** several numeric parameters and locals of `PROC`/`DEF FN` | F | `docs/parts/P12.5.md`; re-pin the Spill depth N_CAP (`t2:p64-depth`, `t2:p42-depth`) and re-check the 16-bank cap | 0.3K | per note | frame layout (keeps at least 739 for a one-parameter `PROC`) / unwind |
+| **P12.5b** strings by value and arrays by reference, locals of both, `FN f$` results if room | F | own design note, Opus plan and code review; begins with an Opus size review of bank 3 | 0.25-0.42K | per note | signature and kind bits / unwind |
 | **P12.6** `INPUT "prompt"; v` (**nothing to build**: Leap has it and LeapNext kept it, found 2026-12-16; section 2) | - | - | none | `corpus:input.prompt`, `input.prompt_comma` (T3r) | - |
 | **P12.7** User windows (option) | F | done only if room is left; own design note | 0.5K | per note | room left and window model / clipping and scroll per window |
 | **P12.8** Speed check and T6 | L | T5 against Final, after the P12 items; owner's T6 | none | within 6.1 Final | - / numbers |
@@ -507,7 +508,8 @@ tests and review focus; where a level differs, the one here counts. How a step r
 | **6** | P10.1 sound, P10.2 speed words, P10.3 keys, `REG`, `MEMCOPY` | F | the error, `BREAK` and `NEW` paths |
 | **7** | P12.1 `REPEAT` and named `EXIT`, P12.2 `SELECT ON` (P12.6 is already in Leap), the step-7 items of OD21, and deeper bracket nesting | C | - |
 | **8** | P12.3 `WHEN ERROR` | F | all of it |
-| **9** | P12.5 several parameters and locals | F | the frame layout |
+| **9a** | P12.5a several parameters and locals, numbers | F | the frame layout |
+| **9b** | P12.5b strings and arrays | F | bank 3 room |
 | **10** | P12.4 `PLAY` | C | - |
 | **11** | P6.6 session file and warm start, without the `LOAD` release | F | the file format and what Reset keeps |
 | **12** | P12.7 user windows, only if there is room | C | - |
@@ -515,8 +517,8 @@ tests and review focus; where a level differs, the one here counts. How a step r
 
 - **P6.7, P7.3, P8.4, P9.3 and P10.4 are not separate parts any more.** Every step runs T5 at its close against its 6.1
   column: P5-P6 for steps 1 and 2, Final from step 3.
-- **The session file comes last of the memory parts** (step 11), because step 9 changes the frame layout and its format
-  should be built once.
+- **The session file comes last of the memory parts** (step 11), because step 9 (9a, 9b) changes what a level saves and its format
+  should be built once. It follows 9b; the frame stays 9 B a value and the file format is not affected by it.
 - **Compile-bank budget, at the end of step 2.** Bank 3 has about 1.6K free (1,620 B in its longest run, build
   `408694378ed8` [M]), and most new statements need code there. Before step 3, estimate the bank-3 bytes of each step from
   3 to 12 and say what moves if the sum does not fit. More than 8 command banks still needs H3, which is not approved.
@@ -726,7 +728,7 @@ The full rule is in `docs/parts/P0.3.md`.
 | Rev1-H4 tests | pinned core copy; byte-footprint skip with its soundness argument; T3c/T3r split; oracle defined; `expected_diffs.json` (7.2, 7.3) |
 | Rev1-M1 stock names | OD5 (section 2) |
 | Rev1-M2 deliberate vs cut for room | section 2's table. String ordering, the 9 glyphs and bare `NEXT` are already in Leap |
-| Rev1-M3 recursion | the one rule in 1.4: at least 739 |
+| Rev1-M3 recursion | the one rule in 1.4: at least 739 for a one-parameter `PROC` |
 | Rev1-M4 descriptors, compiler windows | descriptor block plus cache (1.5); compile space, momentary source map, P6.0 spike |
 | Rev1-M5 formats built three times | section 4: each format is built once, after its contents are final |
 | Rev1-M6 speed | section 6; speed-check parts in 5.1 |

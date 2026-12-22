@@ -33,7 +33,7 @@ W_C252:
     ret z
     ld a,252
     ret
-; W_CARVE: -> carry = refused (the tables do not fit above RT_LIMIT + H_MIN). Tables from RUN_TOP down: STRARR, ARR, STR, FLOAT (+4 temporaries when h = 0), SYM. Destroys all but IY.
+; W_CARVE: -> carry = refused (the tables do not fit above RT_LIMIT + H_MIN). Tables from RUN_TOP down: STRARR, ARR, STR, FLOAT (+8 temporaries when h = 0), SYM. Destroys all but IY.
 W_CARVE:
     ld hl,WC_CNT
     call W_C252

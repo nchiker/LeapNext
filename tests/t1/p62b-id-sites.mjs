@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 
 const SYMS = ['CSYM_FIND_OR_CREATE', 'STRSYM_FIND_OR_CREATE', 'ARRSYM_FIND_OR_CREATE', 'STRARRSYM_FIND_OR_CREATE', 'ARRSYM_LOOKUP', 'STRARRSYM_LOOKUP', 'SYM_FOC', 'SYM_ADD', 'SYM_FIND', 'SYM_TAKE_ID',
-  'SYM_COUNTS', 'SYM_COUNTS_H', 'SESS_SAVE', 'SESS_SAVE_H', 'SYM_BLOCK_LEN', 'SESS_SAVE_OFS', 'SYM_ID_NEW', 'RT_NUM_COUNT', 'RT_STR_COUNT', 'EMIT_WIDE', 'EMIT_WARR', 'EMIT_PARAM_OP',
+  'SYM_COUNTS', 'SYM_COUNTS_H', 'SESS_SAVE', 'SESS_SAVE_H', 'SYM_BLOCK_LEN', 'SESS_SAVE_OFS', 'SYM_ID_NEW', 'RT_NUM_COUNT', 'RT_STR_COUNT', 'EMIT_WIDE', 'EMIT_WARR', 'EMIT_PARAM_OP', 'HEAD_ADD', 'HEAD_ID',
   'PROC_PARAM_INDEX_TMP', 'FOR_LOOP_VAR_INDEX', 'CSTK_FRAME_LEN', 'VM_SYM_ADDR', 'VM_FLOAT_ADDR', 'VM_STR_ADDR', 'VM_FLOAT_PUSH_OPERAND', 'VM_PUSH_STR_RESULT', 'VM_STORE_VAR_BY_INDEX', 'STR_VAR', 'STR_LOC',
   'STR_STORE', 'ARR_B_LOCATOR', 'ACACHE_GET', 'VM_FIND_FOR', 'VM_CARVE_PTRS'];
 const LISTINGS = ['out/build/home.lst', 'out/build/exrom.lst', ...Array.from({ length: 7 }, (_, i) => `out/build/banks/${i}/bank.lst`)];
@@ -327,6 +327,11 @@ const FROZEN = {
   "banks/3/bank.lst|HEAD_DEFINE|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
   "banks/3/bank.lst|PARSE_HEAD.semi|PROC_PARAM_INDEX_TMP": 1,   // P12.5 locals
   "banks/3/bank.lst|EMIT_BINDS.bind|EMIT_PARAM_OP": 1,   // P12.5 locals
+  "banks/3/bank.lst|EMIT_BINDS.loop|HEAD_ID": 1,   // P12.5 review L2: HEAD_ADD and HEAD_ID carry the id in BC, so their callers are watched
+  "banks/3/bank.lst|EMIT_UNBINDS.loop|HEAD_ID": 1,   // P12.5 review L2: HEAD_ADD and HEAD_ID carry the id in BC, so their callers are watched
+  "banks/3/bank.lst|HEAD_ADD|HEAD_ADD": 1,   // P12.5 review L2: HEAD_ADD and HEAD_ID carry the id in BC, so their callers are watched
+  "banks/3/bank.lst|HEAD_ID|HEAD_ID": 1,   // P12.5 review L2: HEAD_ADD and HEAD_ID carry the id in BC, so their callers are watched
+  "banks/3/bank.lst|PARSE_HEAD.name|HEAD_ADD": 1,   // P12.5 review L2: HEAD_ADD and HEAD_ID carry the id in BC, so their callers are watched
 };
 // P6.2b stage B (as built): bank 0 gained ARR_B_LOAD.hl (the wide scratch-entry entry), W_ARR.sf / W_STORE_N_CORE.f (float address by id16: VM_FLOAT_ADDR+3); HOME lost VM_CARVE_PTRS / VM_INIT_SESSION
 // bodies to bank 0 (stubs now: W_CARVE / W_SESSION read the counts) and gained the INPUT store stubs; COMPILE_NEXT.one_pop is the second FOR_POP of a wide NEXT (S2).

@@ -15,8 +15,8 @@ const CASES = [
   ['DEF FN with 0, 2 and 8', ['a = 9', 'DEF FN z() = 4.5', 'DEF FN g(a, b) = a * 10 + b', 'DEF FN s(a, b, c, d, e, f, g, h) = a + b * 2 + c * 3 + d * 4 + e * 5 + f * 6 + g * 7 + h * 8', 'PRINT FN z(); " "; FN g(1, 2)',
     'PRINT FN s(1, 1, 1, 1, 1, 1, 1, 1); " "; FN s(0.5, 0, 0, 0, 0, 0, 0, 2.5)', 'PRINT a'], '4.5 12|36 20.5|9'],
   ['nested FN in arguments, FN in an IF comparison', ['DEF FN g(a, b) = a * 10 + b', 'DEF FN h(a, b) = a - b', 'PRINT FN g(FN g(1, 2), FN h(9, 4))', 'IF FN g(1, 2) > FN g(1, 1) THEN PRINT "gt"', 'IF FN h(FN g(0, 3), 1) = 2 THEN PRINT "eq"'], '125|gt|eq'],
-  ['a nested PROC with fewer and more values', ['x = 1 : y = 2 : z = 3 : w = 4', 'CALL oo(10, 20)', 'PRINT x; y; z; w', 'END', 'PROC oo(x, y):', 'DEF FN d(z) = z * 2', 'PROC more(x, y, z, w):', 'PRINT x; y; z; w', 'ENDP',
-    'PROC less(w):', 'PRINT w', 'ENDP', 'PRINT FN d(x)', 'CALL more(5, 6, 7, 8)', 'CALL less(9)', 'PRINT x; " "; y', 'ENDP'], '20|5678|9|10 20|1234'],
+  ['definitions nested in a PROC with locals', ['x = 1 : y = 2 : z = 3 : w = 4', 'CALL oo(10)', 'PRINT x; y; z; w', 'END', 'PROC oo(x; y, z):', 'y = 20', 'DEF FN d(z, w) = z * 10 + w', 'PROC more(x, y, w; z):', 'PRINT x; y; z; w', 'ENDP',
+    'PROC less():', 'PRINT w', 'ENDP', 'PRINT FN d(x, y)', 'CALL more(5, 6, 7)', 'CALL less()', 'PRINT x; " "; y; " "; z; " "; w', 'ENDP'], '120|5607|4|10 20 0 4|1234'],
   ['narrow and wide ids in one head', [...fill(260), 'v1 = 3 : v258 = 4', 'CALL p(11, 22)', 'PRINT v1; " "; v258', 'END', 'PROC p(v1, v258):', 'PRINT v1; " "; v258', 'ENDP'], '11 22|3 4'],
   ['forward recursion with two parameters', ['CALL r(100, 0)', 'END', 'PROC r(n, t):', 'IF n = 0 THEN', 'PRINT t', 'ELSE', 'CALL r(n - 1, t + n)', 'ENDIF', 'ENDP'], '5050'],
 ];

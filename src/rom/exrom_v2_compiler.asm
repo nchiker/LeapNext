@@ -256,10 +256,9 @@ IF_SKIP_PATCH_TMP:   equ RAM_CMP + $2D   ; COMPILE_IF scratch (2 bytes): the
                                    ; true-branch's target)
 PROC_SKIP_PATCH_TMP: equ RAM_CMP + $2F   ; COMPILE_PROC scratch (2 bytes): the
                                    ; skip-over-the-body JMP's patch address
-PROC_PARAM_INDEX_TMP: equ RAM_CMP + $31  ; COMPILE_PROC scratch (1 byte): the
-                                   ; procedure's single parameter's symbol
-                                   ; index, saved across the body compile
-PROC_PARAM_HI_TMP:   equ RAM_CMP + $32   ; P6.2b: its id's h (0 for a one-byte id); EMIT_PARAM_OP reads the pair with one LD BC
+PROC_PARAM_INDEX_TMP: equ RAM_CMP + $31  ; COMPILE_PROC / COMPILE_DEF_FN scratch (2 bytes): the
+                                   ; parameter list block's address (on the Z80 stack),
+                                   ; saved across the body compile
 
 ; --- R5 addition: string variables. A SEPARATE compile-time name table
 ; from CSYMTAB above — "A" (numeric) and "A$" (string) are different

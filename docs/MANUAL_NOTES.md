@@ -40,3 +40,22 @@ Sprite shapes 0-255 read empty after a cold start [R: the simulator; not tried o
 - **Text before the error** stays on its row, so the handler prints after it: `PRINT "ab"; 1/0` and then `PRINT "h"` in the handler shows `abh`.
 - **One line.** `WHEN ERROR c : IF x THEN ... : END WHEN` on one line is error 9, as for `REPEAT`.
 - **`CLEAR` in a block** keeps the block and removes the open `FOR` loops.
+
+## Step 9a (P12.5, several parameters and locals)
+- **Form.** `PROC name(a, b; c, d)`, `CALL name(...)`, `DEF FN name(a, b) = ...`, `FN name(...)`: up to 8 parameters and, for `PROC`, up to 8 locals after `;`; numbers only in 9a. Empty lists are allowed: `PROC p()`, `PROC p(; x)`, `DEF FN f()`. A local starts at 0.
+- **Scope is dynamic.** A called `PROC` sees the caller's locals.
+- **Values left bound.** An uncaught error, BREAK or `END` leaves parameters and locals bound until `RUN`.
+- **Depth.** "At least 739" is for a one-parameter `PROC`; more saved values divide the same space. A level is 4 + 9k B for k parameters and locals (each value's own name also takes 8 B of table):
+
+| Values saved (k) | Levels, smallest program | 739 kept up to about |
+|---|---|---|
+| 1 | 10,585 | every runnable program |
+| 2 | 6,247 | 1,690 numeric names |
+| 4 | 3,438 | 1,500 |
+| 8 | 1,800 | 1,130 |
+| 16 | 918 | 380 |
+
+- **`GOTO` out of a `PROC`** leaks a level a pass. Do not `GOTO` from one `PROC` into another: with different numbers of saved values it ends in error 7 at `ENDP`, with equal numbers a parameter is not restored.
+- **Waiting floats.** At most 8 decimal numbers may wait at once (4 with 252 or more numeric names), including those inside the argument being worked out; one more is error 2.
+- **Errors 26 and 27.** 26: a call has the wrong number of arguments. 27: a ninth parameter or local, or a name twice in the head.
+- **`DEF FN` with a decimal parameter** now returns the right value.
