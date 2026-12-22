@@ -64,10 +64,10 @@ CSTK_LIMIT:     equ $6000               ; the compile stack's lowest byte (D3: t
     DEFINE PADV_2 2
     ENDIF
     IFNDEF PADV_3
-    DEFINE PADV_3 4
+    DEFINE PADV_3 0
     ENDIF
     IFNDEF PADV_4
-    DEFINE PADV_4 2
+    DEFINE PADV_4 0
     ENDIF
     IFNDEF PADV_5
     DEFINE PADV_5 0
@@ -79,7 +79,16 @@ CSTK_LIMIT:     equ $6000               ; the compile stack's lowest byte (D3: t
     DEFINE PADV_7 0
     ENDIF
     IFNDEF PADV_8
-    DEFINE PADV_8 2
+    DEFINE PADV_8 0
+    ENDIF
+    IFNDEF PADV_9               ; P12.5: 9-11 lie in the later part of the bank (COMPILE_STATEMENT_LIST, PROC, fuse), where the grown code had no room to move
+    DEFINE PADV_9 9
+    ENDIF
+    IFNDEF PADV_10
+    DEFINE PADV_10 0
+    ENDIF
+    IFNDEF PADV_11
+    DEFINE PADV_11 14
     ENDIF
 CS_PAD: equ PADV_1
 CS_PAD2: equ PADV_3
@@ -834,7 +843,7 @@ STRARRSYM_LOOKUP:
         ret
 
 ; ---------------------------------------------------------------------------
-; Labels, PROCs and DEF FNs (kind 4): extra = [value:2][defined:1].
+; Labels, PROCs and DEF FNs (kind 4): extra = [value:3][signature:2][flags:1] (P12.5). flags: bit 0 = defined, bits 4-7 = the parameter count + 1 (0 = none seen yet). The signature (2 bits a parameter: 0 number) is 9b's; 9a leaves it 0.
 ; Forward references need NO table: an unresolved operand slot holds the
 ; previous unresolved slot's address (0 ends the chain) and the label record
 ; holds the chain head; LABEL_DEFINE walks the chain once and patches it.
@@ -851,27 +860,16 @@ LABEL_REF:
         ld c,SYM_K_LAB
         call SYM_FIND
         jr nc,.have
-        ld e,4                  ; P6.3: extra = [value:3][defined:1]
+        ld e,LABEL_EXTRA_LEN
         call SYM_ADD
         jr nc,.have2
         pop de
         jp COMPILE_RAISE_ERROR                 ; QUAL shrink: rst $30  ; A = the error code
 .have:
-        ld de,SYM_NAME_OFS
-        add hl,de
-        ld e,b
-        ld d,0
-        add hl,de               ; -> extra bytes
+        call LABEL_EXTRA        ; -> extra bytes
 .have2:
         pop de                  ; DE = slot
-        inc hl
-        inc hl
-        inc hl
-        ld a,(hl)               ; defined?
-        dec hl
-        dec hl
-        dec hl
-        or a
+        call LABEL_DEFINED
         jr z,.fwd
         ld a,(hl)               ; defined: slot = its address and bank
         ld (de),a
@@ -915,24 +913,13 @@ LABEL_DEFINE:
         ld c,SYM_K_LAB
         call SYM_FIND
         jr nc,.have
-        ld e,4
+        ld e,LABEL_EXTRA_LEN
         call SYM_ADD
         jr c,.full
         jr .set
 .have:
-        ld de,SYM_NAME_OFS
-        add hl,de
-        ld e,b
-        ld d,0
-        add hl,de
-        inc hl
-        inc hl
-        inc hl
-        ld a,(hl)
-        dec hl
-        dec hl
-        dec hl
-        or a
+        call LABEL_EXTRA
+        call LABEL_DEFINED
         jr z,.set
         pop af                  ; already defined
         pop de
@@ -955,7 +942,9 @@ LABEL_DEFINE:
         inc hl
         ld (hl),c
         inc hl
-        ld (hl),1               ; defined
+        inc hl
+        inc hl                  ; past the signature
+        set 0,(hl)              ; defined (the count in bits 4-7 stays)
         ret
 .full:
         ld c,a                  ; C = the error code (the value's bank is on the stack under it)
@@ -963,6 +952,61 @@ LABEL_DEFINE:
         pop de
         ld a,c
         jp COMPILE_RAISE_ERROR                 ; QUAL shrink: rst $30  ; A = the error code
+
+LABEL_EXTRA_LEN: equ 6
+
+; LABEL_EXTRA -- HL = a label record, B = its name length -> HL = its extra bytes. Destroys DE, F.
+LABEL_EXTRA:
+        ld de,SYM_NAME_OFS
+        add hl,de
+        ld e,b
+        ld d,0
+        add hl,de
+        ret
+
+; LABEL_DEFINED -- HL = the extra bytes: Z = not defined. Keeps HL and DE.
+LABEL_DEFINED:
+        push hl
+        push de
+        ld de,LABEL_EXTRA_LEN-1
+        add hl,de
+        bit 0,(hl)
+        pop de
+        pop hl
+        ret
+
+; LABEL_ARITY -- P12.5: A = an argument or parameter count (0-8) of the stashed name: stored in the label's flags (count + 1 in bits 4-7), or compared with the one there: different = error 26.
+; A name with no record (the table was full): nothing.
+LABEL_ARITY:
+        inc a
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        push af
+        call STMT_NAME_LOAD
+        ld c,SYM_K_LAB
+        call SYM_FIND
+        jr c,.none
+        call LABEL_EXTRA
+        ld de,LABEL_EXTRA_LEN-1
+        add hl,de               ; -> flags
+        pop de                  ; D = the count, coded
+        ld a,(hl)
+        and $F0
+        jr z,.set
+        cp d
+        ret z
+        ld a,26
+        jp COMPILE_RAISE_ERROR
+.set:
+        ld a,(hl)
+        or d
+        ld (hl),a
+        ret
+.none:
+        pop af
+        ret
 
 ; LABEL_CHECK_ALL -- after the compile: raise error 7 if any label was
 ; referenced but never defined.
@@ -988,10 +1032,10 @@ LABEL_CHECK_ALL:
         push hl
         ld b,0
         add hl,bc
-        dec hl                  ; defined flag = last byte of the record
+        dec hl                  ; flags = last byte of the record
         ld a,(hl)
         pop hl
-        or a
+        and 1                   ; defined
         jr nz,.next
         ld a,7
         jp COMPILE_RAISE_ERROR                 ; QUAL shrink: rst $30

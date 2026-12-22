@@ -16,6 +16,8 @@ const G_CASES = new Set(['corpus:proc.fn_arg2', 'corpus:pkg.sprite.cycle', 'corp
 const J_COMPILE = new Set(['corpus:if.single_line', 'corpus:lex.ident.underscore', 'corpus:ns.pow', 'corpus:input.array']);
 const J_DEL = new Set(['manual:kw.input.4']);   // OD21-f: DELETE in INPUT removes the last typed character (Leap kept it in the text)
 const J_INT = new Set(['corpus:fn.int.fneg', 'corpus:fn.int.neg_trunc', 'manual:kw.int.1', 'manual:kw.plot.1', 'manual:prog.spiral.1']);
+// P12.5 (step 9a): class T is these four cases only (several parameters and empty lists): the oracle stopped at a compile error on the head; each has the oracle's code and LeapNext's outcome
+const T_CASES = new Map([['corpus:proc.two_params', [20, 0]], ['corpus:fn.def_two_args', [53, 0]], ['corpus:proc.no_params', [19, 0]], ['manual:app.cerr.ce19', [19, 16]]]);
 const strip = (lines) => lines.join('\n').replace(/"[^"]*"/g, '""');
 const word = (text, names) => new RegExp(`(?<![A-Za-z0-9_])(${names})(?![A-Za-z0-9_$])`, 'i').test(text);
 const shows = (base) => (base.rows ?? []).slice(0, 23).some((r) => String(r).trim() !== '');   // the oracle's screen has text in rows 0-22
@@ -50,6 +52,11 @@ function numTrimmed(base, w) {
 }
 
 export const CLASSES = [
+  // P12.5 (step 9a): several parameters and empty lists. Detector exact: one of the four cases of T_CASES, the oracle's compile error and LeapNext's compile result (0, or 16 for the manual's PROC p() with no ENDP).
+  { id: 'T', name: 'P12.5 several parameters and empty lists', ends: 'permanent', tiers: ['t3c', 't3r'],
+    reason: 'class T (P12.5, step 9a): PROC and DEF FN take 0-8 parameters and CALL and FN 0-8 arguments, so two parameters (Leap: compile errors 20 and 53) and PROC p() (Leap: error 19) now compile and run; a PROC p() with no ENDP (manual:app.cerr.ce19) is now compile error 16 (end of source, line 2); the stop, the line, the message and the screen differ by construction',
+    detect: (text, base, witness) => { const t = T_CASES.get(witness?.id); return !!t && base?.ce === t[0] && witness?.rec?.ce === t[1]; },
+    fields: () => true },
   // P12.1 (OD21, step 7): the language changes of OD21 a-e. Detector exact: the case is one of J_COMPILE (the oracle stopped at the compile error Leap gave: 9 for a one-line IF, 2 for an underscore, 64 for ^ and for INPUT a(1))
   // or one of J_INT (the text calls INT(); the rounding differs, so the rows and the pixels do). Anything else stays a failure.
   { id: 'J', name: 'OD21 step 7 language changes', ends: 'permanent', tiers: ['t3c', 't3r'],

@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 
 const SYMS = ['CSYM_FIND_OR_CREATE', 'STRSYM_FIND_OR_CREATE', 'ARRSYM_FIND_OR_CREATE', 'STRARRSYM_FIND_OR_CREATE', 'ARRSYM_LOOKUP', 'STRARRSYM_LOOKUP', 'SYM_FOC', 'SYM_ADD', 'SYM_FIND', 'SYM_TAKE_ID',
-  'SYM_COUNTS', 'SYM_COUNTS_H', 'SESS_SAVE', 'SESS_SAVE_H', 'SYM_BLOCK_LEN', 'SESS_SAVE_OFS', 'SYM_ID_NEW', 'RT_NUM_COUNT', 'RT_STR_COUNT', 'EMIT_WIDE', 'EMIT_WARR', 'EMIT_PARAM_OP', 'PROC_PARAM_HI_TMP',
+  'SYM_COUNTS', 'SYM_COUNTS_H', 'SESS_SAVE', 'SESS_SAVE_H', 'SYM_BLOCK_LEN', 'SESS_SAVE_OFS', 'SYM_ID_NEW', 'RT_NUM_COUNT', 'RT_STR_COUNT', 'EMIT_WIDE', 'EMIT_WARR', 'EMIT_PARAM_OP',
   'PROC_PARAM_INDEX_TMP', 'FOR_LOOP_VAR_INDEX', 'CSTK_FRAME_LEN', 'VM_SYM_ADDR', 'VM_FLOAT_ADDR', 'VM_STR_ADDR', 'VM_FLOAT_PUSH_OPERAND', 'VM_PUSH_STR_RESULT', 'VM_STORE_VAR_BY_INDEX', 'STR_VAR', 'STR_LOC',
   'STR_STORE', 'ARR_B_LOCATOR', 'ACACHE_GET', 'VM_FIND_FOR', 'VM_CARVE_PTRS'];
 const LISTINGS = ['out/build/home.lst', 'out/build/exrom.lst', ...Array.from({ length: 7 }, (_, i) => `out/build/banks/${i}/bank.lst`)];
@@ -166,10 +166,6 @@ const FROZEN = {
   "banks/3/bank.lst|COMPILE_ARRAY_ASSIGN|ARRSYM_LOOKUP": 1,
   "banks/3/bank.lst|COMPILE_ASSIGN_CONTINUED.len_ok|CSYM_FIND_OR_CREATE": 1,
   "banks/3/bank.lst|COMPILE_ASSIGN_CONTINUED.wide_store|EMIT_WIDE": 1,
-  "banks/3/bank.lst|COMPILE_DEF_FN|CSYM_FIND_OR_CREATE": 1,
-  "banks/3/bank.lst|COMPILE_DEF_FN|EMIT_PARAM_OP": 2,
-  "banks/3/bank.lst|COMPILE_DEF_FN|PROC_PARAM_HI_TMP": 1,
-  "banks/3/bank.lst|COMPILE_DEF_FN|PROC_PARAM_INDEX_TMP": 1,
   "banks/3/bank.lst|COMPILE_DIM.close|ARRSYM_FIND_OR_CREATE": 1,
   "banks/3/bank.lst|COMPILE_DIMN|ARRSYM_LOOKUP": 1,
   "banks/3/bank.lst|COMPILE_DIM_STR.have_rparen|STRARRSYM_FIND_OR_CREATE": 1,
@@ -190,10 +186,6 @@ const FROZEN = {
   "banks/3/bank.lst|COMPILE_NEXT.have_var|CSYM_FIND_OR_CREATE": 1,
   "banks/3/bank.lst|COMPILE_NEXT.no_exits|CSTK_FRAME_LEN": 1,
   "banks/3/bank.lst|COMPILE_NEXT|CSTK_FRAME_LEN": 1,
-  "banks/3/bank.lst|COMPILE_PROC|CSYM_FIND_OR_CREATE": 1,
-  "banks/3/bank.lst|COMPILE_PROC|EMIT_PARAM_OP": 2,
-  "banks/3/bank.lst|COMPILE_PROC|PROC_PARAM_HI_TMP": 3,
-  "banks/3/bank.lst|COMPILE_PROC|PROC_PARAM_INDEX_TMP": 3,
   "banks/3/bank.lst|COMPILE_STRARR_ASSIGN|STRARRSYM_LOOKUP": 1,
   "banks/3/bank.lst|COMPILE_STR_ASSIGN_CONTINUED.wide_store|EMIT_WIDE": 1,
   "banks/3/bank.lst|COMPILE_STR_ASSIGN_CONTINUED|STRSYM_FIND_OR_CREATE": 1,
@@ -204,7 +196,6 @@ const FROZEN = {
   "banks/3/bank.lst|EMIT_ARR_OPERAND|EMIT_WARR": 1,
   "banks/3/bank.lst|EMIT_PARAM_OP.wide|EMIT_WIDE": 1,
   "banks/3/bank.lst|EMIT_PARAM_OP|EMIT_PARAM_OP": 1,
-  "banks/3/bank.lst|EMIT_PARAM_OP|PROC_PARAM_INDEX_TMP": 1,
   "banks/3/bank.lst|EMIT_WARR|EMIT_WARR": 1,
   "banks/3/bank.lst|EMIT_WIDE|EMIT_WIDE": 1,
   "home.lst|ACACHE_GET|ACACHE_GET": 1,
@@ -319,11 +310,22 @@ const FROZEN = {
   "banks/3/bank.lst|SEL_REF|CSYM_FIND_OR_CREATE": 1,   // P12.1/P12.2/OD21-e (step 7): renewed from P62B_DUMP=1; REPEAT, SELECT, one-line IF and INPUT a(i) use the compile stack and id routines
   "banks/3/bank.lst|SEL_REF.wide|EMIT_WIDE": 1,   // P12.1/P12.2/OD21-e (step 7): renewed from P62B_DUMP=1; REPEAT, SELECT, one-line IF and INPUT a(i) use the compile stack and id routines
   "banks/3/bank.lst|CSTK_RESTORE|FOR_LOOP_VAR_INDEX": 1,   // P12.1/P12.2/OD21-e (step 7): renewed from P62B_DUMP=1; REPEAT, SELECT, one-line IF and INPUT a(i) use the compile stack and id routines
-  "banks/3/bank.lst|COMPILE_PROC|CSTK_FRAME_LEN": 1,   // P12.1/P12.2/OD21-e (step 7): renewed from P62B_DUMP=1; REPEAT, SELECT, one-line IF and INPUT a(i) use the compile stack and id routines
   "home.lst|VM_FF_OTHER|VM_FIND_FOR": 1,   // P12.3: renewed from P62B_DUMP=1; WHEN ERROR uses the compile stack and id routines; VM_FF_OTHER steps FOR over a T_WHEN
   "banks/3/bank.lst|WHEN_HIDDEN|CSYM_FIND_OR_CREATE": 1,   // P12.3: renewed from P62B_DUMP=1; WHEN ERROR uses the compile stack and id routines; VM_FF_OTHER steps FOR over a T_WHEN
   "banks/3/bank.lst|EMIT_STORE_ID.wide|EMIT_WIDE": 1,   // P12.3: renewed from P62B_DUMP=1; WHEN ERROR uses the compile stack and id routines; VM_FF_OTHER steps FOR over a T_WHEN
   "banks/3/bank.lst|COMPILE_WHEN|CSTK_FRAME_LEN": 1,   // P12.3: renewed from P62B_DUMP=1; WHEN ERROR uses the compile stack and id routines; VM_FF_OTHER steps FOR over a T_WHEN
+  "banks/3/bank.lst|PROC_BODY|CSTK_FRAME_LEN": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
+  "banks/3/bank.lst|PROC_BODY|PROC_PARAM_INDEX_TMP": 2,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
+  "banks/3/bank.lst|LIST_FRAME|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
+  "banks/3/bank.lst|PARSE_HEAD.name|CSYM_FIND_OR_CREATE": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
+  "banks/3/bank.lst|PARSE_HEAD.err|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
+  "banks/3/bank.lst|HEAD_ADD|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
+  "banks/3/bank.lst|HEAD_ADD.store|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
+  "banks/3/bank.lst|HEAD_ID|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
+  "banks/3/bank.lst|EMIT_BINDS.loop|EMIT_PARAM_OP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
+  "banks/3/bank.lst|EMIT_UNBINDS|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
+  "banks/3/bank.lst|EMIT_UNBINDS.loop|EMIT_PARAM_OP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
+  "banks/3/bank.lst|HEAD_DEFINE|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
 };
 // P6.2b stage B (as built): bank 0 gained ARR_B_LOAD.hl (the wide scratch-entry entry), W_ARR.sf / W_STORE_N_CORE.f (float address by id16: VM_FLOAT_ADDR+3); HOME lost VM_CARVE_PTRS / VM_INIT_SESSION
 // bodies to bank 0 (stubs now: W_CARVE / W_SESSION read the counts) and gained the INPUT store stubs; COMPILE_NEXT.one_pop is the second FOR_POP of a wide NEXT (S2).

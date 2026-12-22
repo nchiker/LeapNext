@@ -2223,34 +2223,10 @@ COMPILE_FACTOR:
         call STASH_IDENT_AND_PEEK
         call EXPECT
         DB TOK_LPAREN, 51|$80   ; expected '(' after a name | consume '('
-        ; Because compiling the argument expression can itself
-        ; recursively compile a NESTED "FN othername(...)" call using the
-        ; SAME shared STMT_IDENT_NAME_PTR/LEN scratch cells, park this
-        ; call's own name on the hardware stack first -- the exact
-        ; nested-call scratch-clobber lesson the built-in call (.fn_call
-        ; above, Group 6) and the array reads had already taught this
-        ; project, applied here proactively before any bug manifested
-        ; (docs/deffn_design/README.md's own documented precaution
-        ; from the original experiment).
-        ;
-        ; R10.7 source-staging-architecture change: STMT_IDENT_NAME_PTR
-        ; is now always STMT_IDENT_NAME_BUF (a fixed address STASH_IDENT_
-        ; AND_PEEK writes into, never the live chunk buffer -- see that
-        ; routine's own header). Parking just the POINTER value no longer
-        ; protects anything, since it is now a constant; what must be
-        ; parked is the BUFFER'S OWN CONTENT, since a nested call's own
-        ; STASH_IDENT_AND_PEEK overwrites that same fixed buffer. Parked/
-        ; restored as a whole-buffer block copy (see below).
-        call COMPILE_EXPR_KEEPNAME ; argument -> VM operand stack (stashed name preserved)
-        call CHK_ERR           ; RC shrink: return if a compile error is pending
-        call EXPECT
-        DB TOK_RPAREN, 53|$80   ; expected ')' | consume ')'
-        ld a,53        ; QUAL shrink: inlined EMIT_OP_CALL_UDF
-        rst $20
-        call EMIT_PLACEHOLDER_24   ; HL = patch address
-        ex de,hl                 ; DE = the operand slot just emitted
-        call STMT_NAME_LOAD
-        jp LABEL_REF             ; defined: patched now; else threaded on the chain
+        ; an argument can itself hold a NESTED "FN othername(...)", which re-stashes STMT_IDENT_NAME_*: CALL_COMMON
+        ; parks the buffer's content round every argument (COMPILE_EXPR_KEEPNAME, R10.7)
+        ld c,53                 ; the FN call opcode, and the ')' error
+        jp CALL_COMMON
 
 ; ===========================================================================
 ; R8.5 Group 1 -- built-in (resident) function-call grammar. Compile-
@@ -4860,6 +4836,9 @@ COMPILE_STATEMENT_LIST:
         call STMT_NAME_LOAD
         call LABEL_DEFINE
         call CHK_ERR           ; RC shrink: return if a compile error is pending
+        ld a,1                   ; P12.5: a plain label takes one argument (Q-24)
+        call LABEL_ARITY
+        call CHK_ERR
         jr .skip_separator       ; consume the ':', fetch the next statement's first token
 .after_stmt:
         call CHK_ERR           ; RC shrink: return if a compile error is pending
@@ -4886,6 +4865,9 @@ COMPILE_STATEMENT_LIST:
         ret c
         jp ERR_UNEXPECTED_TOKEN
 
+        IF PADV_10 > 0
+         DS PADV_10,$FF        ; P12.5: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
+        ENDIF
 ; P6.5 e: STMT_TABLE -- the handler of each token that can start a statement, by token value (0-85); .bad = the token starts no statement. A new word adds its row here.
 STMT_TABLE:
         DW COMPILE_STATEMENT_LIST.end, COMPILE_STATEMENT_LIST.ident_stmt, COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.colon, COMPILE_STATEMENT_LIST.end, COMPILE_STATEMENT_LIST.bad   ; tokens 0-5 (4 = '=': it ends a list, an arm of SELECT starts with it, P12.2)
@@ -4912,6 +4894,9 @@ STMT_TABLE:
         DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2)
         ASSERT $ - STMT_TABLE == 204
 
+        IF PADV_9 > 0
+         DS PADV_9,$FF        ; P12.5: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
+        ENDIF
 ; COMPILE_PROGRAM — the top-level entry point. Primes the first token,
 ; compiles the whole program via COMPILE_STATEMENT_LIST (which must stop
 ; on EOF, not ENDP — a stray ENDP with no matching PROC is simply where
@@ -4987,63 +4972,49 @@ COMPILE_PROC:
         call STASH_IDENT_NAME
         rst $08                 ; consume the procedure name
         ld a,6        ; QUAL shrink: inlined EMIT_OP_JMP
-        rst $20
-        call EMIT_PLACEHOLDER_24   ; HL = patch address for the skip-over
-        ld (PROC_SKIP_PATCH_TMP),hl
-        ld (PROC_SKIP_BANK),a
+        call SKIP_OPEN
         call EXPECT
         DB TOK_LPAREN, 18|$80   ; expected '(' after procedure name | consume '('
-        call EXPECT
-        DB TOK_IDENT, 19   ; expected a parameter name
-        call TOK_NAME_LOAD
-        call CSYM_FIND_OR_CREATE
-        ld (PROC_PARAM_INDEX_TMP),a
-        ld a,b
-        ld (PROC_PARAM_HI_TMP),a  ; P6.2b: the parameter's h
-        rst $08                 ; consume the parameter name
-        call EXPECT
-        DB TOK_RPAREN, 20|$80   ; expected ')' after the parameter | consume ')'
+        ld hl,PROC_BODY
+        xor a                   ; the head errors are 19 and 20
+        jp LIST_FRAME
+
+; PROC_BODY -- P12.5: inside LIST_FRAME: the head, the entry code, the body and ENDP. Nothing is pushed where EXPECT or CHK_ERR is called (they return from this routine).
+PROC_BODY:
+        call PARSE_HEAD
+        call CHK_ERR           ; RC shrink: return if a compile error is pending
         call EXPECT
         DB TOK_COLON, 21   ; expected ':' before the procedure body
         ; define the CALL-entry label HERE — at the bytecode position that
-        ; consumes the caller's pushed argument — not at PROC's own
+        ; consumes the caller's pushed arguments — not at PROC's own
         ; position (where the skip-JMP lives, never a valid call target).
-        call STMT_NAME_LOAD
-        call LABEL_DEFINE
+        call HEAD_DEFINE
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         ; post-R9 PROC/DEF-FN recursion-safety correction (docs/
-        ; V2_SEMANTIC_CAPABILITY_AUDIT.md S11): OP_PARAM_BIND replaces
-        ; the plain OP_STORE_VAR that used to bind the parameter here --
-        ; it also saves the parameter's OLD value so a recursive call
-        ; can't silently clobber an outer invocation's own copy. The
-        ; matching OP_PARAM_UNBIND (below, right before RET) restores it.
-        ld a,56        ; QUAL shrink: inlined EMIT_OP_PARAM_BIND
-        call EMIT_PARAM_OP
+        ; V2_SEMANTIC_CAPABILITY_AUDIT.md S11): OP_PARAM_BIND saves each
+        ; parameter's OLD value so a recursive call can't silently clobber
+        ; an outer invocation's own copy. OP_PARAM_UNBIND (before RET)
+        ; restores them in the exact reverse order.
+        call EMIT_BINDS
         rst $08                 ; consume ':', prime the body's first token
         call CSTK_OPEN           ; P12.1: the PROC barrier (kind $40): NEXT, EXIT FOR and EXIT name stop at it
         ret c
         ld de,CSTK_FRAME_LEN-1
         add hl,de
         ld (hl),$40
-        ld hl,(PROC_SKIP_PATCH_TMP)  ; QUAL (Q-11): a PROC or DEF FN defined inside this body reuses
-        push hl                       ; the cells; park them across the body (the enclosing ENDP
-        ld a,(PROC_SKIP_BANK)         ; used to unbind the inner parameter and patch the inner skip)
-        ld h,a
-        ld a,(PROC_PARAM_INDEX_TMP)
-        ld l,a
-        push hl                       ; P6.3: H = the skip slot's bank, L = the parameter's index
-        ld a,(PROC_PARAM_HI_TMP)
-        push af                       ; P6.2b: and its h
+        ld hl,(PROC_PARAM_INDEX_TMP)  ; QUAL (Q-11): a PROC or DEF FN defined inside this body reuses
+        push hl                       ; these cells; park them across the body (the list itself stays in
+        ld hl,(PROC_SKIP_PATCH_TMP)   ; this frame's block)
+        push hl
+        ld a,(PROC_SKIP_BANK)
+        push af
         call COMPILE_STATEMENT_LIST
         pop af
-        ld (PROC_PARAM_HI_TMP),a
-        pop hl
-        ld a,l
-        ld (PROC_PARAM_INDEX_TMP),a
-        ld a,h
         ld (PROC_SKIP_BANK),a
         pop hl
         ld (PROC_SKIP_PATCH_TMP),hl
+        pop hl
+        ld (PROC_PARAM_INDEX_TMP),hl
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         call EXPECT
         DB TOK_KW_ENDP, 16   ; unterminated PROC (hit EOF, not ENDP)
@@ -5052,18 +5023,211 @@ COMPILE_PROC:
         cp $40
         jp nz,ERR_OPEN_FRAME
         call CSTK_CLOSE
-        ld a,57        ; QUAL shrink: inlined EMIT_OP_PARAM_UNBIND
-        call EMIT_PARAM_OP
+        call EMIT_UNBINDS
         ld a,16        ; QUAL shrink: inlined EMIT_OP_RET
         rst $20
+        call SKIP_CLOSE
+        rst $08          ; consume ENDP, fetch whatever follows
+        ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
+
+; SKIP_OPEN -- A = the jump opcode (6 PROC, 52 DEF FN): emits it with a 24-bit placeholder and keeps its place; SKIP_CLOSE patches it to here.
+SKIP_OPEN:
+        rst $20
+        call EMIT_PLACEHOLDER_24   ; HL = patch address for the skip-over
+        ld (PROC_SKIP_PATCH_TMP),hl
+        ld (PROC_SKIP_BANK),a
+        ret
+SKIP_CLOSE:
         call COMPILE_HERE         ; HL = the current position
         ex de,hl                  ; DE = the address
         ld c,a                    ; C = its bank
         ld hl,(PROC_SKIP_PATCH_TMP)
         ld a,(PROC_SKIP_BANK)
-        call PATCH24
-        rst $08          ; consume ENDP, fetch whatever follows
-        ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
+        jp PATCH24
+
+; --- P12.5: the parameter list of PROC and DEF FN. The block (on the Z80 stack, at (PROC_PARAM_INDEX_TMP)) is [errors' offset][n][m][16 x id16]: parameters first, then locals. An id is at most
+; 4,031, so bits 12-15 of each entry are free for the name's kind (9b); 9a writes 0 and masks them off.
+LIST_LEN:   equ 3 + 16 * 2
+; LIST_FRAME -- HL = the routine to run with a fresh block, A = the head errors' offset (0 PROC, 33 DEF FN). The block is released on every return of that routine (its errors included).
+LIST_FRAME:
+        ex de,hl
+        ld hl,-LIST_LEN
+        add hl,sp
+        ld sp,hl
+        ld (PROC_PARAM_INDEX_TMP),hl
+        ld (hl),a
+        inc hl
+        xor a
+        ld (hl),a               ; n = 0
+        inc hl
+        ld (hl),a               ; m = 0
+        ex de,hl
+        call .go
+        ld hl,LIST_LEN
+        add hl,sp
+        ld sp,hl
+        ret
+.go:    jp (hl)
+
+; PARSE_HEAD -- the current token follows '('; consumes the list and its ')'. Errors 19 / 20 (+ the offset: 52 / 53) and 27. Nothing is pushed here.
+PARSE_HEAD:
+        ld a,(TOK_TYPE)
+        cp TOK_RPAREN
+        jr z,.close
+.name:
+        ld a,(TOK_TYPE)
+        cp TOK_IDENT
+        jr nz,.e19
+        call TOK_NAME_LOAD
+        call CSYM_FIND_OR_CREATE
+        ld c,a                  ; BC = the id
+        call HEAD_ADD
+        ret c
+        rst $08                 ; consume the name
+        ld a,(TOK_TYPE)
+        cp TOK_COMMA
+        jr nz,.close
+        rst $08
+        jr .name
+.close:                         ; A = the token
+        cp TOK_RPAREN
+        jr nz,.e20
+        rst $08
+        ret
+.e19:
+        ld a,19
+        jr .err
+.e20:
+        ld a,20
+.err:
+        ld hl,(PROC_PARAM_INDEX_TMP)
+        add a,(hl)
+        jp COMPILE_RAISE_ERROR
+
+; HEAD_ADD -- BC = an id: appends it to the block. A ninth name, or a name already in the head: error 27, carry set.
+HEAD_ADD:
+        ld hl,(PROC_PARAM_INDEX_TMP)
+        inc hl
+        ld e,(hl)               ; n
+        inc hl
+        ld d,(hl)               ; m
+        ld a,e
+        cp 8
+        jr z,.e27
+        add a,d                 ; the names so far
+        inc hl                  ; -> the ids
+        or a
+        jr z,.store
+        ld e,a
+.scan:
+        ld a,(hl)
+        inc hl
+        cp c
+        jr nz,.next
+        ld a,(hl)
+        and $0F
+        cp b
+        jr z,.e27
+.next:
+        inc hl
+        dec e
+        jr nz,.scan
+.store:
+        ld (hl),c
+        inc hl
+        ld (hl),b
+        ld hl,(PROC_PARAM_INDEX_TMP)
+        inc hl
+        inc (hl)                ; n
+        or a
+        ret
+.e27:
+        ld a,27
+        call COMPILE_RAISE_ERROR
+        scf
+        ret
+
+; HEAD_ID -- E = an index in entry order (pn .. p1, then l1 .. lm): BC = that name's id, D = n. Carry set when E is past the last one.
+HEAD_ID:
+        ld hl,(PROC_PARAM_INDEX_TMP)
+        inc hl
+        ld d,(hl)               ; n
+        inc hl
+        ld a,(hl)
+        add a,d                 ; n + m
+        ld b,a
+        ld a,e
+        cp b
+        ccf
+        ret c
+        inc hl                  ; -> the ids
+        cp d
+        jr nc,.at               ; a local: ids[i]
+        ld a,d
+        dec a
+        sub e                   ; a parameter: ids[n - 1 - i]
+.at:
+        add a,a
+        add a,l
+        ld l,a
+        jr nc,.ld
+        inc h
+.ld:
+        ld c,(hl)
+        inc hl
+        ld a,(hl)
+        and $0F                 ; (clears carry)
+        ld b,a
+        ret
+
+; EMIT_BINDS -- the entry code: PARAM_BIND pn .. p1 (each pops one argument). EMIT_UNBINDS -- the exact reverse.
+EMIT_BINDS:
+        ld e,0
+.loop:
+        call HEAD_ID
+        ret c
+        ld a,56        ; QUAL shrink: inlined EMIT_OP_PARAM_BIND
+        call EMIT_PARAM_OP
+        inc e
+        jr .loop
+EMIT_UNBINDS:
+        ld hl,(PROC_PARAM_INDEX_TMP)
+        inc hl
+        ld a,(hl)
+        inc hl
+        add a,(hl)
+        ld e,a                  ; n + m
+.loop:
+        ld a,e
+        or a
+        ret z
+        dec e
+        call HEAD_ID
+        ld a,57        ; QUAL shrink: inlined EMIT_OP_PARAM_UNBIND
+        call EMIT_PARAM_OP
+        jr .loop
+
+; HEAD_DEFINE -- defines the PROC's / FN's label here and records its parameter count.
+HEAD_DEFINE:
+        call STMT_NAME_LOAD
+        call LABEL_DEFINE
+        ld hl,(PROC_PARAM_INDEX_TMP)
+        inc hl
+        ld a,(hl)               ; n
+        jp LABEL_ARITY
+
+; EMIT_PARAM_OP -- P6.2b: A = 56 (PARAM_BIND) or 57 (PARAM_UNBIND), BC = the id: emits it: [op][lo], or for h >= 1 the wide twin (op + 59 = 115 / 116) [op][lo][h]. Destroys AF, HL.
+EMIT_PARAM_OP:
+        inc b
+        dec b
+        jr nz,.wide
+        rst $20
+        ld a,c
+        rst $20
+        ret
+.wide:
+        add a,OPW_PARAM_BIND-56
+        jp EMIT_WIDE
 
 ; EMIT_FLOAT_COPY -- P12.5: PUSH_I8 0, ADD: the value on top of the operand stack is copied (a float to a temporary; an integer stays an integer). Unconditional: a variable, ABS(x) and others can all
 ; return a reference to a variable's own float slot. Destroys AF, HL.
@@ -5080,20 +5244,6 @@ EMIT_FLOAT_COPY:
 ; compiling the expression can re-stash it (a nested "FN name(...)"), so its content is parked on the
 ; hardware stack across the call (R10.7: the buffer is 32 bytes, so a block copy).  Shared by .udf_call and
 ; COMPILE_CALL_STMT.  Destroys: AF, BC, DE, HL.
-; EMIT_PARAM_OP -- P6.2b: A = 56 (PARAM_BIND) or 57 (PARAM_UNBIND): emits it with the parameter's id (PROC_PARAM_INDEX_TMP lo, PROC_PARAM_HI_TMP h): [op][lo], or for h >= 1 the wide twin (op + 59 = 115 / 116) [op][lo][h]. Destroys AF, BC, HL.
-EMIT_PARAM_OP:
-        ld bc,(PROC_PARAM_INDEX_TMP)   ; C = lo, B = h
-        inc b
-        dec b
-        jr nz,.wide
-        rst $20
-        ld a,c
-        rst $20
-        ret
-.wide:
-        add a,OPW_PARAM_BIND-56
-        jp EMIT_WIDE
-
 COMPILE_EXPR_KEEPNAME:
         ld hl,-(STMT_IDENT_NAME_BUF_LEN+1)
         add hl,sp
@@ -5116,15 +5266,11 @@ COMPILE_EXPR_KEEPNAME:
         ld sp,hl                 ; release the parked copy
         ret
 
-; COMPILE_CALL_STMT — CALL name(arg)
+; COMPILE_CALL_STMT — CALL name(e1, e2 ...)
 ;
 ; Deliberately does NOT reuse COMPILE_BRANCH_TARGET (GOTO/IF's shared
 ; resolver): that routine ends by consuming the label identifier token,
-; which here has already been consumed earlier (to reach the argument
-; expression and the closing ')') — reusing it verbatim would eat an extra
-; token it shouldn't. The resolve/fixup logic itself (look up, patch
-; immediately if found, else record a fixup) is duplicated in miniature
-; rather than awkwardly parameterized, since it's small.
+; which here has already been consumed earlier.
 COMPILE_CALL_STMT:
         rst $08                 ; consume CALL
         call EXPECT
@@ -5132,26 +5278,53 @@ COMPILE_CALL_STMT:
         call STASH_IDENT_AND_PEEK
         call EXPECT
         DB TOK_LPAREN, 14|$80   ; expected '(' after the procedure name | consume '('
-        call COMPILE_EXPR_KEEPNAME ; argument -> pushed onto the VM operand stack. STUDY: a nested
-                                   ; "FN f(x)" in the argument re-stashes STMT_IDENT_NAME_* (it used
-                                   ; to leave "f" there, so the CALL was emitted for the wrong name)
-        call EXPECT
-        DB TOK_RPAREN, 15|$80   ; expected ')' after the argument | consume ')'
-        ld a,15        ; QUAL shrink: inlined EMIT_OP_CALL
+        ld c,15                 ; the CALL opcode, and the ')' error
+        ; falls into CALL_COMMON
+
+; CALL_COMMON -- P12.5: the arguments of CALL and FN, after '('. C = 15 (CALL) or 53 (FN): both the opcode and the error for a missing ')'. Every argument followed by a comma is copied (the
+; binds of the other parameters would change the slot a float reference points into). Then the call, and the count is checked against the label's (error 26; a ninth argument too).
+CALL_COMMON:
+        ld b,0                  ; the arguments so far
+        ld a,(TOK_TYPE)
+        cp TOK_RPAREN
+        jr z,.close
+.arg:
+        push bc                 ; (parked round the expression only: CHK_ERR and EXPECT need nothing pushed)
+        call COMPILE_EXPR_KEEPNAME ; argument -> the VM operand stack. STUDY: a nested "FN f(x)" in it re-stashes STMT_IDENT_NAME_*
+        pop bc
+        call CHK_ERR           ; RC shrink: return if a compile error is pending
+        inc b
+        ld a,(TOK_TYPE)
+        cp TOK_COMMA
+        jr nz,.close
+        ld a,b
+        cp 8
+        ld a,26
+        jp z,COMPILE_RAISE_ERROR
+        call EMIT_FLOAT_COPY
+        rst $08                 ; consume ','
+        jr .arg
+.close:                         ; A = the token
+        cp TOK_RPAREN
+        ld a,c
+        jp nz,COMPILE_RAISE_ERROR
+        rst $08
+        ld a,c
         rst $20
+        push bc
         call EMIT_PLACEHOLDER_24   ; HL = patch address
         ex de,hl                 ; DE = the operand slot just emitted
         call STMT_NAME_LOAD
-        jp LABEL_REF             ; defined: patched now; else threaded on the chain
+        call LABEL_REF           ; defined: patched now; else threaded on the chain
+        pop af                   ; A = the argument count
+        jp LABEL_ARITY
 
 ; ===========================================================================
-; COMPILE_DEF_FN — DEF FN name(param) = expr (post-R9 reintegration,
-; docs/deffn_design/README.md). Reuses PROC's own compile-once
-; JMP-skip + LABEL_DEFINE-at-the-real-entry-position + PARAM_BIND/
-; PARAM_UNBIND shape almost verbatim (PROC_SKIP_PATCH_TMP/PROC_PARAM_
-; INDEX_TMP scratch, same reentrant parameter mechanism -- see rom/
-; exrom_v2_vm_core.asm's own header on VM_PARAM_SAVE_SP). The one real
-; difference: the body is a single EXPR, not a statement list, and its
+; COMPILE_DEF_FN — DEF FN name(p1, p2 ...) = expr (post-R9 reintegration,
+; docs/deffn_design/README.md). PROC's own compile-once JMP-skip +
+; LABEL_DEFINE-at-the-real-entry-position + PARAM_BIND/PARAM_UNBIND shape
+; (see rom/exrom_v2_vm_core.asm's own header on VM_PARAM_SAVE_SP). The one
+; real difference: the body is a single EXPR, not a statement list, and its
 ; result is left on the VM operand stack across RET_DEFFN on purpose --
 ; exactly what FN's own call-site factor needs (see .udf_call in
 ; COMPILE_FACTOR below).
@@ -5165,32 +5338,24 @@ COMPILE_DEF_FN:
         call STASH_IDENT_NAME
         rst $08                 ; consume the function name
         ld a,52        ; QUAL shrink: inlined EMIT_OP_JMP_DEFFN
-        rst $20
-        call EMIT_PLACEHOLDER_24   ; HL = patch address for the skip-over
-        ld (PROC_SKIP_PATCH_TMP),hl
-        ld (PROC_SKIP_BANK),a
+        call SKIP_OPEN
         call EXPECT
         DB TOK_LPAREN, 51|$80   ; expected '(' after a name | consume '('
-        call EXPECT
-        DB TOK_IDENT, 52   ; expected a parameter name
-        call TOK_NAME_LOAD
-        call CSYM_FIND_OR_CREATE
-        ld (PROC_PARAM_INDEX_TMP),a
-        ld a,b
-        ld (PROC_PARAM_HI_TMP),a  ; P6.2b: the parameter's h
-        rst $08                 ; consume the parameter name
-        call EXPECT
-        DB TOK_RPAREN, 53|$80   ; expected ')' | consume ')'
+        ld hl,DEF_BODY
+        ld a,33                 ; the head errors are 52 and 53
+        jp LIST_FRAME
+
+DEF_BODY:
+        call PARSE_HEAD
+        call CHK_ERR           ; RC shrink: return if a compile error is pending
         call EXPECT
         DB TOK_ASSIGN, 54   ; expected '=' before body
         ; define the CALL-entry label HERE -- at the PARAM_BIND position,
-        ; the real call target -- same convention COMPILE_PROC's own
+        ; the real call target -- same convention PROC_BODY's own
         ; identical comment already established.
-        call STMT_NAME_LOAD
-        call LABEL_DEFINE
+        call HEAD_DEFINE
         call CHK_ERR           ; RC shrink: return if a compile error is pending
-        ld a,56        ; QUAL shrink: inlined EMIT_OP_PARAM_BIND
-        call EMIT_PARAM_OP
+        call EMIT_BINDS
         rst $08                 ; consume '=', prime the body expr's own
                                   ; first token
         call COMPILE_EXPR       ; body -> result left on the VM operand
@@ -5198,16 +5363,10 @@ COMPILE_DEF_FN:
                                   ; nothing else)
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         call EMIT_FLOAT_COPY     ; P12.5: a float result may refer to a parameter's own slot, which UNBIND restores under it (f(x) = x, f(x) = ABS(x)): copy it first
-        ld a,57        ; QUAL shrink: inlined EMIT_OP_PARAM_UNBIND
-        call EMIT_PARAM_OP
+        call EMIT_UNBINDS
         ld a,54        ; QUAL shrink: inlined EMIT_OP_RET_DEFFN
         rst $20
-        call COMPILE_HERE         ; HL = the current position
-        ex de,hl                  ; DE = the address
-        ld c,a                    ; C = its bank
-        ld hl,(PROC_SKIP_PATCH_TMP)
-        ld a,(PROC_SKIP_BANK)
-        jp PATCH24
+        jp SKIP_CLOSE
 
 ; COMPILE_TEST_ARGTYPE_BIT removed (bounded ROM consolidation pass) --
 ; was byte-identical to rom/exrom_v2_decompiler.asm's own DECOMP_TEST_
