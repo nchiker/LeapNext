@@ -13,7 +13,7 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 or later has been tried on a Pi 400 |
 
 ## Start here (next session)
-Read this file, PLAN 5.3 (step 9) and 5.1 (P12.5), RUNBOOK 12, and `docs/parts/P12.3.md` (As built) with `docs/parts/P12.3_code_review.md`. Step 9 is level F (Opus plan review of the frame layout, Opus code review). The owner changed the process rules on 2026-12-22 (`b0661b2`: failing units, one full run a step, small fixes, test counts, job count). Step 9 re-pins the Spill depth and re-checks the 16-bank cap (RUNBOOK 12.5), takes the eight float temporaries (OD21-h), and renews the bank-0 cap and HOME floor. Never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Name the model on every subagent call.
+Read `docs/HANDOFF_STEP9.md`, this file, PLAN 5.3 (step 9) and 5.1 (P12.5), RUNBOOK 12, and `docs/parts/P12.3.md` (As built) with `docs/parts/P12.3_code_review.md`. Step 9 is level F (Opus plan review of the frame layout, Opus code review). The owner changed the process rules on 2026-12-22 (`b0661b2`: failing units, one full run a step, small fixes, test counts, job count). Step 9 re-pins the Spill depth and re-checks the 16-bank cap (RUNBOOK 12.5), takes the eight float temporaries (OD21-h), and renews the bank-0 cap and HOME floor. Never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Name the model on every subagent call.
 
 ## Next
 1. Step 9 (PLAN 5.3).
