@@ -5065,6 +5065,17 @@ COMPILE_PROC:
         rst $08          ; consume ENDP, fetch whatever follows
         ret                      ; RC shrink: tail call through the RST (was jp LEX_NEXT_TOKEN)
 
+; EMIT_FLOAT_COPY -- P12.5: PUSH_I8 0, ADD: the value on top of the operand stack is copied (a float to a temporary; an integer stays an integer). Unconditional: a variable, ABS(x) and others can all
+; return a reference to a variable's own float slot. Destroys AF, HL.
+EMIT_FLOAT_COPY:
+        ld a,1
+        rst $20
+        xor a
+        rst $20
+        ld a,5
+        rst $20
+        ret
+
 ; COMPILE_EXPR_KEEPNAME -- COMPILE_EXPR with the stashed identifier (STMT_IDENT_NAME_BUF/LEN) preserved:
 ; compiling the expression can re-stash it (a nested "FN name(...)"), so its content is parked on the
 ; hardware stack across the call (R10.7: the buffer is 32 bytes, so a block copy).  Shared by .udf_call and
@@ -5186,6 +5197,7 @@ COMPILE_DEF_FN:
                                   ; stack, on purpose (RET_DEFFN pops
                                   ; nothing else)
         call CHK_ERR           ; RC shrink: return if a compile error is pending
+        call EMIT_FLOAT_COPY     ; P12.5: a float result may refer to a parameter's own slot, which UNBIND restores under it (f(x) = x, f(x) = ABS(x)): copy it first
         ld a,57        ; QUAL shrink: inlined EMIT_OP_PARAM_UNBIND
         call EMIT_PARAM_OP
         ld a,54        ; QUAL shrink: inlined EMIT_OP_RET_DEFFN
