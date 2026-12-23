@@ -360,8 +360,8 @@ export const R3_ALLOW = [
   ...['FN_SELH', 'FN_WR_CMD', 'FN_WAIT', 'FN_ERR', 'FN_AVAIL', 'FN_OPENED', 'FN_OPEN', 'FN_READ', 'FN_CLOSEU', 'FN_ABORTALL', 'FN_EOF', 'FN_WRITE', 'FN_NETID'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the network part registers $D0-$D9 (select $27, data $2F); the only user', part: 'none (P9.1; P9.2 adds FN_EOF, FN_WRITE, FN_NETID: the link)' })),
   // P10.1: the hardware words (bank 5, banks/ln_hw.inc): DMA STOP, AY 2 and the speed by constant; B5_HW's SOUND chip 2 selects a run-time register by OUT (C): two sites (t1:p101-regs checks the rest).
-  // P12.4: PLAY's player (bank 1, banks/ln_play.inc): the second AY. PL_AY selects a run-time register (the voice's): two OUT (C) sites; PL_MIXRD reads register 7 by constant.
-  // PL_TICK and PL_EVENT select AY 2 $80-$8A by the voice in hand: `runtime` = how many out ($27),a in the label take a computed A (never $32: $80 + a voice number).
+  // P12.4: PLAY's player (bank 1, banks/ln_play.inc): the second AY. PL_AY selects a run-time register (the voice's): two OUT (C) sites.
+  // PL_TICK and PL_EVENT select AY 2 $80-$8A by the voice in hand: `runtime` = how many out ($27),a in the label take a computed A, exactly (never $32: $80 + a voice number).
   { listing: 'banks', label: 'PL_TICK', count: 0, runtime: 1, reason: 'AY 2 volume register $88 + voice (select $27, data $2F), in the interrupt', part: 'none (P12.4)' },
   { listing: 'banks', label: 'PL_EVENT', count: 0, runtime: 3, reason: 'AY 2 period $80 + 2 voice (two registers), mixer $87 and volume $88 + voice, in the interrupt', part: 'none (P12.4)' },
   { listing: 'banks', label: 'PL_AY', count: 2, reason: 'AY 2 register $80 + r (select $27, data $2F) of PLAY: the voice is a run-time value, so an OUT (C) pair', part: 'none (P12.4)' },
@@ -409,6 +409,7 @@ export function checkR3(b, force) {
       prev = l;
     }
   }
+  allow.forEach((x, i) => { if (runtime[i] < (x.runtime ?? 0)) bad.push(`allowance ${x.listing}:${x.label} expects ${x.runtime} computed out ($27),a, found ${runtime[i]}`); });
   allow.forEach((x, i) => { if (used[i] !== x.count) bad.push(`allowance ${x.listing}:${x.label} expects ${x.count} OUT (C)/block site(s), found ${used[i]}`); });
   return { name: 'R3 register pair', status: bad.length ? (active ? 'FAIL' : 'INFO') : 'PASS', detail: bad.length ? bad.slice(0, 3).join('; ') + (bad.length > 3 ? ` (+${bad.length - 3} more)` : '') + (active ? '' : ` (gate from ${ACTIVE_FROM.r3})`) : `register-pair writes only in slot 0 and the shim; ${sitesB} OUT (C)/block site(s) in ${allow.length} named allowances` };
 }

@@ -419,7 +419,7 @@ export const selected = (m) => hwPorts(m).portRead(0x27, 0);
 export const FS_ENTRY = { open: 0x2010, close: 0x2013, discard: 0x2016, read: 0x2019, write: 0x201C, erase: 0x201F, unwind: 0x2022, reset: 0x2025, tobasic: 0x2028, present: 0x202B };
 export function storageKit(m, S) {
   const st = m.cpu.state, FARCALL = S('FARCALL'), FRAMES = S('FRAMES'), HALT = S('VM_HALTED'), ERRC = S('VM_ERROR_CODE'), OWN = S('FS_OWN'), WR = S('FS_WR');
-  const STUB = 0xFA00, NAME = 0xF900, BUF = 0xA000, BUF2 = 0xAC00;   // P4.3 (plan review M3): BUF 3,072 B ($A000-$ABFF) and BUF2 2,304 B ($AC00-$B4FF) sit in stock RAM above the bytecode bank (slot 5; nothing owns it until P4.4b); P4.2 had them at $8400/$9000 in the empty pool, which the windows now take; the gate cells are $F500-$F504
+  const STUB = 0xFA00, NAME = 0xF900, BUF = 0xA400, BUF2 = 0xB000;   // P4.3 (plan review M3): BUF 3,072 B and BUF2 2,304 B sit in stock RAM above the bytecode bank (slot 5); from P12.4 they are $A400-$AFFF and $B000-$B8FF, clear of PLAY's strings and cells ($A000-$A31F: with interrupts on, file bytes at PL_ON start the player); P4.2 had them at $8400/$9000 in the empty pool, which the windows now take; the gate cells are $F500-$F504
   const frames = () => w16(m, FRAMES);
   const bytes = (n, k = 1) => Uint8Array.from({ length: n }, (_, i) => (i * 7 + k) & 255);
   const boot = () => {

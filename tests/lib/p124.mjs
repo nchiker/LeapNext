@@ -10,19 +10,21 @@ export function kit(ctx, opts) {
   m.added.sound2.write = (r, v, tick) => { log.push({ f: frames(), t: m.bus.ticks, r: r - 0x80, v }); return write(r, v, tick); };
   const ay = () => Array.from({ length: 16 }, (_, r) => chipReg(m, 0x80 + r));
   // The longest frame interrupt (T at 1x, key scan included; 8 ticks a T, HW core clock.js) of `n` injected at a key wait, one a tune tick; the first two may be the tune's own start.
+  // isr.stack = the deepest machine stack (B below SP at the interrupt) of the last isrCost.
+  const isr = { stack: 0 };
   const isrCost = (n) => {
-    const st = m.cpu.state; let max = 0;
+    const st = m.cpu.state; let max = 0; isr.stack = 0;
     for (let i = -2; i < n; i++) {
       for (let g = 0; !st.iff1 || st.halted; g++) { m.stepInstruction(); if (g > 100000) throw new Error('interrupts stay off'); }
       const sp0 = st.sp, from = m.bus.ticks;
       if (!m.cpu.irq()) throw new Error('irq refused');
-      let steps = 0; do { m.stepInstruction(); if (++steps > 100000) throw new Error('the interrupt did not return'); } while (st.sp < sp0);
+      let steps = 0; do { m.stepInstruction(); isr.stack = Math.max(isr.stack, (sp0 - st.sp) & 0xFFFF & (st.sp <= sp0 ? 0xFFFF : 0)); if (++steps > 100000) throw new Error('the interrupt did not return'); } while (st.sp < sp0);
       if (i >= 0) max = Math.max(max, (m.bus.ticks - from) / 8);
     }
     return Math.round(max);
   };
   return Object.assign(k, {
-    log, ay, frames, isrCost,
+    log, ay, frames, isrCost, isr,
     period: (v) => { const a = ay(); return a[2 * v] + 256 * a[2 * v + 1]; },
     on: () => k.byte('PL_ON'),
     // voice v's (0-2) page at PL_BUF, read back as note letters: PLAY turns a string where it lies into events (docs/parts/P12.4_plan_review.md, the ruling), and a plain note's event is its number.

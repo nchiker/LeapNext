@@ -13,6 +13,12 @@ export default async function run(ctx) {
     const ev = notes(s.log, 0), units = cum([6, 12, 24, 48, 96]);
     if (!onTime(ev, units, T) || ev.length !== 6) bad.push(`T${T}: starts ${ev.map((e) => e.f - ev[0].f)}, wanted units ${units} x ${150 / T}`);
   }
+  // a T in the first string with no note or rest after it still counts for the others (P12.4 code review H1); the third voice too
+  for (const [line, v, want] of [['PLAY "T240", "cccc"', 1, [15, 15, 15]], ['PLAY "cT240", "cccccc"', 1, [30, 15, 15, 15, 15]], ['PLAY "T240&", "cccc"', 1, [15, 15, 15]], ['PLAY "T60", "", "cccc"', 2, [60, 60, 60]]]) {
+    play([line, 'PAUSE 300']);
+    const f = notes(s.log, v).map((e) => e.f), d = f.slice(1).map((x, k) => x - f[k]);
+    if (d.length !== want.length || d.some((x, k) => Math.abs(x - want[k]) > 1)) bad.push(`${line}: gaps ${d}, wanted ${want}`);
+  }
   // three voices with equal bars stay together for a minute
   play(['PLAY "c))", "1cccc))", "3cc))"', 'PAUSE 3700']);
   const [a, b, c] = [0, 1, 2].map((v) => notes(s.log, v).map((e) => e.f));
@@ -46,6 +52,11 @@ export default async function run(ctx) {
   // the reviewer's worst case: three short looping voices, so every loop frame reads the loop, the settings and a note for each
   const loops = cost(['PLAY "T130 1V10 c))", "1V10 c))", "1V10 c))"'], 100);
   const settings = cost(['a$ = "" : FOR i = 1 TO 62 : a$ = a$ + "V15 " : NEXT i : a$ = a$ + "1c))"', 'b$ = "" : FOR i = 1 TO 250 : b$ = b$ + "N" : NEXT i : b$ = b$ + "1c))"', 'PLAY a$, b$, a$'], 100);
+  // the interrupt's machine stack (note 4.4; review L3): a tune that ends inside the measured frames is the deepest
+  cost(['PLAY "1c", "3e", "5g"'], 150);
+  const stack = s.isr.stack;
+  if (stack !== 24) bad.push(`interrupt stack with a tune: ${stack} B, pinned 24`);
+  facts.push(`interrupt stack ${stack} B`);
   facts.push(`interrupt T: idle ${idle}, three note starts ${plain}, three looping voices ${loops}, long settings ${settings}`);
   if (plain > 4000) bad.push(`three note starts: ${plain} T`);
   if (loops > 6000 || settings > 6000) bad.push(`worst: ${loops}, ${settings} T`);

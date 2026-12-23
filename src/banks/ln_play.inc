@@ -1,4 +1,4 @@
-; LeapNext P12.4 (docs/parts/P12.4.md): PLAY. Command bank 1: the string reader (the check at PLAY and the player use the same one), start, stop, and the player's tick.
+; LeapNext P12.4 (docs/parts/P12.4.md): PLAY. Command bank 1: the string reader (PLAY checks the strings and turns them into events with it), start, stop, and the player's tick.
 ; The tick runs in the frame interrupt (rom/ln_pltail.asm shows this bank): AF BC DE HL only, and it touches only slots 5-7 and the second AY (PLAN 1.8 R1). The stack stays shallow.
 ; PLAY turns each string, where it lies in PL_BUF, into events of one byte each; the tick reads only events. They never take more room than the characters.
 ;   0 end   1 rest   2 loop   21-119 a note (octave and accidentals are in it)   $80 + units/2 a length   $E0 + v a volume   $F0, t a tempo
@@ -42,7 +42,7 @@ PL_AY:
     ld c,CH_DAT
     out (c),e
     ret
-    DS 6, $FF                           ; pad: no instruction at the watched addresses $263E, $2AAD, $2AB0 (t1:p33-banks-watched)
+    DS 12, $FF                           ; pad: no instruction at the watched addresses $263E, $2AAD, $2AB0 (t1:p33-banks-watched)
 ; PL_GET: the voice's next character. Carry = past the end (nothing moved); else A = it, pos + 1, B - 1. Destroys L.
 PL_GET:
     ld a,(PL_W)
@@ -375,7 +375,7 @@ PL_START:
     dec a
     jr z,.rs
     dec a
-    jr z,.put
+    jr z,.en
     ld a,(PL_W+5)
     and PLV_EVT
     scf
@@ -383,6 +383,16 @@ PL_START:
     ld a,1
     ld (PL_LOOP),a
     inc a
+    jr .put
+.en:ld a,(PL_TEMPO)                  ; a tempo after the last note still counts for the other voices
+    ld de,PL_LT
+    call .df
+    jr z,.e1
+    ld a,$F0
+    call PL_PUT
+    ld a,b
+    call PL_PUT
+.e1:xor a
 .put:
     call PL_PUT
 .next:

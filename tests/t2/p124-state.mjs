@@ -34,6 +34,17 @@ export default async function run(ctx) {
     }
     if (worst > 6000) bad.push(`random bytes: an interrupt of ${worst} T`);
   }
+  // the same over the player's cells ($A301-$A31E): a POKE reaches them too (review L4)
+  {
+    let seed = 7, worst = 0; const rnd = () => (seed = (seed * 75 + 74) % 65537) & 255;
+    for (let round = 0; round < 6; round++) {
+      s.prog(['PLAY "c))", "e))", "g))"', 'INPUT x', 'PLAY ""']); s.go();
+      poke(s.m, 0xA301, Array.from({ length: 30 }, rnd));
+      worst = Math.max(worst, s.isrCost(150)); s.key(13); s.end();
+      if (s.on() !== 0) bad.push('after random cells PLAY "" left PL_ON set');
+    }
+    if (worst > 6000) bad.push(`random cells: an interrupt of ${worst} T`);
+  }
   // LOAD ... CODE is refused from $A000 up: the tune's pages
   s.out('SAVE "c:OK1" CODE 40000,4');
   for (const at of [40960, 41727]) { const r = s.out(`LOAD "c:OK1" CODE ${at}`).join('|'); if (!/BAD FILE/.test(r)) bad.push(`LOAD CODE ${at}: "${r}"`); }
