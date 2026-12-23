@@ -5682,6 +5682,7 @@ COMPILE_STACK_CHECK:
         call COMPILE_RAISE_ERROR
         scf
         ret
+    DS 5,0                      ; P12.5b pad: never run; no instruction starts at a watched address (t1:p33-banks-watched)
 V2_COMPILE_STACK_FLOOR: equ $FA00
 
 COMPILER_END:

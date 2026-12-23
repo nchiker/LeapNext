@@ -665,6 +665,7 @@ SYM_TAKE_ID:
         jr nz,.out              ; numbers, strings: below 252
         ld (hl),0
         jr .carry
+    DS 3,0                      ; P12.5b pad: never run; no instruction starts at a watched address (t1:p33-banks-watched)
         IF PADV_9 > 0
         DS PADV_9,$FF        ; P12.5b (size picks): keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched; a search over every point after an unconditional jump, 10 B in all)
         ENDIF

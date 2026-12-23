@@ -480,6 +480,7 @@ ARR_B_FREE:
     ld (de),a
     scf
     ret
+    DS 13,0                      ; P12.5b pad: never run; no instruction starts at a watched address (t1:p33-banks-watched)
 
 ; ARR_B_LOAD: C = id, B = kind, L = the entry's low byte (HOME has moved it to the front). Out: carry set = not DIM'd (the entry stays empty). Keeps BC.
 ; The entry is built from a copy of the descriptor in ARR_DESC (DIM's scratch).
@@ -565,6 +566,7 @@ ARR_B_LOAD:
     pop hl
     scf
     ret
+    DS 1,0                      ; P12.5b pad: never run; no instruction starts at a watched address (t1:p33-banks-watched)
 
 ; ---- P5.3 (docs/parts/P5.3.md 1.3-1.5): the Array Store. Logical banks 0 .. MGR_ST_N-1, data addresses from 16; an entry is 16-aligned: the descriptor (16 B, data address = entry + 48),
 ; the name's length, 31 B of name, the data padded to 16. MGR_DATA_BASE = MGR_ST_N, so the run arrays lie above. The store changes only while the run arrays are released.
