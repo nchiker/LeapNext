@@ -17,6 +17,7 @@ export default async function run(ctx) {
   is('a string array local', calls(100, ['PROC p(; w$()):', 'DIM w$(5, 20)', 'w$(4) = "z"', 'ENDP']), '0');
   is('a local of a global\'s name', ['DIM t(3) : t(1) = 8', 'CALL p()', 'PRINT t(1); " "; DIMN(t)', 'END', 'PROC p(; t()):', 'DIM t(7)', 't(1) = 2', 'PRINT DIMN(t); " "; t(1)', 'ENDP'], '7 2|8 3');
   is('DIM twice in one call', ['CALL p()', 'END', 'PROC p(; t()):', 'DIM t(3)', 'DIM t(9)', 'PRINT DIMN(t)', 'DIM t(2)', 'PRINT DIMN(t)', 'ENDP'], '9|2');
+  is('DIM of one size twice in a call keeps nothing', calls(10, ['PROC p(; t()):', 'DIM t(100)', 'DIM t(100)', 'ENDP']), '0');
   is('not DIM\'d on entry', ['DIM t(3)', 'CALL p()', 'END', 'PROC p(; t()):', 'PRINT t(0)', 'ENDP'], 'RUNTIME ERROR 10 LINE 5');
   is('recursion handing its local on', ['DIM s(1)', 'CALL r(100, s())', 'f = FREE()', 'CALL r(100, s())', 'PRINT f - FREE()', 'END', 'PROC r(n, a(); t()):', 'DIM t(3)', 't(0) = a(0) + 1', 'IF n > 1 THEN', 'CALL r(n - 1, t())', 'ELSE', 'PRINT t(0)', 'ENDIF', 'ENDP'], '100|100|0');
   is('a trap out of two local arrays', ['CALL once()', 'f = FREE()', 'CALL once()', 'CALL once()', 'PRINT c; " "; f - FREE()', 'END', 'PROC once():', 'WHEN ERROR c', 'CALL p()', 'END WHEN', 'ENDP', 'PROC p(; t(), u()):', 'DIM u(20)', 'DIM t(30)', 'PRINT 1 / 0', 'ENDP'], '5 0');

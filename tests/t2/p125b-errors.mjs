@@ -62,6 +62,7 @@ for (const n of [0, 7]) {
   add(`42 after ${n}`, [`CALL p(${before}q())`], 42, 1);
 }
 add('53 a bad mark in DEF FN', ['DEF FN f(q(1)) = 1'], 53, 1);
+add('40 a plain a$ after a head with a$()', [...proc('a$()'), 'a$ = "x"', 'PRINT a$'], 40, 4);
 // local arrays (part 9)
 add('38 a local, then a second DIM of other dimensions', ['PROC p(; t()):', 'DIM t(2, 2)', 'ENDP'], 38, 2);
 add('38 a parameter and a local of the other shape', ['PROC p(t(); u(,)):', 'ENDP', 'PROC q(; t(,)):', 'ENDP'], 38, 3);

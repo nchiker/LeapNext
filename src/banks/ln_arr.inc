@@ -608,6 +608,8 @@ ARR_B_RESET:
     inc hl
     add a,16
     djnz .order
+ARR_B_RESET_END:                ; falls into ARR_B_UNCACHE
+    ASSERT ARR_B_RESET_END == ARR_B_UNCACHE
 ; ARR_B_UNCACHE: all eight descriptor cache entries emptied (every change of an array locator by DIM, a bind or a restore, P12.5b). Out: carry clear. Destroys AF, B, DE, HL.
 ARR_B_UNCACHE:
     ld hl,RAM_ACACHE + 1
@@ -695,6 +697,8 @@ ARR_B_RELEASE:
     call ARR_B_CP3
     ld hl,ARR_LIN
     ld de,RAM_GEN + 2
+ARR_B_RELEASE_END:              ; falls into ARR_B_CP3
+    ASSERT ARR_B_RELEASE_END == ARR_B_CP3
 ARR_B_CP3:                      ; 3 bytes (HL) -> (DE). Destroys BC
     ld bc,3
     ldir

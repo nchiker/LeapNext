@@ -17,7 +17,11 @@ export default async function run(ctx) {
   go('swap', ['DIM a(2) : DIM b(2) : DIM a$(2, 4) : DIM b$(2, 4)', 'a(0) = 1 : b(0) = 2 : a$(0) = "x" : b$(0) = "y"', 'CALL sw(b(), a(), b$(), a$())', 'PRINT a(0); b(0); a$(0); b$(0)', 'END', 'PROC sw(a(), b(), a$(), b$()):', 'PRINT a(0); b(0); a$(0); b$(0)', 'ENDP'], ['21yx', '12xy']);
   go('the same array twice', ['DIM s(2)', 'CALL p(s(), s())', 'PRINT s(0); s(1)', 'END', 'PROC p(a(), b()):', 'a(0) = 3', 'b(1) = b(0) + 1', 'PRINT a(1)', 'ENDP'], ['4', '34']);
   go('the cache', ['DIM s(2) : DIM t(2)', 's(0) = 1 : t(0) = 2', 'CALL p(s())', 'END', 'PROC p(a()):', 'PRINT a(0)', 'CALL q(t())', 'PRINT a(0)', 'ENDP', 'PROC q(a()):', 'PRINT a(0)', 'ENDP'], ['1', '2', '1']);
-  go('DIM on a parameter\'s name by a callee acts on the parameter only', ['DIM s(2)', 's(0) = 8', 'CALL p(s())', 'PRINT s(0); " "; DIMN(s)', 'END', 'PROC p(a()):', 'PRINT DIMN(a)', 'ENDP'], ['2', '8 2']);
+  go('DIMN of a parameter', ['DIM s(2)', 's(0) = 8', 'CALL p(s())', 'PRINT s(0); " "; DIMN(s)', 'END', 'PROC p(a()):', 'PRINT DIMN(a)', 'ENDP'], ['2', '8 2']);
+  // a DIM by a callee on a bound name acts on the caller's array, and DIM empties the descriptor cache (narrow, then wide ids)
+  const dimBound = (a, others) => ['DIM s(9) : s(1) = 5', ...others, 'CALL p(s())', 'PRINT DIMN(s); s(1)', 'END', `PROC p(${a}()):`, `PRINT ${a}(1); s(1)`, 'CALL q()', `PRINT DIMN(${a}); ${a}(1); DIMN(s); s(1)`, 'ENDP', 'PROC q():', `DIM ${a}(3)`, `${a}(1) = 7`, 'ENDP'];
+  go('DIM on a bound name by a callee', dimBound('a', []), ['55', '3737', '37']);
+  go('DIM on a bound name by a callee, wide id', dimBound('aa', Array.from({ length: 258 }, (_, i) => `DIM q${i}(1)`)), ['55', '3737', '37']);
   go('forward call, DIMN and a recursion 3,000 deep', ['DIM s(5)', 'CALL r(s(), 3000)', 'PRINT s(0); " "; DIMN(s)', 'END', 'PROC r(a(), n):', 'a(0) = a(0) + 1', 'IF n > 1 THEN CALL r(a(), n - 1)', 'ENDP'], ['3000 5']);
   go('DEF FN', ['DIM s(3) : DIM w$(2, 5)', 's(2) = 6 : w$(0) = "hi"', 'PRINT FN f(s(), 2); " "; FN g(w$())', 'DEF FN f(a(), i) = a(i) + DIMN(a)', 'DEF FN g(w$()) = LEN(w$(0))'], ['9 2']);
   // the descriptor of z is at data address $10000: DIM b(13100) takes 16 + 65,504 bytes of a data space that starts at 16

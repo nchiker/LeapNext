@@ -65,3 +65,5 @@ From the FPGA session's answers (Hardware-IDE), checked against the source and r
 ```
 
 **Affects LeapNext, not fixed here:** the board would run LeapNext at 1x (SC2; the owner is addressing speed in the FPGA build). There `SPEED()` gives 1 in a picture mode even after `SPEED 4`, while `MAXSPEED()` gives the ceiling, so a program that waits for them to match never ends (manual sentence). The `c:` storage door, the second AY, the `$20-$25` keys and the network are not built there; unowned registers read `$00`.
+| 2026-12-22 | `DIM a(3)`, `CLEAR`, `DIM a(3)` is error 38 today; allowing a second `DIM` of the same dimension count would fix it (P12.5b note section 11) | a program can `CLEAR` and DIM again | not estimated | - | offered |
+| 2026-12-22 | A smaller second `DIM` of a local array keeps the old block's tail: in `ARR_B_DIM`, when a block reused in place ends at `DS_NEXT`, lower `DS_NEXT` to the new end (P12.5b code review M1) | no memory lost in that shrinking case | 40-60 B of bank 0 (review estimate; bank 0 is 90 B above its floor) | - | offered |

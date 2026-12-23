@@ -261,7 +261,7 @@ halts.
 | Run-time `DIM` size; float array elements | fixed allocation; `DIM AS FLOAT` deferred [R V2_LANGUAGE_SPEC.md:111] | memory / room | **add**, P5.2-P5.3 |
 | Strings over 31 characters | deferred heap [R V2_LANGUAGE_SPEC.md:100-105] | memory / room | **add**, up to 255, P5.4 |
 | `REPEAT ... END REPEAT` with named `EXIT`, `SELECT ON`, `WHEN ERROR`, `PLAY` | OPTIONAL/DEFERRED with ROM costs [R V2_LANGUAGE_SPEC.md:108-112] | cut for room | **add** (OD17), P12.1-P12.4 |
-| `PROC`/`DEF FN` with several parameters and locals | `PROC` "downgraded ... ROM budget" [R V2_LANGUAGE_SPEC.md:82-96]; one parameter [R R10_8_GAP_ANALYSIS.md:99] | cut for room | **add** (OD17), P12.5 in two steps: 9a numbers; 9b strings by value, arrays by reference |
+| `PROC`/`DEF FN` with several parameters and locals | `PROC` "downgraded ... ROM budget" [R V2_LANGUAGE_SPEC.md:82-96]; one parameter [R R10_8_GAP_ANALYSIS.md:99] | cut for room | **add** (OD17), P12.5 in two steps: 9a numbers; 9b as built: string parameters and locals, shared arrays (by reference), local arrays, `DEF FN f$` |
 | `INPUT "prompt"; v` | **already in Leap**: `INPUT "N? "; n` and the `,` form compile and run [M baseline `corpus:input.prompt`, `input.prompt_comma`; R LP V2_LANGUAGE_REFERENCE.md section 5]. The older R10_8_GAP_ANALYSIS.md:99 (compile error 43) is out of date | present | kept; P12.6 has nothing to build. Several variables in one `INPUT` stay out (Leap's one-variable design) |
 | Operand nesting of about 40 | 124-byte operand stack [R LP R9_CUTOVER_LEDGER.md:178] | memory | **lift**: 1K stack, built at P4.4b (340 entries; a program reaches 105 bracket levels before the compiler's stack guard, error 60 [M t2:p65-maxima]; an earlier text said "error 66 at 64 levels") |
 | One-line `IF ... THEN stmt` | Leap: "deferred; an optional item, not built" [R LP V2_1_2_RELEASE_STATUS.md:125], estimated at 40-60 B [R LP V2_FEATURE_COST_STUDY.md:128]. PLAN had called it deliberate, wrongly | not built in Leap | **add**, step 7 (OD21). If the token after `THEN` is not a line end, the body runs to the end of that line |
@@ -343,7 +343,7 @@ Limit tests name their machine: 512K by default; 1,792K for maximums (Rev1-L8). 
 | Recursion | 739 | **at least 739** for a one-parameter `PROC` from P4 (1.4); 10,584 (`CALL r(n)`, empty program) since P12.5 (10,602 at P6.4), bounded by `SPILL_MAX` 16 banks and the floor |
 | Operand nesting | about 40 | about 300 [G] |
 | Labels, waiting `GOTO`s, session names | 440 / 274 / about 10 | memory-limited (compile space) |
-| Brackets / `IF` / `FOR` nesting | 105 / 211 / 141 | brackets and `FOR` kept; block `IF` **159** from P6.3 (was kept at 211 in P6.2; block `IF` costs 8 B of Z80 stack a level, 6 + the slot's bank, so 212 x 6 = 159 x 8: class N, accepted by Opus in `P6.3_code_review.md` M-1). P6.2, as built: the compile stack is in the pool's slot-3 half, **910 frames of 9 B since P6.3** (1,170 frames of 7 B before it); the next gives error 62. A one-parameter `PROC` level costs 13 B (4 + 9 per saved value). P12.5: 0-8 parameters and 0-8 locals |
+| Brackets / `IF` / `FOR` nesting | 105 / 211 / 141 | brackets and `FOR` kept; block `IF` **159** from P6.3 (was kept at 211 in P6.2; block `IF` costs 8 B of Z80 stack a level, 6 + the slot's bank, so 212 x 6 = 159 x 8: class N, accepted by Opus in `P6.3_code_review.md` M-1). P6.2, as built: the compile stack is in the pool's slot-3 half, **910 frames of 9 B since P6.3** (1,170 frames of 7 B before it); the next gives error 62. A one-parameter `PROC` level costs 13 B (4 + 9 per saved value). P12.5: 0-8 parameters and 0-8 locals; from P12.5b parameters are numbers, strings or arrays and locals are of all three kinds; string arguments: three of any form, a fourth unless a literal or function result is added on its right, a fifth plain variable is error 2 (`docs/parts/P12.5b.md` 1) |
 | Text screen | 32 x 23 | 64 x 48 (modes 5-6) |
 | File names | 10 characters, tape | 8.3 plus device |
 | Number format | 16-bit ints, 5-byte floats | kept |
@@ -467,7 +467,7 @@ Budgets are [G]. "Tests" are acceptance tests; "T3c, T3r" means both tiers pass 
 | **P12.3** `WHEN ERROR` | F | own design note | 0.2-0.5K | per note | interplay with R6 / unwind |
 | **P12.4** `PLAY` | F | own design note | 0.2-0.5K | per note | music string format / timing |
 | **P12.5a** several numeric parameters and locals of `PROC`/`DEF FN` | F | `docs/parts/P12.5.md`; re-pin the Spill depth N_CAP (`t2:p64-depth`, `t2:p42-depth`) and re-check the 16-bank cap | 0.3K | per note | frame layout (keeps at least 739 for a one-parameter `PROC`) / unwind |
-| **P12.5b** strings by value and arrays by reference, locals of both, `FN f$` results if room | F | own design note, Opus plan and code review; begins with an Opus size review of bank 3 | 0.25-0.42K | per note | signature and kind bits / unwind |
+| **P12.5b** strings by value and arrays by reference, locals of both, `FN f$` results (built; opcode 125) | F | own design note, Opus plan and code review; begins with an Opus size review of bank 3 | as built: bank 3 588 B, bank 0 648 B [M `P12.5b.md` As built] | per note | signature and kind bits / unwind |
 | **P12.6** `INPUT "prompt"; v` (**nothing to build**: Leap has it and LeapNext kept it, found 2026-12-16; section 2) | - | - | none | `corpus:input.prompt`, `input.prompt_comma` (T3r) | - |
 | **P12.7** User windows (option) | F | done only if room is left; own design note | 0.5K | per note | room left and window model / clipping and scroll per window |
 | **P12.8** Speed check and T6 | L | T5 against Final, after the P12 items; owner's T6 | none | within 6.1 Final | - / numbers |
@@ -509,7 +509,7 @@ tests and review focus; where a level differs, the one here counts. How a step r
 | **7** | P12.1 `REPEAT` and named `EXIT`, P12.2 `SELECT ON` (P12.6 is already in Leap), the step-7 items of OD21, and deeper bracket nesting | C | - |
 | **8** | P12.3 `WHEN ERROR` | F | all of it |
 | **9a** | P12.5a several parameters and locals, numbers | F | the frame layout |
-| **9b** | P12.5b strings and arrays | F | bank 3 room |
+| **9b** | P12.5b strings and arrays (built and code reviewed; t3c, t3r and the full run to do) | F | bank 3 room |
 | **10** | P12.4 `PLAY` | C | - |
 | **11** | P6.6 session file and warm start, without the `LOAD` release | F | the file format and what Reset keeps |
 | **12** | P12.7 user windows, only if there is room | C | - |

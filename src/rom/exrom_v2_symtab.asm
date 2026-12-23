@@ -87,7 +87,7 @@ CSTK_LIMIT:     equ $6000               ; the compile stack's lowest byte (D3: t
     IFNDEF PADV_10
     DEFINE PADV_10 0
     ENDIF
-    IFNDEF PADV_11              ; P12.5b S1: the pads searched again (9: 1, before .plain; 11: 3, before STRARRSYM_FIND_OR_CREATE; 12: 1, ln_whencomp.asm; 5 B in all)
+    IFNDEF PADV_11              ; P12.5b S1: the pads searched again (9: 1, before .plain; 11: 3, before STRARRSYM_LOOKUP; 12: 1, ln_whencomp.asm; 5 B in all)
     DEFINE PADV_11 3
     ENDIF
     IFNDEF PADV_12
@@ -804,7 +804,7 @@ STRARRSYM_LOOKUP:
         ret
 
 ; ---------------------------------------------------------------------------
-; Labels, PROCs and DEF FNs (kind 4): extra = [value:3][signature:2][flags:1] (P12.5). flags: bit 0 = defined, bits 4-7 = the parameter count + 1 (0 = none seen yet). The signature (P12.5b): 2 bits a parameter, 0 number, 1 string; parameter 1 is in the highest used pair.
+; Labels, PROCs and DEF FNs (kind 4): extra = [value:3][signature:2][flags:1] (P12.5). flags: bit 0 = defined, bits 4-7 = the parameter count + 1 (0 = none seen yet). The signature (P12.5b): 2 bits a parameter, 0 number, 1 string, 2 number array, 3 string array; parameter 1 is in the highest used pair.
 ; Forward references need NO table: an unresolved operand slot holds the
 ; previous unresolved slot's address (0 ends the chain) and the label record
 ; holds the chain head; LABEL_DEFINE walks the chain once and patches it.
@@ -936,7 +936,7 @@ LABEL_DEFINED:
         pop hl
         ret
 
-; LABEL_ARITY -- P12.5: A = an argument or parameter count (0-8) of the stashed name, DE = their types (P12.5b: the signature): stored in the label's flags (count + 1 in bits 4-7) and its two signature
+; LABEL_ARITY -- P12.5: A = an argument or parameter count (0-8) of the stashed name, DE = their types (P12.5b: the signature, 2 bits each: 0 number, 1 string, 2 number array, 3 string array): stored in the label's flags (count + 1 in bits 4-7) and its two signature
 ; bytes, or compared with those there: a different count or type = error 26. A name with no record (the table was full): nothing.
 LABEL_ARITY:
         inc a

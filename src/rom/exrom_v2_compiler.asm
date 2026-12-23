@@ -495,7 +495,7 @@ COMPILER_INIT_COMMON:
         ld (IF_HEAD),hl          ; P6.5: no open IF slot
         ld (IF_HEAD+2),a
         ld (STR_ARG),a           ; P12.5b: a failed compile can leave it set
-        ld (PROC_PARAM_INDEX_TMP),hl ; P12.5b: 0 = no PROC body is being compiled (HEAD_IS_PARAM)
+        ld (PROC_PARAM_INDEX_TMP),hl ; P12.5b: 0 = no PROC body is being compiled (HEAD_ROLE)
         ret
 
 ; ===========================================================================
@@ -5203,7 +5203,7 @@ COMPILE_CALL_STMT:
 ; binds of the other parameters would change the slot a float reference points into). Then the call, and the count is checked against the label's (error 26; a ninth argument too).
 CALL_COMMON:
         ld b,0                  ; the arguments so far
-        ld de,0                 ; P12.5b: the signature (2 bits an argument: 0 number, 1 string)
+        ld de,0                 ; P12.5b: the signature (2 bits an argument: 0 number, 1 string, 2 number array, 3 string array)
         ld a,(TOK_TYPE)
         cp TOK_RPAREN
         jr z,.close

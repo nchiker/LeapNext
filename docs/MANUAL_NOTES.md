@@ -59,3 +59,21 @@ Sprite shapes 0-255 read empty after a cold start [R: the simulator; not tried o
 - **Waiting floats.** At most 8 decimal numbers may wait at once (4 with 252 or more numeric names), including those inside the argument being worked out; one more is error 2.
 - **Errors 26 and 27.** 26: a call has the wrong number of arguments. 27: a ninth parameter or local, or a name twice in the head. A plain label counts as taking one argument, so calling it with none or with two is error 26.
 - **`DEF FN` with a decimal parameter** now returns the right value.
+
+## Step 9b (P12.5b, strings and arrays as parameters and locals)
+Supersedes "numbers only in 9a" above.
+- **Numbers and strings are copied. Arrays are shared:** `a()` gives the PROC your array. To keep it, copy it yourself.
+- **Array marks** `a()`, `a(,)`, `w$()` in the head and in the call (up to four dimensions; string arrays have one).
+- A string local starts empty. A local array starts not DIM'd; the body DIMs it.
+- **DIM a local array once in a call.** A second DIM of another size keeps memory until `RUN` or `CLEAR`.
+- **Do not use `CLEAR` in a PROC that has local arrays.** With an array loaded by `LOAD ... ARRAY` under a local's name, the local can get the stored array and write into it.
+- **One array name has one number of dimensions in the whole program,** for global arrays, parameters and locals alike (`sort(a())` and `det(a(,))` cannot both be used). Breaking this is error 38, which also means "DIM'd twice"; rename one array.
+- After `CLEAR` inside a PROC, the callers' strings are empty and their arrays not DIM'd; numbers keep their old values.
+- A stop inside a PROC leaves the parameter naming the caller's array until `RUN`.
+- A `DIM a(...)` run while `a` is a parameter acts on the caller's array (the name is the global one, as for numbers).
+- A head name `a()` or `w$()` makes `a(` or `w$(` an array in the rest of the program, and a plain `w$` can no longer be read; give the string another name. Numbers are not affected (`a` and `a()` work together).
+- **String arguments.** Three of any form work. A fourth works unless a literal or a function result is added on its right (`d$ + "x"`: run error 2; also `d$ + e$ + f$` when `d$` has a string id of 256 or more). A fifth plain variable is error 2.
+- **String functions.** `DEF FN name$(...)`, `FN name$(...)`: names up to 30 characters before the `$`. `f` and `f$` are two functions. `DEF FN` takes number, string and array parameters, no locals.
+- **Errors.** 26: the count or a type of the arguments differs. 38: see above; also `DIM` of an array parameter in its own PROC. 10: an array argument not DIM'd. 65: the argument has another number of dimensions than the parameter.
+- Do not `GOTO` into or between PROCs.
+- **T6 lines:** a PROC that changes a string; one that fills an array; one with a local array; `PRINT FN pad$`.

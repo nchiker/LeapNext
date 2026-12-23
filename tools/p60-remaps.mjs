@@ -20,7 +20,9 @@ const programs = readdirSync(dir).filter((n) => n.endsWith('.json')).sort().map(
 const TPF = B.TICKS_PER_FRAME;
 // Event counts (fetches at bank 3's own routines; the command bank last written to $2F is recorded with each hit so a hit in another bank at the same address can be told apart).
 const B3 = M.syms(join(ROOT, 'out/build/banks/3/bank.sym'));
-const EVENTS = ['SYM_FIND', 'SYM_ADD', 'LABEL_REF', 'LABEL_DEFINE', 'EMIT_BYTE', 'CHUNK_REFILL', 'CHUNK_APPEND_ONE_RECORD'];
+const EVENTS = ['SYM_FIND', 'SYM_ADD', 'LABEL_REF', 'LABEL_DEFINE', 'EMIT_BYTE', 'CHUNK_REFILL'];
+// P12.5b: CHUNK_APPEND_ONE_RECORD is bank 2's (_X, banks/ln_compcold.inc): counted only while bank 2 is shown.
+const APPEND_X = M.syms(join(ROOT, 'out/build/banks/2/bank.sym')).get('CHUNK_APPEND_ONE_RECORD_X');
 const CORPUS = process.argv.includes('--corpus');   // also compile the exported corpus cases (out/baseline/cases.json, set 'corpus') up to the compile end only
 const out = { build: JSON.parse(readFileSync(join(ROOT, 'out/build/build.json'), 'utf8')).build_id, ticksPerFrame: TPF, programs: {} };
 
@@ -31,6 +33,7 @@ for (const prog of MODEL ? [] : programs) {
   const ev = {}; let sel = -1, cur = -1;   // cur = the command bank last written to $2F after $27=$32 (the gate's own writes)
   M.watchOuts(m, (port, v) => { const p = port & 0xFF; if (p === 0x27) sel = v; else if (p === 0x2F && sel === 0x32) cur = v; });
   for (const n of EVENTS) { const a = B3.get(n); M.watchFetches(m, [a], () => { if (!count) return; const b = cur; ev[n] ??= {}; ev[n][b] = (ev[n][b] ?? 0) + 1; }); }
+  M.watchFetches(m, [APPEND_X], () => { if (!count || cur !== 2) return; ev.CHUNK_APPEND_ONE_RECORD ??= {}; ev.CHUNK_APPEND_ONE_RECORD[cur] = (ev.CHUNK_APPEND_ONE_RECORD[cur] ?? 0) + 1; });
   const byPort = {}, remapByPort = {}, slotVals = { 2: [], 3: [], 4: [] };
   M.watchOuts(m, (port, v) => { if (!count) return; const p = port & 0xFF; outs++; last = p; byPort[p] = (byPort[p] ?? 0) + 1; if (p >= 0x12 && p <= 0x14) slotVals[p - 0x10].push(v); });
   const orig = m.bus.remap;
