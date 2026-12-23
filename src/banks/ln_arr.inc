@@ -295,7 +295,7 @@ ARR_B_DIM:
     adc a,0
     jr .run
 .zeroed:
-    ; publish: the locator, then drop this array's own cache entry
+    ; publish: the locator, then empty the cache (P12.5b: one array can have two names)
     ld a,(ARR_DESC)
     and 3
     ld b,a
@@ -303,35 +303,21 @@ ARR_B_DIM:
     ld c,a
     call ARR_B_LOCATOR
     pop de
+    ld c,(hl)
     ld (hl),e
     inc hl
+    ld b,(hl)                   ; BC = the old locator's low bytes
     ld (hl),d
     inc hl
     pop af
     ld (hl),a
     ld a,(ARR_IDH)
     or a
-    ret nz                      ; P6.2b S7/L2: a wide DIM never touches the LRU table (carry is clear)
-    ld hl,RAM_ACACHE
-    ld d,8
-.drop:
-    ld a,(hl)
-    cp c
-    jr nz,.keep
-    inc l
-    ld a,(hl)
-    and 3
-    cp b
-    jr nz,.kept
-    ld (hl),0
-.kept:
-    dec l
-.keep:
-    ld a,l
-    add a,16
-    ld l,a
-    dec d
-    jr nz,.drop
+    jp z,ARR_B_UNCACHE
+    ex de,hl                    ; a wide name has no entry: the others are stale only when its block was taken again in place (another name of it)
+    or a
+    sbc hl,bc
+    jp z,ARR_B_UNCACHE
     or a
     ret
 .full:
@@ -618,6 +604,8 @@ ARR_B_RESET:
     inc hl
     add a,16
     djnz .order
+; ARR_B_UNCACHE: all eight descriptor cache entries emptied (every change of an array locator by DIM, a bind or a restore, P12.5b). Out: carry clear. Destroys AF, B, DE, HL.
+ARR_B_UNCACHE:
     ld hl,RAM_ACACHE + 1
     ld de,16
     ld b,8
@@ -625,6 +613,7 @@ ARR_B_RESET:
     ld (hl),d
     add hl,de
     djnz .empty
+    or a
     ret
 
 ; ARR_B_CLEAR: CLEAR in a program: the reset, then the stored arrays bound again (the store cannot have changed inside a session, so no error path).
@@ -758,6 +747,8 @@ ARR_B_BIND:
     ld a,(hl)                   ; extra: dimensions (numeric) or 1 (string)
     ld (AS_DIMS),a
     inc hl
+    bit 0,(hl)                  ; P12.5b: no DIM in the text (a head's name only): it takes no stored array
+    jr z,.next
     inc hl
     ld a,(hl)                   ; a string: the width
     ld (AS_WIDTH),a

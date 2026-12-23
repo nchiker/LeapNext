@@ -271,8 +271,7 @@ CMP_END:            equ RAM_CMP + $39   ; 5.4: EMIT_PTR just after the last rela
                                 ; 0 at the start of every compile (a stale value could equal EMIT_PTR)
 LEX_NUM_START:      equ RAM_CMP + $3B   ; LEX_SCAN_NUMBER: the literal's first character (2 bytes)
 ; $BA3D-$BA3F: free (6.1: COMPILE_EXT_CALL keeps the slot, count and signature in registers)
-STR_ARG:            equ RAM_CMP + $27   ; P12.5b: 1 = the CALL / FN argument being compiled starts a string; 2 = it was a string (no relation followed). 1 byte (RESOLVE_PATCH_TMP's second)
-
+STR_ARG:            equ RAM_CMP + $27   ; P12.5b: 1 = the CALL / FN argument being compiled starts a string; 2 = it was a string (no relation followed); 4 / 6 = a number / string array. 1 byte (RESOLVE_PATCH_TMP's second)
 ; R8.5 Group 4 -- DIM/array grammar. Arrays are a SEPARATE compile-time
 ; name table from CSYMTAB/STRSYMTAB (own lexical namespace, like strings
 ; are) because "already DIM'd" is checked, unlike a scalar's silent
@@ -496,6 +495,7 @@ COMPILER_INIT_COMMON:
         ld (IF_HEAD),hl          ; P6.5: no open IF slot
         ld (IF_HEAD+2),a
         ld (STR_ARG),a           ; P12.5b: a failed compile can leave it set
+        ld (PROC_PARAM_INDEX_TMP),hl ; P12.5b: 0 = no PROC body is being compiled (HEAD_IS_PARAM)
         ret
 
 ; ===========================================================================
@@ -2426,13 +2426,10 @@ COMPILE_DIM:
         push bc
         rst $08                   ; consume ')'
         pop bc
-        ld a,b                    ; the symbol's extra bytes: [dimensions][0]
-        ld (ARR_SIZE_TMP),a
-        xor a
-        ld (ARR_SIZE_TMP+1),a
+        ld e,b                    ; the dimensions
+        ld c,SYM_K_ARR
         push bc
-        call STMT_NAME_LOAD   ; the safe copy (see .have_ident)
-        call ARRSYM_FIND_OR_CREATE    ; A = the new index; redeclared 38, table full 39
+        call DIM_SYM              ; A = the index, D = its h; declared twice 38, table full 39
         pop bc
         ld c,a
         call CHK_ERR
@@ -2544,10 +2541,9 @@ COMPILE_DIM_STR:
         jr ERR_DIM_EXPECTED_SEP
 .have_rparen:
         rst $08                    ; consume ')'
-        ld hl,1                    ; the symbol's extra bytes: [1][0][width]
-        ld (STRARR_SIZE_TMP),hl
-        call STMT_NAME_LOAD   ; the safe copy (see this routine's own top-of-routine comment)
-        call STRARRSYM_FIND_OR_CREATE
+        ld e,1                     ; one dimension
+        ld c,SYM_K_SARR
+        call DIM_SYM
         ld c,a                     ; the index, before the COMPILE_ERROR_CODE check
         call CHK_ERR
         inc d                      ; P6.2b: D = the new array id's h
@@ -4788,9 +4784,7 @@ PROC_BODY:
         ld de,CSTK_FRAME_LEN-1
         add hl,de
         ld (hl),$40
-        ld hl,(PROC_PARAM_INDEX_TMP)  ; QUAL (Q-11): a PROC or DEF FN defined inside this body reuses
-        push hl                       ; these cells; park them across the body (the list itself stays in
-        ld hl,(PROC_SKIP_PATCH_TMP)   ; this frame's block)
+        ld hl,(PROC_SKIP_PATCH_TMP)   ; QUAL (Q-11): a PROC or DEF FN defined inside this body reuses these cells; park them across the body (LIST_FRAME puts the list's own cell back)
         push hl
         ld a,(PROC_SKIP_BANK)
         push af
@@ -4799,8 +4793,6 @@ PROC_BODY:
         ld (PROC_SKIP_BANK),a
         pop hl
         ld (PROC_SKIP_PATCH_TMP),hl
-        pop hl
-        ld (PROC_PARAM_INDEX_TMP),hl
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         call EXPECT
         DB TOK_KW_ENDP, 16   ; unterminated PROC (hit EOF, not ENDP)
@@ -4837,6 +4829,8 @@ LIST_LEN:   equ 3 + 16 * 2
 ; LIST_FRAME -- HL = the routine to run with a fresh block, A = the head errors' offset (0 PROC, 33 DEF FN). The block is released on every return of that routine (its errors included).
 LIST_FRAME:
         ex de,hl
+        ld hl,(PROC_PARAM_INDEX_TMP)  ; P12.5b: the enclosing PROC's block (0 outside), back on return: inside a body the cell names that PROC's list
+        push hl
         ld hl,-LIST_LEN
         add hl,sp
         ld sp,hl
@@ -4852,6 +4846,8 @@ LIST_FRAME:
         ld hl,LIST_LEN
         add hl,sp
         ld sp,hl
+        pop hl
+        ld (PROC_PARAM_INDEX_TMP),hl
         ret
 .go:    jp (hl)
 
@@ -4863,6 +4859,30 @@ PARSE_HEAD:
         cp TOK_SEMI
         jr z,.semi
 .name:
+        call ARR_MARK           ; P12.5b: name(), name(,) or name$(): an array, by reference
+        jr c,.plain
+        ld a,b
+        or a
+        jr z,.e68               ; a function's name
+        cp SYM_K_SARR
+        jr nz,.arr
+        ld a,c
+        or a
+        jr nz,.e20              ; a string array has one dimension
+.arr:
+        ld hl,(PROC_PARAM_INDEX_TMP)
+        bit 7,(hl)
+        jr nz,.e20              ; (a local array: part 9)
+        push de                 ; past the ')'
+        call HEAD_ARR           ; BC = the id, its kind and dimensions
+        pop hl
+        ret c
+        ld (SRC_PTR),hl         ; (the mark is read: the next token follows it)
+        jr .add
+.e68:
+        ld a,68
+        jp COMPILE_RAISE_ERROR
+.plain:
         ld a,(TOK_TYPE)
         ld c,SYM_K_NUM
         cp TOK_IDENT
@@ -4883,6 +4903,7 @@ PARSE_HEAD:
         add a,a
         or b
         ld b,a                  ; BC = the id, bits 12-13 = the kind
+.add:
         call HEAD_ADD
         ret c
         rst $08                 ; consume the name
@@ -5025,12 +5046,26 @@ EMIT_BINDS:
         ld a,56        ; QUAL shrink: inlined EMIT_OP_PARAM_BIND
         call EMIT_PARAM_OP
         jr .next
-.str:                           ; P12.5b: [125][4 string + 16 local][lo][h]; a local has nothing to pop
+.str:                           ; P12.5b: [125][4 string, 6 / 7 array + 32 x (dimensions - 1), + 16 local][lo][h]; a local has nothing to pop. A = the kind (bits 4-5), dimensions - 1 (bits 6-7)
+        ld h,a
+        rrca
+        and $60
+        ld l,a
+        ld a,h
+        rrca
+        rrca
+        rrca
+        rrca
+        and 3
+        cp 2
+        sbc a,$FC               ; kind 1, 2, 3 -> 4, 6, 7
+        add a,l
+        ld l,a
         ld a,e
         cp d
-        ld a,4
+        ld a,l
         jr c,.sub
-        ld a,4+16
+        add a,16
 .sub:
         call EMIT_STR_OP
         call EMIT_WIDE          ; (A = the sub-code, then C, B)
@@ -5086,10 +5121,13 @@ HEAD_DEFINE:
         pop hl
         add hl,hl
         add hl,hl
-        and $10                 ; a string
-        jr z,.num
-        inc l
-.num:
+        and $30                 ; the kind
+        rrca
+        rrca
+        rrca
+        rrca
+        or l
+        ld l,a
         inc e
         jr .sig
 .done:
@@ -5175,6 +5213,14 @@ CALL_COMMON:
 .arg:
         push bc                 ; (parked round the expression only: CHK_ERR and EXPECT need nothing pushed)
         push de
+        call ARR_MARK           ; P12.5b: name(), name(,) or name$(): the array itself
+        jr c,.value
+        ld a,b
+        or a
+        jr z,.value             ; a function's name: an ordinary expression
+        call ARG_ARRAY
+        jr .done
+.value:
         ld a,(TOK_TYPE)         ; does it start a string? (a literal or a name$)
         cp TOK_STRING
         jr z,.starts
@@ -5185,6 +5231,7 @@ CALL_COMMON:
         ld (STR_ARG),a
 .expr:
         call COMPILE_EXPR_KEEPNAME ; argument -> the VM operand stack. STUDY: a nested "FN f(x)" in it re-stashes STMT_IDENT_NAME_*
+.done:
         pop de
         pop bc
         call CHK_ERR           ; RC shrink: return if a compile error is pending
@@ -5195,10 +5242,10 @@ CALL_COMMON:
         ld hl,STR_ARG
         ld a,(hl)
         ld (hl),0
-        cp 2
-        jr nz,.num
-        inc e
-.num:
+        rrca                    ; STR_ARG 0 or 1, 2, 4, 6 -> the type 0, 1, 2, 3
+        and 3
+        or e
+        ld e,a
         inc b
         ld a,(TOK_TYPE)
         cp TOK_COMMA
@@ -5207,14 +5254,17 @@ CALL_COMMON:
         cp 8
         ld a,26
         jp z,COMPILE_RAISE_ERROR
-        bit 0,e
-        jr nz,.copy
-        call EMIT_FLOAT_COPY
-        jr .comma
-.copy:                          ; P12.5b: [125][1]: the string becomes a temporary (a bind of another parameter would change the variable)
-        ld a,1
+        ld a,e
+        and 3
+        jr z,.float
+        dec a
+        jr nz,.comma            ; an array: a reference, nothing to copy
+        ld a,1                  ; P12.5b: [125][1]: the string becomes a temporary (a bind of another parameter would change the variable)
         call EMIT_STR_OP
         rst $20
+        jr .comma
+.float:
+        call EMIT_FLOAT_COPY
 .comma:
         rst $08                 ; consume ','
         jr .arg
@@ -5234,6 +5284,224 @@ CALL_COMMON:
         pop de                   ; DE = the signature
         pop af                   ; A = the argument count
         jp LABEL_ARITY
+
+; DIM_SYM -- P12.5b: C = the array kind, E = the dimensions, the stashed name (the safe copy, see COMPILE_DIM.name_ok): the symbol of this DIM, marked "has a DIM in the text" (extra byte 1, bit 0),
+; which lets a stored array bind to it. A name a head made (bit clear) takes the DIM. A second DIM, another number of dimensions, or a parameter of the PROC being compiled: error 38.
+; Out: A = the index, D = its h; carry set = an error was raised.
+DIM_SYM:
+        ld d,c
+        push de                 ; D = the kind, E = the dimensions
+        call STMT_NAME_LOAD
+        call ARRSYM_GET         ; HL = the extra fields, A = the index, D = its h
+        pop bc                  ; B = the kind, C = the dimensions
+        ret c
+        ld e,a
+        ld a,(hl)
+        or a
+        jr z,.write             ; a new name
+        cp c
+        jr nz,.e38
+        inc hl
+        bit 0,(hl)
+        dec hl
+        jr nz,.e38
+        push hl
+        push bc
+        push de
+        ld a,b
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        or d
+        ld b,a
+        ld c,e                  ; BC = the id and its kind, as in a head
+        call HEAD_IS_PARAM
+        pop de
+        pop bc
+        pop hl
+        jr z,.e38
+.write:
+        ld (hl),c
+        inc hl
+        set 0,(hl)
+        bit 0,b                 ; a string array: its width
+        jr z,.done
+        inc hl
+        ld a,(STRARR_WIDTH_TMP)
+        ld (hl),a
+.done:
+        ld a,e
+        or a
+        ret
+.e38:
+        ld a,38
+        scf
+        jp COMPILE_RAISE_ERROR
+
+; HEAD_IS_PARAM -- P12.5b: BC = an id and its kind -> Z = a parameter of the PROC being compiled. Destroys AF, E, HL.
+HEAD_IS_PARAM:
+        ld hl,(PROC_PARAM_INDEX_TMP)  ; the PROC whose body this is, 0 outside
+        ld a,h
+        or l
+        jr z,.no
+        inc hl
+        ld e,(hl)               ; n
+        inc hl
+        inc hl                  ; -> the ids, the parameters first
+        inc e
+.l:
+        dec e
+        jr z,.no
+        ld a,(hl)
+        inc hl
+        cp c
+        jr nz,.next
+        ld a,(hl)
+        and $3F
+        cp b
+        ret z
+.next:
+        inc hl
+        jr .l
+.no:
+        or 1
+        ret
+
+; ARR_MARK -- P12.5b: is the current token a name with an array mark, '(' ')' or '(' commas ')' (at most four dimensions)? The mark is read from the source text, not as tokens (TOK_NAME stays good).
+; Carry set: no. Else B = the array kind, or 0 when the name is a built-in function's (PI(), INKEY$()); C = the commas; DE = the source just past the ')'. Destroys AF, HL.
+ARR_MARK:
+        ld a,(TOK_TYPE)
+        ld b,SYM_K_ARR
+        cp TOK_IDENT
+        jr z,.name
+        ld b,SYM_K_SARR
+        cp TOK_STR_IDENT
+        jr nz,.no
+.name:
+        ld hl,(SRC_PTR)
+        call .ch
+        cp '('
+        jr nz,.no
+        ld c,0
+.l:
+        call .ch
+        cp ')'
+        jr z,.yes
+        cp ','
+        jr nz,.no
+        inc c
+        bit 2,c
+        jr z,.l
+.no:
+        scf
+        ret
+.yes:
+        push hl
+        push bc
+        call BUILTIN_FN_FIND    ; carry = a function: E bit 7 set = its result is a string
+        pop bc
+        jr nc,.arr
+        ld a,b
+        rrca                    ; bit 7 = a string name
+        xor e
+        and $80
+        jr nz,.arr
+        ld b,a                  ; 0: the function
+.arr:
+        pop de
+        or a
+        ret
+.ch:
+        ld a,(hl)
+        inc hl
+        cp ' '
+        jr z,.ch
+        ret
+
+; HEAD_ARR -- P12.5b: an array in a head, B = its kind, C = the commas: its symbol is found, or added with that many dimensions and no DIM. Another number of dimensions: error 38.
+; Out: BC = the head list's id word (id, bits 12-13 the kind, bits 14-15 the dimensions - 1); carry set = an error was raised.
+HEAD_ARR:
+        push bc
+        call TOK_NAME_LOAD
+        pop de
+        push de
+        ld c,d
+        call ARRSYM_GET         ; HL = the extra fields, A = the index, D = its h
+        pop bc                  ; B = the kind, C = the commas
+        ret c
+        ld e,a
+        inc c                   ; the dimensions
+        ld a,(hl)
+        or a
+        jr z,.set
+        cp c
+        jr z,.same
+        ld a,38
+        scf
+        jp COMPILE_RAISE_ERROR
+.set:
+        ld (hl),c
+.same:
+        ld a,c
+        dec a
+        rrca
+        rrca
+        ld c,a
+        ld a,b
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        or c
+        or d
+        ld b,a
+        ld c,e
+        or a
+        ret
+
+; ARG_ARRAY -- P12.5b: an array argument, B = its kind, C = the commas, DE = the source past the mark: [125][kind][lo][h] (PUSH REF). Never DIM'd or named in a head before: error 42; other commas: 41.
+; Sets STR_ARG to 2 x the kind and leaves the token after the mark current.
+ARG_ARRAY:
+        push de
+        push bc
+        call TOK_NAME_LOAD
+        pop de                  ; D = the kind, E = the commas
+        push de
+        ld c,d
+        call ARRSYM_LOOKUP.kind ; A = the index, E = the dimensions, C = the kind | h << 4
+        pop hl                  ; H = the kind, L = the commas
+        jr nc,.found
+        ld a,42
+        jr .err
+.found:
+        ld d,a
+        ld a,e
+        dec a
+        cp l
+        ld a,41
+        jr nz,.err
+        ld a,c
+        rrca
+        rrca
+        rrca
+        rrca
+        and $0F
+        ld b,a
+        ld c,d                  ; BC = the id
+        ld a,h
+        add a,a
+        ld (STR_ARG),a
+        ld a,h
+        call EMIT_STR_OP
+        call EMIT_WIDE
+        pop hl
+        ld (SRC_PTR),hl
+        rst $08                 ; consume the name (and its mark)
+        ret
+.err:
+        pop hl
+        jp COMPILE_RAISE_ERROR
 
 ; ===========================================================================
 ; COMPILE_DEF_FN — DEF FN name(p1, p2 ...) = expr (post-R9 reintegration,

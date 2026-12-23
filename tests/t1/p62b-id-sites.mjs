@@ -8,7 +8,7 @@
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 
-const SYMS = ['CSYM_FIND_OR_CREATE', 'STRSYM_FIND_OR_CREATE', 'ARRSYM_FIND_OR_CREATE', 'STRARRSYM_FIND_OR_CREATE', 'ARRSYM_LOOKUP', 'STRARRSYM_LOOKUP', 'SYM_FOC', 'SYM_ADD', 'SYM_FIND', 'SYM_TAKE_ID',
+const SYMS = ['CSYM_FIND_OR_CREATE', 'STRSYM_FIND_OR_CREATE', 'ARRSYM_GET', 'ARRSYM_LOOKUP', 'STRARRSYM_LOOKUP', 'SYM_FOC', 'SYM_ADD', 'SYM_FIND', 'SYM_TAKE_ID',
   'SYM_COUNTS', 'SYM_COUNTS_H', 'SESS_SAVE', 'SESS_SAVE_H', 'SYM_BLOCK_LEN', 'SESS_SAVE_OFS', 'SYM_ID_NEW', 'RT_NUM_COUNT', 'RT_STR_COUNT', 'EMIT_WIDE', 'EMIT_WARR', 'EMIT_PARAM_OP', 'HEAD_ADD', 'HEAD_ID',
   'PROC_PARAM_INDEX_TMP', 'FOR_LOOP_VAR_INDEX', 'CSTK_FRAME_LEN', 'VM_SYM_ADDR', 'VM_FLOAT_ADDR', 'VM_STR_ADDR', 'VM_FLOAT_PUSH_OPERAND', 'VM_PUSH_STR_RESULT', 'VM_STORE_VAR_BY_INDEX', 'STR_VAR', 'STR_LOC',
   'STR_STORE', 'ARR_B_LOCATOR', 'ACACHE_GET', 'VM_FIND_FOR', 'VM_CARVE_PTRS'];
@@ -167,9 +167,7 @@ const FROZEN = {
   "banks/3/bank.lst|COMPILE_ARRAY_ASSIGN|ARRSYM_LOOKUP": 1,
   "banks/3/bank.lst|COMPILE_ASSIGN_CONTINUED.len_ok|CSYM_FIND_OR_CREATE": 1,
   "banks/3/bank.lst|COMPILE_ASSIGN_CONTINUED.wide_store|EMIT_WIDE": 1,
-  "banks/3/bank.lst|COMPILE_DIM.close|ARRSYM_FIND_OR_CREATE": 1,
   "banks/3/bank.lst|COMPILE_DIMN|ARRSYM_LOOKUP": 1,
-  "banks/3/bank.lst|COMPILE_DIM_STR.have_rparen|STRARRSYM_FIND_OR_CREATE": 1,
   "banks/3/bank.lst|COMPILE_FACTOR.peek|ARRSYM_LOOKUP": 1,
   "banks/3/bank.lst|COMPILE_FOR.emit_init|CSTK_FRAME_LEN": 1,
   "banks/3/bank.lst|COMPILE_FOR.emit_init|EMIT_WIDE": 1,
@@ -315,10 +313,10 @@ const FROZEN = {
   "banks/3/bank.lst|EMIT_STORE_ID.wide|EMIT_WIDE": 1,   // P12.3: renewed from P62B_DUMP=1; WHEN ERROR uses the compile stack and id routines; VM_FF_OTHER steps FOR over a T_WHEN
   "banks/3/bank.lst|COMPILE_WHEN|CSTK_FRAME_LEN": 1,   // P12.3: renewed from P62B_DUMP=1; WHEN ERROR uses the compile stack and id routines; VM_FF_OTHER steps FOR over a T_WHEN
   "banks/3/bank.lst|PROC_BODY|CSTK_FRAME_LEN": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
-  "banks/3/bank.lst|PROC_BODY|PROC_PARAM_INDEX_TMP": 2,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
-  "banks/3/bank.lst|LIST_FRAME|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
+    "banks/3/bank.lst|LIST_FRAME|PROC_PARAM_INDEX_TMP": 3,   // P12.5b S2: LIST_FRAME parks and restores the enclosing block (was PROC_BODY's park)
+  "banks/3/bank.lst|COMPILER_INIT_COMMON|PROC_PARAM_INDEX_TMP": 1,   // P12.5b S2: 0 = no PROC body
+  "banks/3/bank.lst|HEAD_IS_PARAM|PROC_PARAM_INDEX_TMP": 1,   // P12.5b S2: DIM asks whether a name is a parameter
   "banks/3/bank.lst|PARSE_HEAD.kind|SYM_FOC": 1,   // P12.5b S1: a head name's kind picks the symbol kind; the string bind; the signature
-  "banks/3/bank.lst|PARSE_HEAD.kind|HEAD_ADD": 1,   // P12.5b S1: a head name's kind picks the symbol kind; the string bind; the signature
   "banks/3/bank.lst|EMIT_BINDS.sub|EMIT_WIDE": 1,   // P12.5b S1: a head name's kind picks the symbol kind; the string bind; the signature
   "banks/3/bank.lst|HEAD_DEFINE.sig|HEAD_ID": 1,   // P12.5b S1: a head name's kind picks the symbol kind; the string bind; the signature
   "banks/3/bank.lst|HEAD_DEFINE.done|PROC_PARAM_INDEX_TMP": 1,   // P12.5b S1: a head name's kind picks the symbol kind; the string bind; the signature
@@ -335,6 +333,13 @@ const FROZEN = {
   "banks/3/bank.lst|EMIT_UNBINDS.loop|HEAD_ID": 1,   // P12.5 review L2: HEAD_ADD and HEAD_ID carry the id in BC, so their callers are watched
   "banks/3/bank.lst|HEAD_ADD|HEAD_ADD": 1,   // P12.5 review L2: HEAD_ADD and HEAD_ID carry the id in BC, so their callers are watched
   "banks/3/bank.lst|HEAD_ID|HEAD_ID": 1,   // P12.5 review L2: HEAD_ADD and HEAD_ID carry the id in BC, so their callers are watched
+  "banks/0/bank.lst|W_VLOC|ARR_B_LOCATOR": 1,   // P12.5b S2: array parameters: DIM and a head share ARRSYM_GET; an array argument is looked up and pushed by id; opcode 125's array locator
+  "banks/3/bank.lst|PARSE_HEAD.arr|PROC_PARAM_INDEX_TMP": 1,   // P12.5b S2: array parameters: DIM and a head share ARRSYM_GET; an array argument is looked up and pushed by id; opcode 125's array locator
+  "banks/3/bank.lst|PARSE_HEAD.add|HEAD_ADD": 1,   // P12.5b S2: array parameters: DIM and a head share ARRSYM_GET; an array argument is looked up and pushed by id; opcode 125's array locator
+  "banks/3/bank.lst|DIM_SYM|ARRSYM_GET": 1,   // P12.5b S2: array parameters: DIM and a head share ARRSYM_GET; an array argument is looked up and pushed by id; opcode 125's array locator
+  "banks/3/bank.lst|HEAD_ARR|ARRSYM_GET": 1,   // P12.5b S2: array parameters: DIM and a head share ARRSYM_GET; an array argument is looked up and pushed by id; opcode 125's array locator
+  "banks/3/bank.lst|ARG_ARRAY|ARRSYM_LOOKUP": 1,   // P12.5b S2: array parameters: DIM and a head share ARRSYM_GET; an array argument is looked up and pushed by id; opcode 125's array locator
+  "banks/3/bank.lst|ARG_ARRAY.found|EMIT_WIDE": 1,   // P12.5b S2: array parameters: DIM and a head share ARRSYM_GET; an array argument is looked up and pushed by id; opcode 125's array locator
 };
 // P6.2b stage B (as built): bank 0 gained ARR_B_LOAD.hl (the wide scratch-entry entry), W_ARR.sf / W_STORE_N_CORE.f (float address by id16: VM_FLOAT_ADDR+3); HOME lost VM_CARVE_PTRS / VM_INIT_SESSION
 // bodies to bank 0 (stubs now: W_CARVE / W_SESSION read the counts) and gained the INPUT store stubs; COMPILE_NEXT.one_pop is the second FOR_POP of a wide NEXT (S2).

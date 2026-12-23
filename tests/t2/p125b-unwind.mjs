@@ -66,6 +66,25 @@ export default async function run(ctx) {
     const r = printed(k.out(':PRINT a$').join('|'));
     if (r !== 'in') bad.push(`BREAK inside a PROC leaves "${r}", want "in"`);
   }
+  // arrays (part 8): a trap puts the parameter's own array back, 600 deep and spilled too
+  is('a trapped error restores arrays', ['DIM s(3) : DIM a(2)', 'a(0) = 5 : s(0) = 1', 'WHEN ERROR c', 'CALL p(s())', 'END WHEN', 'PRINT c; " "; a(0); DIMN(a); s(0)', 'END', 'PROC p(a()):', 'a(0) = a(0) + 1', 'PRINT 1 / 0', 'ENDP'], '5 522');
+  clean('deep array trap', is('600 levels with arrays, trapped', ['DIM a(2) : DIM b(3) : DIM w$(2, 4)', 'a(0) = 1 : b(0) = 2 : w$(0) = "w"', 'WHEN ERROR c', 'CALL r(600, b(), w$())', 'END WHEN', 'PRINT c; " "; a(0); b(0); DIMN(a); " "; w$(0)', 'END',
+    'PROC r(n, a(), v$()):', 'IF n > 1 THEN', 'CALL r(n - 1, a(), v$())', 'ELSE', 'PRINT 1 / 0', 'ENDIF', 'ENDP'], '5 122 w'));
+  // CLEAR inside: the parameters come back not DIM'd; a stored array bound outside stays
+  clean('CLEAR with arrays', is('CLEAR inside: the arrays are not DIM\'d', ['DIM s(3) : DIM a(2)', 'CALL p(s())', 'PRINT "out"', 'PRINT a(0)', 'END', 'PROC p(a()):', 'CLEAR', 'ENDP'], 'out|RUNTIME ERROR 10 LINE 4'));
+  // a GOTO between PROCs: a number unbind that meets an array's frame is error 7; a string unbind meets the same frame kind, which restores its own name
+  {
+    const k = kit(ctx), lines = ['DIM s(2)', 'CALL o()', 'PRINT "no"', 'END', 'PROC o(; x):', 'CALL i(s())', 'done:', 'ENDP', 'PROC i(a()):', 'GOTO done', 'ENDP'];
+    for (let i = 0; i < 2; i++) { const r = k.exec(lines); if (r.ve !== 7) bad.push(`a number unbind meets an array frame, run ${i + 1}: ce ${r.ce} ve ${r.ve} "${r.text}"`); }
+    clean('after the error 7', is('after the error 7: the next program', ['PRINT "ok"'], 'ok', k));
+  }
+  clean('string unbind, array frame', is('a string unbind meets an array frame', ['DIM s(2) : t$ = "T"', 's(0) = 3', 'CALL o()', 'PRINT t$; s(0)', 'END', 'PROC o(; t$):', 't$ = "in"', 'CALL i(s())', 'done:', 'ENDP', 'PROC i(a()):', 'GOTO done', 'ENDP'], 'T3'));
+  {
+    // control: the cache not emptied after a bind (ARR_B_UNCACHE returns at once)
+    const k = kit(ctx, { patch: (banks) => { banks[bankSym(ctx, 0, 'ARR_B_UNCACHE') - 0x2000] = 0xC9; } });
+    const r = k.exec(['DIM s(2) : DIM t(2)', 's(0) = 1 : t(0) = 2', 'CALL p(s())', 'END', 'PROC p(a()):', 'PRINT a(0)', 'CALL q(t())', 'PRINT a(0)', 'ENDP', 'PROC q(a()):', 'PRINT a(0)', 'ENDP']);
+    if (printed(r.text) === '1|2|1') bad.push('control: a cache not emptied was not seen');
+  }
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join(' | ') : 'strings restored by a trap (600 deep too, blocks freed), error 64 in a bind, GOTO between PROCs, CLEAR (with its control), runaway, GOTO out, error, END, BREAK' };
 }
 

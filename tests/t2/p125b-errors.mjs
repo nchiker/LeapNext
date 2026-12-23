@@ -34,6 +34,35 @@ for (const n of [0, 7]) {
 add('ninth name', proc(`${N(8)}, q$`), 27, 1);
 add('ninth local', proc(`; ${N(8)}, q$`), 27, 1);
 add('DEF FN twice', ['DEF FN f(a$, a$) = 1'], 27, 1);
+// arrays (part 8)
+add('26 an array for a number', ['DIM s(2)', 'CALL p(s())', ...proc('a')], 26, 3);
+add('26 a number for an array', ['CALL p(1)', ...proc('a()')], 26, 2);
+add('26 a number array for a string array', ['DIM s(2)', 'CALL p(s())', ...proc('w$()')], 26, 3);
+add('26 a string for a string array', ['CALL p(a$)', ...proc('w$()')], 26, 2);
+add('38 DIM of a parameter', ['PROC p(a()):', 'DIM a(3)', 'ENDP'], 38, 2);
+add('38 DIM of a string parameter array', ['PROC p(w$()):', 'DIM w$(3)', 'ENDP'], 38, 2);
+add('38 DIM of a parameter that has a DIM', ['DIM a(3)', 'PROC p(a()):', 'DIM a(3)', 'ENDP'], 38, 3);
+add('38 DIM, then a head with other dimensions', ['DIM a(2, 2)', ...proc('a()')], 38, 2);
+add('38 a head, then a DIM with other dimensions', [...proc('a()'), 'DIM a(2, 2)'], 38, 3);
+add('38 two heads differ', [...proc('a()'), 'PROC q(a(,)):', 'ENDP'], 38, 3);
+add('38 two DIMs of a head name', [...proc('a()'), 'DIM a(3)', 'DIM a(3)'], 38, 4);
+add('38 a string head, two DIMs', [...proc('w$()'), 'DIM w$(3)', 'DIM w$(3)'], 38, 4);
+add('41 fewer commas', ['DIM s(2, 2)', 'CALL p(s())', ...proc('a()')], 41, 2);
+add('41 more commas', ['DIM s(2)', 'CALL p(s(,))', ...proc('a(,)')], 41, 2);
+add('41 a string array', ['DIM w$(2)', 'CALL p(w$(,))'], 41, 2);
+add('42 never named', ['CALL p(s())', ...proc('a()')], 42, 1);
+add('42 a string array never named', ['CALL p(s$())'], 42, 1);
+for (const n of [0, 7]) {
+  const head = n ? `${N(n)}, ` : '', before = n ? `${A(n)}, ` : '';
+  add(`68 head pi() after ${n}`, proc(`${head}pi()`), 68, 1);
+  add(`68 head inkey$() after ${n}`, proc(`${head}inkey$()`), 68, 1);
+  add(`20 a(1) after ${n}`, proc(`${head}q(1)`), 20, 1);
+  add(`20 w$(,) after ${n}`, proc(`${head}w$(,)`), 20, 1);
+  add(`20 five dimensions after ${n}`, proc(`${head}q(,,,,)`), 20, 1);
+  add(`42 after ${n}`, [`CALL p(${before}q())`], 42, 1);
+}
+add('53 a bad mark in DEF FN', ['DEF FN f(q(1)) = 1'], 53, 1);
+add('20 a local array is part 9', proc('; t()'), 20, 1);
 add('DEF FN$ is part 10', ['DEF FN f$(a$) = a$'], 50, 1);
 
 export default async function run(ctx) {
@@ -56,6 +85,13 @@ export default async function run(ctx) {
     k.exec(['CALL p(a$ b)']);
     const r2 = k.exec(['a$ = "q"', 'IF a$ = "q" THEN PRINT "y"']);
     if (printed(r2.text) !== 'y') bad.push(`after a failed argument: "${r2.text}" ce ${r2.ce}`);
+  }
+  // arrays: a DIM of a name a head made takes it (also a second head); a DIM inside another PROC of an outer parameter's name is allowed
+  {
+    const r = k.exec(['DIM s(3)', 'CALL p(s())', 'PRINT DIMN(s)', 'END', 'PROC p(a()):', 'ENDP', 'PROC q(a()):', 'ENDP', 'DIM a(4)']);
+    if (r.ce !== 0 || printed(r.text) !== '3') bad.push(`DIM after the heads: ce ${r.ce} ve ${r.ve} "${r.text}"`);
+    const r2 = k.exec(['PROC p(a()):', 'PRINT DIMN(a)', 'ENDP', 'DIM a(4)', 'CALL p(a())', 'PRINT DIMN(a)']);
+    if (printed(r2.text) !== '4|4') bad.push(`a head, then its DIM: "${r2.text}" ce ${r2.ce} ve ${r2.ve}`);
   }
   // immediate statements are checked against the stored record's types
   {

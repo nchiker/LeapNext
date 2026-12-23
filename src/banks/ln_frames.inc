@@ -1,32 +1,44 @@
-; LeapNext P12.5b (docs/parts/P12.5b.md 3): bank 0's opcode 125: a string parameter or local of a PROC, a DEF FN string parameter. The frame is [T_SAVE][kind][id lo][id h][saved locator 3][generation 2].
-; The kind is the sub-code AND $17 (4 string, + 16 local). A block is never shared: a parameter is bound to a copy, so the frame's restore frees the variable's present block and puts the saved locator back.
-; After CLEAR (another generation) the saved block is gone: the variable is left empty.
+; LeapNext P12.5b (docs/parts/P12.5b.md 3): bank 0's opcode 125: a string or array parameter or local of a PROC, a DEF FN string or array parameter. The frame is [T_SAVE][kind][id lo][id h][saved locator 3][generation 2].
+; The kind is the sub-code AND $17 (4 string, 6 number array, 7 string array, + 16 local). A string's block is never shared: a parameter is bound to a copy, so the frame's restore frees the variable's present block
+; and puts the saved locator back. An array parameter is the caller's array under another name: its locator is written, and put back. After CLEAR (another generation) a saved block is gone: a string is left empty,
+; an array not DIM'd (a saved locator in the Array Store still goes back).
 
-; W_SAVEOP: the sub-code at VM_IP: 0 UNBIND, 1 COPY, 4 and up BIND [lo][h]
+; W_SAVEOP: the sub-code at VM_IP: 0 UNBIND, 1 COPY, 2 / 3 PUSH REF [lo][h] of a number / string array, 4 and up BIND [lo][h]
 W_SAVEOP:
     ld hl,(VM_IP)
     ld a,(hl)
     inc hl
     ld (VM_IP),hl
     or a
-    jr z,W_UNBIND
+    jp z,W_UNBIND
     dec a
-    jr z,W_SCOPY
+    jp z,W_SCOPY
     inc a
-; BIND: A = the sub-code, HL = VM_IP at the id
     push af
     call W_FETCH                ; W_ID
     pop af
-    ld b,a
-    bit 4,a
-    jr nz,.frame                ; a local: nothing on the stack
+    ld b,a                      ; B = the sub-code
+    cp 4
+    jp c,W_PUSHREF
+    and 2                       ; kinds 6 and 7
+    jr nz,W_ABIND
+; a string: BIND
+    bit 4,b
+    jr nz,.new                  ; a local: nothing on the stack
     push bc
     call VM_POP                 ; the argument: a string's index
     ld a,l
     WFAR STR_TO_TEMP            ; a temporary (the argument may be this very variable)
     pop bc
     ld c,a                      ; C = it
-.frame:
+.new:
+    xor a                       ; the variable starts empty: no block is shared with the frame
+    ld h,a
+    ld l,a
+    push af
+    push hl
+; W_FRAME: B = the sub-code, on the stack the variable's new locator ([low word], then bits 16-23 in AF): the frame, the old locator saved, the new one written
+W_FRAME:
     ld a,T_SAVE_LEN
     call W_ALLOC                ; HL = the frame; error 6 with nothing changed. Keeps BC
     push bc
@@ -42,7 +54,8 @@ W_SAVEOP:
     ld (hl),d
     inc hl
     push hl
-    call W_SLOC                 ; HL = the variable's locator
+    ld a,b
+    call W_VLOC                 ; HL = the variable's locator
     pop de
     push hl
     ldi
@@ -53,18 +66,82 @@ W_SAVEOP:
     ld (hl),e
     inc hl
     ld (hl),d
-    pop hl
-    xor a                       ; the variable starts empty: no block is shared with the frame
-    ld (hl),a
-    inc hl
-    ld (hl),a
-    inc hl
-    ld (hl),a
+    pop hl                      ; the variable's locator
     pop bc
+    pop de                      ; the new low word
+    ld (hl),e
+    inc hl
+    ld (hl),d
+    inc hl
+    pop af
+    ld (hl),a
+    bit 1,b
+    jr nz,.array
     bit 4,b
     jp nz,W_OK
     ld a,c
     jp W_STORE_S_A              ; the frame is complete: error 64 here is restored by the trap
+.array:
+    call ARR_B_UNCACHE
+    jp W_OK
+
+; an array parameter: the pushed locator (tag $80 + bits 16-23) becomes the name's. Error 7: not a reference (a GOTO between PROCs); 10: not DIM'd; 65: another number of dimensions
+W_ABIND:
+    push bc
+    call VM_POP                 ; A = the tag, HL = bits 0-15
+    pop bc
+    add a,a                     ; carry = bit 7
+    ld e,7
+    jr nc,.err
+    srl a
+    ld e,a
+    or h
+    or l
+    ld a,e
+    ld e,10
+    jr z,.err
+    push af                     ; the new locator, for W_FRAME
+    push hl
+    push bc
+    call ARR_B_SHOW             ; HL = the descriptor
+    pop bc
+    ld a,b
+    rrca                        ; dimensions - 1: bits 5-6 of the sub-code -> bits 4-5, as the descriptor's
+    xor (hl)
+    and $30
+    jr z,W_FRAME
+    ld e,65
+.err:
+    ld a,e
+    jp GATE_ERR
+
+; [125][2 / 3] PUSH REF: the array's locator as one operand entry, tag $80 + bits 16-23 (no other tag has bit 7), value bits 0-15
+W_PUSHREF:
+    ld a,b
+    call W_VLOC
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    ld a,(hl)
+    or $80
+    ex de,hl
+    call VM_PUSH
+    jp W_OK
+
+; W_VLOC: A = a sub-code or frame kind, W_ID = the id -> HL = the variable's locator. Destroys AF, BC, DE.
+W_VLOC:
+    and 3                       ; 4 a string variable (0), 6 a number array (2), 7 a string array (3): ARR_B_LOCATOR's kinds
+    jp z,W_SLOC
+    ld bc,(W_ID)
+    ld e,a
+    ld a,b
+    ld (ARR_IDH),a
+    ld b,e
+    call ARR_B_LOCATOR
+    xor a
+    ld (ARR_IDH),a
+    ret
 
 ; [125][1] COPY: the string on top goes into a temporary (a temporary stays itself)
 W_SCOPY:
@@ -87,38 +164,58 @@ W_UNBIND:
 
 ; W_SREST: HL = a T_SAVE frame's kind byte -> the variable restored; HL = the frame's end. Destroys AF, BC, DE, W_ID. (Also W_TRAP's.)
 W_SREST:
-    inc hl                      ; the kind (strings only)
+    ld a,(hl)                   ; the kind
+    inc hl
     ld c,(hl)
     inc hl
     ld b,(hl)
     inc hl
     ld (W_ID),bc
     push hl                     ; the saved locator
-    call W_SLOC                 ; HL = the variable's
+    ld b,a
+    push bc
+    call W_VLOC                 ; HL = the variable's
+    pop bc                      ; B = the kind
     push hl
-    call W_SFREE                ; its present block goes (always of the present generation: CLEAR zeroes the tables)
-    pop de
-    pop hl
+    bit 1,b
+    jr nz,.old
+    push bc
+    call W_SFREE                ; a string's present block goes (always of the present generation: CLEAR zeroes the tables)
+    pop bc
+.old:
+    pop de                      ; DE = the variable's locator
+    pop hl                      ; HL = the saved one
     push hl
     inc hl
     inc hl
     inc hl
-    ld c,(hl)
-    inc hl
-    ld b,(hl)                   ; BC = the frame's generation
-    inc hl
-    ex (sp),hl                  ; HL = the saved locator, (SP) = the frame's end
     ld a,(RAM_GEN)
-    cp c
-    jr nz,.gone
+    sub (hl)
+    inc hl
+    ld c,a
     ld a,(RAM_GEN + 1)
-    cp b
-    jr nz,.gone
-    ldi
-    ldi
-    ldi
+    sub (hl)
+    inc hl
+    or c                        ; Z = the generation it was saved in
+    ex (sp),hl                  ; HL = the saved locator, (SP) = the frame's end
+    jr z,.copy
+    bit 1,b
+    jr z,.gone
+    push de                     ; an array after CLEAR: a saved locator in the Array Store is still good
+    push hl
+    inc hl
+    ld e,(hl)
+    inc hl
+    ld a,(hl)
+    ld h,e                      ; A:H = the data address's high bytes
+    call ARR_B_BANK             ; E = its logical bank
+    ld a,(MGR_ST_N)
+    ld d,a
+    ld a,e
+    cp d                        ; carry = a bank of the store
     pop hl
-    ret
+    pop de
+    jr c,.copy
 .gone:
     xor a
     ld (de),a
@@ -126,6 +223,16 @@ W_SREST:
     ld (de),a
     inc de
     ld (de),a
+    jr .end
+.copy:
+    push bc
+    ldi
+    ldi
+    ldi
+    pop bc
+.end:
+    bit 1,b
+    call nz,ARR_B_UNCACHE
     pop hl
     ret
 

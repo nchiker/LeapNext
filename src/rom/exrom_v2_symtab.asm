@@ -717,30 +717,34 @@ STRSYM_FIND_OR_CREATE:
         ld c,SYM_K_STR
         jr SYM_FOC
 
-; ARRSYM_FIND_OR_CREATE -- a DIM: HL = name, B = length, ARR_SIZE_TMP = size.
-; Redeclaring is error 38; table full 39. Out: A = the new array's index, DE = its size.
-ARRSYM_FIND_OR_CREATE:
-        ld c,SYM_K_ARR
+; ARRSYM_GET -- P12.5b: HL = name, B = length, C = SYM_K_ARR or SYM_K_SARR: the array symbol, added with zero extra fields when there is none (DIM and a PROC head).
+; Out: A = the id's lo, D = its h, HL -> the extra fields: [dimensions, 0 = just added][bit 0 = has a DIM in the text] and, for a string array, [width]. Table full: its error is raised, carry set.
+ARRSYM_GET:
         call SYM_FIND
         jr c,.nf
-        ld a,38
-        jp COMPILE_RAISE_ERROR                 ; QUAL shrink: rst $30
-.nf:
-        ld e,2
-        call SYM_ADD
-        jp c,COMPILE_RAISE_ERROR
-        push de                 ; D = the id's h (P6.2b)
-        ld de,(ARR_SIZE_TMP)
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        pop de                  ; D = h
+        ld e,a
+        ld a,SYM_NAME_OFS
+        add a,b
+        add a,l
+        ld l,a
+        jr nc,.at
+        inc h
+.at:
+        ld a,e
+        or a
         ret
+.nf:
+        ld e,c                  ; the extra size is the kind's number: 2 or 3
+        ASSERT SYM_K_ARR == 2 && SYM_K_SARR == 3
+        call SYM_ADD
+        ret nc
+        jp COMPILE_RAISE_ERROR
 
 ; ARRSYM_LOOKUP -- HL = name, B = length. Not found: carry set. Found:
 ; carry clear, A = index lo, DE = ARR_SIZE_TMP = its size, C = SYM_K_ARR + 16 x the id's h (P6.2b: the h rides in C's high nibble; the callers' subscript loop keeps BC and E).
 ARRSYM_LOOKUP:
         ld c,SYM_K_ARR
+.kind:                          ; P12.5b: C = SYM_K_ARR or SYM_K_SARR (E = the dimensions either way)
         call SYM_FIND
         ret c
         call SYM_HI_TO_C        ; C = kind | h << 4 (A kept)
@@ -774,31 +778,6 @@ SYM_HI_TO_C:
         IF PADV_11 > 0
         DS PADV_11,$FF       ; P12.5b: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
         ENDIF
-; STRARRSYM_FIND_OR_CREATE -- as ARRSYM_FIND_OR_CREATE for a string array (STRARR_SIZE_TMP =
-; size, STRARR_WIDTH_TMP = width). Out: A = the new array's index, DE = its size.
-STRARRSYM_FIND_OR_CREATE:
-        ld c,SYM_K_SARR
-        call SYM_FIND
-        jr c,.nf
-        ld a,38
-        jp COMPILE_RAISE_ERROR                 ; QUAL shrink: rst $30
-.nf:
-        ld e,3
-        call SYM_ADD
-        jp c,COMPILE_RAISE_ERROR
-        push af                 ; A = the new index must survive the width load
-        push de                 ; D = the id's h (P6.2b)
-        ld de,(STRARR_SIZE_TMP)
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        inc hl
-        ld a,(STRARR_WIDTH_TMP)
-        ld (hl),a
-        pop de                  ; D = h
-        pop af
-        ret
-
 ; STRARRSYM_LOOKUP -- as ARRSYM_LOOKUP for a string array. Found: carry clear, A = index,
 ; DE = STRARR_SIZE_TMP = its size, STRARR_WIDTH_TMP = its width.
 STRARRSYM_LOOKUP:
