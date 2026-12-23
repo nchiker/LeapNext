@@ -471,22 +471,17 @@ TOK_SEMI:           equ 66   ; STUDY: ';' (PRINT/INPUT separator)
 ; COMPILER_INIT — call once before COMPILE_PROGRAM.
 ; ---------------------------------------------------------------------------
 COMPILER_INIT:
-        call SYM_RESET           ; R10.7 P2: empty tagged symbol table at PROG_END
-        call CODE_BEGIN          ; P6.3: the code banks of the last compile go back; the first bank, its trailer
-        ld hl,CODE_MAP_TOP       ; P4.8: an empty line map (not in the session init: the stored program's map stays)
-        ld (LM_PTR),hl
-        ld hl,V2_CODE_BASE
-        ld (LM_START),hl
-        ld a,1
-        ld (LM_OK),a
-        ld hl,V2_SOURCE_END
-        jr COMPILER_INIT_BASE
+        call FARCALL             ; P12.5b pick 4: the empty table, the first code bank, the empty line map are bank 2's (banks/ln_compcold.inc)
+        DB BANK_NAMES
+        DW CC_CINIT_ADDR
+        jr COMPILER_INIT_SBASE
 ; RC (session variables): an immediate statement in a session keeps the symbol table (so it sees the
 ; program's variables, labels, procedures and functions); its new symbols go on the log (P6.2: the log's
 ; terminator and a stale hash index are repaired first, D5; the entry B3_E_INIT_SESSION is the exit stub).
 COMPILER_INIT_SESSION:
         call CS_REPAIR
         call CODE_SESSION        ; P6.3: slot 4 shows the bank the program's code ends in
+COMPILER_INIT_SBASE:
         ld hl,V2_SOURCE_END
 COMPILER_INIT_BASE:
         ld (CSTK_SP),hl          ; P6.2: the compile stack is empty (D3, M2)
@@ -1647,24 +1642,6 @@ CMAP_E:
         pop de
         ret
 
-; CODE_BEGIN -- the start of a compile of the stored program: the chain of the last one is released (CODE_NB is the authority, 0 = nothing held), the first
-; bank is the first code bank, its trailer is [none][0][first line 0]. Destroys AF, BC, DE, HL.
-CODE_BEGIN:
-        call CODE_RELEASE
-        ld a,(CODE_HEAD)
-        ld (EMIT_BANK),a
-        xor a
-        ld (EMIT_IDX),a
-        call CMAP_E
-        ld hl,CODE_TRAILER
-        ld (hl),CODE_NONE
-        inc hl
-        ld (hl),0
-        inc hl
-        ld (hl),0
-        inc hl
-        ld (hl),0
-        ret
 ; CODE_SESSION -- a session statement is compiled where the program's code ends. Destroys AF, B.
 CODE_SESSION:
         ld a,(SESS_CODE_BANK)
@@ -1672,25 +1649,6 @@ CODE_SESSION:
         ld a,(SESS_CODE_IDX)
         ld (EMIT_IDX),a
         jr CMAP_E
-; CODE_RELEASE -- every code bank beyond the first goes back to the manager (bank 0 walks the chain). Keeps the flags (V2_STORE_EDIT's PROGRAM FULL carry) and
-; every register. Slot 4 shows the first bank afterwards.
-CODE_RELEASE:
-        push af
-        ld a,(CODE_NB)
-        or a
-        jr z,.none
-        push bc
-        push de
-        push hl
-        call FARCALL
-        DB 0
-        DW MGR_E_RELEASE_CODE
-        pop hl
-        pop de
-        pop bc
-.none:
-        pop af
-        ret
 ; CODE_SHOW_HEAD -- the compile is over: slot 4 shows the first code bank again (WIN_CODE). Keeps AF.
 CODE_SHOW_HEAD:
         push af

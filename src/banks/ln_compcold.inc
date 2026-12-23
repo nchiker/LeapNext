@@ -174,3 +174,88 @@ CODE_CLOSE_X:
         ld hl,0
         ld (CMP_END),hl         ; a stale relational end in the old bank must not match the new bank's first bytes
         ret
+
+; CINIT_X -- COMPILER_INIT's part before the compile stack: the empty table, the first code bank, an empty line map. Destroys AF, BC, DE, HL.
+CINIT_X:
+        call SYM_RESET_X         ; R10.7 P2: empty tagged symbol table
+        call CODE_BEGIN_X        ; P6.3: the code banks of the last compile go back; the first bank, its trailer
+        ld hl,CODE_MAP_TOP       ; P4.8: an empty line map (not in the session init: the stored program's map stays)
+        ld (LM_PTR),hl
+        ld hl,V2_CODE_BASE
+        ld (LM_START),hl
+        ld a,1
+        ld (LM_OK),a
+        ret
+
+; SYM_RESET_X -- empty table, counts zeroed. Destroys: AF, BC, DE, HL. Flags kept (V2_STORE_EDIT's PROGRAM FULL carry).
+SYM_RESET_X:
+        ld hl,SYM_COUNTS_H
+        ld de,SYM_COUNTS_H+1
+        ld bc,11
+        ld (hl),b
+        ldir                    ; the count high bytes (5), the counts (5) and SYM_NREC (2) := 0 (BC = 0): one contiguous run
+        ld h,b
+        ld l,c
+        ld (HASH_N),hl
+        ld a,c
+        ld (SYM_HASHON),a
+        ld (SESS_VALID),a       ; RC: a new symbol table ends the variable session (any edit, LOAD, NEW, or a compile of the stored program)
+        ld hl,CS_LOG0
+        ld (SYM_END_V),hl
+        ld a,CS_L0
+        ld (SYM_END_V+2),a
+        ret
+
+; SYMREL_X -- the edit/LOAD/NEW entry (B3_E_SYM_RESET): the reset, then the compile banks go back (carry kept, M3).
+SYMREL_X:
+        call SYM_RESET_X
+        call CODE_RELEASE_X        ; P6.3: the edit/LOAD/NEW entry also gives the code banks back (the flags are kept)
+        push af
+        ld a,(MGR_CSP_N)
+        or a
+        jr z,.done
+        ld a,MGR_H_CSP
+        call FARCALL
+        DB 0
+        DW MGR_E_RELEASE
+.done:
+        pop af
+        ret
+
+; CODE_BEGIN_X -- the start of a compile of the stored program: the chain of the last one is released (CODE_NB is the authority, 0 = nothing held), the first
+; bank is the first code bank, its trailer is [none][0][first line 0]. Destroys AF, BC, DE, HL.
+CODE_BEGIN_X:
+        call CODE_RELEASE_X
+        ld a,(CODE_HEAD)
+        ld (EMIT_BANK),a
+        xor a
+        ld (EMIT_IDX),a
+        call CC_MAP_E
+        ld hl,CODE_TRAILER
+        ld (hl),CODE_NONE
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),0
+        ret
+; CODE_RELEASE_X -- every code bank beyond the first goes back to the manager (bank 0 walks the chain). Keeps the flags (V2_STORE_EDIT's PROGRAM FULL carry) and
+; every register. Slot 4 shows the first bank afterwards.
+CODE_RELEASE_X:
+        push af
+        ld a,(CODE_NB)
+        or a
+        jr z,.none
+        push bc
+        push de
+        push hl
+        call FARCALL
+        DB 0
+        DW MGR_E_RELEASE_CODE
+        pop hl
+        pop de
+        pop bc
+.none:
+        pop af
+        ret

@@ -117,7 +117,7 @@ export default async function run(ctx) {
   // dense ones: after the windows, the first execution of each address the windows missed is added (and asserted below). Repeats of an address are the same instruction in the same code; the windows keep the hot routines' every-boundary runs.
   const symAddrs = [...ctx.syms('build-bank3').values()].filter((v) => v > 0x1FFF && v < 0x4000).sort((x, y) => x - y);
   const after = (a) => symAddrs.find((v) => v > a) ?? 0x4000;
-  const ranges = [[S('SYM_RESET'), after(S('CSTK_TOP'))], [S('CLAMP_IDENT_LEN'), after(S('NAME_CMP_FOLD.same'))]];
+  const ranges = [[S('SYM_RESET_RELEASE'), after(S('CSTK_TOP'))], [S('CLAMP_IDENT_LEN'), after(S('NAME_CMP_FOLD.same'))]];
   const inRange = (a) => ranges.some(([lo, hi]) => a >= lo && a < hi);
   const executed = new Set(), covered = new Set();
   trace.forEach((pc, i) => { if (inComp[i] && inRange(pc)) executed.add(pc); });

@@ -454,7 +454,7 @@
   },
     {"reason": "P6.2b stage B: the carve's descriptor table and the session move are bank 0's (banks/ln_wide.inc W_CDESC / W_SDESC); HOME keeps the two entry stubs (VM_CARVE_PTRS, VM_INIT_SESSION)", "names": ["VM_CARVE_DESC"]},
   {"reason": "P12.5b size pick 1 (docs/parts/P12.5b_size_review.md): the argument-type bit test is written in line at its one call in the compiler", "names": ["VM_TEST_ARGTYPE_BIT"]},
-  {"reason": "P12.5b size picks 2-5: the cold compiler routines moved to bank 2 (banks/ln_compcold.inc) under new names (_X)", "names": ["LABEL_CHECK_ALL"]}
+  {"reason": "P12.5b size picks 2-5: the cold compiler routines moved to bank 2 (banks/ln_compcold.inc) under new names (_X)", "names": ["LABEL_CHECK_ALL", "SYM_RESET"]}
   ],
  "locals": [
   "COMPILE_IF.have_then",

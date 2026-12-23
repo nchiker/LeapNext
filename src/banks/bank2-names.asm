@@ -39,8 +39,11 @@ PADV_B2 EQU 13
     INCLUDE "banks/ln_src.inc"
     INCLUDE "banks/ln_errline.inc"                       ; P6.5 e
     INCLUDE "banks/ln_compcold.inc"                      ; P12.5b: the compiler's cold routines
-    ASSERT $ <= $3FF9
-    DS $3FF9 - $, $FF                                    ; the free room is $FF
+    ASSERT $ <= $3FF3
+    DS $3FF3 - $, $FF                                    ; the free room is $FF
+E_CC_SYMREL: JP SYMREL_X
+E_CC_CINIT:  JP CINIT_X
+    ASSERT E_CC_SYMREL == CC_SYMREL_ADDR && E_CC_CINIT == CC_CINIT_ADDR && $ == CC_CLOSE_ADDR
 E_CC_CLOSE:  JP CODE_CLOSE_X
     ASSERT E_CC_CLOSE == CC_CLOSE_ADDR && $ == CC_LABCHK_ADDR
 E_CC_LABCHK: JP LABEL_CHECK_ALL_X

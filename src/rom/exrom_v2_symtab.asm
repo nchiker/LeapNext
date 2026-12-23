@@ -95,39 +95,11 @@ CS_PAD3: equ PADV_5
         ENDIF
         ;           ; P6.2: a pad (never executed) so that no instruction starts at a watched fetch address (t1:p33-banks-watched; retuned like P6.1's)
 
-; SYM_RESET -- empty table, counts zeroed. Destroys: AF, BC, DE, HL. Flags kept (V2_STORE_EDIT's PROGRAM FULL carry).
-SYM_RESET:
-        ld hl,SYM_COUNTS_H
-        ld de,SYM_COUNTS_H+1
-        ld bc,11
-        ld (hl),b
-        ldir                    ; the count high bytes (5), the counts (5) and SYM_NREC (2) := 0 (BC = 0): one contiguous run
-        ld h,b
-        ld l,c
-        ld (HASH_N),hl
-        ld a,c
-        ld (SYM_HASHON),a
-        ld (SESS_VALID),a       ; RC: a new symbol table ends the variable session (any edit, LOAD, NEW, or a compile of the stored program)
-        ld hl,CS_LOG0
-        ld (SYM_END_V),hl
-        ld a,CS_L0
-        ld (SYM_END_V+2),a
-        ret
-
-; SYM_RESET_RELEASE -- the edit/LOAD/NEW entry (B3_E_SYM_RESET): the reset, then the compile banks go back (carry kept, M3).
+; SYM_RESET_RELEASE -- the edit/LOAD/NEW entry (B3_E_SYM_RESET): the empty table, then the compile banks go back (carry kept, M3). The work is bank 2's (P12.5b pick 4; the gate passes AF both ways).
 SYM_RESET_RELEASE:
-        call SYM_RESET
-        call CODE_RELEASE        ; P6.3: the edit/LOAD/NEW entry also gives the code banks back (the flags are kept)
-        push af
-        ld a,(MGR_CSP_N)
-        or a
-        jr z,CS_RELEASED
-        ld a,MGR_H_CSP
         call FARCALL
-        DB 0
-        DW MGR_E_RELEASE
-CS_RELEASED:
-        pop af
+        DB BANK_NAMES
+        DW CC_SYMREL_ADDR
         ret
 
 ; CS_SHOW -- A = L: slot 2 shows the bank of L (a hit writes nothing; a miss polls the chip, then MAP_S2). Keeps BC, DE, HL; destroys AF.
