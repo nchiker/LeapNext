@@ -1,8 +1,8 @@
-# T6 checklist: the owner's typed test, steps 2 to 10
+# T6 checklist: the owner's typed test, steps 2 to 10 and P12.9
 
-**ROM build:** `8d3694378e2e` (LeapNext `61a38ac`, `out/build/`, 2026-12-23). The build id is the start of the SHA-256 of `leapnext-0.rom`.
-**The lab does not have this build yet.** Hardware-IDE `roms/` holds `0be93adf9d31` (step 9b). Copying the new ROM there is a write to Hardware-IDE and needs your approval. On the old lab ROM, sessions 1 to 6 should work except the `^` items. `PLAY` (session 7) does not exist there. That was not tested.
-If step 10 fixes change the build, read the new id from `out/build/build.json`.
+**ROM build:** `529648463a2b` (LeapNext `8b494dd`, `out/build/`, 2026-12-23). The build id is the start of the SHA-256 of `leapnext-0.rom`.
+**The lab does not have this build yet.** Hardware-IDE `roms/leapnext-0.rom` is `8d3694378e2e` (step 10; read only, 2026-12-23). Copying the new ROM there is a write to Hardware-IDE and needs your approval. On that older lab ROM the two items marked P12.9 do not work; the rest of sessions 1 to 7 should. That was not tested.
+If a later fix changes the build, read the new id from `out/build/build.json`.
 
 Not tried on a Pi 400. `PLAY` is silent on the FPGA board (it has no second sound chip).
 
@@ -57,7 +57,7 @@ Not tried on a Pi 400. `PLAY` is silent on the FPGA board (it has no second soun
   list
   ```
 
-  See: In the listing `LEN(`, `ABS(`, `CHR$(` and `LEFT$(` are in capitals, dark green, not bold, and readable. `PRINT` is blue and bold. The line you are typing stays plain. Press a key, then `run`: `Ahe7`.
+  See: In the listing `LEN(`, `ABS(`, `CHR$(` and `LEFT$(` are in capitals, dark green, not bold, and readable. `PRINT` is blue and bold. The line you are typing stays plain. Press a key, then `run`: `Ahe7`. (Inks and output checked; the colour was not looked at.)
 
 - [ ] **ELSEIF (step 2)**
 
@@ -526,11 +526,12 @@ Not tried on a Pi 400. `PLAY` is silent on the FPGA board (it has no second soun
   SOUND 2,8,15
   PRINT "end"
   run
+     (SPACE, then type)
   :SOUND 1,0,200 : SOUND 1,7,62 : SOUND 1,8,15
-     (then Esc)
+     (SPACE, listen, then Esc)
   ```
 
-  See: `end` and silence. The typed `SOUND` line keeps sounding at the prompt; Esc stops it. (Registers checked, not heard.)
+  See: `end`, and silence. The typed `SOUND` line keeps sounding after SPACE, at the prompt. Esc stops it. (Registers checked, not heard.)
 
 - [ ] **SPEED**
 

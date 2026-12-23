@@ -135,6 +135,7 @@ exist only because of memory.
 | P12.4 | `PLAY` | F | P12.3 | 0.2-0.5K | - | - | done (step 10), `3898ac0`..`792340b`, test fixes `86a5a88`, build `8d3694378e2e`; bank 1 free 5,423, HOME 704, `N_CAP` 10,043; `ref-p124`; not pushed |
 | P12.5a | several numeric parameters and locals of `PROC`/`DEF FN` | F | P12.3 | 0.3K | - | - | done (step 9a), `74c6e9f`..`8937a0e`, review fixes `153c09e`; bank 3 288 B; `N_CAP` 10,584; `ref-p125` |
 | P12.5b | strings by value, arrays by reference, locals of both, `FN f$` results if room | F | P12.5a | 0.25-0.42K | ok | ok (APPROVE, fix pass done) | done (step 9b), `79d1421`..`54aa2bd`, expectations `1cf63fd`; free: bank 3 285 B, bank 0 1,590 B; pushed, `ref-p125b` |
+| P12.9 | Function colour in the editor, `SOUND` stop rules | C | P12.4 | small | ok | ok (M1 fixed) | done (short step), `256d408`..`8b494dd`, build `529648463a2b`; HOME 704, bank 0 1,590, bank 4 723, bank 5 1,467; `ref-p129`; not pushed |
 | P12.6 | `INPUT "prompt"; v` | - | - | none | - | - | **nothing to build**: already in Leap and kept (found 2026-12-16; `corpus:input.prompt`) |
 | P12.7 | User windows (option, if room) | C | P12.5 | 0.5K | - | - | not started (step 12) |
 | P12.8 | Speed check and T6 | L | P12.7 | none | - | - | not started (step 13) |
