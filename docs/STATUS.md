@@ -14,7 +14,7 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 or later has been tried on a Pi 400 |
 
 ## Start here (next session)
-Close step 11a: `node tests/run.mjs --all --jobs N` (N by load; tell the FPGA session first), then `--part P6.6 --column Final` for T5, then the close: `STATUS_HISTORY.md` line, PLAN edits (`P6.6.md` section 9), the FPGA question "does Reset close the storage handles?", correct the old "On the FPGA board today" lines in `docs/MANUAL.md`, commit, push, `--make-ref`, commit, push. Never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Name the model on every subagent call.
+Close step 11a: `node tests/run.mjs --all --jobs N` (N by load; tell the FPGA session first), then `--part P6.6 --column Final` for T5, then the close: `STATUS_HISTORY.md` line, PLAN edits (`P6.6.md` section 9), record the FPGA answer in `P6.6.md` (2026-12-23, read from HW docs and source, not tried: lab and Pi 400 Reset closes every handle and drops buffered data; the board has no storage yet, its design closes them too), correct the old "On the FPGA board today" lines in `docs/MANUAL.md`, commit, push, `--make-ref`, commit, push. Never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Name the model on every subagent call.
 
 ## Next
 1. Close 11a, then 11b (session file, after a short Opus check of P6.6 section 3). 11b plans at least 110 B of HOME and only 28 B are above the floor: its note must find the room or ask the owner.
