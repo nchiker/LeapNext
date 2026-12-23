@@ -45,7 +45,7 @@ V2_COLD_START:
     call MEM_INIT
     ld hl, V2_SOURCE_END
     ld (VARS_START), hl
-    ld hl, RUN_BASE
+    ld hl, RT_FLOOR                   ; P12.4: above the music's strings and cells (rom/ln_ram.inc)
     ld (RT_LIMIT), hl                ; P4.4b: the floor of the run tables and control stack
     call NK_INIT                     ; P3.2: the native keys (kernel/interrupt/ln_keys.asm): the cells, and $24 bit 0 when the keyboard part is fitted; then KBD_ISR_INIT (same size as the call it replaces)
     im 1

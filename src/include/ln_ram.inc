@@ -43,6 +43,16 @@ CODE_CLOSE_HI       EQU 5                ; a bank closes at a line end when LM_P
 ; P4.4b (docs/parts/P4.4b.md 1.2, 1.3): the run region. The run tables and the control stack grow down from RUN_TOP to the limit in RT_LIMIT (RUN_BASE); the
 ; paged operand stack is RUN_TOP..$DFFF. RT_BOT = the bottom of the tables (the empty control stack), in the room the old operand stack left in RAM_VM.
 RUN_BASE            EQU $A000     ; slots 5-6, stock RAM: straight after the bytecode
+; P12.4 (docs/parts/P12.4.md 4.2): the music. Three strings, a page each ([len][chars]), then the player's state. The run tables and control stack stop above it (RT_FLOOR).
+PL_BUF              EQU $A000     ; 3 x 256
+PL_ON               EQU $A300     ; 1: a tune is playing (cleared before the first EI: RAM holds noise)
+PL_LOOP             EQU $A301     ; 1: a voice of the tune ends in ))
+PL_TEMPO            EQU $A302     ; quarter notes a minute
+PL_SUM              EQU $A303     ; the clock: + PL_TEMPO each frame, a unit for every 150
+PL_W                EQU $A304     ; 7: the voice in hand: pos, units left (signed), length, octave, volume, flags, accidental
+PL_VOICES           EQU $A30B     ; 3 x 7
+RT_FLOOR            EQU $A320     ; the floor of the run tables and control stack
+    ASSERT PL_BUF == RUN_BASE && PL_VOICES + 3 * 7 <= RT_FLOOR
 RUN_TOP             EQU $DC00     ; the end of the run tables = the start of the operand stack
 RT_BOT              EQU RAM_VM + $04   ; 2
 RT_LIMIT            EQU RAM_VM + $06   ; 2: the lowest address the control stack may use (PLAN 1.4; P6.4's spill can move it); written at cold start

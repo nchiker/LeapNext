@@ -8,7 +8,7 @@ import { depthMax } from '../lib/p42-cases.mjs';
 import { peek, w16, watchFetches } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
-const N_CAP = 10584;   // P12.5: 8 float temporaries take 20 B of the run region (10,602 before; docs/parts/P12.5.md section 7 predicted 10,584); the measured maximum for the empty program, one parameter; this unit's own bisect must find it. The one place that pins it: t2:p42-depth carries a copy (a shared module needs an allow-list entry and p42-cases.mjs is oracle-locked; code review L-6). P6.12.5/P12.5 (OD17) must re-pin both.
+const N_CAP = 10043;   // P12.4: RT_FLOOR $A320 takes 800 B of the run region for PLAY's strings and cells (10,584 before). P12.5 note: P12.5: 8 float temporaries take 20 B of the run region (10,602 before; docs/parts/P12.5.md section 7 predicted 10,584); the measured maximum for the empty program, one parameter; this unit's own bisect must find it. The one place that pins it: t2:p42-depth carries a copy (a shared module needs an allow-list entry and p42-cases.mjs is oracle-locked; code review L-6). P6.12.5/P12.5 (OD17) must re-pin both.
 
 const MAXI = 400_000_000;
 const prog1 = (n, extra = []) => ({ set: 'p64', id: `depth1.${n}.${extra.length}`, lines: [...extra, `CALL r(${n})`, 'PRINT "ok"', 'END', 'PROC r(n):', 'IF n > 0 THEN', 'CALL r(n - 1)', 'ENDIF', 'ENDP'], keys: [], maxi: MAXI, packages: [], tags: [] });

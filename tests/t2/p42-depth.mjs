@@ -22,7 +22,7 @@ export default async function run(ctx) {
   const go = (n, t) => { runs++; return runCase(env, depthProgram(n), 'run', t ? track : {}).t3r; };
   // P4.4b: the control stack has its own region ($A000 to the tables), so the maximum is far above Leap's; the bisect's upper bound is raised, and the measured maximum may not fall below the 739 frames of PLAN 5.1
   // P6.4 (plan review L8): the maximum is the spill's cap; t2:p64-depth owns the bisect and the pin. Here two probes check it (N_CAP returns, N_CAP + 1 gives error 6) and the comparison with Leap stays at Leap's own n.
-  const N_CAP = 10584, max = N_CAP;   // a copy of the pin in t2:p64-depth, whose bisect finds it (empty program, one parameter, 16 spill banks); keep the two equal
+  const N_CAP = 10043, max = N_CAP;   // a copy of the pin in t2:p64-depth, whose bisect finds it (empty program, one parameter, 16 spill banks); keep the two equal
   { const a = go(max, true), b = go(max + 1); if (a.ve !== 0 || a.msg) bad.push(`n=${max} (N_CAP) did not return normally: ve ${a.ve} ${a.msg}`); if (b.ve !== 6) bad.push(`n=${max + 1} did not end in error 6: ve ${b.ve}`); }
   // P4.3 plan review M4: the pool is 9,216 B (Leap's 9,211 B + 5): the maximum must be at least Leap's and is recorded; a higher one (class L) is compared at Leap's own maximum and one above that
   if (max < rec.depth.max) bad.push(`the recursion maximum is n=${max}, below Leap's n=${rec.depth.max}`);
