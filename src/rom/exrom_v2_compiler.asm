@@ -1460,7 +1460,10 @@ LM_NOTE:
         sub (hl)
         cp CODE_CLOSE_HI + 1
         ret nc
-        jp CODE_CLOSE
+        call FARCALL             ; P12.5b pick 3: CODE_CLOSE is in bank 2 (banks/ln_compcold.inc)
+        DB BANK_NAMES
+        DW CC_CLOSE_ADDR
+        ret
 .put:
         push hl
         push af
@@ -1696,94 +1699,6 @@ CODE_SHOW_HEAD:
         call MAP_P4
         pop de
         pop af
-        ret
-
-; CODE_CLOSE -- the far jump at the end of the bank, the fill, the next bank. The next bank is the trailer's `next` when the bank has one (a session statement
-; that closed it was undone: M3, D13: no second claim), else a claim from the manager above the floor (refused = error 55). A fresh claim is linked at once and its
-; trailer written at once (no BREAK poll between, M7). Destroys AF, BC, DE, HL.
-CODE_CLOSE:
-        ld a,(COMPILE_ERROR_CODE)
-        or a
-        ret nz                  ; a compile error (the map was full): no close
-        ld a,(CODE_TRAILER)
-        cp CODE_NONE
-        ld c,0                  ; C = 0: reuse
-        jr nz,.have
-        call FARCALL
-        DB 0
-        DW MGR_E_CLAIM_CODE
-        jr nc,.got
-        ld a,55                 ; no code bank can be claimed
-        ld (COMPILE_ERROR_CODE),a
-        ret
-.got:
-        ld hl,CODE_NB
-        inc (hl)
-        ld (CODE_TRAILER),a     ; linked from this bank
-        ld c,1                  ; C = 1: fresh
-.have:
-        ld b,a                  ; B = the next bank
-        ld a,6                  ; JMP [$8000][next]
-        rst $20
-        xor a
-        rst $20
-        ld a,$80
-        rst $20
-        ld a,b
-        rst $20
-        ld a,(COMPILE_ERROR_CODE)
-        or a
-        ret nz
-        ld hl,(EMIT_PTR)        ; the waste from the far jump to the map: opcode 34 (illegal), so a stray fall-through is an error, not an end
-        ld de,(LM_PTR)
-        ex de,hl
-        or a
-        sbc hl,de               ; HL = bytes to fill
-        ld a,h
-        or l
-        jr z,.nofill
-        push bc
-        ld b,h
-        ld c,l
-        ld h,d
-        ld l,e
-        ld (hl),34
-        inc de
-        dec bc
-        ld a,b
-        or c
-        jr z,.one
-        ldir
-.one:
-        pop bc
-.nofill:
-        ld a,b
-        ld (EMIT_BANK),a
-        ld hl,EMIT_IDX
-        inc (hl)
-        push bc
-        call CMAP_E
-        pop bc
-        ld hl,CODE_TRAILER
-        dec c
-        jr nz,.reuse
-        ld (hl),CODE_NONE       ; a fresh bank: no next, written before anything can read it
-.reuse:
-        inc hl
-        ld a,(EMIT_IDX)
-        ld (hl),a
-        inc hl
-        ld de,(LEX_LINE)        ; the first line whose code starts here
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        ld hl,V2_CODE_BASE
-        ld (EMIT_PTR),hl
-        ld (LM_START),hl
-        ld hl,CODE_MAP_TOP
-        ld (LM_PTR),hl
-        ld hl,0
-        ld (CMP_END),hl         ; a stale relational end in the old bank must not match the new bank's first bytes
         ret
 
         IF PADV_7 > 0

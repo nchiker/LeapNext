@@ -78,3 +78,99 @@ LABEL_CHECK_ALL_X:
         call CC_SHOW
         ld hl,CS_LOWIN
         jr .rec
+
+; CC_MAP_E -- slot 4 shows the bank EMIT_BANK (CMAP_E's copy). Destroys AF, E.
+CC_MAP_E:
+        call CHIP_IDLE
+        ld a,(EMIT_BANK)
+        ld e,a
+        jp MAP_S4
+
+; CODE_CLOSE_X -- the far jump at the end of the bank, the fill, the next bank. The next bank is the trailer's `next` when the bank has one (a session statement
+; that closed it was undone: M3, D13: no second claim), else a claim from the manager above the floor (refused = error 55). A fresh claim is linked at once and its
+; trailer written at once (no BREAK poll between, M7). Destroys AF, BC, DE, HL.
+CODE_CLOSE_X:
+        ld a,(COMPILE_ERROR_CODE)
+        or a
+        ret nz                  ; a compile error (the map was full): no close
+        ld a,(CODE_TRAILER)
+        cp CODE_NONE
+        ld c,0                  ; C = 0: reuse
+        jr nz,.have
+        call FARCALL
+        DB 0
+        DW MGR_E_CLAIM_CODE
+        jr nc,.got
+.full:
+        ld a,55                 ; no code bank can be claimed, or no room for the far jump
+        ld (COMPILE_ERROR_CODE),a
+        ret
+.got:
+        ld hl,CODE_NB
+        inc (hl)
+        ld (CODE_TRAILER),a     ; linked from this bank
+        ld c,1                  ; C = 1: fresh
+.have:
+        ld b,a                  ; B = the next bank
+        ld hl,(LM_PTR)          ; the room left below the line map: the far jump needs CODE_FAR_JMP bytes (one very long line can leave 0-3 with no error yet)
+        ld de,(EMIT_PTR)
+        or a
+        sbc hl,de
+        jr c,.full
+        ld de,CODE_FAR_JMP
+        sbc hl,de               ; (carry clear here)
+        jr c,.full
+        ex de,hl                ; DE = the bytes to fill after the far jump
+        ld hl,(EMIT_PTR)
+        ld (hl),6               ; JMP [$8000][next]
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),$80
+        inc hl
+        ld (hl),b
+        inc hl                  ; the waste from here to the map: opcode 34 (illegal), so a stray fall-through is an error, not an end
+        ld a,d
+        or e
+        jr z,.nofill
+        push bc
+        ld b,d
+        ld c,e                  ; BC = the bytes to fill
+        ld (hl),34
+        dec bc
+        ld a,b
+        or c
+        jr z,.one
+        ld d,h
+        ld e,l
+        inc de
+        ldir
+.one:
+        pop bc
+.nofill:
+        ld a,b
+        ld (EMIT_BANK),a
+        ld hl,EMIT_IDX
+        inc (hl)
+        call CC_MAP_E           ; B and C are kept
+        ld hl,CODE_TRAILER
+        dec c
+        jr nz,.reuse
+        ld (hl),CODE_NONE       ; a fresh bank: no next, written before anything can read it
+.reuse:
+        inc hl
+        ld a,(EMIT_IDX)
+        ld (hl),a
+        inc hl
+        ld de,(LEX_LINE)        ; the first line whose code starts here
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ld hl,V2_CODE_BASE
+        ld (EMIT_PTR),hl
+        ld (LM_START),hl
+        ld hl,CODE_MAP_TOP
+        ld (LM_PTR),hl
+        ld hl,0
+        ld (CMP_END),hl         ; a stale relational end in the old bank must not match the new bank's first bytes
+        ret
