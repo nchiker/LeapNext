@@ -20,7 +20,7 @@ const programs = readdirSync(dir).filter((n) => n.endsWith('.json')).sort().map(
 const TPF = B.TICKS_PER_FRAME;
 // Event counts (fetches at bank 3's own routines; the command bank last written to $2F is recorded with each hit so a hit in another bank at the same address can be told apart).
 const B3 = M.syms(join(ROOT, 'out/build/banks/3/bank.sym'));
-const EVENTS = ['SYM_FIND', 'SYM_ADD', 'LABEL_REF', 'LABEL_DEFINE', 'LABEL_CHECK_ALL', 'EMIT_BYTE', 'CHUNK_REFILL', 'CHUNK_APPEND_ONE_RECORD'];
+const EVENTS = ['SYM_FIND', 'SYM_ADD', 'LABEL_REF', 'LABEL_DEFINE', 'EMIT_BYTE', 'CHUNK_REFILL', 'CHUNK_APPEND_ONE_RECORD'];
 const CORPUS = process.argv.includes('--corpus');   // also compile the exported corpus cases (out/baseline/cases.json, set 'corpus') up to the compile end only
 const out = { build: JSON.parse(readFileSync(join(ROOT, 'out/build/build.json'), 'utf8')).build_id, ticksPerFrame: TPF, programs: {} };
 
@@ -85,7 +85,7 @@ else {
     const m = meas.programs[prog.id], e = m.events;
     const lines = sum(e.CHUNK_APPEND_ONE_RECORD);   // records appended = source lines read
     const refills = sum(e.CHUNK_REFILL);
-    const tableAcc = sum(e.SYM_FIND) + sum(e.SYM_ADD) + sum(e.LABEL_REF) + sum(e.LABEL_DEFINE) + sum(e.LABEL_CHECK_ALL);
+    const tableAcc = sum(e.SYM_FIND) + sum(e.SYM_ADD) + sum(e.LABEL_REF) + sum(e.LABEL_DEFINE);
     const openers = prog.lines.filter((l) => /^\s*(FOR\b|PROC\b|WHILE\b|REPEAT\b|IF\b.*\bTHEN\s*$)/i.test(l)).length;
     const stackAcc = 2 * openers;                    // one push and one pop a construct (estimate: the compile stack may be touched more often)
     const srcRemaps = 2 * lines;

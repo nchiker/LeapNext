@@ -38,6 +38,10 @@ PADV_B2 EQU 13
     DS PADV_B2, $FF                                      ; P8.2: keeps the line store's and the error-line code off the watched fetch addresses (t2:p23-registry (5)); the two new rows (SAVE, LOAD) moved them
     INCLUDE "banks/ln_src.inc"
     INCLUDE "banks/ln_errline.inc"                       ; P6.5 e
-    ASSERT $ <= $4000
-    DS $4000 - $, $FF                                    ; the rest of the 8K bank is $FF
+    INCLUDE "banks/ln_compcold.inc"                      ; P12.5b: the compiler's cold routines
+    ASSERT $ <= $3FFC
+    DS $3FFC - $, $FF                                    ; the free room is $FF
+E_CC_LABCHK: JP LABEL_CHECK_ALL_X
+    ASSERT E_CC_LABCHK == CC_LABCHK_ADDR
+    DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

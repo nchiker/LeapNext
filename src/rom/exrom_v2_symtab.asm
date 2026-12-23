@@ -1008,54 +1008,6 @@ LABEL_ARITY:
         pop af
         ret
 
-; LABEL_CHECK_ALL -- after the compile: raise error 7 if any label was
-; referenced but never defined.
-LABEL_CHECK_ALL:
-        ld hl,(SYM_NREC)
-        ld a,h
-        or l
-        ret z
-        ld a,CS_L0
-        ld d,a
-        call CS_SHOW
-        ld hl,CS_LOG0
-.rec:
-        ld a,(hl)
-        or a
-        jr z,.eb
-        ld c,a                  ; C = rec_len
-        inc hl
-        ld a,(hl)               ; kind
-        dec hl
-        cp SYM_K_LAB
-        jr nz,.next
-        push hl
-        ld b,0
-        add hl,bc
-        dec hl                  ; flags = last byte of the record
-        ld a,(hl)
-        pop hl
-        and 1                   ; defined
-        jr nz,.next
-        ld a,7
-        jp COMPILE_RAISE_ERROR                 ; QUAL shrink: rst $30
-.next:
-        ld a,c
-        add a,l
-        ld l,a
-        jr nc,.rec
-        inc h
-        jr .rec
-.eb:
-        ld a,(SYM_END_V+2)
-        cp d
-        ret z
-        dec d
-        ld a,d
-        call CS_SHOW
-        ld hl,CS_LOWIN
-        jr .rec
-
 ; ---------------------------------------------------------------------------
 ; Compile stack: 10-byte frames (P6.2b) that grow DOWN from V2_SOURCE_END in the pool's slot-3 half (never a
 ; compile bank: no window is involved). The innermost frame is at (CSTK_SP); no frame is open when

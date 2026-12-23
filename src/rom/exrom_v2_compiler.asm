@@ -4925,7 +4925,9 @@ COMPILE_PROGRAM:
         jp ERR_OPEN_FRAME         ; STUDY: report it where the FOR is, not at the end of the source (frame+7, P6.3): error 65, FOR without NEXT
 .no_open_for:
         call EMIT_OP_HALT
-        call LABEL_CHECK_ALL
+        call FARCALL             ; P12.5b pick 2: LABEL_CHECK_ALL is in bank 2 (banks/ln_compcold.inc)
+        DB BANK_NAMES
+        DW CC_LABCHK_ADDR
         IFNDEF V2_PRODUCTION            ; RAM efficiency: no decompiler in the release
         ld hl,(EMIT_PTR)
         ld (DECOMP_END_ADDR),hl
