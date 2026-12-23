@@ -102,9 +102,9 @@ VM_FOR_POP_OTHER:
     DW WHEN_E_FORPOP
     jp (iy)
 
-; VM_OP_EXT_W2's tail (A = opcode - 120, not 2): 3 = WHEN_ON, 4 = WHEN_OFF [handler lo][hi][bank]; all else is illegal.
+; VM_OP_EXT_W2's tail (A = opcode - 120, not 2): 3 = WHEN_ON, 4 = WHEN_OFF [handler lo][hi][bank], 5 = opcode 125 (P12.5b); all else is illegal.
 VM_OP_EXT_W3:
-    cp 5
+    cp 6
     jp nc,VM_ERR_ILLEGAL_OPCODE
     rst $30
     DB 0

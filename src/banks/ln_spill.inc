@@ -6,6 +6,7 @@ T_FOR               EQU 1                   ; the frame tags (HOME's, exrom_v2_v
 T_CALL              EQU 2
 T_PARAM             EQU 3
 T_WHEN              EQU 4                   ; P12.3
+T_SAVE              EQU 5                   ; P12.5b: a string's (later an array's) frame, T_SAVE_LEN = T_PARAM_LEN
 T_WHEN_LEN          EQU 4
     ASSERT T_WHEN_LEN == T_CALL_LEN
 ; SPILL_OUT: a push did not fit. Keeps BC and the machine stack. Out: carry = refused (nothing changed); carry clear = one block was spilled, the caller retries its push.
@@ -44,6 +45,9 @@ SPILL_OUT:
     jr   z, .len
     ld   e, T_PARAM_LEN
     cp   T_PARAM
+    jr   z, .len
+    ASSERT T_SAVE_LEN == T_PARAM_LEN
+    cp   T_SAVE
     jr   nz, .bad                   ; an unknown tag: fail closed
 .len:
     ld   d, 0

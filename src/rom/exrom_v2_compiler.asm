@@ -271,6 +271,7 @@ CMP_END:            equ RAM_CMP + $39   ; 5.4: EMIT_PTR just after the last rela
                                 ; 0 at the start of every compile (a stale value could equal EMIT_PTR)
 LEX_NUM_START:      equ RAM_CMP + $3B   ; LEX_SCAN_NUMBER: the literal's first character (2 bytes)
 ; $BA3D-$BA3F: free (6.1: COMPILE_EXT_CALL keeps the slot, count and signature in registers)
+STR_ARG:            equ RAM_CMP + $27   ; P12.5b: 1 = the CALL / FN argument being compiled starts a string; 2 = it was a string (no relation followed). 1 byte (RESOLVE_PATCH_TMP's second)
 
 ; R8.5 Group 4 -- DIM/array grammar. Arrays are a SEPARATE compile-time
 ; name table from CSYMTAB/STRSYMTAB (own lexical namespace, like strings
@@ -494,6 +495,7 @@ COMPILER_INIT_COMMON:
         ld (CMP_END),hl          ; 5.4: no relational operator emitted yet
         ld (IF_HEAD),hl          ; P6.5: no open IF slot
         ld (IF_HEAD+2),a
+        ld (STR_ARG),a           ; P12.5b: a failed compile can leave it set
         ret
 
 ; ===========================================================================
@@ -2840,12 +2842,33 @@ COMPILE_INPUT:
 ; RC (L-STR, Q-25): a string relation `s$ <op> t$` is a numeric factor (1 = true, 0 = false), so it
 ; can be combined with AND/OR/NOT and used anywhere a number can: = < > (opcodes 21 20 71) and
 ; <> >= <= (the same followed by NOT).
+; P12.5b: STR_ARG = 1 (a CALL / FN argument that starts a string) is read and cleared here: with no relation and ',' or ')' next the string is the argument (STR_ARG = 2). The first relation reached is the argument's own.
 COMPILE_STR_RELATION:
+        ld hl,STR_ARG
+        ld a,(hl)
+        ld (hl),0
+        push af
         call COMPILE_STR_EXPR
         call COMPILE_STR_REL_TAIL
-        ret nc
+        jr nc,.rel
+        pop af
+        dec a
+        jr nz,.no
+        ld a,(TOK_TYPE)
+        cp TOK_COMMA
+        jr z,.arg
+        cp TOK_RPAREN
+        jr nz,.no
+.arg:
+        ld a,2
+        ld (STR_ARG),a
+        ret
+.no:
         ld a,3                  ; a string where a number was expected
         jp COMPILE_RAISE_ERROR
+.rel:
+        pop af
+        ret
 ; COMPILE_STR_REL_TAIL -- after a string expression: NC = a relation operator followed and the
 ; comparison was compiled (a number on the operand stack at run time); C = none followed.
 COMPILE_STR_REL_TAIL:
@@ -4603,6 +4626,7 @@ COMPILE_STATEMENT_LIST:
         call LABEL_DEFINE
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         ld a,1                   ; P12.5: a plain label takes one argument (Q-24)
+        ld de,0                  ; P12.5b: a number
         call LABEL_ARITY
         call CHK_ERR
         jr .skip_separator       ; consume the ':', fetch the next statement's first token
@@ -4840,11 +4864,25 @@ PARSE_HEAD:
         jr z,.semi
 .name:
         ld a,(TOK_TYPE)
+        ld c,SYM_K_NUM
         cp TOK_IDENT
+        jr z,.kind
+        ld c,SYM_K_STR          ; P12.5b: a string parameter or local
+        cp TOK_STR_IDENT
         jr nz,.e19
+.kind:
+        push bc
         call TOK_NAME_LOAD
-        call CSYM_FIND_OR_CREATE
-        ld c,a                  ; BC = the id
+        call SYM_FOC            ; C = the kind: A = the id's lo, B = its h
+        pop de                  ; E = the kind
+        ld c,a
+        ld a,e
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        or b
+        ld b,a                  ; BC = the id, bits 12-13 = the kind
         call HEAD_ADD
         ret c
         rst $08                 ; consume the name
@@ -4908,7 +4946,7 @@ HEAD_ADD:
         cp c
         jr nz,.next
         ld a,(hl)
-        and $0F
+        and $3F                 ; P12.5b: the id and its kind (number 0 and string 0 are different names)
         cp b
         jr z,.e27
 .next:
@@ -4934,7 +4972,7 @@ HEAD_ADD:
         scf
         ret
 
-; HEAD_ID -- E = an index in entry order (pn .. p1, then l1 .. lm): BC = that name's id, D = n. Carry set when E is past the last one.
+; HEAD_ID -- E = an index in entry order (pn .. p1, then l1 .. lm): BC = that name's id, A = its kind in bits 4-5 (Z = a number), D = n. Carry set when E is past the last one. Keeps E.
 HEAD_ID:
         ld hl,(PROC_PARAM_INDEX_TMP)
         inc hl
@@ -4963,8 +5001,10 @@ HEAD_ID:
         ld c,(hl)
         inc hl
         ld a,(hl)
-        and $0F                 ; (clears carry)
+        and $0F
         ld b,a
+        ld a,(hl)
+        and $F0                 ; (clears carry)
         ret
 
 ; EMIT_BINDS -- the entry code: PARAM_BIND pn .. p1 (each pops one argument), then per local PUSH_I8 0, PARAM_BIND. EMIT_UNBINDS -- the exact reverse.
@@ -4973,6 +5013,7 @@ EMIT_BINDS:
 .loop:
         call HEAD_ID
         ret c
+        jr nz,.str
         ld a,e
         cp d
         jr c,.bind              ; a parameter: its argument is on the stack
@@ -4983,6 +5024,17 @@ EMIT_BINDS:
 .bind:
         ld a,56        ; QUAL shrink: inlined EMIT_OP_PARAM_BIND
         call EMIT_PARAM_OP
+        jr .next
+.str:                           ; P12.5b: [125][4 string + 16 local][lo][h]; a local has nothing to pop
+        ld a,e
+        cp d
+        ld a,4
+        jr c,.sub
+        ld a,4+16
+.sub:
+        call EMIT_STR_OP
+        call EMIT_WIDE          ; (A = the sub-code, then C, B)
+.next:
         inc e
         jr .loop
 EMIT_UNBINDS:
@@ -4998,17 +5050,53 @@ EMIT_UNBINDS:
         ret z
         dec e
         call HEAD_ID
+        jr nz,.str
         ld a,57        ; QUAL shrink: inlined EMIT_OP_PARAM_UNBIND
         call EMIT_PARAM_OP
         jr .loop
+.str:
+        xor a                   ; [125][0]: UNBIND
+        call EMIT_STR_OP
+        rst $20
+        jr .loop
 
-; HEAD_DEFINE -- defines the PROC's / FN's label here and records its parameter count.
+; EMIT_STR_OP -- P12.5b: emits opcode 125; A (the sub-code) and BC are kept.
+EMIT_STR_OP:
+        push af
+        ld a,OPC_SFRAME
+        rst $20
+        pop af
+        ret
+
+; HEAD_DEFINE -- defines the PROC's / FN's label here and records its parameter count and types (P12.5b: the signature, 2 bits a parameter, the kind; the first parameter in the highest pair used).
 HEAD_DEFINE:
         call STMT_NAME_LOAD
         call LABEL_DEFINE
         ld hl,(PROC_PARAM_INDEX_TMP)
         inc hl
-        ld a,(hl)               ; n
+        ld e,(hl)               ; n
+        ld hl,0                 ; the signature
+        inc e
+.sig:
+        dec e
+        jr z,.done
+        dec e                   ; (entry order is pn .. p1: n-1 down to 0 gives p1 .. pn)
+        push hl
+        call HEAD_ID
+        pop hl
+        add hl,hl
+        add hl,hl
+        and $10                 ; a string
+        jr z,.num
+        inc l
+.num:
+        inc e
+        jr .sig
+.done:
+        ex de,hl                ; DE = the signature
+        ld hl,(PROC_PARAM_INDEX_TMP)
+        inc hl
+        ld a,(hl)
         jp LABEL_ARITY
 
 ; EMIT_PARAM_OP -- P6.2b: A = 56 (PARAM_BIND) or 57 (PARAM_UNBIND), BC = the id: emits it: [op][lo], or for h >= 1 the wide twin (op + 59 = 115 / 116) [op][lo][h]. Destroys AF, HL.
@@ -5080,14 +5168,37 @@ COMPILE_CALL_STMT:
 ; binds of the other parameters would change the slot a float reference points into). Then the call, and the count is checked against the label's (error 26; a ninth argument too).
 CALL_COMMON:
         ld b,0                  ; the arguments so far
+        ld de,0                 ; P12.5b: the signature (2 bits an argument: 0 number, 1 string)
         ld a,(TOK_TYPE)
         cp TOK_RPAREN
         jr z,.close
 .arg:
         push bc                 ; (parked round the expression only: CHK_ERR and EXPECT need nothing pushed)
+        push de
+        ld a,(TOK_TYPE)         ; does it start a string? (a literal or a name$)
+        cp TOK_STRING
+        jr z,.starts
+        cp TOK_STR_IDENT
+        jr nz,.expr
+.starts:
+        ld a,1
+        ld (STR_ARG),a
+.expr:
         call COMPILE_EXPR_KEEPNAME ; argument -> the VM operand stack. STUDY: a nested "FN f(x)" in it re-stashes STMT_IDENT_NAME_*
+        pop de
         pop bc
         call CHK_ERR           ; RC shrink: return if a compile error is pending
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        ex de,hl
+        ld hl,STR_ARG
+        ld a,(hl)
+        ld (hl),0
+        cp 2
+        jr nz,.num
+        inc e
+.num:
         inc b
         ld a,(TOK_TYPE)
         cp TOK_COMMA
@@ -5096,7 +5207,15 @@ CALL_COMMON:
         cp 8
         ld a,26
         jp z,COMPILE_RAISE_ERROR
+        bit 0,e
+        jr nz,.copy
         call EMIT_FLOAT_COPY
+        jr .comma
+.copy:                          ; P12.5b: [125][1]: the string becomes a temporary (a bind of another parameter would change the variable)
+        ld a,1
+        call EMIT_STR_OP
+        rst $20
+.comma:
         rst $08                 ; consume ','
         jr .arg
 .close:                         ; A = the token
@@ -5107,10 +5226,12 @@ CALL_COMMON:
         ld a,c
         rst $20
         push bc
+        push de
         call EMIT_PLACEHOLDER_24   ; HL = patch address
         ex de,hl                 ; DE = the operand slot just emitted
         call STMT_NAME_LOAD
         call LABEL_REF           ; defined: patched now; else threaded on the chain
+        pop de                   ; DE = the signature
         pop af                   ; A = the argument count
         jp LABEL_ARITY
 

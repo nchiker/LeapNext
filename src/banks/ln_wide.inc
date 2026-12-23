@@ -645,6 +645,13 @@ W_PARAM_BIND:
 ; 116 WPARAM_UNBIND: the nearest T_PARAM frame (FOR frames of both kinds above it are dropped) is restored
 W_PARAM_UNBIND:
     call W_FETCH
+    ld c,T_PARAM
+    call W_TOFRAME
+    call W_PREST
+    ld (WC_CSP),hl
+    jp W_OK
+; W_TOFRAME: C = a frame tag -> HL = the nearest such frame's byte after its tag (FOR frames dropped, WHEN stepped over); any other tag: error 7
+W_TOFRAME:
     ld hl,(WC_CSP)
 .l:
     ld de,(RT_BOT)
@@ -653,7 +660,7 @@ W_PARAM_UNBIND:
     jr z,.err
     add hl,de
     ld a,(hl)
-    cp T_PARAM
+    cp c
     jr z,.f
     ld de,T_FOR_LEN
     cp T_FOR
@@ -666,9 +673,7 @@ W_PARAM_UNBIND:
     jr .l
 .f:
     inc hl
-    call W_PREST
-    ld (WC_CSP),hl
-    jp W_OK
+    ret
 .err:
     ld a,7
     jp GATE_ERR

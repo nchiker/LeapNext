@@ -317,7 +317,11 @@ const FROZEN = {
   "banks/3/bank.lst|PROC_BODY|CSTK_FRAME_LEN": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
   "banks/3/bank.lst|PROC_BODY|PROC_PARAM_INDEX_TMP": 2,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
   "banks/3/bank.lst|LIST_FRAME|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
-  "banks/3/bank.lst|PARSE_HEAD.name|CSYM_FIND_OR_CREATE": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
+  "banks/3/bank.lst|PARSE_HEAD.kind|SYM_FOC": 1,   // P12.5b S1: a head name's kind picks the symbol kind; the string bind; the signature
+  "banks/3/bank.lst|PARSE_HEAD.kind|HEAD_ADD": 1,   // P12.5b S1: a head name's kind picks the symbol kind; the string bind; the signature
+  "banks/3/bank.lst|EMIT_BINDS.sub|EMIT_WIDE": 1,   // P12.5b S1: a head name's kind picks the symbol kind; the string bind; the signature
+  "banks/3/bank.lst|HEAD_DEFINE.sig|HEAD_ID": 1,   // P12.5b S1: a head name's kind picks the symbol kind; the string bind; the signature
+  "banks/3/bank.lst|HEAD_DEFINE.done|PROC_PARAM_INDEX_TMP": 1,   // P12.5b S1: a head name's kind picks the symbol kind; the string bind; the signature
   "banks/3/bank.lst|PARSE_HEAD.err|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
   "banks/3/bank.lst|HEAD_ADD|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
   "banks/3/bank.lst|HEAD_ADD.store|PROC_PARAM_INDEX_TMP": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
@@ -331,7 +335,6 @@ const FROZEN = {
   "banks/3/bank.lst|EMIT_UNBINDS.loop|HEAD_ID": 1,   // P12.5 review L2: HEAD_ADD and HEAD_ID carry the id in BC, so their callers are watched
   "banks/3/bank.lst|HEAD_ADD|HEAD_ADD": 1,   // P12.5 review L2: HEAD_ADD and HEAD_ID carry the id in BC, so their callers are watched
   "banks/3/bank.lst|HEAD_ID|HEAD_ID": 1,   // P12.5 review L2: HEAD_ADD and HEAD_ID carry the id in BC, so their callers are watched
-  "banks/3/bank.lst|PARSE_HEAD.name|HEAD_ADD": 1,   // P12.5 review L2: HEAD_ADD and HEAD_ID carry the id in BC, so their callers are watched
 };
 // P6.2b stage B (as built): bank 0 gained ARR_B_LOAD.hl (the wide scratch-entry entry), W_ARR.sf / W_STORE_N_CORE.f (float address by id16: VM_FLOAT_ADDR+3); HOME lost VM_CARVE_PTRS / VM_INIT_SESSION
 // bodies to bank 0 (stubs now: W_CARVE / W_SESSION read the counts) and gained the INPUT store stubs; COMPILE_NEXT.one_pop is the second FOR_POP of a wide NEXT (S2).

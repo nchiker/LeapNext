@@ -81,11 +81,17 @@ CSTK_LIMIT:     equ $6000               ; the compile stack's lowest byte (D3: t
     IFNDEF PADV_8
     DEFINE PADV_8 0
     ENDIF
-    IFNDEF PADV_9               ; P12.5b: 9 alone (before .plain), 10 B; 1-8 and 10 are 0
-    DEFINE PADV_9 10
+    IFNDEF PADV_9               ; P12.5b: 9 alone (before .plain); 1-8 and 10 are 0
+    DEFINE PADV_9 1
     ENDIF
     IFNDEF PADV_10
     DEFINE PADV_10 0
+    ENDIF
+    IFNDEF PADV_11              ; P12.5b S1: the pads searched again (9: 1, before .plain; 11: 3, before STRARRSYM_FIND_OR_CREATE; 12: 1, ln_whencomp.asm; 5 B in all)
+    DEFINE PADV_11 3
+    ENDIF
+    IFNDEF PADV_12
+    DEFINE PADV_12 1
     ENDIF
 CS_PAD: equ PADV_1
 CS_PAD2: equ PADV_3
@@ -765,6 +771,9 @@ SYM_HI_TO_C:
         ld a,e
         ret
 
+        IF PADV_11 > 0
+        DS PADV_11,$FF       ; P12.5b: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
+        ENDIF
 ; STRARRSYM_FIND_OR_CREATE -- as ARRSYM_FIND_OR_CREATE for a string array (STRARR_SIZE_TMP =
 ; size, STRARR_WIDTH_TMP = width). Out: A = the new array's index, DE = its size.
 STRARRSYM_FIND_OR_CREATE:
@@ -815,7 +824,7 @@ STRARRSYM_LOOKUP:
         ret
 
 ; ---------------------------------------------------------------------------
-; Labels, PROCs and DEF FNs (kind 4): extra = [value:3][signature:2][flags:1] (P12.5). flags: bit 0 = defined, bits 4-7 = the parameter count + 1 (0 = none seen yet). The signature (2 bits a parameter: 0 number) is 9b's; 9a leaves it 0.
+; Labels, PROCs and DEF FNs (kind 4): extra = [value:3][signature:2][flags:1] (P12.5). flags: bit 0 = defined, bits 4-7 = the parameter count + 1 (0 = none seen yet). The signature (P12.5b): 2 bits a parameter, 0 number, 1 string; parameter 1 is in the highest used pair.
 ; Forward references need NO table: an unresolved operand slot holds the
 ; previous unresolved slot's address (0 ends the chain) and the label record
 ; holds the chain head; LABEL_DEFINE walks the chain once and patches it.
@@ -947,14 +956,15 @@ LABEL_DEFINED:
         pop hl
         ret
 
-; LABEL_ARITY -- P12.5: A = an argument or parameter count (0-8) of the stashed name: stored in the label's flags (count + 1 in bits 4-7), or compared with the one there: different = error 26.
-; A name with no record (the table was full): nothing.
+; LABEL_ARITY -- P12.5: A = an argument or parameter count (0-8) of the stashed name, DE = their types (P12.5b: the signature): stored in the label's flags (count + 1 in bits 4-7) and its two signature
+; bytes, or compared with those there: a different count or type = error 26. A name with no record (the table was full): nothing.
 LABEL_ARITY:
         inc a
         add a,a
         add a,a
         add a,a
         add a,a
+        push de
         push af
         call STMT_NAME_LOAD
         ld c,SYM_K_LAB
@@ -962,22 +972,37 @@ LABEL_ARITY:
         jr c,.none
         call LABEL_EXTRA
         ld de,LABEL_EXTRA_LEN-1
-        add hl,de               ; -> flags
-        pop de                  ; D = the count, coded
+        add hl,de               ; -> flags (the signature is in the two bytes before)
+        pop bc                  ; B = the count, coded
+        pop de                  ; DE = the signature
         ld a,(hl)
         and $F0
         jr z,.set
+        cp b
+        jr nz,.differ
+        dec hl
+        ld a,(hl)
         cp d
+        jr nz,.differ
+        dec hl
+        ld a,(hl)
+        cp e
         ret z
+.differ:
         ld a,26
         jp COMPILE_RAISE_ERROR
 .set:
         ld a,(hl)
-        or d
+        or b
         ld (hl),a
+        dec hl
+        ld (hl),d
+        dec hl
+        ld (hl),e
         ret
 .none:
         pop af
+        pop de
         ret
 
 ; ---------------------------------------------------------------------------

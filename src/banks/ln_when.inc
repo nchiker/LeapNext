@@ -105,6 +105,8 @@ W_CLEAR:
 
 ; ---- WHEN_ON / WHEN_OFF (A = 3 / 4): [handler lo][hi][bank] at VM_IP ----
 W_WHEN:
+    cp 5
+    jp z,W_SAVEOP               ; P12.5b: opcode 125 (banks/ln_frames.inc)
     ld hl,(VM_IP)
     ld e,(hl)
     inc hl
@@ -235,6 +237,8 @@ W_TRAP:
     jr z,.hit
     cp T_PARAM
     jr z,.param
+    cp T_SAVE
+    jr z,.save
     cp T_CALL
     jr z,.call
     cp T_FOR
@@ -251,6 +255,11 @@ W_TRAP:
     ld (SPILL_CSP),hl
     cp SPILL_MAGIC
     call z,SPILL_IN             ; the oldest RAM frame: the newest block comes back
+    jr .found
+.save:
+    inc hl
+    call W_SREST                ; HL = the frame's end
+    ld (SPILL_CSP),hl
     jr .found
 .param:
     inc hl                      ; the saved record [tag][lo][h]
@@ -304,6 +313,8 @@ W_SCAN:
     jr z,.len
     ld bc,T_PARAM_LEN
     cp T_PARAM
+    jr z,.len
+    cp T_SAVE                   ; (the same length: asserted in ln_spill.inc)
     jr nz,.no
 .len:
     add hl,bc

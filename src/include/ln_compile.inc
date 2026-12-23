@@ -27,4 +27,5 @@ OPW_PARAM_BIND          EQU 115   ; id16 (PARAM_BIND 56)
 OPW_PARAM_UNBIND        EQU 116   ; id16 (PARAM_UNBIND 57)
 OPW_INPUT_N             EQU 117   ; id16 (INPUT_NUM 50)
 OPW_INPUT_S             EQU 118   ; id16 (INPUT_STR 51)
+OPC_SFRAME              EQU 125   ; P12.5b: [125][sub[, id lo, h]]: 0 UNBIND, 1 COPY a string argument, sub >= 4 BIND (4 string, 6 / 7 array, + 16 local); bank 0 (W_SAVEOP)
 OPW_ARR                 EQU 119   ; sub, id16 [, dims | width]: sub 0..8 = ARR_LOAD, ARR_STORE, STRARR_LOAD, STRARR_STORE, DIM (dims), DIM_STR (width), ARR_LOADN (dims), ARR_STOREN (dims), DIMN

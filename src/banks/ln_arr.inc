@@ -1,5 +1,6 @@
 ARR_PADA EQU 0                  ; P6.2 pads (retuned against t1:p33-banks-watched): before the DIM commit routine, and after the compile-space walker
 CSW_PAD EQU 16
+ARR_PADB EQU 13                 ; P12.5b S1: bank 0 moved: no instruction at $2AAD (t1:p33-banks-watched)
 ; LeapNext P5.2 (docs/parts/P5.2.md 1.3, 1.5): bank 0's half of the arrays: DIM's claim, zero and publish, and the descriptor cache load. Entered through the
 ; table at ln_mgr.inc (ARR_E_DIM, ARR_E_LOAD). MAP_DATA and MEM_FILL_ZERO are slot 0. Neither leaves a pool pair shown: the VM's exit restores it (note 1.4).
 
@@ -583,6 +584,9 @@ ARR_B_LOAD:
 
 ; ARR_B_RESET: the array reset: the data banks released, the data space starts above the store, the cache empty. Destroys AF, BC, DE, HL.
 ARR_B_RESET:
+    ld hl,(RAM_GEN)             ; P12.5b: a new generation of strings and arrays (a T_SAVE frame's saved block is then gone)
+    inc hl
+    ld (RAM_GEN),hl
     ld a,MGR_H_DATA
     call MGR_RELEASE            ; (a count of 0 does nothing)
     ld hl,RAM_HEAP              ; P5.4: the string heap's pages went with the data banks: no page, empty lists
@@ -1228,3 +1232,4 @@ ARR_ST_FIND:
 .next:
     call ARR_ST_ADV
     jr .l
+    DS ARR_PADB, 0              ; NOPs, never run

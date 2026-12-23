@@ -58,6 +58,7 @@ const FROZEN = {
   "banks/0/bank.lst|W_TRAP.found|T_FOR": 1,
   "banks/0/bank.lst|W_TRAP.found|T_FOR_LEN": 1,
   "banks/0/bank.lst|W_TRAP.found|T_PARAM": 1,
+  "banks/0/bank.lst|W_TRAP.save|SPILL_CSP": 1,
   "banks/0/bank.lst|W_TRAP.hit|SPILL_CSP": 1,
   "banks/0/bank.lst|W_TRAP.id|SPILL_CSP": 1,
   "banks/0/bank.lst|W_TRAP|RT_BOT": 1,
@@ -140,10 +141,10 @@ const FROZEN = {
   "banks/0/bank.lst|W_FOR_INIT.alloc|T_FOR": 2,
   "banks/0/bank.lst|W_PARAM_BIND|T_PARAM": 1,
   "banks/0/bank.lst|W_PARAM_BIND|T_PARAM_LEN": 1,
-  "banks/0/bank.lst|W_PARAM_UNBIND.l|RT_BOT": 1,
-  "banks/0/bank.lst|W_PARAM_UNBIND.l|T_FOR": 1,
-  "banks/0/bank.lst|W_PARAM_UNBIND.l|T_FOR_LEN": 1,
-  "banks/0/bank.lst|W_PARAM_UNBIND.l|T_PARAM": 1
+  "banks/0/bank.lst|W_TOFRAME.l|RT_BOT": 1,
+  "banks/0/bank.lst|W_TOFRAME.l|T_FOR": 1,
+  "banks/0/bank.lst|W_TOFRAME.l|T_FOR_LEN": 1,
+  "banks/0/bank.lst|W_PARAM_UNBIND|T_PARAM": 1
 // P6.2b stage B: bank 0's W_CARVE / W_FIND_FW / W_FOR_INIT / W_PARAM_* hold the run-table and frame pointers the carve and the wide frames use (the HOME carve moved there); the HOME carve's own groups are gone.
 };
 

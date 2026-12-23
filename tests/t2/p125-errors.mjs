@@ -17,7 +17,6 @@ const add = (name, lines, ce, line) => CASES.push([name, lines, ce, line]);
 for (const [n, first] of [[1, 'a'], [8, N8]]) {
   add(`PROC 19 after ${n}`, proc(`${first}, 1`), 19, 1);
   add(`PROC trailing comma after ${n}`, proc(`${first},`), 19, 1);
-  add(`PROC a $ name after ${n}`, proc(`${first}, q$`), 19, 1);
   add(`PROC 20 after ${n}`, proc(`${first} q`), 20, 1);
   add(`PROC 27 twice after ${n}`, proc(`${first}, a`), 27, 1);
   add(`PROC 21 after ${n}`, [`PROC p(${first}) PRINT 1`, 'ENDP'], 21, 1);
@@ -27,6 +26,7 @@ for (const [n, first] of [[1, 'a'], [8, N8]]) {
   add(`DEF FN 27 after ${n}`, [`DEF FN f(${first}, a) = 1`], 27, 1);
 }
 add('PROC ninth name', proc(`${N8}, i`), 27, 1);
+add('PROC ninth name, a $ name', proc(`${N8}, q$`), 27, 1);   // P12.5b: a $ name is a parameter now
 add('DEF FN ninth name', [`DEF FN f(${N8}, i) = 1`], 27, 1);
 add('PROC 17', ['PROC 1(a):', 'ENDP'], 17, 1);
 add('PROC 18', ['PROC p a:', 'ENDP'], 18, 1);
@@ -47,7 +47,7 @@ for (const [n, first] of [[1, '1'], [8, A8]]) {
   add(`FN 53 after ${n}`, [`PRINT FN f(${first} 2)`], 53, 1);
   add(`FN a bad argument after ${n}`, [`PRINT FN f(${first}${n === 8 ? ' + ' : ', '})`], 3, 1);
 }
-add('CALL a string argument', ['CALL p(1, a$)', ...proc('a, b')], 3, 1);
+add('CALL a string argument', ['CALL p(1, a$)', ...proc('a, b')], 26, 2);   // P12.5b: the type differs
 add('CALL p(1, )', ['CALL p(1, )', ...proc('a, b')], 3, 1);
 // 26: both orders, forward and backward, FN, the plain label, CALL lab()
 add('26 forward CALL', ['CALL p(1)', ...proc('a, b')], 26, 2);

@@ -146,6 +146,10 @@ SRC_SCR_SIZE        EQU 48
 ; (a data address, 0 = no page), the free list heads of the five classes (16, 32, 64, 128, 256 B; a data address each, 0 = empty) and STR_EMPTY, the one zero byte an empty string reads as. ARR_B_RESET zeroes them.
 RAM_STRTMP          EQU $E400             ; 1024 B: four 256 B string temporaries
 RAM_STRTMP_SIZE     EQU 1024
+; P12.5b: RAM_GEN (bank 0): the CLEAR generation of the data space's strings and arrays [0..1], for the T_SAVE frames; bytes 2..7 are the local arrays' hole (start 3, end 3).
+RAM_GEN             EQU $E2AF
+RAM_GEN_SIZE        EQU 8
+    ASSERT RAM_GEN == $E296 + 25 && RAM_GEN + RAM_GEN_SIZE <= $E2F8
 RAM_HEAP            EQU $E296
 RAM_HEAP_SIZE       EQU 25
 HEAP_BUMP           EQU RAM_HEAP          ; 3
@@ -237,6 +241,7 @@ SPILL_HDR           EQU 6
 T_FOR_LEN           EQU 12                ; the frame sizes (VM_FOR_FRAME_LEN, T_CALL, T_PARAM); bank 0's engine reads them
 T_CALL_LEN          EQU 4
 T_PARAM_LEN         EQU 9
+T_SAVE_LEN          EQU 9                 ; P12.5b: [5][kind][id lo][id h][saved locator 3][generation 2]
 SPILL_E_BASE        EQU $3FF6             ; the three bank-0 entries (JP SPILL_OUT / SPILL_IN / SPILL_FREE): a top-down block at the top of bank 0 (P6.4 review M-3, P6.2b stage 0). $3FF6 not the review's $3FF7: t0's cross-bank rule wants an entry address = $2010 + 3k, and $3FF6 is the highest such start with room for three (last byte $3FFE, one $FF after). HOME names them; later HOME-visible entries go below ($3FF3, $3FF0, ...)
 SPILL_E_OUT         EQU SPILL_E_BASE
 SPILL_E_IN          EQU SPILL_E_BASE + 3

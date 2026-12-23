@@ -71,6 +71,9 @@ COMPILE_WHEN:
         jp c,.drop1
         push bc
         jr .names
+        IF PADV_12 > 0
+        DS PADV_12,$FF          ; P12.5b: as PADV_11 (t1:p33-banks-watched)
+        ENDIF
 .noc:
         call WHEN_HIDDEN
         push bc
