@@ -105,6 +105,7 @@ VM_FOR_POP_OTHER:
 ; VM_OP_EXT_W2's tail (A = opcode - 120, not 2): 3 = WHEN_ON, 4 = WHEN_OFF [handler lo][hi][bank], 5 = opcode 125 (P12.5b); all else is illegal.
 VM_OP_EXT_W3:
     cp 6
+    jp z,OP_PLAY                        ; P12.4: 126, before the bank-0 call
     jp nc,VM_ERR_ILLEGAL_OPCODE
     rst $30
     DB 0

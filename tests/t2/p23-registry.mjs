@@ -1,5 +1,5 @@
 // P2.3 t2:p23-registry: the registry of names and numbers, from the files and the built bank (no machine).
-//  (1) tools/names.json: 127 rows (126 words, SPEED twice: keyword and function); the 76 built rows equal Leap's own two tables (vendor/leap source); tokens 68-99 (100-103 spare), fn_index 32-48
+//  (1) tools/names.json: 128 rows (126 words, SPEED twice and, from P12.4, PLAY twice: keyword and function); the 76 built rows equal Leap's own two tables (vendor/leap source); tokens 68-99 (100-103 spare), fn_index 32-48
 //      and opcodes 78-105 are present, each inside its range, with no duplicate value per class (rows of class KW: tokens; FN: indices, FREE's two built rows excepted; opcodes);
 //      the P12 words and every other new word are NY at P2.3 (the "built" list is the 76 rows of Leap).
 //  (2) src/include/ln_names.inc agrees (the NY rows only; a built word's TOK_KW_ EQU is in the compiler source): every EQU TOK_KW_*/FNI_*/OPC_* of a new word has the value of its row or opcode; the fixed constants are as the note says; OPC_POOL_FIRST is above every opcode.
@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 
 // A reserved word that its part has built (ny false in tools/names.json). Each part adds its own words here, in its own note. P3.3: MODE and PALETTE.
-const BUILT_LATER = new Set(['MODE:P3.3', 'PALETTE:P3.3', 'PIXEL:P3.4', 'INSTR:P5.4', ...['EXP', 'LN', 'ASN', 'ACS', 'ATN', 'BANKS'].map((w) => `${w}:P5.5`), ...['CIRCLE', 'FILL', 'BLOCK', 'FRAME', 'INVERT', 'CPLOT', 'COPY'].map((w) => `${w}:P3.5`), 'ELSEIF:P6.5', ...['FILES', 'DELETE', 'RAMDISK'].map((w) => `${w}:P8.1`), ...['SAVE', 'LOAD'].map((w) => `${w}:P8.2`), ...['CLOSE', 'FPRINT', 'OPEN', 'FLINE', 'FEOF'].map((w) => `${w}:P8.3`), 'NETID:P9.2', ...['SPEED', 'CBEEP', 'MAXSPEED'].map((w) => `${w}:P10.2`), ...['REG', 'MEMCOPY', 'KEY'].map((w) => `${w}:P10.3`), 'REPEAT:P12.1', 'SELECT:P12.2', 'WHEN:P12.3', ...['PICTURE', 'FLIP', 'CAMERA', 'FRAMES'].map((w) => `${w}:P7.1`), ...['SPRITE', 'MOVE', 'SHOW', 'HIDE', 'GRAB', 'TOUCH', 'HIT'].map((w) => `${w}:P7.2`)]);   // P6.5: ELSEIF   // P3.4: PIXEL (fn_index 32, its jump-table entry and its decompiler row)
+const BUILT_LATER = new Set(['MODE:P3.3', 'PALETTE:P3.3', 'PIXEL:P3.4', 'INSTR:P5.4', ...['EXP', 'LN', 'ASN', 'ACS', 'ATN', 'BANKS'].map((w) => `${w}:P5.5`), ...['CIRCLE', 'FILL', 'BLOCK', 'FRAME', 'INVERT', 'CPLOT', 'COPY'].map((w) => `${w}:P3.5`), 'ELSEIF:P6.5', ...['FILES', 'DELETE', 'RAMDISK'].map((w) => `${w}:P8.1`), ...['SAVE', 'LOAD'].map((w) => `${w}:P8.2`), ...['CLOSE', 'FPRINT', 'OPEN', 'FLINE', 'FEOF'].map((w) => `${w}:P8.3`), 'NETID:P9.2', ...['SPEED', 'CBEEP', 'MAXSPEED'].map((w) => `${w}:P10.2`), ...['REG', 'MEMCOPY', 'KEY'].map((w) => `${w}:P10.3`), 'REPEAT:P12.1', 'SELECT:P12.2', 'WHEN:P12.3', 'PLAY:P12.4', ...['PICTURE', 'FLIP', 'CAMERA', 'FRAMES'].map((w) => `${w}:P7.1`), ...['SPRITE', 'MOVE', 'SHOW', 'HIDE', 'GRAB', 'TOUCH', 'HIT'].map((w) => `${w}:P7.2`)]);   // P6.5: ELSEIF   // P3.4: PIXEL (fn_index 32, its jump-table entry and its decompiler row)
 
 export default async function run(ctx) {
   const txt = (p) => Buffer.from(ctx.file(p)).toString('utf8'), problems = [];
@@ -18,7 +18,7 @@ export default async function run(ctx) {
   const d = JSON.parse(txt('tools/names.json')), rows = d.rows, inc = txt('src/include/ln_names.inc');
   const num = (x) => (x.startsWith('$') ? parseInt(x.slice(1), 16) : parseInt(x, 10));
   // (1)
-  if (rows.length !== 127) bad(`(1) ${rows.length} rows, not 127`);
+  if (rows.length !== 128) bad(`(1) ${rows.length} rows, not 128`);
   if (rows.filter((r) => r.name === 'SPEED').length !== 2) bad('(1) SPEED is not in two rows');
   // the 76 built rows are Leap's own two tables: tools/make-names.mjs checks them against vendor/leap (a unit may not read vendor/) and refuses otherwise; here only their number and shape
   const bk = rows.filter((r) => r.part === 'built' && r.cls === 'KW'), bf = rows.filter((r) => r.part === 'built' && r.cls === 'FN');
@@ -30,7 +30,7 @@ export default async function run(ctx) {
     if (r.part !== 'built') {
       if (!r.ny && !BUILT_LATER.has(`${r.name}:${r.part}`)) bad(`(1) ${r.name} (${r.part}) is not NY and no part has recorded building it`);   // P3.3: MODE and PALETTE
       if (r.cls === 'KW' && (v < 68 || v > 101)) bad(`(1) ${r.name} token ${v} outside 68-101`);
-      if (r.cls === 'FN' && (v < 32 || v > 48)) bad(`(1) ${r.name} fn_index ${v} outside 32-48`);
+      if (r.cls === 'FN' && (v < 32 || v > 50 || v === 49)) bad(`(1) ${r.name} fn_index ${v} outside 32-48 and 50`);
     } else if (r.ny) bad(`(1) built row ${r.name} is NY`);
   }
   for (let t = 68; t <= 101; t++) if (!seen.tok.has(t)) bad(`(1) token ${t} unused`);
@@ -56,7 +56,7 @@ export default async function run(ctx) {
       if (name[0] !== String.fromCharCode(65 + g)) bad(`(3) ${name} is in group ${String.fromCharCode(65 + g)}`);
     }
   }
-  const key = (r) => JSON.stringify(r.cls === 'KW' ? [r.name, 'KW', r.tok, !!r.ny, r.name === 'SPEED'] : [r.name, 'FN', r.argc, r.idx, r.argtype, !!r.ny, false]);
+  const key = (r) => JSON.stringify(r.cls === 'KW' ? [r.name, 'KW', r.tok, !!r.ny, r.name === 'SPEED' || r.name === 'PLAY'] : [r.name, 'FN', r.argc, r.idx, r.argtype, !!r.ny, false]);
   const want = new Map(); for (const r of rows) want.set(key(r), (want.get(key(r)) ?? 0) + 1);
   for (const r of dec) { const kk = r.cls === 'KW' ? JSON.stringify([r.name, 'KW', r.tok, r.ny, r.dual]) : JSON.stringify([r.name, 'FN', r.argc, r.idx, r.argtype, r.ny, r.dual]); if (!want.has(kk)) bad(`(3) the bank has a row that names.json does not: ${kk}`); else want.set(kk, want.get(kk) - 1); }
   if (dec.length !== rows.length) bad(`(3) the bank decodes to ${dec.length} rows, names.json has ${rows.length}`);

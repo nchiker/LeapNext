@@ -73,3 +73,6 @@ CHIP_ERR_RESET:
     out ($2F),a
     jp WIN_RESHOW             ; P4.3 (PLAN 1.8 R6 step 3): the windows back, after the engine wait above (R8); keeps all but AF
 GATE_END:
+    IFDEF V2_PRODUCTION
+    INCLUDE "rom/ln_pltail.asm"   ; P12.4
+    ENDIF

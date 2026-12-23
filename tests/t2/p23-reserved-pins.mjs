@@ -65,7 +65,9 @@ const SHAPES = [
 export function shapeProblems(words0) {
   const out = [];
   // P10.3: KEY is built (no function word is reserved any more); the shapes below that model a reserved function word use a synthetic row for it
-  const words = words0.some((r) => r.cls === 'FN' && r.ny && r.name === 'KEY') ? words0 : [...words0, { name: 'KEY', cls: 'FN', ny: true, argtype: 0 }];
+  const fn = words0.some((r) => r.cls === 'FN' && r.ny && r.name === 'KEY') ? words0 : [...words0, { name: 'KEY', cls: 'FN', ny: true, argtype: 0 }];
+  // P12.4: PLAY is built, no keyword is reserved either; the shapes use a synthetic NY row for it too
+  const words = fn.some((r) => r.cls === 'KW' && r.ny && r.name === 'PLAY') ? fn : [...fn, { name: 'PLAY', cls: 'KW', ny: true }];
   for (const [lines, want] of SHAPES) {
     const got = pinRule(lines, words), ok = want === null ? got === null : want.refuse ? !!got?.refuse : JSON.stringify(got) === JSON.stringify(want);
     if (!ok) out.push(`pinRule ${JSON.stringify(lines)}: ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`);

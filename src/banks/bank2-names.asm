@@ -32,6 +32,7 @@ E_ERRLINE: JP B3_ERRLINE_X                              ; P6.5 e: bank 3's B3_ER
     DS $2030 - $, $FF
     INCLUDE "banks/ln_names_code.inc"
     INCLUDE "banks/ln_names_rows.inc"
+    DS 4, $FF                                            ; P12.4: the PLAY() row moved the code: no instruction at $263E, $2AAD or $2AB0 (watched fetch addresses; t2:p23-registry (5))
     INCLUDE "banks/ln_src.inc"
     INCLUDE "banks/ln_errline.inc"                       ; P6.5 e
     INCLUDE "banks/ln_compcold.inc"                      ; P12.5b: the compiler's cold routines

@@ -410,6 +410,7 @@ TOK_KW_COPY:        equ 76
 TOK_KW_REPEAT:      equ 96   ; P12.1: built (ny false in tools/names.json)
 TOK_KW_SELECT:      equ 97   ; P12.2: built (ny false in tools/names.json)
 TOK_KW_WHEN:        equ 98   ; P12.3: built (ny false in tools/names.json)
+TOK_KW_PLAY:        equ 99   ; P12.4: PLAY (statement) and PLAY() (function): the second dual word
 TOK_KW_PLOT:        equ 31
 TOK_KW_LINE:        equ 32   ; R7 Phase 2: the REAL remainder of this
 TOK_KW_BEEP:        equ 33    ; ROM's own graphics/system statement set
@@ -1781,6 +1782,8 @@ COMPILE_FACTOR:
         cp TOK_IDENT
         jr z,.ident
         cp TOK_KW_SPEED          ; P10.2: SPEED is also a function: in an expression it is SPEED() (fn 46, found by its text as any built-in)
+        jp z,.not_dimn
+        cp TOK_KW_PLAY           ; P12.4: so is PLAY: PLAY() (fn 50)
         jp z,.not_dimn
         cp TOK_KW_FN
         jp z,.udf_call           ; post-R9 DEF FN reintegration
@@ -3298,6 +3301,28 @@ COMPILE_LOAD:
         rst $20
         ret
 
+; P12.4: PLAY a$ [, b$ [, c$]] -> [OPC_PLAY][n] with the n strings on the stack. A fourth is refused by the statement's end.
+OPC_PLAY        EQU 126
+COMPILE_PLAY:
+        ld b,0
+.arg:   rst $08                 ; consume PLAY, or the comma
+        push bc
+        call COMPILE_STR_EXPR
+        pop bc
+        call CHK_ERR
+        inc b
+        ld a,b
+        cp 3
+        jr z,.emit
+        ld a,(TOK_TYPE)
+        cp TOK_COMMA
+        jr z,.arg
+.emit:  ld a,OPC_PLAY
+        rst $20
+        ld a,b
+        rst $20
+        ret
+
 ; P7.1: FLIP, no arguments.
 COMPILE_FLIP:
         rst $08                 ; consume FLIP
@@ -4673,7 +4698,7 @@ STMT_TABLE:
         DW ($81<<8)|OPC_NETID                                    ; token 91 (NETID: P9.2)
         DW ($81<<8)|OPC_SPEED, ($83<<8)|OPC_CBEEP, ($82<<8)|OPC_REG, ($85<<8)|OPC_MEMCOPY   ; tokens 92-95 (SPEED CBEEP: P10.2; REG MEMCOPY: P10.3)
         DW COMPILE_REPEAT, COMPILE_SELECT                        ; tokens 96-97 (REPEAT: P12.1; SELECT: P12.2)
-        DW COMPILE_WHEN, COMPILE_STATEMENT_LIST.not_yet                      ; tokens 98-99 (WHEN: P12.3; PLAY: step 10, the lexer refuses it)
+        DW COMPILE_WHEN, COMPILE_PLAY                                        ; tokens 98-99 (WHEN: P12.3; PLAY: P12.4)
         DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2)
         ASSERT $ - STMT_TABLE == 204
 

@@ -360,6 +360,9 @@ export const R3_ALLOW = [
   ...['FN_SELH', 'FN_WR_CMD', 'FN_WAIT', 'FN_ERR', 'FN_AVAIL', 'FN_OPENED', 'FN_OPEN', 'FN_READ', 'FN_CLOSEU', 'FN_ABORTALL', 'FN_EOF', 'FN_WRITE', 'FN_NETID'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the network part registers $D0-$D9 (select $27, data $2F); the only user', part: 'none (P9.1; P9.2 adds FN_EOF, FN_WRITE, FN_NETID: the link)' })),
   // P10.1: the hardware words (bank 5, banks/ln_hw.inc): DMA STOP, AY 2 and the speed by constant; B5_HW's SOUND chip 2 selects a run-time register by OUT (C): two sites (t1:p101-regs checks the rest).
+  // P12.4: PLAY's player (bank 1, banks/ln_play.inc): the second AY. PL_AY selects a run-time register (the voice's): two OUT (C) sites; PL_MIXRD reads register 7 by constant.
+  { listing: 'banks', label: 'PL_AY', count: 2, reason: 'AY 2 register $80 + r (select $27, data $2F) of PLAY: the voice is a run-time value, so an OUT (C) pair', part: 'none (P12.4)' },
+  { listing: 'banks', label: 'PL_MIXRD', count: 0, reason: 'AY 2 register 7 read (select $87 on $27)', part: 'none (P12.4)' },
   { listing: 'banks', label: 'B5_HW', count: 2, reason: 'AY 2 register $80 + r (select $27, data $2F) of SOUND chip,r,v: r is a run-time value (0-15, checked), so an OUT (C) pair', part: 'none (P10.1)' },
   ...['B5_HW_EXIT', 'B5_HW_SPDBACK', 'B5_HW_RESET'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'DMA STOP $F1, AY 2 $87-$8A and the speed $08 (select $27, data $2F), by constant: the VM exit and NEW', part: 'none (P10.1)' })),
   // P10.2: SPEED and CBEEP (bank 5, B5_HW_MORE and B5_CBEEP: the speed $08 and its ceiling $09, by constant) and SPEED() and MAXSPEED() (HOME, ln_modes.asm: reads of $08 and $09); no OUT (C) or block-out site.

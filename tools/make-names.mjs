@@ -64,7 +64,7 @@ export function generate() {
   for (const [k, rs] of groups) {
     rows.push(`G_${k}:`);
     for (const r of rs) {
-      const fl = (r.ny ? 0x10 : 0) | (r.cls === 'FN' ? 0x20 : 0) | (r.name === 'SPEED' && r.cls === 'KW' ? 0x40 : 0);
+      const fl = (r.ny ? 0x10 : 0) | (r.cls === 'FN' ? 0x20 : 0) | ((r.name === 'SPEED' || r.name === 'PLAY') && r.cls === 'KW' ? 0x40 : 0);
       const b0 = `${r.name.length}|$${fl.toString(16).toUpperCase().padStart(2, '0')}`;
       rows.push(r.cls === 'KW' ? `    DB ${b0}, "${r.name}", ${r.tok}   ; ${r.part}` : `    DB ${b0}, "${r.name}", ${r.argc}, ${r.idx}, $${r.argtype.toString(16).toUpperCase().padStart(2, '0')}   ; ${r.part}`);
     }

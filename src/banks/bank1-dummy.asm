@@ -14,6 +14,8 @@ OTHER EQU 0
     JP B1_NUM
     INCLUDE "banks/ln_num.inc"                           ; P5.5: EXP LN ASN ACS ATN (docs/parts/P5.5.md)
     ASSERT $ <= B1_E_NUM + 1400                             ; P5.5 limit (owner decision D1): 1.4K of bank 1
+    INCLUDE "include/ln_text.inc"                        ; CH_SEL, CH_DAT
+    INCLUDE "banks/ln_play.inc"                          ; P12.4: PLAY (docs/parts/P12.4.md)
     ASSERT $ <= $4000
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

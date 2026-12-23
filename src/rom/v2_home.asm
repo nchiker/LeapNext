@@ -47,7 +47,7 @@ V2_COLD_START:
     ld (VARS_START), hl
     ld hl, RT_FLOOR                   ; P12.4: above the music's strings and cells (rom/ln_ram.inc)
     ld (RT_LIMIT), hl                ; P4.4b: the floor of the run tables and control stack
-    call NK_INIT                     ; P3.2: the native keys (kernel/interrupt/ln_keys.asm): the cells, and $24 bit 0 when the keyboard part is fitted; then KBD_ISR_INIT (same size as the call it replaces)
+    call PL_BOOT                     ; P12.4: PL_ON = 0, then NK_INIT. P3.2: the native keys (kernel/interrupt/ln_keys.asm): the cells, and $24 bit 0 when the keyboard part is fitted; then KBD_ISR_INIT (same size as the call it replaces)
     im 1
     ei
     ld a,2
@@ -140,6 +140,7 @@ V2_SHELL_ENTRY:
     INCLUDE "rom/exrom_files.asm"            ; P2.5: SAVE / LOAD / VERIFY
     INCLUDE "rom/ln_codebank.asm"            ; P6.3: the VM's code-bank bodies (the last HOME code: D-N8)
     INCLUDE "rom/ln_when.asm"                ; P12.3: WHEN ERROR's HOME side
+    INCLUDE "rom/ln_play.asm"                ; P12.4: PLAY's HOME side
     INCLUDE "rom/ln_shim.asm"               ; P1.1: LeapNext's boot shim in the free run at $3EF2 (PLAN 1.3)
     IF $ < V2_HOME_IMAGE_END
     DS V2_HOME_IMAGE_END - $, $FF

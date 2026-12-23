@@ -30,13 +30,23 @@ const OK = [
                                                                                                                     // names that are only function words, as targets
 ];
 
+// P12.4 built PLAY, the last reserved word: the NOT YET path is tested on a patched bank 2 whose PLAY keyword row has the NY flag again (the made-up row of docs/parts/P12.4.md 8).
+function reserved(ctx) {
+  const banks = ctx.derived(ctx.file('out/build/leapnext-banks.bin')), pat = [0x44, 0x50, 0x4C, 0x41, 0x59, 99];   // length 4 | dual, "PLAY", token 99
+  let at = -1;
+  for (let i = 2 * 8192; i < 3 * 8192 && at < 0; i++) if (pat.every((b, j) => banks[i + j] === b)) at = i;
+  if (at < 0) throw new Error('the PLAY keyword row was not found in bank 2');
+  banks[at] |= 0x10;
+  return { home: ctx.file('out/build/leapnext-0.rom'), ex: ctx.file('out/build/leapnext-1.rom'), banks };
+}
+
 export default async function run(ctx) {
   const sym = (n) => { try { return ctx.sym('build-exrom', n); } catch { return ctx.sym('build-home', n); } };
-  const msgNames = new Map();
+  const patched = reserved(ctx), msgNames = new Map();
   for (const n of parseSyms(SYM_FILES.map((f) => Buffer.from(ctx.file(f)).toString('utf8'))).order) if (n.startsWith('V2_MSG_')) { try { msgNames.set(sym(n), n.slice(7)); } catch { /* removed */ } }
   msgNames.set(sym('V2_MSG_NOTYET'), 'NOTYET');
   const glyphFile = glyphPath(JSON.parse(Buffer.from(ctx.file('out/baseline/meta.json')).toString('utf8')).images.key);
-  const env = makeEnv({ read: (p) => ctx.file(p), newMachine: () => ctx.machine('full', { images: 'build' }), glyphFile, symbols: { sym, msgNames } });
+  const env = makeEnv({ read: (p) => ctx.file(p), newMachine: () => ctx.machine('full', patched), glyphFile, symbols: { sym, msgNames } });
   const problems = [], one = (lines) => runCase(env, { set: 'p23', id: 'x', lines, keys: [], maxi: 60_000_000, packages: [], tags: [] }, 'run');
   for (const [lines, line] of ERR) {
     const ce = CODE.get(JSON.stringify(lines)) ?? 72, msg = ce === 72 ? 'NOTYET' : ce === 32 ? 'SYNTAX ERROR 32' : 'SYNTAX ERROR 2', ln = line;
@@ -51,7 +61,7 @@ export default async function run(ctx) {
   }
   // typed at the prompt: an immediate statement goes through the session path (shell .undo) and stops with the message; the program is not stored
   {
-    const S = ctx.syms('build-exrom', 'build-home'), iok = S.get('IO_READ_KEY'), m = ctx.machine('full', { images: 'build' });
+    const S = ctx.syms('build-exrom', 'build-home'), iok = S.get('IO_READ_KEY'), m = ctx.machine('full', patched);
     const type = (s) => { typeKeys(m, S, [...Buffer.from(s, 'latin1'), 13], { maxInstr: 200_000_000 }); if (runUntil(m, [iok], { maxInstr: 200_000_000 }).status !== 'HIT') throw new Error(`no key wait after ${s}`); };
     if (runUntil(m, [iok], { maxInstr: 80_000_000 }).status !== 'HIT') throw new Error('boot did not reach IO_READ_KEY');
     type(':PLAY 1,2,3');

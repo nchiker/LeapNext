@@ -1067,7 +1067,7 @@
    "cls": "KW",
    "tok": 99,
    "sym": "TOK_KW_PLAY",
-   "ny": true,
+   "ny": false,
    "part": "P12.4"
   },
   {
@@ -1238,6 +1238,15 @@
    "argtype": 0,
    "ny": false,
    "part": "P10.3"
+  },
+  {
+   "name": "PLAY",
+   "cls": "FN",
+   "argc": 0,
+   "idx": 50,
+   "argtype": 0,
+   "ny": false,
+   "part": "P12.4"
   }
  ]
 }
