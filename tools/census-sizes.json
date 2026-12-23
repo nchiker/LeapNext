@@ -18,6 +18,7 @@
   "VM_STACK_TOP": "initial SP of the paged operand stack $DFFF (P4.4b): an edge, not a cell",
   "VM_STACK_FLOOR": "the lowest entry of the paged operand stack $DC00 (P4.4b): 1,024 B to VM_STACK_TOP, in slots 5-6, not fixed RAM",
   "RUN_BASE": "the floor of the run tables and control stack $A000 (P4.4b: ln_ram.inc), RT_LIMIT's value; not a cell",
+  "RT_FLOOR": "P12.4: the floor of the run tables and control stack $A320, above PLAY's strings and cells (ln_ram.inc); not a cell",
   "RUN_TOP": "the top of the run tables = the start of the operand stack $DC00 (P4.4b: ln_ram.inc); not a cell",
   "PROG_AREA_MAX": "top of program RAM = V2_SOURCE_END $8000 (P4.3)",
   "V2_COMPILE_STACK_FLOOR": "compile stack floor (stack headroom edge), not a cell [R exrom_v2_compiler.asm:4361]",

@@ -3908,6 +3908,8 @@ STR_KEY_FN:    db "KEY"
 STR_KEY_FN_LEN: equ $-STR_KEY_FN
 STR_POW_FN:    db "POW"
 STR_POW_FN_LEN: equ $-STR_POW_FN
+STR_PLAY_FN:   db "PLAY"
+STR_PLAY_FN_LEN: equ $-STR_PLAY_FN
 STR_MID_FN:    db "MID$"
 STR_MID_FN_LEN: equ $-STR_MID_FN
 
@@ -4029,6 +4031,8 @@ DECOMP_BUILTIN_FN_TABLE:
         db STR_KEY_FN_LEN, 1, 0
         dw STR_POW_FN               ; 49 x ^ y (P12.1, OD21-c; shown as POW(x,y): the decompiler is in the test images only, so fn 49 is exempt from the "valid re-rendering" bar; review nit 4, accepted)
         db STR_POW_FN_LEN, 2, 0
+        dw STR_PLAY_FN              ; 50 PLAY() (P12.4)
+        db STR_PLAY_FN_LEN, 0, 0
 
 STR_GOTO:      db "GOTO "
 STR_GOTO_LEN:  equ $-STR_GOTO

@@ -1,5 +1,5 @@
 // P6.2b t1:p62b-ops (docs/parts/P6.2b.md 6.2, 3.2): each wide opcode against its narrow twin on the same values. A body of statements (INT, float, negative, string up to 255 chars, 1-D / 2-D / float / string
-// array elements, FOR with step and down step, a PROC parameter, INPUT of a number and a string) is run with its names at wide ids (252 = h 1 lo 0, 251, 503 = h 1 lo 251, 504, 1,003 numbers and strings;
+// array elements, FOR with step and down step, a PROC parameter, INPUT of a number and a string) is run with its names at wide ids (252 = h 1 lo 0, 251, 503 = h 1 lo 251, 504, 903 numbers and strings;
 // arrays 255, 256, 4,092 (the last id a 2-array program can reach below the 4,095 cap)) and with the same names at narrow ids; the screens must be equal. The value and the temp index never exceed one byte (the screen is the proof: no wrong result at id 252 = lo 0).
 import { pathToFileURL } from 'node:url';
 import { session } from '../lib/p53.mjs';
@@ -30,7 +30,7 @@ export default async function run(ctx) {
   const rows = (lines) => { const s = session(ctx); s.F.setProgram(lines); const r = s.run(); return `${s.byte('COMPILE_ERROR_CODE')}/${s.byte('VM_ERROR_CODE')}/${r.join('|').replace(/LINE \d+/g, 'LINE n')}`; };
   const narrow = rows([...defs.map((x) => sub(x, { T: 'tn', U: 'un', S: 'sn$', A: 'an', B: 'bn', C: 'cn$', k: 'kn' })), ...body.map((x) => sub(x, { T: 'tn', U: 'un', S: 'sn$', A: 'an', B: 'bn', C: 'cn$', k: 'kn' })), 'END']);
   if (!/^0\/0\//.test(narrow) || narrow.length < 60) bad.push(`the narrow twin did not run: ${narrow.slice(0, 80)}`);
-  for (const id of [251, 252, 253, 503, 504, 1003]) {
+  for (const id of [251, 252, 253, 503, 504, 903]) {   // 903 (h 3), was 1,003: PLAY's 800 B below the run tables (P12.4, RT_FLOOR) leave 1,003 numbers and the 2-D arrays out of memory
     // numbers T, U, k at ids id, id+1, id+2 (after `id` fillers); strings / arrays at their own edge ids
     const nm = { T: 'tn', U: 'un', S: 'sn$', A: 'an', B: 'bn', C: 'cn$', k: 'kn' };
     const lines = [...fill(id, 'f'), ...sfill(id, 'g'), ...dimfill(Math.min(id + 4, 4094), 1, 'h'), ...defs.map((x) => sub(x, nm)), ...body.map((x) => sub(x, nm)), 'END'];
@@ -89,7 +89,7 @@ export default async function run(ctx) {
     if (!/84hi2/.test(a)) bad.push(`INPUT narrow twin printed "${a}" (want 84hi2)`);
     if (a !== b) bad.push(`INPUT of a wide number and string: "${b}", narrow "${a}"`); }
   notes.push('wide string array (load, store, DIM$ truncation), DIMN, re-DIM, PROC parameter, error 10 for an un-DIMmed wide array and a completed wide INPUT equal their narrow twins');
-  notes.push(`the 11 wide opcode families equal the narrow twin (${narrow.length} chars of screen) at ids 251 / 252 / 253 / 503 / 504 / 1,003 and arrays 255 / 256 / 4,092`);
+  notes.push(`the 11 wide opcode families equal the narrow twin (${narrow.length} chars of screen) at ids 251 / 252 / 253 / 503 / 504 / 903 and arrays 255 / 256 / 4,092`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join(' | ') : notes.join('; ') };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't1:p62b-ops');
