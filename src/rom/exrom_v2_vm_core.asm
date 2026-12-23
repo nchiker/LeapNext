@@ -2713,65 +2713,44 @@ OP_STORE_STR_VAR:               ; P5.4: STR_STORE (rom/ln_str.asm) copies the so
         call STR_STORE
         jp (iy)
 
-OP_STR_CONCAT:
-        call VM_STR_ALLOC_TEMP  ; QUAL (Q-02): destination picked while both operands are still on
-        ld (VM_STR_DST_ADDR_TMP),hl ; the stack, so it is neither of them (b must survive the copy of a)
-        ld (VM_STR_LIT_TEMPIDX_TMP),a
+OP_STR_CONCAT:                  ; P12.5b: a temporary on the left is appended to in place (it has one owner on the stack): no new temporary, no copy
+        ld hl,(VM_SP)
+        push hl                 ; the SP with both operands
         rst $10                 ; HL = b's index
         ld a,l
         ld (VM_STR_CONCAT_B_TMP),a
         rst $10                 ; HL = a's index
         ld a,l
-        call VM_STR_ADDR        ; HL -> a's record
-        ld (VM_STR_SRC_ADDR_TMP),hl
-        ld hl,(VM_STR_SRC_ADDR_TMP)
-        ld a,(hl)               ; a's length
-        ld c,a                  ; C = running combined length so far
-        inc hl                  ; HL -> a's content
-        ld de,(VM_STR_DST_ADDR_TMP)
-        inc de                  ; DE -> dest content (length byte written last)
-        ld b,a
-        or a
-        jr z,.a_copy_done
-.a_copy_loop:
-        ld a,(hl)
-        ld (de),a
-        inc hl
-        inc de
-        djnz .a_copy_loop
-.a_copy_done:
-        ld (VM_STR_RUNNING_DST_TMP),de  ; DE must not survive the next
-                                           ; call across a register —
-                                           ; VM_STR_ADDR uses DE as its own
-                                           ; scratch internally (see this
-                                           ; cell's own equ comment)
+        ld hl,(VM_SP)
+        ex (sp),hl              ; HL = the SP with both, (SP) = without
+        ld (VM_SP),hl           ; both operands are on the stack while a temporary is picked, so it is not b's (QUAL Q-02)
+        call STR_TO_TEMP        ; A = a temporary holding a (a itself when it is one), HL = its record
+        pop de
+        ld (VM_SP),de
+        push af
+        push hl
         ld a,(VM_STR_CONCAT_B_TMP)
-        call VM_STR_ADDR        ; HL -> b's record
-        ld a,(hl)               ; b's length
-        inc hl                  ; HL -> b's content
-        ld de,(VM_STR_RUNNING_DST_TMP)  ; restore the real dest pointer
-        ld b,a
-        or a
-        jr z,.b_copy_done
-.b_copy_loop:
-        ld a,c
-        cp 255
-        jr nc,.b_copy_done      ; already at the 255-byte cap (P5.4; was 31): stop, truncate
-        ld a,(hl)
-        ld (de),a
+        call VM_STR_ADDR        ; HL -> b's record (a temporary is not mapped)
+        ex de,hl
+        pop hl                  ; HL -> the left temporary's record
+        ld a,(de)               ; b's length
+        ld c,(hl)               ; a's length
+        add a,c
+        jr nc,.sum
+        ld a,255                ; the 255-byte cap (P5.4): stop, truncate
+.sum:
+        ld (hl),a
+        sub c                   ; A = the bytes of b that fit
+        jr z,.done
+        ld b,0
         inc hl
+        add hl,bc               ; past a's content
         inc de
-        inc c
-        djnz .b_copy_loop
-.b_copy_done:
-                                ; QUAL (Q-28): no NUL (a 31-character result put it past the record)
-                                ; (was: xor a / ld (de),a -- null-terminate the combined content --
-                                  ; same real bug class as OP_PUSH_STR_LIT's
-                                  ; own fix: DE is still the write cursor
-                                  ; right after the last copied byte here
-        ld hl,(VM_STR_DST_ADDR_TMP)
-        ld (hl),c               ; write the final combined length byte
-        ld a,(VM_STR_LIT_TEMPIDX_TMP)
+        ex de,hl
+        ld c,a
+        ldir
+.done:
+        pop af
         ld l,a
         ld h,0
         jp PUSH_STR_CONTINUE

@@ -244,7 +244,6 @@ const FROZEN = {
   "home.lst|OP_PARAM_UNBIND|VM_FLOAT_ADDR": 1,
   "home.lst|OP_PARAM_UNBIND|VM_SYM_ADDR": 1,
   "home.lst|OP_STORE_STR_VAR|STR_STORE": 1,
-  "home.lst|OP_STR_CONCAT.a_copy_done|VM_STR_ADDR": 1,
   "home.lst|OP_STR_CONCAT|VM_STR_ADDR": 1,
   "home.lst|STRARR_STORE_V|VM_STR_ADDR": 1,
   "home.lst|STR_LOC|STR_LOC": 1,

@@ -612,5 +612,5 @@
   "CSTK_PUSH.ok",
   "SYM_ADD.fail",
   "SYM_FIND.rec",
-  "SYM_FIND.skip", "VM_CARVE_PTRS.mul", "VM_CARVE_PTRS.mulend", "VM_CARVE_PTRS.table", "VM_INIT_SESSION.k0", "VM_INIT_SESSION.k1", "VM_INIT_SESSION.move", "VM_INIT_SESSION.mul", "VM_INIT_SESSION.top"]
+  "SYM_FIND.skip", "VM_CARVE_PTRS.mul", "VM_CARVE_PTRS.mulend", "VM_CARVE_PTRS.table", "VM_INIT_SESSION.k0", "VM_INIT_SESSION.k1", "VM_INIT_SESSION.move", "VM_INIT_SESSION.mul", "VM_INIT_SESSION.top", "OP_STR_CONCAT.a_copy_done", "OP_STR_CONCAT.a_copy_loop", "OP_STR_CONCAT.b_copy_done", "OP_STR_CONCAT.b_copy_loop"]
 }
