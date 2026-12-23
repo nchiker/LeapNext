@@ -10,17 +10,28 @@
 V2_VERSION_LEN EQU $ - V2_VERSION_TEXT
     ASSERT V2_VERSION_LEN <= 20
 
-; V2_VER_STATUS -- Out: Z = no version pending; NZ = the version copied into V2_STATUS_BUF (with its 0).
+; V2_VER_STATUS -- Out: Z = no version pending; NZ = the version copied into V2_STATUS_BUF (with its 0), or PROGRAM KEPT when a program came back over Reset (P6.6).
 ; Destroys: A, BC, DE, HL.
 V2_VER_STATUS:
     ld a,(V2_VER_FLAG)
     or a
     ret z
+    ld hl,(SRC_LINES)             ; P6.6: nothing has run or been typed yet, so lines here were recovered
+    ld a,h
+    or l
     ld hl,V2_VERSION_TEXT
-    ld de,V2_STATUS_BUF
     ld bc,V2_VERSION_LEN
-    ldir                          ; (keeps Z clear)
+    jr z,.copy
+    ld hl,V2_KEPT_TEXT
+    ld bc,V2_KEPT_LEN
+.copy:
+    ld de,V2_STATUS_BUF
+    ldir
+    or 1                          ; NZ
     ret
+V2_KEPT_TEXT:
+    DB "PROGRAM KEPT",0
+V2_KEPT_LEN EQU $ - V2_KEPT_TEXT
 
 ; V2_VER_SCOPE -- Out: A = V2_REDRAW_SCOPE, or 0 (a full redraw, scope cleared) on the redraw that takes
 ; the version off the status row. Destroys: HL.

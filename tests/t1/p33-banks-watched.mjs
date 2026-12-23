@@ -37,19 +37,19 @@ export default async function run(ctx) {
     let top = 0; for (const raw of lst.split('\n')) { const m = /^\s*\d+\+*\s*([0-9A-F]{4})\s+((?:[0-9A-F]{2}\s)+)/.exec(raw.slice(0, 200)); if (m) top = Math.max(top, parseInt(m[1], 16) + m[2].trim().split(/\s+/).length); }
     notes.push(`bank ${bank}: ${r.count} instruction starts, none at the ${watched.length} watched addresses, ends at $${top.toString(16).toUpperCase()}, plants caught (instruction start, prefix one below)`);
   }
-  // P6.2b stage 0 (P6.4 review M-3): bank 0 ends in the entry block $3FF6-$3FFE (HOME names it); no watched address lies in $3FF0-$3FFF (the block and the room for later entries), and the last code byte of bank 0 is below it
+  // P6.2b stage 0 (P6.4 review M-3): bank 0 ends in the entry block $3FF6-$3FFE (HOME names it; P6.6 2.2: the warm-start entry $3FD8 is the lowest of the block); no watched address lies in $3FF0-$3FFF (the block and the room for later entries), and the last code byte of bank 0 is below it
   {
-    const lst = Buffer.from(ctx.file('out/build/banks/0/bank.lst')).toString('latin1'), r = scan(lst, watched), hi = watched.filter((a) => a >= 0x3FDB);
-    if (hi.length) bad.push(`watched address(es) in the bank-0 entry block area $3FDB-$3FFF: ${hi.map((a) => a.toString(16)).join(',')}`);
-    const bin = ctx.file('out/build/banks/0/bank.bin'); let end = 0x1FDB; while (end > 0 && bin[end - 1] === 0xFF) end--;
+    const lst = Buffer.from(ctx.file('out/build/banks/0/bank.lst')).toString('latin1'), r = scan(lst, watched), hi = watched.filter((a) => a >= 0x3FD8);
+    if (hi.length) bad.push(`watched address(es) in the bank-0 entry block area $3FD8-$3FFF: ${hi.map((a) => a.toString(16)).join(',')}`);
+    const bin = ctx.file('out/build/banks/0/bank.bin'); let end = 0x1FD8; while (end > 0 && bin[end - 1] === 0xFF) end--;
     if (r.hits.length) bad.push('bank 0 entry block: an instruction starts at a watched address');
     // P12.5 (owner, 2026-12-22): the growth cap of S1 (2,200 B as renewed by P12.3) is replaced by a floor: bank 0 keeps at least 1,500 B free below the entry block, what step 9b needs and more.
-    const freeOf = (image) => { let e = 0x1FDB; while (e > 0 && image[e - 1] === 0xFF) e--; return 0x1FDB - e; };
+    const freeOf = (image) => { let e = 0x1FD8; while (e > 0 && image[e - 1] === 0xFF) e--; return 0x1FD8 - e; };
     const free = freeOf(bin);
     if (free < 1500) bad.push(`bank 0 has ${free} B free below the entry block, under the 1,500 B floor (P12.5)`);
-    const planted = Uint8Array.from(bin); planted[0x1FDB - 1400] = 0;   // control: a bank with 1,399 B free is reported
+    const planted = Uint8Array.from(bin); planted[0x1FD8 - 1400] = 0;   // control: a bank with 1,399 B free is reported
     if (!(freeOf(planted) < 1500)) bad.push('control: a bank 0 with under 1,500 B free was not reported');
-    notes.push(`bank 0: entry block $3FDB-$3FFE, last code byte below it at $${(0x2000 + end - 1).toString(16)}; ${free} B free (floor 1,500)`);
+    notes.push(`bank 0: entry block $3FD8-$3FFE, last code byte below it at $${(0x2000 + end - 1).toString(16)}; ${free} B free (floor 1,500)`);
   }
   // P6.3 (D-N8, plan review L4): HOME chunk 1's new code (rom/ln_codebank.asm: VM_JMP3 .. the end of V2_CODE_HOME) is in slot 1 as well: no instruction of it starts at a watched address either (named range; its first and last
   // addresses come from home.sym; the listing lines outside it are not scanned)

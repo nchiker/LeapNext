@@ -289,8 +289,31 @@ SRC_X_DEL:                           ; DE = index -> carry = no such record
 SRC_GO:
     ld hl,$FFFF
     ld (SRC_CUR_IDX),hl              ; any edit makes the reader's cursor stale (the editor's V2_COPY_RECORD then finds the record by its index)
+; P6.6 2.4: a change rewrites several header fields and moves records, so a Reset in the middle could pass the walk with a line lost and another doubled. The head is unsigned while the chain changes: a Reset then gives the empty program.
+    ld a,(SRC_NBLK)
+    or a
+    jr z,.go                         ; no block yet: nothing to hide
+    ld a,(SRC_HEAD)
+    call SRC_MAP
+    ld hl,0
+    ld (SRC_WIN + 6),hl
+.go:
     call SRC_EDIT
+    call SRC_SIGN_HEAD
     jp SRC_DONE
+; SRC_SIGN_HEAD: the chain is whole again: its head is signed (no block: nothing). Keeps the flags and A; destroys HL.
+SRC_SIGN_HEAD:
+    push af
+    ld a,(SRC_NBLK)
+    or a
+    jr z,.none
+    ld a,(SRC_HEAD)
+    call SRC_MAP
+    ld a,(SRC_HEAD)
+    call SRC_SIGN
+.none:
+    pop af
+    ret
 
     DS 4, $FF                        ; P12.5b: a pad (as above)
 ; SRC_EDIT: SS_IDX, SS_TXT (0 = delete) and SS_SO (0, or $FFFF = the record at the index) set. Carry = refused.

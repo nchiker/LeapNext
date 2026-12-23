@@ -134,9 +134,9 @@ export function checkEditorFence(b) {
 
 // P6.1 (bank-2 ruling): bank 2 (the names bank) now holds the line store, routine code. The editor fence's method on bank 2, with no HOME gate targets: it leaves itself only by slot 0 and by CALL FARCALL / DB 0 to
 // the manager's two source entries; no operand or DW word reaches another bank's address; its slot-0 closure reaches no HOME chunk 1 and no EXROM range.
-export const NAMES_BANK = 2, NAMES_MGR_TARGETS = ['MGR_E_CLAIM_SRC', 'MGR_E_RELEASE_ONE', 'MGR_E_CLAIM_CODE', 'MGR_E_RELEASE_CODE', 'MGR_E_RELEASE'];   // P12.5b pick 3: the code banks' claim; pick 4: their release and the compile banks'
+export const NAMES_BANK = 2, NAMES_MGR_TARGETS = ['MGR_E_CLAIM_SRC', 'MGR_E_RELEASE_ONE', 'MGR_E_CLAIM_CODE', 'MGR_E_RELEASE_CODE', 'MGR_E_RELEASE', 'MGR_E_SRC_TAKE'];   // P12.5b pick 3: the code banks' claim; pick 4: their release and the compile banks'; P6.6 2.2: warm start takes a recovered source block
 export function checkNamesBankFence(b) {
-  const bad = [], MGR = { MGR_E_CLAIM_SRC: 0x20C4, MGR_E_RELEASE_ONE: 0x20C7, MGR_E_CLAIM_CODE: 0x20CA, MGR_E_RELEASE_CODE: 0x20CD, MGR_E_RELEASE: 0x208B };
+  const bad = [], MGR = { MGR_E_CLAIM_SRC: 0x20C4, MGR_E_RELEASE_ONE: 0x20C7, MGR_E_CLAIM_CODE: 0x20CA, MGR_E_RELEASE_CODE: 0x20CD, MGR_E_RELEASE: 0x208B, MGR_E_SRC_TAKE: 0x3FD8 };
   const bankLines = parseListing(b.bankLsts?.[NAMES_BANK] ?? ''), homeLines = parseListing(b.homeLst ?? ''), homeSym = symMap(b.homeSym ?? '');
   const here = new Set(bankLines.filter((l) => l.bytes.length && !l.constant).map((l) => l.addr)), roots = new Set();
   let calls = 0, words = false;

@@ -1,8 +1,17 @@
 ; LeapNext P6.2b stage B: bank 0's HOME-visible entries, the top-down block at the very top of bank 0 (moved here from the end of ln_spill.inc so that the wide-id code
 ; (ln_wide.inc) sits between the spill engine and the block). One JP each at $2010 + 3k: nothing below them moves when code grows.
 ; P6.4 review M-3 (P6.2b stage 0): the three entries HOME names are a top-down block at the very top of bank 0 ($3FF6 / $3FF9 / $3FFC, one $FF byte after: t0 wants entry = $2010 + 3k), so code below grows freely and nothing ever moves again. A later HOME-visible entry goes below it ($3FF3, ...), with ASSERT $ <= its address.
-    ASSERT $ <= WHEN_E_BASE
-    DS WHEN_E_BASE - $, $FF
+; MGR_SRC_TAKE (P6.6, warm start): A = a free bank that holds a block of a recovered chain: taken, and counted as a source block (the first raises the floor, as a claim does). Destroys BC, E, HL.
+; It is here, after all other code, so that nothing shifts (watched fetch addresses).
+MGR_SRC_TAKE:
+    ld c,a
+    call MGR_TAKE                   ; (keeps C)
+    ld a,c
+    jp MGR_CLAIM_SRC.count
+    ASSERT $ <= MGR_E_SRC_TAKE
+    DS MGR_E_SRC_TAKE - $, $FF
+E_SRC_TAKE:   JP MGR_SRC_TAKE       ; $3FD8 (P6.6: warm start takes a recovered source block)
+    ASSERT E_SRC_TAKE == MGR_E_SRC_TAKE && $ == WHEN_E_BASE
 E_WHEN_TRAP:  JP W_TRAP             ; $3FDB (P12.3)
 E_WHEN_CLEAR: JP W_CLEAR            ; $3FDE
 E_WHEN_FPOP:  JP W_FOR_POP          ; $3FE1

@@ -49,6 +49,8 @@ V2_COMMAND_LOOP:
     call V2_RESET_DISPLAY        ; STUDY (U6): the same reset now also runs on every return to the editor
     call KTAB_GFX_CLS            ; P4.7a: after the reset, so the chip is not started and cleared in mode 2 first
     call V2_RESET_EDIT
+    ld hl,(SRC_LINES)            ; P6.6: a program kept over Reset: the cursor on the append line, as after a LOAD (0 lines: no change)
+    ld (CUR_EDIT_INDEX),hl
     rst $30                      ; P4.7b: the key ring empty, no command history
     DB 4
     DW B4_E_KQINIT

@@ -34,11 +34,14 @@ E_ERRLINE: JP B3_ERRLINE_X                              ; P6.5 e: bank 3's B3_ER
     INCLUDE "banks/ln_names_rows.inc"
     DS 4, $FF                                            ; P12.4: the PLAY() row moved the code: no instruction at $263E, $2AAD or $2AB0 (watched fetch addresses; t2:p23-registry (5))
     INCLUDE "banks/ln_src.inc"
+    INCLUDE "banks/ln_warm.inc"                          ; P6.6: warm start
     INCLUDE "banks/ln_errline.inc"                       ; P6.5 e
-    DS 13, $FF                                            ; P6.6: keeps compcold off the watched $2AAD / $2AB0
+    DS 1, $FF                                            ; P6.6: keeps compcold off the watched $2AAD / $2AB0
     INCLUDE "banks/ln_compcold.inc"                      ; P12.5b: the compiler's cold routines
-    ASSERT $ <= $3FF0
-    DS $3FF0 - $, $FF                                    ; the free room is $FF
+    ASSERT $ <= SRC_E_RECOVER
+    DS SRC_E_RECOVER - $, $FF                            ; the free room is $FF
+E_SRC_RECOVER: JP SRC_X_RECOVER                          ; P6.6
+    ASSERT E_SRC_RECOVER == SRC_E_RECOVER && $ == $3FF0
 E_CC_CHUNK:  JP CHUNK_REFILL_X
     ASSERT E_CC_CHUNK == CC_CHUNK_ADDR && $ == CC_SYMREL_ADDR
 E_CC_SYMREL: JP SYMREL_X

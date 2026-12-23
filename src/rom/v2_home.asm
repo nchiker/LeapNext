@@ -133,6 +133,9 @@ MGR_STMT_DROP:
     ret
 ; the cold start's end (was the EXROM's entry)
 V2_SHELL_ENTRY:
+    rst $30                      ; P6.6: warm start. FIRST, before anything can claim a bank: the program kept over Reset is taken back (bank 2)
+    DB BANK_SRC
+    DW SRC_E_RECOVER
     call ARR_RESET               ; P5.2: the data space and the descriptor cache (RAM holds noise on hardware)
     call HW_RESET                ; P10.1: the banks are checked by now: CB_SAVED = $FF, AY 2 silent, DMA STOP
     jp V2_COMMAND_LOOP

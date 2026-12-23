@@ -346,6 +346,7 @@ MGR_CLAIM_SRC:
     cp MGR_FLOOR_BANKS + 1
     ret c
     call MGR_LOWEST
+.count:                             ; (P6.6: MGR_SRC_TAKE joins here) A = the bank taken
     ld c,a
     ld hl,SRC_NBLK
     ld a,(hl)
