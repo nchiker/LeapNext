@@ -185,7 +185,7 @@ B4_HIST_REC:
     pop  af
     ret
 
-; ---- the action table (PLAN's "one key table"): codes $11-$1B ----
+; ---- the action table (PLAN's "one key table"): codes $10-$1D ----
 B4_ED_CTRL:                          ; A = a code below $20 that EDITOR_LOOP has no handler for
     sub  KEY_BREAK
     jp   c, EDITOR_LOOP

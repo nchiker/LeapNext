@@ -39,8 +39,12 @@ export default async function run(ctx) {
   typed(':CLEAR'); same('CLEAR', vols(), HELD);
   typed(':x = 1 / 0'); same('a typed line with an error', vols(), SILENT);
   k.program(['INPUT a$']); loud(); same('before RUN', vols(), HELD); k.clear(); k.run(); same('RUN starts silent', [...vols(), r7()], [...SILENT, 0]); k.enter(); k.enter();
-  // 4. BREAK in the editor, and NEW
+  // 4. BREAK as the first key after a typed line (the run's own key wait) and at a message's wait (code review M1): no space before it
   const chord = [[0, 0], [7, 0]];
+  const firstBreak = (what) => { k.clear(); pressKeys(m, chord, true); k.frames(6); pressKeys(m, chord, false); k.frames(6); same(what, [...vols(), r7()], [...SILENT, 0]); k.wait(); };
+  k.type(':' + LOUD.join(' : ')); same('at the run\'s key wait', vols(), HELD); firstBreak('BREAK as the first key after a typed line');
+  loud(); k.type(':PRINT ('); same('at a compile error\'s message', [k.cell('COMPILE_ERROR_CODE')[0] > 0, ...vols()], [true, ...HELD]); firstBreak('BREAK at a compile error\'s message');
+  // 4b. BREAK in the editor, and NEW
   loud(); typed(':PLAY "c))"'); same('before BREAK at the prompt', [pl('PL_ON'), vols()[0]], [1, HELD[0]]);
   k.clear(); pressKeys(m, chord, true); k.frames(6); pressKeys(m, chord, false); k.frames(6); same('BREAK in the editor', [pl('PL_ON'), ...vols(), r7()], [0, ...SILENT, 0]);
   k.wait(); loud(); same('before NEW', vols(), HELD); k.clear(); k.type('NEW'); same('NEW', [...vols(), r7()], [...SILENT, 0]);
@@ -58,7 +62,7 @@ export default async function run(ctx) {
   k.program(['PLAY "c))"', 'FOR i = 1 TO 100000', 'NEXT i']); k.go(); k.frames(20); k.breakKey(); done();
   same('the control: PL_LOOP is stale', [pl('PL_ON'), pl('PL_LOOP')], [0, 1]);
   stored('after a stopped loop', ['SOUND 2,13,9', 'SOUND 2,8,16']); same('a dying SOUND 2 after a stopped looped tune', k.ay2()[8], 16); done();
-  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 5).join(' | ') : 'both chips: 16 shapes, steady and zero voices at a run\'s end; error, BREAK, RUN, BREAK in the editor, NEW silent; typed line, compile error, CLEAR, trapped error keep; tunes with and without a loop beside SOUND 2; a stale PL_LOOP; R7 of chip 1 never written' };
+  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 5).join(' | ') : 'both chips: 16 shapes, steady and zero voices at a run\'s end; error, BREAK, RUN, BREAK as the first key and at a message, BREAK in the editor, NEW silent; typed line, compile error, CLEAR, trapped error keep; tunes with and without a loop beside SOUND 2; a stale PL_LOOP; R7 of chip 1 never written' };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p129-sound');

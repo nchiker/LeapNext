@@ -176,15 +176,10 @@ V2_SPILL_EXIT:
     ; P12.9: the sound: the hard exit (0: all silent) after an error or BREAK, the end rule (9) after a stored run, nothing touched (8) after a typed line.
     ld   a, (VM_ERROR_CODE)
     or   a
-    jr   nz, .hard
-    ld   a, (V2_RUN_IS_STORED)
-    dec  a
-    ld   a, 9
-    jr   z, .hw
-    dec  a
-    jr   .hw
-.hard:
-    xor  a
+    ld   a, 0                    ; flags kept
+    jr   nz, .hw
+    ld   a, (V2_RUN_IS_STORED)   ; 0 typed, 1 stored
+    add  a, 8
 .hw:
     rst  $30
     DB   5

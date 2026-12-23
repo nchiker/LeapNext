@@ -152,7 +152,7 @@ MGR_E_CLAIM_CODE    EQU $20CA             ; P6.3: A = the bank, carry = refused 
 MGR_E_RELEASE_CODE  EQU $20CD             ; P6.3: every code bank beyond the first goes back (walks the chain; CODE_NB is the authority)
 ; the line store's entries, in bank 2 (the names bank): bank 4's gap held 1,126 B, the store is about 1,300 B (docs/parts/P6.1.md section 4, "As built"): the overflow rule of P6_first_question Q2.
     INCLUDE "include/ln_srcapi.inc"           ; BANK_SRC and the SRC_E_ entries (self-contained, shared with bank 6)
-SRC_SCR             EQU $F4A8             ; 48: the line store's scratch (slot 7, spare run $F4A8-$F4FF of the plan review H3)
+SRC_SCR             EQU $F4A8             ; 48: the line store's scratch (slot 7, of the plan review H3's run $F4A8-$F4FF; only $F4F8-$F4FF is still spare, P12.9)
 SRC_SCR_SIZE        EQU 48
 KW_SPANS            EQU $F4D8             ; P12.9: the keyword highlighter's span table, 16 [start][length] pairs
 KW_SPANS_SIZE       EQU 32

@@ -728,7 +728,7 @@ V2_COMPILE_RUN:
     ld a,(V2_RUN_IS_STORED)      ; P8.3: the normal end of a stored program closes the user file handles (not after an error or BREAK)
     or a
     call nz,V2_CLOSE_USER
-    jp KTAB_IO_READ_KEY
+    jp V2_WAIT_KEY
 ; V2_CLOSE_USER: bank 6 FW_CLOSEALL (the user handles 0-2 closed; a failed close is lost). Cheap test first: no handle open, no far call.
 V2_CLOSE_USER:
     ld a,(FS_USER)
@@ -1063,7 +1063,17 @@ V2_SHOW_MESSAGE:
     xor a                            ; P4.7b follow-up (owner, 2026-12-13): only a press made after the message appears dismisses it
     ld (KBD_REPEAT),a                ; first: a key held now does not repeat until released (kernel/interrupt/interrupt.asm)
     ld (KBD_KEYHIT),a                ; then: a key typed before is forgotten
-    jp KTAB_IO_READ_KEY              ; a tail jump: the wait's return address is the message's caller
+; falls into V2_WAIT_KEY (the wait returns to the message's caller)
+; P12.9 (code review M1): the key wait after a message and after a run. BREAK as that key also silences all sound (B5_E_HW function 0). A is not returned: no caller reads it.
+V2_WAIT_KEY:
+    call KTAB_IO_READ_KEY
+    cp KEY_BREAK
+    ret nz
+    xor a
+    rst $30
+    DB 5
+    DW B5_E_HW
+    ret
 
 ; P4.7b: a command is recorded for EDIT before it runs (a compile error reloads EDIT_LINE_BUF with the failing line). V2_HIST_REC keeps every register.
 V2_REC_RUN:
