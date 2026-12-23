@@ -1985,7 +1985,12 @@ COMPILE_FACTOR:
 ; resolve/fixup logic almost verbatim, differing only in what opcode it
 ; emits and that it's an expression factor, not a statement.
 .udf_call:
+        call IS_STR_START       ; P12.5b: FN name$ in a number's place is a string: only a comparison makes it a number (else error 3)
+        jp z,COMPILE_STR_RELATION
         rst $08                 ; consume FN
+; FN_CALL -- the call itself, FN consumed (also a string factor's).
+FN_CALL:
+        call FN_DOLLAR
         call EXPECT
         DB TOK_IDENT, 50   ; expected a function name (shared with DEF FN's own identical error)
         call STASH_IDENT_AND_PEEK
@@ -2913,11 +2918,15 @@ COMPILE_STR_EXPR:
         ret
 
 COMPILE_STR_FACTOR:
-        ld a,(TOK_TYPE)
+        call IS_STR_START
+        jr nz,.not_string
         cp TOK_STRING
         jr z,.literal
         cp TOK_STR_IDENT
         jr z,.ident
+        rst $08                  ; P12.5b: FN name$(...): consume FN
+        jp FN_CALL
+.not_string:
         ld a,3                   ; unexpected character (factor could not
         jp COMPILE_RAISE_ERROR
 .literal:
@@ -3203,10 +3212,7 @@ COMPILE_NARG:
 ; P6.5 e: BORDER INK PAPER FLASH BRIGHT OVER INVERSE TAB MODE CIRCLE FILL CPLOT BLOCK FRAME INVERT have no routine of their own: their STMT_TABLE words hold ($80 + argument count) << 8 | opcode, and the dispatch sends them to COMPILE_NARG.
 COMPILE_COPY:
         rst $08                 ; consume COPY
-        ld a,(TOK_TYPE)
-        cp TOK_STRING           ; COPY "a" TO "b": the file copy, P8.1
-        jr z,.file
-        cp TOK_STR_IDENT
+        call IS_STR_START       ; COPY "a" TO "b": the file copy, P8.1
         jr nz,.box
 .file:  call COMPILE_STR_EXPR
         call CHK_ERR
@@ -3238,10 +3244,7 @@ COMPILE_COPY:
 ; P8.1: FILES ["volume"]: the opcode takes one string; a bare FILES pushes "" (OPC 17 = push string literal, length 0). DELETE s$.
 COMPILE_FILES:
         rst $08                 ; consume FILES
-        ld a,(TOK_TYPE)
-        cp TOK_STRING
-        jr z,.arg
-        cp TOK_STR_IDENT
+        call IS_STR_START
         jr z,.arg
         ld a,17
         rst $20
@@ -3473,10 +3476,7 @@ COMPILE_PRINT:
         sub TOK_KW_ELSE
         cp 2
         jr c,.nl                ; ELSE / ENDIF
-        ld a,(TOK_TYPE)
-        cp TOK_STRING
-        jr z,.str_arg
-        cp TOK_STR_IDENT
+        call IS_STR_START
         jr z,.str_arg
         call COMPILE_EXPR
         call CHK_ERR           ; RC shrink: return if a compile error is pending
@@ -5218,12 +5218,8 @@ CALL_COMMON:
         call ARG_ARRAY
         jr .done
 .value:
-        ld a,(TOK_TYPE)         ; does it start a string? (a literal or a name$)
-        cp TOK_STRING
-        jr z,.starts
-        cp TOK_STR_IDENT
+        call IS_STR_START       ; does it start a string? (a literal, a name$, FN name$)
         jr nz,.expr
-.starts:
         ld a,1
         ld (STR_ARG),a
 .expr:
@@ -5379,6 +5375,54 @@ HEAD_ROLE:
         pop de
         ret
 
+; FN_DOLLAR -- P12.5b: the current token names a function: name$ becomes a plain name that keeps the '$' (the label's name is name$, so f and f$ are two functions).
+FN_DOLLAR:
+        ld a,(TOK_TYPE)
+        cp TOK_STR_IDENT
+        ret nz
+        ld hl,TOK_LEN
+        inc (hl)
+        ld a,TOK_IDENT
+        ld (TOK_TYPE),a
+        ret
+
+; IS_STR_START -- P12.5b: does the current token start a string: a literal, a name$, or FN and a name$? Z = yes (A = the token for the first two). Destroys AF, HL.
+IS_STR_START:
+        ld a,(TOK_TYPE)
+        cp TOK_STRING
+        ret z
+        cp TOK_STR_IDENT
+        ret z
+        cp TOK_KW_FN
+        ret nz
+        ld hl,(SRC_PTR)
+.sp:
+        ld a,(hl)
+        inc hl
+        cp ' '
+        jr z,.sp
+.name:
+        cp '$'
+        ret z
+        cp '_'
+        jr z,.more
+        cp '0'
+        jr c,.no
+        cp '9'+1
+        jr c,.more
+        and $DF
+        cp 'A'
+        jr c,.no
+        cp 'Z'+1
+        jr nc,.no
+.more:
+        ld a,(hl)
+        inc hl
+        jr .name
+.no:
+        or 1
+        ret
+
 ; ARR_MARK -- P12.5b: is the current token a name with an array mark, '(' ')' or '(' commas ')' (at most four dimensions)? The mark is read from the source text, not as tokens (TOK_NAME stays good).
 ; Carry set: no. Else B = the array kind, or 0 when the name is a built-in function's (PI(), INKEY$()); C = the commas; DE = the source just past the ')'. Destroys AF, HL.
 ARR_MARK:
@@ -5528,6 +5572,7 @@ COMPILE_DEF_FN:
         rst $08                 ; consume DEF
         call EXPECT
         DB TOK_KW_FN, 49|$80   ; expected FN after DEF | consume FN
+        call FN_DOLLAR
         call EXPECT
         DB TOK_IDENT, 50   ; expected a function name
         call STASH_IDENT_NAME
@@ -5551,6 +5596,16 @@ DEF_BODY:
         call HEAD_DEFINE
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         call EMIT_BINDS
+        ld a,(STMT_IDENT_NAME_LEN)     ; P12.5b: does the name end in '$' (a string function)?
+        dec a
+        add a,LOW STMT_IDENT_NAME_BUF
+        ld l,a
+        adc a,HIGH STMT_IDENT_NAME_BUF
+        sub l
+        ld h,a
+        ld a,(hl)
+        cp '$'
+        jr z,.string
         rst $08                 ; consume '=', prime the body expr's own
                                   ; first token
         call COMPILE_EXPR       ; body -> result left on the VM operand
@@ -5558,6 +5613,15 @@ DEF_BODY:
                                   ; nothing else)
         call CHK_ERR           ; RC shrink: return if a compile error is pending
         call EMIT_FLOAT_COPY     ; P12.5: a float result may refer to a parameter's own slot, which UNBIND restores under it (f(x) = x, f(x) = ABS(x)): copy it first
+        jr .unbind
+.string:
+        rst $08                 ; consume '='
+        call COMPILE_STR_EXPR
+        call CHK_ERR
+        ld a,1                  ; [125][1]: f$(s$) = s$ would else return the variable that UNBIND frees
+        call EMIT_STR_OP
+        rst $20
+.unbind:
         call EMIT_UNBINDS
         ld a,54        ; QUAL shrink: inlined EMIT_OP_RET_DEFFN
         rst $20

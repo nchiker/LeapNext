@@ -67,7 +67,13 @@ add('38 a local, then a second DIM of other dimensions', ['PROC p(; t()):', 'DIM
 add('38 a parameter and a local of the other shape', ['PROC p(t(); u(,)):', 'ENDP', 'PROC q(; t(,)):', 'ENDP'], 38, 3);
 add('27 a local array twice', proc('; t(), t()'), 27, 1);
 add('20 a local string array with two dimensions', proc('; w$(,)'), 20, 1);
-add('DEF FN$ is part 10', ['DEF FN f$(a$) = a$'], 50, 1);
+// string functions (part 10)
+add('3 a string function where a number goes', ['PRINT 1 + FN f$(1)', 'DEF FN f$(a) = "x"'], 3, 1);
+add('3 a string function alone in a condition', ['IF FN f$(1) THEN PRINT 1', 'DEF FN f$(a) = "x"'], 3, 1);
+add('3 a number function in a string place', ['a$ = FN f(1)', 'DEF FN f(a) = 1'], 3, 1);
+add('3 a number body for a string function', ['DEF FN f$(a) = 1'], 3, 1);
+add('26 a string FN, the wrong type', ['PRINT FN f$(1)', 'DEF FN f$(a$) = a$'], 26, 2);
+add('57 a string function defined twice', ['DEF FN f$(a) = "x"', 'DEF FN f$(a) = "y"'], 57, 2);
 
 export default async function run(ctx) {
   const bad = [], k = kit(ctx);
