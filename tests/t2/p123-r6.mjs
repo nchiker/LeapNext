@@ -1,4 +1,4 @@
-// P12.3 t2:p123-r6 (docs/parts/P12.3.md, acceptance tests): after a trap: AY 2 silent, DMA stopped, $08 as the user's, no statement claim, no statement-owned handle, the user's handle still usable, the pool mapped as before, the screen engine the ROM's. Control: no HW call at the trap.
+// P12.3 t2:p123-r6 (docs/parts/P12.3.md, acceptance tests): after a trap: AY 2 keeps its sound (P12.9, named change), DMA stopped, $08 as the user's, no statement claim, no statement-owned handle, the user's handle still usable, the pool mapped as before, the screen engine the ROM's. Control: no HW call at the trap.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { kit, diskHost, poke, chipReg } from '../lib/p123.mjs';
@@ -32,7 +32,7 @@ export default async function run(ctx) {
   if (real.fail) return { pass: false, detail: real.fail };
   const { s, d, body, at } = real;
   if (body.sil === SILENT2) bad.push('before the error AY 2 is not loud: the case tests nothing');
-  if (at.sil !== SILENT2) bad.push(`AY 2 R7-R10 in the handler: ${at.sil}`);
+  if (at.sil !== body.sil) bad.push(`AY 2 R7-R10 in the handler: ${at.sil}, wanted the body's ${body.sil}`);
   if (at.dma !== '0') bad.push(`DMA control writes at the trap: "${at.dma}", wanted one write of 0`);
   if (at.speed !== 1 || at.cb !== 255) bad.push(`$08 = ${at.speed} (wanted 1, SPEED 2), CB_SAVED ${at.cb}`);
   if (at.stmt !== 0) bad.push(`${at.stmt} statement claims in the handler`);
@@ -50,16 +50,16 @@ export default async function run(ctx) {
   if (text !== 'keep!\r') bad.push(`the user's file: "${text}"`);
   s.key(13);
   if (s.ve() !== 0 || s.byte('FS_USER') !== 0) bad.push(`after the run: error ${s.ve()}, FS_USER ${s.byte('FS_USER')}`);
-  // P12.4: the trap uses function 8 (the soft exit): B5_HW_P103's cp 8 / jp z,B5_HW_SOFT becomes cp 8 / ret z
+  // The trap uses function 8 (the keep exit: DMA STOP and $08 only): B5_HW_P103's cp 8 / jp z,B5_HW_SOFT becomes cp 8 / ret z
   const noSoft = (banks) => {
     let at = -1;
-    for (let i = 5 * 8192; i < 6 * 8192 && at < 0; i++) if (banks[i] === 0xFE && banks[i + 1] === 0x08 && banks[i + 2] === 0xCA && banks[i + 5] === 0xFE && banks[i + 6] === 0x06) at = i;
+    for (let i = 5 * 8192; i < 6 * 8192 && at < 0; i++) if (banks[i] === 0xFE && banks[i + 1] === 0x08 && banks[i + 2] === 0xCA && banks[i + 5] === 0xFE && banks[i + 6] === 0x09) at = i;
     if (at < 0) throw new Error('noSoft: cp 8 / jp z not found in bank 5');
     banks[at + 2] = 0xC8; banks[at + 3] = banks[at + 4] = 0;
   };
   const ctl = trip(noSoft);
-  if (ctl.at.sil === SILENT2) bad.push('control: with the HW call answered by a return AY 2 is still silent');
-  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.join(' | ') : 'after a trapped storage error: AY 2 silent, DMA stop written, $08 back, no statement claim or handle, the user file written and closed, the pool mapped, PLOT draws; control (no HW call) stays loud' };
+  if (ctl.at.dma !== '' || ctl.at.speed === 1) bad.push(`control: with the HW call answered by a return DMA writes "${ctl.at.dma}", $08 = ${ctl.at.speed}: the test cannot see the call`);
+  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.join(' | ') : 'after a trapped storage error: AY 2 keeps its sound, DMA stop written, $08 back, no statement claim or handle, the user file written and closed, the pool mapped, PLOT draws; control (no HW call) leaves DMA and the speed' };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p123-r6');

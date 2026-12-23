@@ -187,9 +187,9 @@ B4_HIST_REC:
 
 ; ---- the action table (PLAN's "one key table"): codes $11-$1B ----
 B4_ED_CTRL:                          ; A = a code below $20 that EDITOR_LOOP has no handler for
-    sub  KEY_F1
+    sub  KEY_BREAK
     jp   c, EDITOR_LOOP
-    cp   KEY_DEF - KEY_F1 + 1
+    cp   KEY_DEF - KEY_BREAK + 1
     jp   nc, EDITOR_LOOP
     add  a, a
     ld   hl, B4_ED_ACTIONS
@@ -200,10 +200,19 @@ B4_ED_CTRL:                          ; A = a code below $20 that EDITOR_LOOP has
     ex   de, hl
     jp   (hl)
 B4_ED_ACTIONS:
+    DW B4_ED_BREAK                   ; P12.9: $10
     DW B4_ED_RUN, B4_ED_LIST, B4_ED_SAVE, B4_ED_LOAD, B4_ED_CLEAR, B4_ED_RECALL
     DW B4_ED_HOME, B4_ED_END, B4_ED_PGUP, B4_ED_PGDN, B4_ED_DELFWD
     DW B4_ED_UNDO, B4_ED_DEF
-    ASSERT ($ - B4_ED_ACTIONS) / 2 == KEY_DEF - KEY_F1 + 1
+    ASSERT ($ - B4_ED_ACTIONS) / 2 == KEY_DEF - KEY_BREAK + 1 && KEY_F1 == KEY_BREAK + 1
+
+; P12.9: BREAK silences all sound (B5_E_HW function 0).
+B4_ED_BREAK:
+    xor  a
+    call FARCALL
+    DB   5
+    DW   B5_E_HW
+    jp   EDITOR_LOOP
 
 ; F1, F2: on an empty line only: the word, then out of the editor as ENTER does (V2_DISPATCH runs it; no line is stored).
 B4_ED_RUN:

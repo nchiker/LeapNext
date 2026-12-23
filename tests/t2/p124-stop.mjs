@@ -48,12 +48,12 @@ export default async function run(ctx) {
   // NEW, Reset (RAM keeps the old PL_ON = 1 until the cold start clears it)
   want('before NEW', 'plays'); typed('NEW'); want('NEW', 'silent');
   start(); m.reset(); if (runUntil(m, [S('IO_READ_KEY')], { maxInstr: 80_000_000 }).status !== 'HIT') bad.push('Reset did not reach the key wait'); want('Reset', 'silent');
-  // the soft exit leaves a SOUND 2 on a free voice while a tune plays, and only then
+  // P12.9 (named change): a typed line's end keeps SOUND 2, with a tune or without (PLAY "" silences the chip before the SOUND)
   s.F.wait(); typed(':PLAY ""');
-  { typed(`:PLAY ${LOOP} : SOUND 2,10,12`); const a = s.ay()[10]; typed(':PLAY "" : SOUND 2,10,12'); const b = s.ay()[10]; if (a !== 12 || b !== 0) bad.push(`SOUND 2 on a free voice after a typed line: ${a} with a tune, ${b} without (wanted 12, 0)`); }
+  { typed(`:PLAY ${LOOP} : SOUND 2,10,12`); const a = s.ay()[10]; typed(':PLAY "" : SOUND 2,10,12'); const b = s.ay()[10]; if (a !== 12 || b !== 12) bad.push(`SOUND 2 on a free voice after a typed line: ${a} with a tune, ${b} without (wanted 12, 12)`); }
   // a tune that ends by itself after the program: PLAY() is 0 and the chip silent
   stored('a short tune after the program', ['PLAY "1cc", "1e"'], 'plays'); runFrames(m, 40); want('after it ended', 'silent');
-  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 5).join(' | ') : 'every row of the table: the end with and without a loop, errors, a trapped error, BREAK in a run and at the prompt, typed lines, CLEAR, SAVE, LOAD, editing, RUN, NEW, Reset; SOUND 2 on a free voice' };
+  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 5).join(' | ') : 'every row of the table: the end with and without a loop, errors, a trapped error, BREAK in a run and at the prompt, typed lines, CLEAR, SAVE, LOAD, editing, RUN, NEW, Reset; SOUND 2 on a free voice stays after a typed line' };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p124-stop');

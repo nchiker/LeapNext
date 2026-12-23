@@ -390,7 +390,7 @@ NEXT x
 | `PLAY ""` | stops the tune |
 | `PLAY()` | 1 while a tune plays |
 
-`CBEEP` stops the clock, keys and BREAK while it sounds (up to about 33 seconds). BREAK acts after it. Very long high notes give error 15. When a run or typed statement ends, sound chip 2 is silenced (a tune may play on, see below). Chip 1 keeps what `SOUND` set.
+`CBEEP` stops the clock, keys and BREAK while it sounds (up to about 33 seconds). BREAK acts after it. Very long high notes give error 15. When a program ends, a sound that dies away finishes and a steady one stops. An error, BREAK, `RUN` and `NEW` silence all sound. A `SOUND` typed at the prompt keeps playing (BREAK stops it). A tune that ends or stops also silences `SOUND 2`.
 
 ### PLAY strings
 | Text | Means |

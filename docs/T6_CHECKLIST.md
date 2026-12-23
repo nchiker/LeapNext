@@ -517,6 +517,21 @@ Not tried on a Pi 400. `PLAY` is silent on the FPGA board (it has no second soun
 
   See: A steady tone. Esc gives `BREAK` and silence. (Registers checked, not heard.)
 
+- [ ] **SOUND at the end of a program and at the prompt (P12.9). Needs the new ROM.**
+
+  ```
+  new
+  SOUND 2,0,250
+  SOUND 2,7,62
+  SOUND 2,8,15
+  PRINT "end"
+  run
+  :SOUND 1,0,200 : SOUND 1,7,62 : SOUND 1,8,15
+     (then Esc)
+  ```
+
+  See: `end` and silence. The typed `SOUND` line keeps sounding at the prompt; Esc stops it. (Registers checked, not heard.)
+
 - [ ] **SPEED**
 
   ```

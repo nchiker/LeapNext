@@ -34,7 +34,7 @@ Sprite shapes 0-255 read empty after a cold start [R: the simulator; not tried o
 - **What is caught.** Run-time errors anywhere inside the block, in PROC and DEF FN calls too; parameters get their old values back. Not caught: BREAK, compile errors. An error in the handler goes to the next outer block, or stops. There is no resume or retry word: retry with a loop round the block. User file handles stay open.
 - **Errors.** `WHEN` without `ERROR`, or a comma with no name: 58. A block not closed by `END WHEN`: 59.
 - **Hidden variable.** A head with a missing name adds one hidden variable to the program.
-- **Sound and DMA.** A caught error stops AY 2 sound and a running DMA, and puts back the speed `CBEEP` had changed, as the end of a run does.
+- **Sound and DMA.** A caught error leaves the sound playing (P12.9), stops a running DMA and puts back the speed `CBEEP` had changed.
 - **`GOTO` out of a block.** A block left by `GOTO` still catches, also after `EXIT FOR`; the `NEXT` of a loop outside the block ends it.
 - **`GOTO` into a block.** The block does not guard the statements reached that way, and its `END WHEN` does nothing; outer blocks still catch.
 - **Text before the error** stays on its row, so the handler prints after it: `PRINT "ab"; 1/0` and then `PRINT "h"` in the handler shows `abh`.
@@ -95,3 +95,5 @@ Supersedes "numbers only in 9a" above.
 
 ## P12.9 (function colour, `SOUND` stop rules)
 - Built-in function names before `(` show in dark green capitals, on finished lines and in `LIST`. The line being typed and the saved text do not change. A string function is coloured only with its `$`; `PLAY` and `SPEED` only as `PLAY()` and `SPEED()`.
+- When a program ends, a sound that dies away finishes and a steady one stops. An error, BREAK, `RUN` and `NEW` silence all sound. A `SOUND` typed at the prompt keeps playing (BREAK stops it). BREAK that ends a `LIST` page does not silence `SOUND`.
+- A tune that ends or stops also silences `SOUND 2`.

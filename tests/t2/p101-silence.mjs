@@ -1,6 +1,6 @@
-// P10.1 t2:p101-silence (docs/parts/P10.1.md 3, 7): AY 2 is silent (R7 = $FF, R8-R10 = 0) after every way a VM run can end: a normal end, an error in a stored run, an error raised in a bank (through GATE_ERR), a typed
-// :SOUND 2 line, a compile error after an earlier immediate SOUND 2, BREAK, a channel on the envelope, a machine-code write through USR, and typed NEW (also: the speed $08 goes back to the ceiling). The silence
-// is made by V2_SPILL_EXIT's call of B5_E_HW function 0, the only place (a negative control with the call patched out must be loud).
+// P10.1 t2:p101-silence (docs/parts/P10.1.md 3, 7; P12.9 named change, docs/parts/P12.9.md 2): AY 2 after each way a VM run can end. Error, BREAK and typed NEW: all silent (R7 = $FF, R8-R10 = 0). A stored run's
+// normal end (also after a USR write): the end rule, the volumes of steady and repeating voices 0 and R7 untouched. A typed line that ends well, and a compile error after it: the sound stays. The speed $08 goes back.
+// The hard silence is V2_SPILL_EXIT's call of B5_E_HW function 0 (a negative control with that function patched out must be loud).
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { kit, SILENT2, noExit } from '../lib/p101.mjs';
@@ -23,16 +23,17 @@ export default async function run(ctx) {
   if (cm.cell('CB_SAVED')[0] === 255 || cm.ay2()[7] === 255) bad.push(`cold-start control: with the call patched out CB_SAVED = ${cm.cell('CB_SAVED')[0]}, R7 = ${cm.ay2()[7]}: the test cannot see the call`);
   notes.push('after the cold start, before any NEW: CB_SAVED = $FF and AY 2 silent; the control without the HW_RESET call shows neither');
   const loudNow = () => { const a = k.ay2(); return a[8] === 15 && a[9] === 16 && a[10] === 12 && a[7] === 0; };
-  const check = (tag, wantErr) => {
-    if (k.sil() !== SILENT2) bad.push(`${tag}: AY 2 R7,R8,R9,R10 = ${k.sil()}`);
+  const check = (tag, wantErr, want = SILENT2) => {
+    const got = want === 'end' ? k.ay2().slice(8, 11).join() : k.sil();
+    if (got !== (want === 'end' ? '0,0,0' : want)) bad.push(`${tag}: AY 2 ${want === 'end' ? 'R8,R9,R10' : 'R7,R8,R9,R10'} = ${got}`);
     if (wantErr !== undefined && k.err() !== wantErr) bad.push(`${tag}: error ${k.err()}, wanted ${wantErr}`);
   };
   // 1. normal end; the same program held at INPUT is loud
   k.program([...LOUD, 'INPUT a$']); k.run();
   if (!loudNow()) bad.push(`before the end: AY 2 ${k.ay2().join()}`);
-  k.enter(); check('normal end (after INPUT)', 0);
+  k.enter(); check('normal end (after INPUT)', 0, 'end');
   k.enter();
-  k.program([...LOUD, 'PRINT 1']); k.run(); check('normal end', 0); k.dismiss();
+  k.program([...LOUD, 'PRINT 1']); k.run(); check('normal end', 0, 'end'); if (k.ay2()[7] !== 0) bad.push(`normal end: R7 = ${k.ay2()[7]}, wanted untouched`); k.dismiss();
   // 2. an error in a stored run (division by zero: VM_ERR_COMMON)
   k.program([...LOUD, 'x = 1 / 0']); k.run(); check('error in a stored run', 5); k.dismiss();
   // 3. an error raised in a bank (through GATE_ERR): FEOF of a handle that is not open
@@ -43,12 +44,12 @@ export default async function run(ctx) {
   const loud2 = () => { const a = k.ay2(); return a[7] === 0 && a[8] === 15; };
   k.type(':SOUND 2,7,0 : SOUND 2,8,15 : INPUT a$');
   if (!loud2()) bad.push(`typed SOUND 2 line: not loud while it waits: ${k.ay2().join()}`);
-  k.enter(); check('typed SOUND 2 line', undefined); k.key([32]); k.wait();
+  k.enter(); check('typed SOUND 2 line keeps its sound', undefined, '0,15,0,0'); k.key([32]); k.wait();
   k.type(':SOUND 2,7,0 : SOUND 2,8,15 : INPUT a$');
   if (!loud2()) bad.push(`before the compile error: AY 2 not loud: ${k.ay2().join()}`);
   k.enter(); k.key([32]); k.wait();
-  k.type(':PRINT (');   // a line that does not compile (the VM does not run: AY 2 must still be the silence the previous line's exit made)
-  check('compile error after an immediate SOUND 2', undefined); k.key([32]); k.wait();
+  k.type(':PRINT (');   // a line that does not compile (the VM does not run: AY 2 keeps the previous line's sound)
+  check('compile error after an immediate SOUND 2', undefined, '0,15,0,0'); k.key([32]); k.wait();
   k.type(':SOUND 2,9,16 : x = 1 / 0'); check('typed line with an error', 5);
   k.key([32]); k.wait();
   // 5. BREAK in a loop: loud while it runs, silent after
@@ -60,7 +61,7 @@ export default async function run(ctx) {
   const code = [0x3E, 0x88, 0xD3, 0x27, 0x3E, 0x0F, 0xD3, 0x2F, 0xC9];
   k.program([...code.map((b, i) => `POKE ${30720 + i}, ${b}`), 'x = USR(30720)', 'INPUT a$']); k.run();
   if (k.ay2()[8] !== 15) bad.push(`USR: R8 = ${k.ay2()[8]}, wanted 15 while the run waits`);
-  k.enter(); check('USR write', 0); k.enter();
+  k.enter(); check('USR write', 0, 'end'); k.enter();
   // 6b. the speed CBEEP took away goes back at the exit: CB_SAVED = 1 set from outside (as CBEEP's loop would leave it), $08 = 3 at the ceiling 8x; the run's exit puts $08 = 1 and CB_SAVED = $FF
   k.program(['PRINT 1']); k.m.setSpeed(8); k.setHw(0x08, 3); poke(k.m, k.S('CB_SAVED'), [1]);
   k.run();
@@ -74,7 +75,7 @@ export default async function run(ctx) {
   k.type('NEW');
   check('typed NEW');
   if (k.hw(0x08) !== k.hw(0x09)) bad.push(`NEW: $08 = ${k.hw(0x08)}, the ceiling $09 = ${k.hw(0x09)}`);
-  notes.push('AY 2 silent after a normal end, an error in a stored run, an error raised in a bank, a typed SOUND 2 line, a compile error after one, BREAK, a USR write and NEW (with an envelope channel in every run); NEW puts $08 at the ceiling; the exit puts back a saved $08');
+  notes.push('AY 2 silent after an error in a stored run, an error raised in a bank, a typed line with an error, BREAK and NEW; volumes 0 after a stored run\'s normal end and a USR write; a typed SOUND 2 line and a compile error after it keep the sound; NEW puts $08 at the ceiling; the exit puts back a saved $08');
   // 8. negative control: with the exit call answered by a return, the same error run stays loud
   const c = kit(ctx, { patch: noExit });
   c.program([...LOUD, 'x = 1 / 0']); c.run();

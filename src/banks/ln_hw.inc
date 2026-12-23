@@ -67,19 +67,119 @@ B5_HW_RESET:
     out (CH_DAT),a
     or a
     ret
-; The exit of a VM run (V2_SPILL_EXIT): DMA STOP, AY 2 silent (R7 = $FF, volumes R8-R10 = 0, so a channel on the envelope stops too), then the speed CBEEP took away goes back.
-; P12.4: two forms. Function 0, hard: the tune is off first. Function 8, soft: the same, but AY 2 is left alone while a tune is playing (RUN, NEW and errors use 0; a trapped error and an END that lets a tune finish use 8).
+; The exits (P12.9, docs/parts/P12.9.md 2). Function 0, hard (an error or BREAK, RUN's start, BREAK in the editor, NEW and cold start): the tune off first, every voice of both chips silent (chip 1: the
+; volumes only, never R7: its bits 6-7 set the joystick port's direction). Function 8, keep (a typed line that ends well, a trapped error): no sound is touched. Function 9, a stored run's end: the end rule.
+; All three stop DMA and put back the speed CBEEP took away.
 B5_HW_EXIT:
     xor a
     ld (PL_ON),a                            ; first: the interrupt never writes after the silence
+    call B5_AY2_OFF
+    ld b,8
+.ay1:
+    ld a,b
+    out ($F5),a
+    xor a
+    out ($F6),a
+    inc b
+    ld a,b
+    cp 11
+    jr nz,.ay1
 B5_HW_SOFT:
     ld a,$F1
     out (CH_SEL),a
     xor a
     out (CH_DAT),a
+B5_HW_SPDBACK:                              ; CB_SAVED to $08 if there is one; also CBEEP's end
+    ld a,(CB_SAVED)
+    cp $FF
+    ret z
+    ld a,$08
+    out (CH_SEL),a
+    ld a,(CB_SAVED)
+    out (CH_DAT),a
+    ld a,$FF
+    ld (CB_SAVED),a
+    ret
+; The end rule, a voice: a dying envelope (volume bit 4 and a shape 0-7, 9 or 15) is left to die, anything else gets volume 0. Chip 1 always. Chip 2: no tune, all three voices; a tune without a loop,
+; the voices whose PL_VOICES flags are 0; a looped tune, PL_ON = 0 and the chip off. PL_ON is tested before PL_LOOP and the flags: both can be stale or noise.
+B5_HW_PEND:
+    ld a,13
+    out ($F5),a
+    in a,($F6)
+    call B5_DYMASK
+    ld b,8
+.one:
+    ld a,b
+    out ($F5),a
+    in a,($F6)
+    and d
+    jr nz,.kept
+    out ($F6),a
+.kept:
+    inc b
+    ld a,b
+    cp 11
+    jr nz,.one
     ld a,(PL_ON)
+    ld h,a                                  ; 0 = no tune
     or a
-    jr nz,B5_HW_SPDBACK
+    jr z,.two
+    ld a,(PL_LOOP)
+    dec a
+    jr nz,.two
+    ld (PL_ON),a                            ; 0, first
+    call B5_AY2_OFF
+    jp B5_HW_SOFT
+.two:
+    ld a,$8D
+    out (CH_SEL),a
+    in a,(CH_DAT)
+    call B5_DYMASK
+    ld a,(PL_VOICES)
+    call B5_VFREE
+    jr nz,.v1
+    ld a,$88
+    out (CH_SEL),a
+    call B5_END2
+.v1:
+    ld a,(PL_VOICES+5)
+    call B5_VFREE
+    jr nz,.v2
+    ld a,$89
+    out (CH_SEL),a
+    call B5_END2
+.v2:
+    ld a,(PL_VOICES+10)
+    call B5_VFREE
+    jp nz,B5_HW_SOFT
+    ld a,$8A
+    out (CH_SEL),a
+    call B5_END2
+    jp B5_HW_SOFT
+B5_DYMASK:                                  ; A = the shape (R13): D = $10 if it dies away, else 0
+    and 15
+    ld d,$10
+    cp 8
+    ret c
+    cp 9
+    ret z
+    cp 15
+    ret z
+    ld d,0
+    ret
+B5_VFREE:                                   ; A = a voice's flags, H = PL_ON: Z = the voice is not a tune's
+    inc h
+    dec h
+    ret z
+    or a
+    ret
+B5_END2:                                    ; the selected volume register of the second AY, D = the mask of B5_DYMASK
+    in a,(CH_DAT)
+    and d
+    ret nz
+    out (CH_DAT),a
+    ret
+B5_AY2_OFF:                                 ; the second AY: mixer off, the three volumes 0
     ld a,$87
     out (CH_SEL),a
     ld a,$FF
@@ -96,16 +196,6 @@ B5_HW_SOFT:
     out (CH_SEL),a
     xor a
     out (CH_DAT),a
-B5_HW_SPDBACK:                              ; CB_SAVED to $08 if there is one; also CBEEP's end
-    ld a,(CB_SAVED)
-    cp $FF
-    ret z
-    ld a,$08
-    out (CH_SEL),a
-    ld a,(CB_SAVED)
-    out (CH_DAT),a
-    ld a,$FF
-    ld (CB_SAVED),a
     ret
 ; ---- P10.2 (docs/parts/P10.1.md 7, As built P10.2) ----
 B5_HW_MORE:
@@ -261,9 +351,11 @@ B5_HW_P103:
     cp 5
     jp z,B5_SHCLR                           ; cold start only (SC17)
     cp 8
-    jp z,B5_HW_SOFT                         ; P12.4: the exit that leaves a tune playing
+    jp z,B5_HW_SOFT                         ; P12.9: the exit that keeps the sound
+    cp 9
+    jp z,B5_HW_PEND                         ; P12.9: a stored run's end
     cp 6
-    jr nz,B5_E14                            ; 9 up is not a function: error 14, never REG on stale values
+    jr nz,B5_E14                            ; 10 up is not a function: error 14, never REG on stale values
 ; REG r,v: both 0-255, else 14. Refused (15, nothing written): $10-$1F, $30-$3F, $4A, $F0-$FF (PLAN 1.7). The guard and the write are one routine: no entry past the guard.
     ld de,(S5_A0)
     ld hl,(S5_A0+2)

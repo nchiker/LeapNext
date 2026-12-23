@@ -172,19 +172,16 @@ SPILL_RET:                           ; the oldest RAM frame returned: refill fro
 V2_SPILL_EXIT:
     xor  a
     ld   (WH_LIVE), a            ; P12.3: no error outside a run jumps into a finished run's block
-    ; P10.1: DMA STOP, AY 2 silent, $08 back (bank 5, B5_E_HW): on every exit, so USR code, REG and a CBEEP that was cut short are covered too.
-    ; P12.4: the hard exit (0: the tune stops) after an error or BREAK, and after a RUN whose tune loops; else the soft one (8: a tune goes on).
+    ; P10.1: DMA STOP and $08 back (bank 5, B5_E_HW): on every exit, so a CBEEP that was cut short is covered too.
+    ; P12.9: the sound: the hard exit (0: all silent) after an error or BREAK, the end rule (9) after a stored run, nothing touched (8) after a typed line.
     ld   a, (VM_ERROR_CODE)
     or   a
     jr   nz, .hard
     ld   a, (V2_RUN_IS_STORED)
     dec  a
-    jr   nz, .soft
-    ld   a, (PL_LOOP)
+    ld   a, 9
+    jr   z, .hw
     dec  a
-    jr   z, .hard
-.soft:
-    ld   a, 8
     jr   .hw
 .hard:
     xor  a
