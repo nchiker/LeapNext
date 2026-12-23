@@ -147,7 +147,7 @@ SRC_SCR_SIZE        EQU 48
 RAM_STRTMP          EQU $E400             ; 1024 B: four 256 B string temporaries
 RAM_STRTMP_SIZE     EQU 1024
 ; P12.5b: RAM_GEN (bank 0): the CLEAR generation of the data space's strings and arrays [0..1], for the T_SAVE frames; bytes 2..7 are the local arrays' hole (start 3, end 3).
-RAM_GEN             EQU $E2AF
+RAM_GEN             EQU $E2AF           ; 8 B: the CLEAR generation (2) and the local arrays' hole (6)
 RAM_GEN_SIZE        EQU 8
     ASSERT RAM_GEN == $E296 + 25 && RAM_GEN + RAM_GEN_SIZE <= $E2F8
 RAM_HEAP            EQU $E296
