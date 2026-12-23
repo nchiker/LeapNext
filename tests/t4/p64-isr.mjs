@@ -121,14 +121,15 @@ export default async function run(ctx) {
     }
     throw new Error(`${label}: no matching fetch`);
   }
-  const prog = (d, bottom, body = ['CALL r(n - 1)']) => [`CALL r(${d})`, 'PRINT "done"', 'END', 'PROC r(n):', 'IF n > 0 THEN', ...body, 'ELSE', bottom, 'ENDIF', 'ENDP'];
+  const prog = (d, bottom, body = ['CALL r(n - 1)'], extra = 0) => [...Array.from({ length: extra }, (_, i) => `q${i} = 0`), `CALL r(${d})`, 'PRINT "done"', 'END', 'PROC r(n):', 'IF n > 0 THEN', ...body, 'ELSE', bottom, 'ENDIF', 'ENDP'];
   const withFor = ['FOR i = 1 TO 1', 'CALL r(n - 1)', 'NEXT i'];
-  // candidates: the alignment of the full stack at the first spill decides which push meets it, so a few depths and FOR counts are tried until the label is hit
+  // candidates: the alignment of the full stack at the first spill decides which push meets it, so a few FOR counts and name counts are tried until the label is hit. The alignment comes from the stack's room H (not from the
+  // depth): a level with a FOR is 4 + 9 + 12 = 25 B and each extra name takes 8 B of H, so 26 name counts reach every alignment (P12.5: four more float temporaries moved H by 20 B and the one alignment the depths gave was lost)
   const plainK = (k) => () => ['t = 0', ...Array.from({ length: k }, (_, i) => `FOR z${i} = 1 TO 1`), 'CALL r(2500)', ...Array.from({ length: k }, (_, i) => `NEXT z${k - 1 - i}`), 'END', 'PROC r(n):', 'IF n > 0 THEN', 'CALL r(n - 1)', 'ELSE', 'PRINT 1', 'ENDIF', 'ENDP'];
   const cands = (f, n) => Array.from({ length: n }, (_, i) => f(i));
   const cases = [
     ['full-stack CALL (SPILL_CALL, SPILL_OUT)', 'SPILL_CALL', () => true, (s) => s.regs.iy, 211, cands((i) => plainK(i), 13)],
-    ['full-stack FOR (SPILL_FOR, SPILL_OUT)', 'SPILL_FOR', () => true, (s) => s.regs.iy, 211, cands((i) => () => prog(2500 + i, 'PRINT 1', withFor), 26)],
+    ['full-stack FOR (SPILL_FOR, SPILL_OUT)', 'SPILL_FOR', () => true, (s) => s.regs.iy, 211, cands((i) => () => prog(2500, 'PRINT 1', withFor, i), 26)],
     ['full-stack PARAM (SPILL_PSP, SPILL_OUT)', 'SPILL_PSP', () => true, (s) => w(s.regs.sp + 4), 211, [() => prog(2500, 'PRINT 1')]],
     ['refill (SPILL_RET, SPILL_IN)', 'SPILL_RET', () => true, (s) => s.regs.iy, 97, [() => prog(2500, 'PRINT 1')]],
     ['release (V2_SPILL_EXIT, SPILL_FREE)', 'V2_SPILL_EXIT', () => peek(m, S('SPILL_NB'), 1)[0] > 0, (s) => w(s.regs.sp), 1, [() => prog(2500, 'PRINT 1 / 0')]],

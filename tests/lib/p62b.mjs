@@ -7,12 +7,14 @@ export const SHA_FILE = 'tests/lib/p62b-narrow-sha.json';
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
 // ctx -> { id: sha } for every case that compiles in one code bank; `skipped` counts the cases that give no bytecode field (an error, or more than one bank)
-export function narrowShas(ctx) {
+export function narrowShas(ctx, only = null) {
   const env = ctxEnv(ctx), out = {};
   let skipped = 0;
   const cases = JSON.parse(Buffer.from(ctx.file('out/baseline/cases.json')).toString('utf8'));
   for (const k of cases) {
-    const id = `${k.set}:${k.id}`, r = runCase(env, { ...k, packages: [] }, 'compile').t3c;
+    const id = `${k.set}:${k.id}`;
+    if (only && !only.includes(id)) continue;
+    const r = runCase(env, { ...k, packages: [] }, 'compile').t3c;
     if (r.ce !== 0 || r.stop !== 'compiled' || !r.bytecode) { skipped++; continue; }
     out[id] = sha(`${r.ce}|${r.stop}|${r.bytecode}`);
   }

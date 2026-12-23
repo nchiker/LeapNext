@@ -48,6 +48,10 @@ export const EXCUSED_COUNT = 99;
 export const PIN_COMPARED = 762;   // (2) the cases compared on both sides (Leap compiled, LeapNext compiled in one bank): 669 walk equal, 93 the excused ones when the floor was set (95 now)
 
 // walk(L, N, baseLeap, bank): baseLeap is 0 (Leap's operand is the bytecode offset itself) -> { ok, why }
+// P12.5 (note section 9 item 2): a DEF FN with a parameter copies its result before the unbind (PUSH_I8 0, ADD = 01 00 05 ahead of 57 id 54); Leap does not. The walker steps over exactly that sequence, and only there,
+// and the cases that need it are pinned (so each differs from Leap by the copy and the address bytes alone). The two others with such a DEF FN, corpus:fn.def_array_param_collision and corpus:arr.in_fn, are excused above (arrays).
+export const DEFFN_COPY = ['corpus:proc.fn_arg', 'corpus:proc.deffn_inside', 'corpus:fn.def_basic', 'corpus:fn.def_float', 'corpus:fn.def_nested_call', 'corpus:fn.def_recursive', 'corpus:fn.def_param_restore', 'corpus:fn.def_global', 'corpus:fn.def_in_expr', 'corpus:fn.def_arg_fn', 'corpus:fn.def_mod_param', 'manual:guide.proc.3', 'manual:kw.deffn.1', 'manual:kw.deffn.2'];
+
 export function walk(L, N, baseLeap, bank) {
   const failed = new Set();
   let steps = 0;
@@ -57,7 +61,10 @@ export function walk(L, N, baseLeap, bank) {
       if (i === L.length && j === N.length) return pairs;
       if (i >= L.length || j >= N.length) return null;
       const a = L[i], b = N[j];
-      if (a !== b) return null;
+      if (a !== b) {
+        if (a === 57 && L[i + 2] === 54 && b === 1 && N[j + 1] === 0 && N[j + 2] === 5 && N[j + 3] === 57 && N[j + 5] === 54) { pairs = [...pairs, [i, -1]]; j += 3; continue; }   // the DEF FN result copy (-1 marks it)
+        return null;
+      }
       const key = i * 65536 + j;
       if (failed.has(key)) return null;
       if (a in ADDR_PRE) {
@@ -80,15 +87,16 @@ export function walk(L, N, baseLeap, bank) {
   };
   const pairs = go(0, 0, []);
   if (!pairs) return { ok: false, why: 'the two streams do not walk to a common end' };
-  const pos = (t) => t + pairs.filter(([ia]) => ia + 2 <= t).length;   // Leap offset t -> LeapNext offset
-  for (const [ia, ja] of pairs) {
+  const operands = pairs.filter(([, ja]) => ja >= 0), copies = pairs.filter(([, ja]) => ja < 0);
+  const pos = (t) => t + operands.filter(([ia]) => ia + 2 <= t).length + 3 * copies.filter(([ia]) => ia < t).length;   // Leap offset t -> LeapNext offset
+  for (const [ia, ja] of operands) {
     const t = (L[ia] | (L[ia + 1] << 8)) - baseLeap;
     if (t < 0 || t > L.length) return { ok: false, why: `Leap target ${t} out of the program at ${ia}` };
     const want = BASE_LN + pos(t), have = N[ja] | (N[ja + 1] << 8);
     if (want !== have) return { ok: false, why: `address operand at ${ia}: LeapNext has $${have.toString(16)}, the translated target is $${want.toString(16)}` };
     if (N[ja + 2] !== bank) return { ok: false, why: `bank byte at ${ia}: ${N[ja + 2]}, want ${bank}` };
   }
-  return { ok: true, pairs: pairs.length };
+  return { ok: true, pairs: operands.length, copies: copies.length };
 }
 
 const hexBytes = (h) => Uint8Array.from(Buffer.from(h, 'hex'));
@@ -109,12 +117,18 @@ export default async function run(ctx) {
     const wrongOp = Uint8Array.from(N); wrongOp[7] = 2;
     if (walk(L, wrongOp, base, 0x55).ok) bad.push('control: a changed opcode was not reported');
     if (walk(L, N.subarray(0, 9), base, 0x55).ok) bad.push('control: a truncated stream was not reported (the walker must fail closed)');
+    // the DEF FN copy: a JMP past PARAM_UNBIND, RET_DEFFN
+    const dl = Uint8Array.from([6, 6, 0, 57, 3, 54, 1, 7]), dn = Uint8Array.from([6, 0x0A, 0x80, 0x55, 1, 0, 5, 57, 3, 54, 1, 7]);
+    const good = walk(dl, dn, 0, 0x55);
+    if (!good.ok || good.copies !== 1) bad.push(`control: the DEF FN copy is not accepted: ${good.why}`);
+    const notCopy = Uint8Array.from(dn); notCopy[5] = 1;
+    if (walk(dl, notCopy, 0, 0x55).ok) bad.push('control: another sequence before PARAM_UNBIND was not reported');
   }
   const cases = JSON.parse(Buffer.from(ctx.file('out/baseline/cases.json')).toString('utf8'));
   const t3c = JSON.parse(Buffer.from(ctx.file('out/baseline/t3c.json')).toString('utf8'));
   const env = ctxEnv(ctx);
   let compared = 0, multi = 0, worst = 0;
-  const differ = [];
+  const differ = [], copied = [];
   for (const k of cases) {
     const id = `${k.set}:${k.id}`, b = t3c[id];
     if (!b || b.ce !== 0 || b.stop !== 'compiled' || !b.bytecode) continue;
@@ -129,12 +143,14 @@ export default async function run(ctx) {
     }
     const w = walk(hexBytes(b.bytecode), hexBytes(r.bytecode), 0, r.codeBank);
     if (!w.ok) differ.push(id);
+    else if (w.copies) copied.push(id);
   }
   if (new Set(EXCUSED).size !== EXCUSED.length || EXCUSED.length !== EXCUSED_COUNT) bad.push(`the frozen excuse list has ${EXCUSED.length} entries, pinned ${EXCUSED_COUNT}`);
   const outside = differ.filter((id) => !EXCUSED.includes(id));
   if (outside.length) bad.push(`${outside.length} case(s) differ from Leap's bytecode and are not on the excuse list: ${outside.slice(0, 5).join(', ')}`);
   if (compared < PIN_COMPARED) bad.push(`only ${compared} cases were compared, pinned ${PIN_COMPARED}: a case dropped out`);
+  if (JSON.stringify([...copied].sort()) !== JSON.stringify([...DEFFN_COPY].sort())) bad.push(`the cases that differ by the DEF FN copy are not the pinned ${DEFFN_COPY.length}: ${copied.join(', ')}`);
   if (multi) bad.push(`${multi} corpus case(s) compiled into more than one code bank (their bytecode was not walked)`);
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `${compared} cases compared (worst code/source ratio ${worst.toFixed(2)} B a character, inside 4L + 8 for every case), ${compared - differ.length} walk equal (address operands translated, every target checked), ${differ.length} differ and all are on the frozen excuse list of ${EXCUSED_COUNT}; the control (a wrong target, a missing bank byte, a wrong bank byte, a changed opcode, a truncated stream, an opcode number as data) is reported/accepted as planted` };
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `${compared} cases compared (worst code/source ratio ${worst.toFixed(2)} B a character, inside 4L + 8 for every case), ${compared - differ.length} walk equal (address operands translated, every target checked; ${copied.length} of them but for the DEF FN result copy), ${differ.length} differ and all are on the frozen excuse list of ${EXCUSED_COUNT}; the control (a wrong target, a missing bank byte, a wrong bank byte, a changed opcode, a truncated stream, an opcode number as data) is reported/accepted as planted` };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p63-bytecode-translate');
