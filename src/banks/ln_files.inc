@@ -59,13 +59,25 @@ FS_FILE:
 .nd:    ld a,(FS_TOUCH)
         dec a
         call z,FP_RESET                      ; (2 = the array LOAD's release step: the program stays)
+        call FP_LDONE                        ; P6.6: after the program is empty, the load mark goes
         pop af
 .fail:  pop bc
         call FS_TO_BASIC
         scf
         ret
-.ok:    pop af
+.ok:    call FP_LDONE                        ; P6.6: a LOAD that ends well signs the head
+        pop af
         or a
+        ret
+
+; FP_LDONE (P6.6): a LOAD that dropped the old program is over: bank 2 clears the mark and signs the head. Destroys AF, HL.
+FP_LDONE:
+        ld a,(SRC_LOADING)
+        or a
+        ret z
+        call FARCALL
+        DB BANK_SRC
+        DW SRC_E_LOADED
         ret
 
 ; FS_PARSE: HL -> the opening quote. The name rules only, no file access. Out: NC, DETOK_BUF = the name (zero ended, capitals, default extension added),
@@ -495,6 +507,7 @@ FP_RESET:
         ld (LN_VARS_START),hl
         ld a,1
         ld (FS_TOUCH),a
+        ld (SRC_LOADING),a                   ; P6.6 2.1: a load is open (FP_LDONE ends it)
         pop hl
         ret
 

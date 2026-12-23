@@ -161,6 +161,7 @@ KW_SPANS            EQU $F4D8             ; P12.9: the keyword highlighter's spa
 KW_SPANS_SIZE       EQU 32
     ASSERT KW_SPANS >= SRC_SCR + SRC_SCR_SIZE && KW_SPANS + KW_SPANS_SIZE <= UDG_RESERVED_END
     ASSERT SRC_LINES == RAM_MGR + 15
+    ASSERT SRC_LOADING == RAM_MGR + 25 && SRC_LOADING < MGR_BITMAP
     ASSERT SRC_CUR_IDX + 2 <= MGR_BITMAP && SRC_SCR + SRC_SCR_SIZE <= UDG_RESERVED_END && SRC_SCR == RAM_BUFS + RAM_BUFS_SIZE
 
 ; ---- P5.4 (docs/parts/P5.4.md 1.1, 1.2): strings. RAM_STRTMP: the four string temporaries (4 x 256 B: [len][content], reserved since P4.2). RAM_HEAP: the string heap's cells (bank 0 and HOME): the bump pointer

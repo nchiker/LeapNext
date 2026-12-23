@@ -679,7 +679,7 @@ FS_TO_BASIC: cp 12
 FS_PRESENT: RDREG R_VER
         or a
         ret
-    DS 15,$FF                                ; P9.1: 15 (was 6; t1:p25-bank6-watched, with the 2 B pad after FP_END). P8.3: moves the code after it so that no instruction starts at $25C8, $25D4, $2AAD or $2AB0 (t1:p25-bank6-watched)
+    DS 12,$FF                                ; P6.6 W3: 12 (the load mark moved the code). P9.1: 15 (was 6; t1:p25-bank6-watched, with the 2 B pad after FP_END). P8.3: moves the code after it so that no instruction starts at $25C8, $25D4, $2AAD or $2AB0 (t1:p25-bank6-watched)
 FS_END:
     INCLUDE "banks/ln_files.inc"             ; P2.5: SAVE / LOAD / VERIFY (FP_END)
     INCLUDE "banks/ln_words.inc"             ; P8.1: FS_WORD (FW_END)
@@ -688,8 +688,8 @@ FS_END:
     INCLUDE "banks/ln_net.inc"               ; P9.1: the network part, web side (FN_END)
     ASSERT $ <= $4000
     ASSERT FS_END - $2000 <= 1228
-    ASSERT FP_END - $2000 <= 2554           ; P8.3: +101 = the 6 B pad and the driver (FS_CLEAR, FS_CLOSE, FS_OPEN, FS_RESET, the barrier) and the FW_CLOSEALL call in FP_RESET; old reasons:           ; P2.5: driver + file commands (measured 2,240); P6.1: 255-character lines, the lines through the source blocks (+46, 2,356); code review H1: FP_RANGE refuses $F228-$F4FF (+8) and the pads of P5.3/P6.1 that no longer help are gone (measured 2,357); P6.5 b: FP_RESET releases the data and compile banks (+12, 2,369)
-    ASSERT FP_END - FS_END <= 1405          ; P6.5 b: +12 (two far calls in FP_RESET, 1,376); P6.1 code review H1 (+8 FP_RANGE, pads removed: 1,364); P6.1 code review H1: +7 (FP_RANGE); P6.1: 1,363 (+46); P2.5: 1290; the part was 1,286 B at the P4.2 baseline and is 1,297 B now (+6 FP_RANGE, +5 pad); (docs/parts/P4.2.md 13). P5.3: both bounds +17, the array hooks' bytes; 1,314 of 1,317
+    ASSERT FP_END - $2000 <= 2572           ; P6.6 W3: +21 (the load mark and FP_LDONE), -3 (the pad before FS_END); P8.3: +101 = the 6 B pad and the driver (FS_CLEAR, FS_CLOSE, FS_OPEN, FS_RESET, the barrier) and the FW_CLOSEALL call in FP_RESET; old reasons:           ; P2.5: driver + file commands (measured 2,240); P6.1: 255-character lines, the lines through the source blocks (+46, 2,356); code review H1: FP_RANGE refuses $F228-$F4FF (+8) and the pads of P5.3/P6.1 that no longer help are gone (measured 2,357); P6.5 b: FP_RESET releases the data and compile banks (+12, 2,369)
+    ASSERT FP_END - FS_END <= 1426          ; P6.6 W3: +21 (the load mark and FP_LDONE, 1,426); P6.5 b: +12 (two far calls in FP_RESET, 1,376); P6.1 code review H1 (+8 FP_RANGE, pads removed: 1,364); P6.1 code review H1: +7 (FP_RANGE); P6.1: 1,363 (+46); P2.5: 1290; the part was 1,286 B at the P4.2 baseline and is 1,297 B now (+6 FP_RANGE, +5 pad); (docs/parts/P4.2.md 13). P5.3: both bounds +17, the array hooks' bytes; 1,314 of 1,317
     ASSERT FW_END - FA_END <= 650           ; P8.1: FILES, DELETE, COPY, RAMDISK (banks/ln_words.inc; measured 586, the note's budget 700; P8.2 and P8.3 renew it; P9.2: 650, +17: COPY refuses n: (23), the NETID entry)
     ASSERT FWP_END - FW_END <= 1060         ; P8.2: the picture files (banks/ln_pic.inc; measured 1,058; the note's estimate was 800: the block framing and the two directions are separate paths)
     ASSERT FWH_END - FWP_END <= 492          ; P8.3: the user handles (banks/ln_hand.inc; the note's estimate 800 B for all of P8.3's bank 6 work; P9.2: 492, +13: no read-ahead of a net handle's FLINE$)

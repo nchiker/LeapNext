@@ -746,11 +746,29 @@ SRC_HDR:
     ret
 ; SRC_SIGN: A = the bank shown over slot 3: sign it (P6.6 2.1). Destroys AF, HL.
 SRC_SIGN:
+    ld h,a
+    ld a,(SRC_LOADING)
+    or a
+    jr z,.sign
+    ld a,(SRC_HEAD)
+    cp h
+    jr nz,.sign
+    ld hl,0                          ; the head while a LOAD is open: unsigned (2.1)
+    jr .put
+.sign:
+    ld a,h
     xor SRC_SIG_XOR
     ld h,a
     ld l,SRC_SIG
+.put:
     ld (SRC_WIN + 6),hl
     ret
+; SRC_X_LOADED: a LOAD that started storing has ended, well or not (a failed one has emptied the program first): the mark goes and the head is signed.
+SRC_X_LOADED:
+    xor a
+    ld (SRC_LOADING),a
+    call SRC_SIGN_HEAD
+    jp SRC_DONE
 ; SRC_FIRST: the first block (D4: lazily): head = tail. Carry = refused.
 SRC_FIRST:
     call SRC_CLAIM

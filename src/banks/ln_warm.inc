@@ -1,7 +1,7 @@
 ; LeapNext P6.6 (step 11a; docs/parts/P6.6.md 2.2, 2.3): the program comes back after Reset. Included by bank 2 after ln_src.inc (it shares SRC_MAP, SRC_DONE and the SS_ scratch).
 ; SRC_X_RECOVER: the one far entry, called once by V2_SHELL_ENTRY before anything can claim a bank (after MGR_INIT: exactly the usable banks are free). N held: no search. The first chain in bank order that passes every check, and has a line,
 ; is taken back through the manager; then every signature in a bank still free is cleared, so only one chain stays signed. Nothing is said about a chain that fails. A check never reads past the block's window.
-    DS 2, $FF                        ; P6.6: keeps this file off the watched $2AAD / $2AB0 (t1:p33-banks-watched)
+    DS 8, $FF                        ; P6.6: keeps this file off the watched $2AAD / $2AB0 (t1:p33-banks-watched)
 SRC_X_RECOVER:
     ld a,$7F
     in a,($FE)                       ; port $7FFE, the row SPACE SYM M N B

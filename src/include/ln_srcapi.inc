@@ -9,6 +9,7 @@ SRC_E_PUT           EQU $201C             ; DE = index (SRC_LINES = append), HL 
 SRC_E_INS           EQU $201F             ; DE = index (SRC_LINES = append), HL = text -> insert before it; carry = refused
 SRC_E_DEL           EQU $2022             ; DE = index -> carry = no such record
 SRC_E_FREE          EQU $2025             ; every block back to the manager (NEW, the start of a LOAD)
+SRC_E_LOADED        EQU $3FEA             ; P6.6: a LOAD that started storing has ended (bank 6): the mark goes, the head is signed; in bank 2's top entry block
 SRC_E_RECOVER       EQU $3FED             ; P6.6: warm start, once at cold start before anything claims (banks/ln_warm.inc); in bank 2's top entry block
 ERRLINE_X_ADDR      EQU $2028             ; P6.5 e: bank 2's entry to B3_ERRLINE_X (banks/ln_errline.inc), the run-time error line search moved out of bank 3; bank 3's B3_ERRLINE far-calls it
 CC_LABCHK_ADDR      EQU $3FFC             ; P12.5b: bank 2's entries for the compiler's cold routines (banks/ln_compcold.inc), at the top of the bank, growing down ($2010 + 3k, T0 cross-bank (b))
@@ -16,5 +17,6 @@ CC_CLOSE_ADDR       EQU $3FF9
 CC_CINIT_ADDR       EQU $3FF6
 CC_SYMREL_ADDR      EQU $3FF3
 CC_CHUNK_ADDR       EQU $3FF0
+SRC_LOADING         EQU $E273             ; 1: P6.6: a LOAD is storing lines (RAM_MGR + 25; 0 at cold start): while it is set the head block is not signed, so a Reset gives the empty program
 SRC_LINES           EQU $E269             ; 2: records in all blocks (RAM_MGR + 15; at most 32,767)
     ENDIF
