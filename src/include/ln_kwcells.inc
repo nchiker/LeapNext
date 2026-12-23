@@ -5,5 +5,5 @@ V2_KW_SCAN_RESUME   EQU RAM_SHELL + $21
 V2_KW_WORD_LEN      EQU RAM_SHELL + $23
 V2_KW_TMP_OFFSET    EQU RAM_SHELL + $24
 KW_SPAN_COUNT       EQU RAM_SHELL + $25
-KW_SPAN_TABLE       EQU RAM_SHELL + $26
-KW_SPAN_MAX:        equ 8
+KW_SPAN_TABLE       EQU KW_SPANS             ; P12.9: 16 spans at $F4D8 (include/ln_ram.inc); the old 16 B at RAM_SHELL + $26 are free
+KW_SPAN_MAX:        equ 16

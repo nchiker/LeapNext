@@ -92,3 +92,6 @@ Supersedes "numbers only in 9a" above.
 - On the FPGA board `PLAY` is silent until the board has the second sound chip.
 - Ties, dotted notes, triplets, brackets, envelope and noise are not in this version.
 - **T6 lines:** a three-voice looped tune at the prompt; type and list while it plays; BREAK; a tune at the end of a program.
+
+## P12.9 (function colour, `SOUND` stop rules)
+- Built-in function names before `(` show in dark green capitals, on finished lines and in `LIST`. The line being typed and the saved text do not change. A string function is coloured only with its `$`; `PLAY` and `SPEED` only as `PLAY()` and `SPEED()`.

@@ -63,8 +63,28 @@ V2_KW_DETECT_SPANS:
     call FARCALL                    ; P2.3: the keyword is looked up in bank 2's name table (bank 4 to bank 2 through the gate)
     db BANK_NAMES
     dw NAME_KW_ADDR                 ; Out: carry + A = token ($FF = a word not built yet: still a keyword)
-    jr nc,.word_done
+    jr nc,.plain_word
     ld (V2_KW_TMP_OFFSET),a
+    call V2_KW_FUNC                 ; P12.9: PLAY and SPEED are functions too: marked as one only when () follows
+    jr nc,.record_span
+    inc hl
+.args:
+    ld a,(hl)
+    inc hl
+    cp ' '
+    jr z,.args
+    cp ')'
+    jr nz,.record_span
+    jr .func_span
+.plain_word:
+    call V2_KW_FUNC
+    jr nc,.word_done
+.func_span:                         ; P12.9: a function name before '(': length bit 6 marks the span
+    ld a,(V2_KW_WORD_LEN)
+    or $40
+    ld (V2_KW_WORD_LEN),a
+    xor a
+    ld (V2_KW_TMP_OFFSET),a         ; not REM
 .record_span:
     ld a,(KW_SPAN_COUNT)
     cp KW_SPAN_MAX
@@ -124,3 +144,72 @@ V2_KW_DETECT_SPANS:
 .advance:
     inc hl
     jp .scan
+; P12.9: carry = the word just read is a built-in function call (then HL = its '('), as the compiler reads it: the next non-space is '(', and the name (without '$') is in bank 2's function
+; table with argtype bit 7 (a string result) matching the '$', or the word is DIMN (not in the table). Destroys AF, BC, DE, HL.
+V2_KW_FUNC:
+    ld hl,(V2_KW_SCAN_RESUME)
+.space:
+    ld a,(hl)
+    cp ' '
+    jr nz,.got
+    inc hl
+    jr .space
+.got:
+    cp '('
+    jr z,.paren
+    or a
+    ret
+.paren:
+    push hl                         ; the '('
+    ld hl,(V2_KW_SCAN_RESUME)
+    dec hl
+    ld a,(hl)                       ; the word's last character
+    cp '$'
+    ld a,(V2_KW_WORD_LEN)
+    ld b,a
+    ld c,0
+    jr nz,.look
+    dec b
+    ld c,$80
+.look:
+    ld hl,(V2_KW_WORD_START)
+    push bc
+    call FARCALL
+    db BANK_NAMES
+    dw NAME_FN_ADDR                 ; Out: carry = a function, E = argtype
+    pop bc
+    jr nc,.dimn
+    ld a,e
+    xor c
+    and $80
+    jr nz,.no
+.yes:
+    pop hl
+    scf
+    ret
+.dimn:
+    ld a,c
+    or a
+    jr nz,.no
+    ld a,b
+    cp 4
+    jr nz,.no
+    ld hl,(V2_KW_WORD_START)
+    ld de,V2_KW_S_DIMN
+.cmp:
+    ld a,(hl)
+    and $DF
+    ex de,hl
+    cp (hl)
+    ex de,hl
+    jr nz,.no
+    inc hl
+    inc de
+    djnz .cmp
+    jr .yes
+.no:
+    pop hl
+    or a
+    ret
+V2_KW_S_DIMN:
+    db "DIMN"

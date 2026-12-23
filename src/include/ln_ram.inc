@@ -87,7 +87,7 @@ RAM_DEC             EQU $F0AF     ; the decompiler end cell and the array-size s
 RAM_DEC_SIZE        EQU 66
 RAM_SHELL           EQU $F010     ; shell, file-command, redraw and status cells, VM_RUN_SP (98 B)
 RAM_SHELL_SIZE      EQU 98
-RAM_BUFS            EQU $F228     ; P6.1 (plan review H3): EDIT_LINE_BUF 256, DETOK_BUF 256, STR_FUNC_POOL 128 (640 B, contiguous, Leap's own $F228 span; was $EE7E x 384 B at P4.2 step 5). $F4A8-$F4FF spare
+RAM_BUFS            EQU $F228     ; P6.1 (plan review H3): EDIT_LINE_BUF 256, DETOK_BUF 256, STR_FUNC_POOL 128 (640 B, contiguous, Leap's own $F228 span; was $EE7E x 384 B at P4.2 step 5). $F4A8-$F4D7 SRC_SCR, $F4D8-$F4F7 KW_SPANS, $F4F8-$F4FF spare
 RAM_BUFS_SIZE       EQU 640
 RAM_TOKEN           EQU $EE7E     ; P6.1: TOKEN_BUF (the record LOAD builds: 2 + 255 + CR = 258 B), where the three 128 B buffers were
 TOKEN_BUF           EQU RAM_TOKEN
@@ -154,6 +154,9 @@ MGR_E_RELEASE_CODE  EQU $20CD             ; P6.3: every code bank beyond the fir
     INCLUDE "include/ln_srcapi.inc"           ; BANK_SRC and the SRC_E_ entries (self-contained, shared with bank 6)
 SRC_SCR             EQU $F4A8             ; 48: the line store's scratch (slot 7, spare run $F4A8-$F4FF of the plan review H3)
 SRC_SCR_SIZE        EQU 48
+KW_SPANS            EQU $F4D8             ; P12.9: the keyword highlighter's span table, 16 [start][length] pairs
+KW_SPANS_SIZE       EQU 32
+    ASSERT KW_SPANS >= SRC_SCR + SRC_SCR_SIZE && KW_SPANS + KW_SPANS_SIZE <= UDG_RESERVED_END
     ASSERT SRC_LINES == RAM_MGR + 15
     ASSERT SRC_CUR_IDX + 2 <= MGR_BITMAP && SRC_SCR + SRC_SCR_SIZE <= UDG_RESERVED_END && SRC_SCR == RAM_BUFS + RAM_BUFS_SIZE
 

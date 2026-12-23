@@ -47,6 +47,18 @@ Not tried on a Pi 400. `PLAY` is silent on the FPGA board (it has no second soun
 
   See: `8`, `-4`, `-3`.
 
+- [ ] **Function names in dark green (P12.9). Needs the new ROM.**
+
+  ```
+  new
+  a$ = "hello"
+  n = len(a$) + abs(-2)
+  PRINT chr$(65); left$(a$, 2); n
+  list
+  ```
+
+  See: In the listing `LEN(`, `ABS(`, `CHR$(` and `LEFT$(` are in capitals, dark green, not bold, and readable. `PRINT` is blue and bold. The line you are typing stays plain. Press a key, then `run`: `Ahe7`.
+
 - [ ] **ELSEIF (step 2)**
 
   ```

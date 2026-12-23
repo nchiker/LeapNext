@@ -12,15 +12,15 @@ export default async function run(ctx) {
   // one character per cell: 0 black, K keyword, S string, R rem text ('.' a space)
   const inks = (row, n) => { const w = chipWide(m), t = editorText(m)[row] ?? ''; return Array.from({ length: n }, (_, c) => ((t[c] ?? ' ') === ' ' ? '.' : '0KSR'[w.cell(row, c).ink] ?? '?')).join(''); };
   const long = `print "${'aaaa '.repeat(14)}" + "b" : x = 1`;
-  F.setProgram(['print "a b" : y = 2', 'rem say "hi" 12', long, 'if y then print 1 : if y then print 2 : if y then print 3 : rem z', 'end'], { stay: true });
+  F.setProgram(['print "a b" : y = 2', 'rem say "hi" 12', long, 'cls:'.repeat(16) + 'rem z', 'end'], { stay: true });
   keys([2, 2, 2, 2, 2, 2]);                             // two of the lines take two rows                                   // the cursor on the last line: the others are settled
   want('a string', inks(0, 19), 'KKKKK.SS.SS.0.0.0.0'.slice(0, 19));
   want('REM and its text', inks(1, 15), 'KKK.RRR.RRRR.RR');
   want('a wrapped string: the second row starts inside it', editorText(m)[3].slice(0, 4), 'aaaa');
   want('its ink', inks(3, 4), 'SSSS');
   want('after the string', /K|S/.test(inks(3, 70)) && inks(3, 64).includes('0'), true);
-  const r = editorText(m).findIndex((t) => /^IF y/.test(t));
-  want('eight keywords before REM: the text after it stays black (the span table is full)', inks(r, 64).includes('R'), false);
+  const r = editorText(m).findIndex((t) => /^CLS:CLS:/.test(t));
+  want('sixteen keywords before REM: it and its text stay black (the span table is full)', inks(r + 1, 5), '000.0');
   // the column field
   const col = () => editorText(m)[23].slice(53);
   want('COL at the start', col(), 'COL 1');

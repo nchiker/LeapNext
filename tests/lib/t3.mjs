@@ -379,7 +379,7 @@ export function ctxEnv(ctx, watch = null) {   // P3.6: with `watch` (an array) e
 // The spans are listed by layout. 'pre' = the build before P4.2 moved the cells (only what was already dead); 'post' = the layout of docs/parts/P4.2.md 1.2. The hole $F000-$F00F is NEVER watched (the corpus case addr.usr_unsigned
 // pokes $F000-$F003 and calls it), nor are the UDG table ($F180-$F227, cases poke it), the P3 cells in use, the stack or the pool and bytecode area (a program writes there).
 // The watched spans follow the build's own layout: a span is dead RAM in every state of the P4.2 build order, or it is a cluster's VACATED old place and is watched once that cluster's base (RAM_*, SYSVARS_BASE, from the symbols) is in slot 7.
-// Dead in every state: the computed gaps (below), the gaps of the P3 run, $BB00-$BD9E, $BED2-$BFFF, $F4D8-$F4FF (P6.1).
+// Dead in every state: the computed gaps (below), the gaps of the P3 run, $BB00-$BD9E, $BED2-$BFFF, $F4F8-$F4FF (P6.1, P12.9).
 // Vacated: $8000-$8259 (SYSVARS_BASE), $B600-$B6FF (RAM_VM), $B700-$B7FF (RAM_VM2), $B800-$B9FF (RAM_SYM and RAM_FOR), $BA00-$BAFF (RAM_CMP), $BD9F-$BDFF (RAM_DEC), $BE00-$BED1 (RAM_SHELL), $F228-$F3A7 (RAM_BUFS), $F3A8-$F3C7 (RAM_FN).
 // P4.2 code review L3: the dead gaps inside $E000-$F0FF are COMPUTED from the layout file's bases and sizes (symbols RAM_*, *_SIZE, SYSVARS_BASE): everything in $E25A-$E7FF and $EB00-$F0FF that no cluster covers, less the
 // hole $F000-$F00F (a corpus case pokes it). A cluster that shrinks or moves therefore leaves no unwatched dead byte. The spans outside that range stay literal (they are fixed by the P3 cells and the vacated Leap spans, not by this layout).
@@ -387,7 +387,7 @@ const CLUSTERS = [['SYSVARS_BASE', 'SYSVARS_SIZE'], ['RAM_FN', 'RAM_FN_SIZE'], [
 const subtract = (spans, [lo, hi]) => spans.flatMap(([a, b]) => (hi < a || lo > b ? [[a, b]] : [...(lo > a ? [[a, lo - 1]] : []), ...(hi < b ? [[hi + 1, b]] : [])]));
 // P4.4-2 (note section 8 item 1): $C000-$DFFF, the retired EXROM's range; from P4.4b canarySpans takes the whole run region out again (runRegion).
 // P4.7b (owner, 2026-12-13): the key ring $F531-$F53A and the command history $F740-$F7FF are live cells (RAM_KQ, RAM_HIST): the fixed spans shrank by exactly those bytes.
-export const CANARY_FIXED = [[0xF505, 0xF510], [0xF51B, 0xF51F], [0xF53B, 0xF53F], [0xBB00, 0xBD9E], [0xBED2, 0xBFFF], [0xF4D8, 0xF4FF], [0xC000, 0xDFFF]];   // P6.1 (named change): $F228-$F4A7 is RAM_BUFS (640 B) and $F4A8-$F4D7 the line store's scratch SRC_SCR (48 B); the dead run was $F3C8-$F4FF and is now $F4D8-$F4FF
+export const CANARY_FIXED = [[0xF505, 0xF510], [0xF51B, 0xF51F], [0xF53B, 0xF53F], [0xBB00, 0xBD9E], [0xBED2, 0xBFFF], [0xF4F8, 0xF4FF], [0xC000, 0xDFFF]];   // P6.1 (named change): $F228-$F4A7 is RAM_BUFS (640 B) and $F4A8-$F4D7 the line store's scratch SRC_SCR (48 B); the dead run was $F3C8-$F4FF, then $F4D8-$F4FF; P12.9 (named change): $F4D8-$F4F7 is KW_SPANS, the run is $F4F8-$F4FF
 export function deadGaps(sym) {
   let g = [[0xE25A, 0xE7FF], [0xEB00, 0xF0FF]];
   g = subtract(g, [0xF000, 0xF00F]);

@@ -48,7 +48,7 @@ A program is a list of lines. There are no line numbers. Type a line and press E
 The F keys, EDIT and the Shift combinations on arrows and Backspace need the new keys (the PC or Pi keyboard). A bare 2068 keyboard has only the CAPS SHIFT forms.
 
 ### What you see
-- Keywords are bold and coloured. Strings and `REM` text have their own colours. The line being typed stays plain.
+- Keywords are bold and coloured. Strings and `REM` text have their own colours. Built-in function names before `(` show in dark green capitals. The line being typed stays plain.
 - A new line starts with the same indent as the line above.
 - The status line shows `LINE n/m` (cursor line, lines in the program) and `COL n`.
 - A line may hold up to 255 characters. It wraps on screen.

@@ -1648,7 +1648,8 @@ KTAB_GFX_CELL_DEFAULT EQU GFX_CELL_DEFAULT
     INCLUDE "banks/ln_edview.inc"          ; P4.7c
 ; The editor's entry slots. A slot is any $2010+3k; these sit at the end of the bank so that the text and pixel code keep their places (B4_INIT stays at $2040, t1:p34-entries).
 ; P4.7a: one wrapped row of the editor in 64 columns. HL = the row's text (RAM or slot 0, never chunk 1), B = the row, C = its length (0-64), D = its offset in the line, E = nonzero: keywords
-; (KW_SPAN_TABLE, by the offset) bold and upper case. Ink 0 on paper 7. Spaces are not drawn (every caller clears the row or the screen first). Destroys AF, BC, DE, HL.
+; (KW_SPAN_TABLE, by the offset) bold and upper case, function names (P12.9) upper case in ink 44. Ink 0 on paper 7. Spaces are not drawn (every caller clears the row or the screen first). Destroys AF, BC, DE, HL.
+B4_INK_FUNC EQU 44                   ; P12.9: dark green (36,109,0) of the reset palette, 4.1 to 1 on paper 7
 B4_ED_ROW:
     ld   a, c
     or   a
@@ -1662,7 +1663,7 @@ B4_ED_ROW:
 .char:
     ld   a, (hl)
     cp   ' '
-    jr   z, .next
+    jp   z, .next
     xor  a
     ld   (V2_ED_INK), a              ; P4.7c: ink 0; keywords 1, strings 2, REM text 3
     pop  af
@@ -1672,13 +1673,15 @@ B4_ED_ROW:
     push hl
     push bc
     ld   a, d
-    call V2_KW_OFFSET_BOLD           ; carry = inside a span; A = 0 a keyword, $80 the text after REM
+    call V2_KW_OFFSET_BOLD           ; carry = inside a span; A = 0 a keyword, $40 a function name, $80 the text after REM
     pop  bc
     pop  hl
     jr   nc, .code
     or   a
     ld   a, 1
     jr   z, .keyword
+    ld   a, B4_INK_FUNC
+    jp   p, .red_done                ; a function name: the plain glyph, ink B4_INK_FUNC (flags of the or a)
     ld   a, 3
     ld   (V2_ED_INK), a
     or   a
@@ -1699,8 +1702,9 @@ B4_ED_ROW:
 .state:
     ld   a, (V2_ED_QUOTE)
 .red:
-    add  a, a
-    ld   (V2_ED_INK), a              ; 0 or 2
+    add  a, a                        ; 0 or 2
+.red_done:
+    ld   (V2_ED_INK), a
     or   a
 .kind:
     ld   a, (hl)
@@ -1724,6 +1728,17 @@ B4_ED_ROW:
     ld   hl, TXT_BUF
     jr   .draw
 .plain:
+    ld   c, a
+    ld   a, (V2_ED_INK)
+    cp   B4_INK_FUNC
+    ld   a, c
+    jr   nz, .glyph
+    cp   'a'                         ; P12.9: a function name in capitals: letters only ('$' stays)
+    jr   c, .glyph
+    cp   'z' + 1
+    jr   nc, .glyph
+    sub  'a' - 'A'
+.glyph:
     call TXT_GLYPH
 .draw:
     pop  de
@@ -1740,7 +1755,7 @@ B4_ED_ROW:
     inc  c
     inc  d
     dec  e
-    jr   nz, .char
+    jp   nz, .char
     pop  af
     ret
 
@@ -1783,6 +1798,12 @@ V2_KW_OFFSET_BOLD:
     sub  (hl)                        ; offset - start; carry: before it
     jr   c, .miss
     inc  hl
+    bit  6, (hl)                     ; P12.9: a function span's length has bit 6
+    jr   z, .len
+    cp   64
+    jr   nc, .miss_after_len
+    add  a, 64
+.len:
     cp   (hl)                        ; against len
     jr   c, .hit
     jr   .miss_after_len
@@ -1796,7 +1817,7 @@ V2_KW_OFFSET_BOLD:
     ret
 .hit:
     ld   a, (hl)
-    and  $80                         ; P4.7c: the span's kind
+    and  $C0                         ; the span's kind: $40 a function name (P12.9), $80 the text after REM (P4.7c)
     scf
     ret
 
