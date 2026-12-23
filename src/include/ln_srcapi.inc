@@ -14,5 +14,6 @@ CC_LABCHK_ADDR      EQU $3FFC             ; P12.5b: bank 2's entries for the com
 CC_CLOSE_ADDR       EQU $3FF9
 CC_CINIT_ADDR       EQU $3FF6
 CC_SYMREL_ADDR      EQU $3FF3
+CC_CHUNK_ADDR       EQU $3FF0
 SRC_LINES           EQU $E269             ; 2: records in all blocks (RAM_MGR + 15; at most 32,767)
     ENDIF

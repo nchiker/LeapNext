@@ -1047,6 +1047,14 @@ LEX_SCAN_STRING:
         jp ERR_UNEXPECTED_TOKEN
 
 ; ============================================================================
+    IFDEF V2_PRODUCTION
+; P12.5b pick 5: CHUNK_APPEND_ONE_RECORD and CHUNK_REFILL are bank 2's (banks/ln_compcold.inc); the lexer calls here only when under CHUNK_MARGIN bytes are left.
+CHUNK_REFILL:
+        call FARCALL
+        DB BANK_NAMES
+        DW CC_CHUNK_ADDR
+        ret
+    ELSE
 ; CHUNK_APPEND_ONE_RECORD -- R10.7 source-staging-architecture change
 ; (docs/R10_7_SOURCE_STAGING_ARCHITECTURE_AUDIT.md). Appends exactly one
 ; authoritative line-store record (CHUNK_NEXT_REC) to the chunk buffer at
@@ -1067,91 +1075,6 @@ LEX_SCAN_STRING:
 ; Out: none
 ; Destroys: AF, BC, DE, HL
 ; ============================================================================
-    IFDEF V2_PRODUCTION
-; P6.1 (docs/parts/P6.1.md 2.9, plan review H2/D8): the reader walks the source blocks. Slot 3 shows block CHUNK_BLK (CHUNK_REFILL mapped it); CHUNK_NEXT_REC is the WINDOW address of the next record
-; ($6008 up). The text is copied by its length field (LDIR); a record longer than 255 characters (+ the CR = 256) -- a corrupt block, never an edit -- is compile error 70, the EOF NUL is written and the
-; reader stops, so the buffer (CHUNK_SIZE 264) is never overrun. The end of a block steps to SB_NEXT (one more map, once a block); the end of the chain is the EOF NUL as before.
-CHUNK_APPEND_ONE_RECORD:
-        ld hl,(CHUNK_NEXT_REC)
-        ld c,(hl)
-        inc hl
-        ld b,(hl)
-        inc hl                   ; BC = the record's length (text + CR), HL = its text
-        ld a,b
-        or c
-        jr z,.too_long           ; a zero length is not a record
-        ld a,b
-        cp 2
-        jr nc,.too_long
-        cp 1
-        jr nz,.len_ok
-        ld a,c
-        or a
-        jr nz,.too_long          ; more than 256
-.len_ok:
-        dec bc                   ; BC = the text
-        ld de,(CHUNK_FILL_PTR)
-        ld a,b
-        or c
-        jr z,.copied
-        ldir
-.copied:
-        inc hl                   ; past the CR: the next record's window address (checked against the block's end below)
-        ld a,e
-        cp LOW CHUNK_BUF
-        jr nz,.check_last
-        ld a,d
-        cp HIGH CHUNK_BUF
-        jr z,.append_cr
-.check_last:
-        dec de
-        ld a,(de)
-        inc de
-        cp ':'
-        ld a,$0A                 ; a record ending in ':' continues the statement
-        jr z,.store_end
-.append_cr:
-        ld a,$0D
-.store_end:
-        ld (de),a
-        inc de
-        ld (CHUNK_FILL_PTR),de
-        ld de,(SRC_WIN + 4)      ; SB_USED
-        push hl
-        ld hl,SRC_REC
-        add hl,de
-        ex de,hl                 ; DE = the end of this block's records
-        pop hl
-        ld a,l
-        sub e
-        ld a,h
-        sbc a,d
-        jr c,.more               ; still inside the block
-        ld a,(SRC_WIN)           ; SB_NEXT
-        cp $FF
-        jr z,.eof
-        ld (CHUNK_BLK),a
-        call CHIP_IDLE           ; R8: the engine idle before a slot write
-        ld a,(CHUNK_BLK)
-        ld e,a
-        call MAP_S3
-        ld hl,SRC_REC
-.more:
-        ld (CHUNK_NEXT_REC),hl
-        ret
-.too_long:
-        ld a,70
-        call COMPILE_RAISE_ERROR ; keeps every register; the first error wins
-.eof:
-        ld hl,0
-        ld (CHUNK_NEXT_REC),hl
-        ld de,(CHUNK_FILL_PTR)   ; the true EOF $00 sentinel, inside the remainder every later compaction keeps (R10.7 Phase 6 fix: FILL_PTR moves past it)
-        xor a
-        ld (de),a
-        inc de
-        ld (CHUNK_FILL_PTR),de
-        ret
-    ELSE
 CHUNK_APPEND_ONE_RECORD:
         ld hl,(CHUNK_NEXT_REC)
         push hl
@@ -1225,7 +1148,6 @@ CHUNK_APPEND_ONE_RECORD:
         ld (CHUNK_FILL_PTR),de
         ret
 
-    ENDIF
 
 ; ============================================================================
 ; CHUNK_REFILL -- shared refill core for both the between-token top-up
@@ -1274,35 +1196,6 @@ CHUNK_REFILL:
         ld (SRC_PTR),hl
         add hl,bc
         ld (CHUNK_FILL_PTR),hl
-    IFDEF V2_PRODUCTION
-        ld hl,(CHUNK_NEXT_REC)   ; P6.1: nothing more to read, or the margin already met: no map at all
-        ld a,h
-        or l
-        ret z
-        ld hl,(CHUNK_FILL_PTR)
-        ld de,CHUNK_BUF + CHUNK_MARGIN
-        or a
-        sbc hl,de
-        ret nc
-        call CHIP_IDLE           ; one map pair a refill (PLAN 1.5 "Source"; P6.0): slot 3 shows the block while the records are copied, the pool pair is put back before the return
-        ld a,(CHUNK_BLK)
-        ld e,a
-        call MAP_S3
-.fill_loop:
-        call CHUNK_APPEND_ONE_RECORD
-        ld hl,(CHUNK_NEXT_REC)
-        ld a,h
-        or l
-        jr z,.unmap
-        ld hl,(CHUNK_FILL_PTR)
-        ld de,CHUNK_BUF + CHUNK_MARGIN
-        or a
-        sbc hl,de
-        jr c,.fill_loop
-.unmap:
-        call CHIP_IDLE
-        jp MAP_P3
-    ELSE
 .fill_loop:
         ld hl,(CHUNK_NEXT_REC)
         ld a,h
