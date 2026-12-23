@@ -366,7 +366,7 @@ export const R3_ALLOW = [
   { listing: 'banks', label: 'PL_EVENT', count: 0, runtime: 3, reason: 'AY 2 period $80 + 2 voice (two registers), mixer $87 and volume $88 + voice, in the interrupt', part: 'none (P12.4)' },
   { listing: 'banks', label: 'PL_AY', count: 2, reason: 'AY 2 register $80 + r (select $27, data $2F) of PLAY: the voice is a run-time value, so an OUT (C) pair', part: 'none (P12.4)' },
   { listing: 'banks', label: 'B5_HW', count: 2, reason: 'AY 2 register $80 + r (select $27, data $2F) of SOUND chip,r,v: r is a run-time value (0-15, checked), so an OUT (C) pair', part: 'none (P10.1)' },
-  ...['B5_HW_EXIT', 'B5_HW_SPDBACK', 'B5_HW_RESET'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'DMA STOP $F1, AY 2 $87-$8A and the speed $08 (select $27, data $2F), by constant: the VM exit and NEW', part: 'none (P10.1)' })),
+  ...['B5_HW_SOFT', 'B5_HW_SPDBACK', 'B5_HW_RESET'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'DMA STOP $F1, AY 2 $87-$8A and the speed $08 (select $27, data $2F), by constant: the VM exit and NEW', part: 'none (P10.1)' })),
   // P10.2: SPEED and CBEEP (bank 5, B5_HW_MORE and B5_CBEEP: the speed $08 and its ceiling $09, by constant) and SPEED() and MAXSPEED() (HOME, ln_modes.asm: reads of $08 and $09); no OUT (C) or block-out site.
   ...['B5_HW_MORE', 'B5_CBEEP'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'the speed $08 and its ceiling $09 (select $27, data $2F), by constant: SPEED n and CBEEP', part: 'none (P10.2)' })),
   ...['BUILTIN_FN_SPEED', 'BUILTIN_FN_MAXSPEED'].map((label) => ({ listing: 'home', label, count: 0, reason: 'a read of $08 or $09 by constant: SPEED() and MAXSPEED()', part: 'none (P10.2)' })),

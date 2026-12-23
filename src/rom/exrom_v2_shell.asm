@@ -687,6 +687,10 @@ V2_COMPILE_RUN:
     or a
     jr z,.alone_init
     call V2_CLOSE_USER           ; P8.3: the start of RUN closes the user file handles
+    xor a                        ; P12.4: and stops a tune (B5_E_HW function 0)
+    rst $30
+    DB 5
+    DW B5_E_HW
     call V2_SESSION_START        ; RC: a RUN starts a new session
     jr .inited
 .alone_init:

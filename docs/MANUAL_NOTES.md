@@ -77,3 +77,16 @@ Supersedes "numbers only in 9a" above.
 - **Errors.** 26: the count or a type of the arguments differs. 38: see above; also `DIM` of an array parameter in its own PROC. 10: an array argument not DIM'd. 65: the argument has another number of dimensions than the parameter.
 - Do not `GOTO` into or between PROCs.
 - **T6 lines:** a PROC that changes a string; one that fills an array; one with a local array; `PRINT FN pad$`.
+
+## Step 10 (P12.4, `PLAY`)
+- `PLAY a$ [, b$ [, c$]]` starts a tune and the program goes on. `PLAY ""` stops it. `PLAY()` is 1 while it plays.
+- Notes `c d e f g a b` (capitals an octave higher), `#` `$` before a note, `&` a rest, `O0`-`O8` octave (start 5), `1 3 5 7 9` length (start 5), `T60`-`T240` tempo (first string only, start 120), `V0`-`V15` volume, `N` separates two numbers.
+- End a voice with `))` to repeat it for ever. Give all voices the same length.
+- When a program ends, a tune without `))` plays to its end; a looped tune stops. An error or BREAK stops any tune. `RUN` and `NEW` stop it.
+- A bad string in `PLAY` is error 15 and stops the old tune too.
+- Music uses the second sound chip. `SOUND` and `BEEP` are free for effects. A voice you leave empty is free for `SOUND 2`.
+- A very complicated third string can give error 2.
+- `CBEEP` holds the music while it sounds.
+- On the FPGA board `PLAY` is silent until the board has the second sound chip.
+- Ties, dotted notes, triplets, brackets, envelope and noise are not in this version.
+- **T6 lines:** a three-voice looped tune at the prompt; type and list while it plays; BREAK; a tune at the end of a program.

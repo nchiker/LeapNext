@@ -2,7 +2,7 @@
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { kit, diskHost, poke, chipReg } from '../lib/p123.mjs';
-import { noExit, SILENT2 } from '../lib/p101.mjs';
+import { SILENT2 } from '../lib/p101.mjs';
 import { chipWide, chipPort, chipState, slotState, watchOuts, partHandle, LINK_NORMAL } from '../../tools/machine.mjs';
 
 export default async function run(ctx) {
@@ -50,7 +50,14 @@ export default async function run(ctx) {
   if (text !== 'keep!\r') bad.push(`the user's file: "${text}"`);
   s.key(13);
   if (s.ve() !== 0 || s.byte('FS_USER') !== 0) bad.push(`after the run: error ${s.ve()}, FS_USER ${s.byte('FS_USER')}`);
-  const ctl = trip(noExit);
+  // P12.4: the trap uses function 8 (the soft exit): B5_HW_P103's cp 8 / jp z,B5_HW_SOFT becomes cp 8 / ret z
+  const noSoft = (banks) => {
+    let at = -1;
+    for (let i = 5 * 8192; i < 6 * 8192 && at < 0; i++) if (banks[i] === 0xFE && banks[i + 1] === 0x08 && banks[i + 2] === 0xCA && banks[i + 5] === 0xFE && banks[i + 6] === 0x06) at = i;
+    if (at < 0) throw new Error('noSoft: cp 8 / jp z not found in bank 5');
+    banks[at + 2] = 0xC8; banks[at + 3] = banks[at + 4] = 0;
+  };
+  const ctl = trip(noSoft);
   if (ctl.at.sil === SILENT2) bad.push('control: with the HW call answered by a return AY 2 is still silent');
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.join(' | ') : 'after a trapped storage error: AY 2 silent, DMA stop written, $08 back, no statement claim or handle, the user file written and closed, the pool mapped, PLOT draws; control (no HW call) stays loud' };
 }

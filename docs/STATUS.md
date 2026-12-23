@@ -7,7 +7,7 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 | Item | Value |
 |---|---|
 | Last closed step | **Step 9b (P12.5b, strings and arrays as parameters and locals, `FN f$`, level F)**, closed 2026-12-23: `79d1421`..`54aa2bd`, test expectations `1cf63fd`, build `0be93adf9d31`. Step 9a closed `74c6e9f`..`8937a0e`, `153c09e`, `ref-p125` |
-| In progress | Nothing. Next is **step 10** (P12.4 `PLAY`, level C) |
+| In progress | **Step 10** (P12.4 `PLAY`, level F): built in four parts, not pushed. Waiting: Opus code review, fixes, full run (with T3c, T3r), T5. `docs/parts/P12.4.md` 14 |
 | Pushed | Step 9b pushed to `nchiker/LeapNext`; speed reference `tests/t5/ref-p125b.json` (build `0be93adf9d31`) |
 | Last full run | On the reviewed code: 466 pass, 3 fail, 1,906 skip. The three (`p41-census`, `p32-row23`, `p62b-wide-narrow`) were test expectations, fixed in `1cf63fd` (no ROM byte) and passed alone; no second full run. t3c + t3r 1,906 pass. T5 `--part P12.5b --column Final`: 13/13, boot 82.26 frames (`docs/SPEED.md`) |
 | Size (free) | Bank 3 285 B (316 before; size picks freed 557); bank 0 1,590 (floor 1,500: **90 B left**); HOME below the shim 800; bank 1 6,696; 2 4,942; 4 900; 5 1,634; 6 1,694. `N_CAP` 10,584 |

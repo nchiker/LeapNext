@@ -49,12 +49,37 @@ B5_HW:
 .range:
     scf
     ret
-; The exit of every VM exit (V2_SPILL_EXIT): DMA STOP, AY 2 silent (R7 = $FF, volumes R8-R10 = 0, so a channel on the envelope stops too), then the speed CBEEP took away goes back.
+; Cold start and NEW: nothing to put back, then the exit's silence, then $08 = $09 (PLAN 1.9).
+B5_HW_RESET:
+    ld a,$FF
+    ld (CB_SAVED),a
+    inc a
+    ld (WH_LIVE),a                          ; P12.3: cold start and NEW
+    call B5_HW_EXIT
+    ld a,$09
+    out (CH_SEL),a
+    in a,(CH_DAT)
+    and 3                                   ; the ceiling (HARDWARE_CONTROL.md: a $08 above it is clamped there; write the value itself)
+    ld c,a
+    ld a,$08
+    out (CH_SEL),a
+    ld a,c
+    out (CH_DAT),a
+    or a
+    ret
+; The exit of a VM run (V2_SPILL_EXIT): DMA STOP, AY 2 silent (R7 = $FF, volumes R8-R10 = 0, so a channel on the envelope stops too), then the speed CBEEP took away goes back.
+; P12.4: two forms. Function 0, hard: the tune is off first. Function 8, soft: the same, but AY 2 is left alone while a tune is playing (RUN, NEW and errors use 0; a trapped error and an END that lets a tune finish use 8).
 B5_HW_EXIT:
+    xor a
+    ld (PL_ON),a                            ; first: the interrupt never writes after the silence
+B5_HW_SOFT:
     ld a,$F1
     out (CH_SEL),a
     xor a
     out (CH_DAT),a
+    ld a,(PL_ON)
+    or a
+    jr nz,B5_HW_SPDBACK
     ld a,$87
     out (CH_SEL),a
     ld a,$FF
@@ -81,24 +106,6 @@ B5_HW_SPDBACK:                              ; CB_SAVED to $08 if there is one; a
     out (CH_DAT),a
     ld a,$FF
     ld (CB_SAVED),a
-    ret
-; Cold start and NEW: nothing to put back, then the exit's silence, then $08 = $09 (PLAN 1.9).
-B5_HW_RESET:
-    ld a,$FF
-    ld (CB_SAVED),a
-    inc a
-    ld (WH_LIVE),a                          ; P12.3: cold start and NEW
-    call B5_HW_EXIT
-    ld a,$09
-    out (CH_SEL),a
-    in a,(CH_DAT)
-    and 3                                   ; the ceiling (HARDWARE_CONTROL.md: a $08 above it is clamped there; write the value itself)
-    ld c,a
-    ld a,$08
-    out (CH_SEL),a
-    ld a,c
-    out (CH_DAT),a
-    or a
     ret
 ; ---- P10.2 (docs/parts/P10.1.md 7, As built P10.2) ----
 B5_HW_MORE:
@@ -253,8 +260,10 @@ B5_HW_P103:
     jr z,B5_MEMCOPY
     cp 5
     jp z,B5_SHCLR                           ; cold start only (SC17)
+    cp 8
+    jp z,B5_HW_SOFT                         ; P12.4: the exit that leaves a tune playing
     cp 6
-    jr nz,B5_E14                            ; 8 up is not a function: error 14, never REG on stale values
+    jr nz,B5_E14                            ; 9 up is not a function: error 14, never REG on stale values
 ; REG r,v: both 0-255, else 14. Refused (15, nothing written): $10-$1F, $30-$3F, $4A, $F0-$FF (PLAN 1.7). The guard and the write are one routine: no entry past the guard.
     ld de,(S5_A0)
     ld hl,(S5_A0+2)

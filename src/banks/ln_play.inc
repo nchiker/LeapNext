@@ -42,6 +42,7 @@ PL_AY:
     ld c,CH_DAT
     out (c),e
     ret
+    DS 6, $FF                           ; pad: no instruction at the watched addresses $263E, $2AAD, $2AB0 (t1:p33-banks-watched)
 ; PL_GET: the voice's next character. Carry = past the end (nothing moved); else A = it, pos + 1, B - 1. Destroys L.
 PL_GET:
     ld a,(PL_W)
@@ -643,6 +644,7 @@ PL_EVENT:
     dec l
     ld a,(hl)
     ret
+    DS 1, $FF                           ; (the second pad)
 PL_SEMI:    DB 9, 11, 0, 2, 4, 5, 7     ; a b c d e f g
 PL_MIX:     DB $FE,$08,$FD,$10,$FB,$20   ; per voice: the mixer's AND (tone on) and OR (noise off)
     ASSERT high PL_MIX == high (PL_MIX+5)

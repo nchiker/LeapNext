@@ -31,7 +31,7 @@ WHEN_TRAP:
     jp c,VM_ERR_STOP            ; no handler: today's path (it reloads SP)
     push af
     push hl
-    xor a                       ; what the VM exit does: DMA STOP, AY 2 silent, $08 back
+    ld a,8                      ; the soft exit: DMA STOP, $08 back, AY 2 silent unless a tune is playing (P12.4)
     rst $30
     DB 5
     DW B5_E_HW

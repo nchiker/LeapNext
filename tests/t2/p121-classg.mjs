@@ -11,7 +11,7 @@ const RUN = [
   [['DIM left(3)', 'PRINT 1'], '1'],
   [['DIM abs$(3)', 'abs$(1) = "x"', 'PRINT abs$(1)'], 'x'],
 ];
-const ERR = [[['key = 4', 'PRINT key'], 29, 1], [['DIM speed(3)'], 32, 0], [['DIM SPEED(3)'], 32, 0]];   // key as a scalar still compiles, PRINT key is error 29 (a function needs its bracket); SPEED is a keyword: DIM speed stays error 32
+const ERR = [[['key = 4', 'PRINT key'], 29, 1], [['DIM speed(3)'], 32, 0], [['DIM SPEED(3)'], 32, 0], [['DIM play(3)'], 32, 0], [['DIM PLAY(3)'], 32, 0]];   // key as a scalar still compiles, PRINT key is error 29 (a function needs its bracket); SPEED is a keyword: DIM speed stays error 32, and so is PLAY (P12.4)
 const NAMES = [];
 const norm = (r) => (r.t3r.rows ?? []).map((x) => String(x).trim()).filter(Boolean).join('|');
 
@@ -23,7 +23,7 @@ export default async function run(ctx) {
     else if (want !== null && norm(r) !== want) bad.push(`${JSON.stringify(lines).slice(0, 70)}: shows "${norm(r)}", wanted "${want}"`);
   }
   const reg = JSON.parse(Buffer.from(ctx.file('tools/names.json')).toString('utf8'));
-  const numeric = reg.rows.filter((r) => r.cls === 'FN' && (r.argtype & 0x80) === 0).map((r) => r.name).filter((n) => n !== 'SPEED'), strings = reg.rows.filter((r) => r.cls === 'FN' && (r.argtype & 0x80) !== 0).map((r) => r.name);
+  const numeric = reg.rows.filter((r) => r.cls === 'FN' && (r.argtype & 0x80) === 0).map((r) => r.name).filter((n) => n !== 'SPEED' && n !== 'PLAY'), strings = reg.rows.filter((r) => r.cls === 'FN' && (r.argtype & 0x80) !== 0).map((r) => r.name);
   if (numeric.length < 35 || strings.length < 5) bad.push('names.json: ' + numeric.length + ' numeric-result and ' + strings.length + ' string-result function rows');
   for (const name of new Set(numeric)) for (const w of [name, name.toLowerCase()]) {
     const r = one(['DIM ' + w + '(3)']);
