@@ -1029,6 +1029,29 @@ Information only (P12.5b has no verdict of its own; the numbers are checked agai
 
 `delta vs P3.7` is information only, never a pass or a fail: LN ticks minus the P3.7 ticks of `tests/t5/ref-p37.json` (build `96e2d4985e6c`), in ticks, as a percent of the P3.7 ticks, and in points of Leap's ticks (the unit of the +3.01% limit and of the P4 shares in PLAN 6.1). The constant chip `CLS` saving (about 2.96 frames) is in both numbers and cancels.
 <!-- T5:part:P12.5b:end -->
+
+### P12.9
+<!-- T5:part:P12.9:begin -->
+| part | column | benchmark | class | Leap frames | LN frames | delta | limit | result | delta vs P3.7 (ticks) | delta vs P3.7 (%) | delta vs P3.7 (points of Leap) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| P12.9 | Final | `int-for.run` | loops | 248.99 | 238.69 | -4.13% | +8.01% | info: PASS | -4168408 | -3.586% | -3.566 |
+| P12.9 | Final | `int-goto.run` | loops | 262.30 | 252.53 | -3.72% | +8.01% | info: PASS | -3956248 | -3.229% | -3.213 |
+| P12.9 | Final | `proc-call.run` | loops | 74.64 | 71.16 | -4.66% | +8.01% | info: PASS | -408856 | -1.209% | -1.167 |
+| P12.9 | Final | `proc-fib.run` | loops | 177.93 | 176.05 | -1.06% | +8.01% | info: PASS | -3416 | -0.004% | -0.004 |
+| P12.9 | Final | `float-arith.run` | float | 166.15 | 159.22 | -4.17% | +5.01% | info: PASS | -2346272 | -3.043% | -3.008 |
+| P12.9 | Final | `float-step.run` | float | 214.38 | 203.96 | -4.86% | +5.01% | info: PASS | -4116392 | -4.121% | -4.090 |
+| P12.9 | Final | `str-concat.run` | strings | 76.08 | 65.48 | -13.93% | +10.01% | info: PASS | -3792488 | -10.981% | -10.617 |
+| P12.9 | Final | `str-slice.run` | strings | 73.05 | 63.61 | -12.92% | +10.01% | info: PASS | -3252880 | -9.822% | -9.484 |
+| P12.9 | Final | `arr-num.run` | arrays | 80.45 | 77.49 | -3.68% | +10.01% | info: PASS | -195248 | -0.534% | -0.517 |
+| P12.9 | Final | `arr-str.run` | arrays | 57.83 | 52.52 | -9.17% | +10.01% | info: PASS | -1215064 | -4.696% | -4.475 |
+| P12.9 | Final | `print-scroll.run` | print | 507.43 | 93.90 | -81.49% | +0.01% | info: PASS | -17792 | -0.040% | -0.007 |
+| P12.9 | Final | `compile-long.compile` | compile | 255.44 | 102.48 | -59.88% | +25.01% | info: PASS | -3393488 | -6.588% | -2.830 |
+| P12.9 | Final | `compile-sum` | compile | 317.35 | 129.88 | -59.07% | +25.01% | info: PASS | -5914168 | -8.841% | -3.969 |
+
+Information only (P12.9 has no verdict of its own; the numbers are checked against the `Final` limits for reading).
+
+`delta vs P3.7` is information only, never a pass or a fail: LN ticks minus the P3.7 ticks of `tests/t5/ref-p37.json` (build `96e2d4985e6c`), in ticks, as a percent of the P3.7 ticks, and in points of Leap's ticks (the unit of the +3.01% limit and of the P4 shares in PLAN 6.1). The constant chip `CLS` saving (about 2.96 frames) is in both numbers and cancels.
+<!-- T5:part:P12.9:end -->
 <!-- T5:parts:end -->
 
 ## Host time (PLAN 6.2)
