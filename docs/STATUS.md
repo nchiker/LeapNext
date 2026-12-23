@@ -18,7 +18,7 @@ Read this file, then `docs/parts/P6.6.md` and PLAN 5.3, RUNBOOK 12. Never touch 
 
 ## Next
 1. Step 11a (warm start), then 11b (session file, after a short Opus check of P6.6 section 3).
-2. Owner's typed test (T6) owed for steps 2-10 and P12.9 (`docs/T6_CHECKLIST.md`, build `529648463a2b`; the lab holds the step 10 build `8d3694378e2e`). PC Shift+6 gets `^` in the lab's next change (Hardware-IDE). Does not block the next step.
+2. Owner's typed test (T6) owed for steps 2-10 and P12.9 (`docs/T6_CHECKLIST.md`, build `529648463a2b`; the FPGA session reports the lab holds it too). PC Shift+6 gets `^` in the lab's next change (Hardware-IDE). Does not block the next step.
 3. FPGA: separate sessions, with meeting points after W1 (LeapNext on the board at 4x), at the storage brief (LeapNext checks it) and after W3 (8x). Source: Hardware-IDE `docs/HANDOFF_FPGA_RUN.md` (read only).
 4. Review items: P8 L1 deferred to step 11 (step 11 also re-checks handle 3). Manual sentences are in `docs/MANUAL_NOTES.md` for step 13.
 5. Owner may pick: the HW-ROM cross-check, `FILES` with a string expression (L6), the rest of `docs/IMPROVEMENTS.md`.
