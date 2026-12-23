@@ -1,11 +1,14 @@
 ; LeapNext P12.4 (docs/parts/P12.4.md): PLAY. Command bank 1: the string reader (the check at PLAY and the player use the same one), start, stop, and the player's tick.
 ; The tick runs in the frame interrupt (rom/ln_pltail.asm shows this bank): AF BC DE HL only, and it touches only slots 5-7 and the second AY (PLAN 1.8 R1). The stack stays shallow.
-; A voice is 7 bytes: pos (the next character, 1-255; 0 = past a 255-character string), units left (signed), length, octave, volume, flags, accidental. The one in hand is copied to PL_W.
-; H = the voice's string page throughout the reader ([length][characters]); B = the characters the voice may still take in this tick.
-PLV_ON      EQU 1                       ; flags: the voice is playing
+; PLAY turns each string, where it lies in PL_BUF, into events of one byte each; the tick reads only events. They never take more room than the characters.
+;   0 end   1 rest   2 loop   21-119 a note (octave and accidentals are in it)   $80 + units/2 a length   $E0 + v a volume   $F0, t a tempo
+; Settings are written only before a note or rest, and only when changed. A string of 255 notes puts its end code at offset 0 of its page (the low byte wraps).
+; A voice in the tick (PL_VOICES, 5 bytes): flags, units left (signed), position, volume, length. PL_E = the units of this frame (the clock steps after the voices).
+; While PLAY reads a string: PL_W holds the reader (pos, -, length, octave, volume, flags, accidental); H = the string's page.
+PLV_PEND    EQU 1                       ; flags: a note started: its volume goes out next frame
 PLV_EVT     EQU 2                       ;        it has had a note or a rest (so it has touched the chip)
-PLV_PEND    EQU 4                       ;        a note started: its volume goes out next frame
-PLV_ACC     EQU 8                       ;        a # or $ waits for its note
+PLV_ON      EQU 4                       ;        the voice is playing
+PLV_ACC     EQU 8                       ;        (the reader) a # or $ waits for its note
 PL_PAGE     EQU HIGH PL_BUF
 
     ASSERT $ <= B1_E_PL
@@ -39,19 +42,6 @@ PL_AY:
     ld c,CH_DAT
     out (c),e
     ret
-; PL_MIXRD: A = the mixer (register 7) of the second AY.
-PL_MIXRD:
-    ld a,$87
-    out ($27),a
-    in a,(CH_DAT)
-    ret
-
-; PL_VOL: the volume register of the voice of page H := E. Destroys AF, C.
-PL_VOL:
-    ld a,h
-    sub PL_PAGE - 8
-    jr PL_AY
-
 ; PL_GET: the voice's next character. Carry = past the end (nothing moved); else A = it, pos + 1, B - 1. Destroys L.
 PL_GET:
     ld a,(PL_W)
@@ -325,49 +315,75 @@ PL_WINIT:
     ld (PL_W+6),a
     ret
 
-; PL_VPTR: HL = the stored voice of page D. Destroys AF.
-PL_VPTR:
-    ld a,d
-    sub PL_PAGE
+; PL_PUT: the event A at the writer's place in page H. Destroys L.
+PL_PUT:
+    push af
+    ld a,(PL_WR)
     ld l,a
-    add a,a
-    add a,l
-    add a,a
-    add a,l                             ; x 7
-    add a,low PL_VOICES
-    ld l,a
-    ld h,high PL_VOICES
-    ASSERT high PL_VOICES == high (PL_VOICES + 20)
+    inc a
+    ld (PL_WR),a
+    pop af
+    ld (hl),a
     ret
-
-; PL_START: the three strings are at PL_BUF (an unused one has length 0), PL_ON = 0. They are read in full first: carry = a bad one (nothing starts). No note and no rest anywhere: no tune.
+; PL_START: the three strings are at PL_BUF (an unused one has length 0), PL_ON = 0. Each is read in full and turned into events: carry = a bad one (nothing starts). No note and no rest anywhere: no tune.
 PL_START:
     xor a
     ld (PL_LOOP),a
-    ld (PL_SUM),a                       ; here: "a voice has a note or a rest"
+    ld (PL_SUM),a
     ld h,PL_PAGE
 .v: call PL_WINIT
+    ld a,1
+    ld (PL_WR),a
+    ld a,24
+    ld (PL_LL),a
+    ld a,15
+    ld (PL_LV),a
+    ld a,120
+    ld (PL_LT),a
+    ld (PL_TEMPO),a
     xor a
     ld (PL_W+5),a
+    call .vptr
     ld l,a
     or (hl)
+    jr z,.off
+    ld a,PLV_ON
+.off:
+    ld (de),a
+    inc e
+    xor a
+    ld (de),a
+    inc e
+    inc a
+    ld (de),a
+    inc e
+    ld a,15
+    ld (de),a
+    inc e
+    ld a,24
+    ld (de),a
+    ld a,(hl)
+    or a
     jr z,.next
 .c: call PL_NEXT
     ret c
+    or a
+    jr z,.c
     dec a
-    jr z,.ev
+    jr z,.nt
     dec a
-    jr z,.ev
+    jr z,.rs
     dec a
-    jr z,.next
-    dec a
-    jr nz,.c
+    jr z,.put
     ld a,(PL_W+5)
-    and PLV_EVT                         ; a loop needs a note or a rest
+    and PLV_EVT
     scf
     ret z
     ld a,1
     ld (PL_LOOP),a
+    inc a
+.put:
+    call PL_PUT
 .next:
     inc h
     ld a,h
@@ -375,47 +391,260 @@ PL_START:
     jr c,.v
     ld a,(PL_SUM)
     or a
-    ret z                               ; (NC) no tune
+    ret z
     xor a
     ld (PL_SUM),a
+    ld (PL_E),a
     ld a,120
     ld (PL_TEMPO),a
-    ld d,PL_PAGE
-.s: ld h,d
-    ld l,0
-    ld a,(hl)
-    or a
-    jr z,.off
-    ld a,PLV_ON
-.off:
-    ld (PL_W+5),a
-    call PL_WINIT
-    xor a
-    ld (PL_W+1),a
-    call PL_VPTR
-    push de
-    ex de,hl
-    ld hl,PL_W
-    ld bc,7
-    ldir
-    pop de
-    inc d
-    ld a,d
-    cp PL_PAGE + 3
-    jr c,.s
     ld a,1
-    ld (PL_ON),a                        ; last: the interrupt never sees half a tune
+    ld (PL_ON),a
     or a
     ret
-.ev:
+.rs: ld e,1                             ; a rest
+.nt: ld c,e                             ; a note or rest: the changed settings first
+    ld a,(PL_W+2)
+    ld de,PL_LL
+    call .df
+    jr z,.d1
+    srl a
+    or $80
+    call PL_PUT
+.d1:ld a,(PL_W+4)
+    inc e
+    call .df
+    jr z,.d2
+    or $E0
+    call PL_PUT
+.d2:ld a,(PL_TEMPO)
+    inc e
+    call .df
+    jr z,.d3
+    ld b,a
+    ld a,$F0
+    call PL_PUT
+    ld a,b
+    call PL_PUT
+.d3:ld a,c
+    call PL_PUT
     ld a,1
     ld (PL_SUM),a
     ld a,(PL_W+5)
     or PLV_EVT
     ld (PL_W+5),a
-    jr .c
+    jp .c
+.df:ld b,a
+    ld a,(de)
+    cp b
+    ld a,b
+    ld (de),a
+    ret
+.vptr:                      ; DE = the voice of page H, A = 0
+    ld a,h
+    sub PL_PAGE
+    ld e,a
+    add a,a
+    add a,a
+    add a,e
+    add a,low PL_VOICES
+    ld e,a
+    ld d,high PL_VOICES
+    xor a
+    ret
 
-; PL_TICK: the player is part 3.
+; PL_TICK: one frame of a tune (PL_ON = 1; interrupts off).
 PL_TICK:
+    ld a,(RAM_VM + $83)                 ; VM_ERROR_CODE: the BREAK key stops the music (the interrupt sets 66 there)
+    cp 66
+    jp z,PL_OFF
+    ld d,PL_PAGE
+    ld hl,PL_VOICES
+.v: ld a,(hl)
+    or a
+    jr z,.skip
+    rra
+    jr nc,.cnt
+    res 0,(hl)
+    inc l
+    inc l
+    inc l
+    ld a,d
+    add a,$88 - PL_PAGE
+    out (CH_SEL),a
+    ld a,(hl)
+    out (CH_DAT),a
+    dec l
+    dec l
+    dec l
+.cnt:
+    inc l
+    ld a,(PL_E)
+    ld b,a
+    ld a,(hl)
+    sub b
+    ld (hl),a
+    jr z,.ev
+    jp p,.nx
+.ev:call PL_EVENT
+.nx:dec l
+.skip:
+    ld a,l
+    add a,5
+    ld l,a
+    inc d
+    ld a,d
+    cp PL_PAGE + 3
+    jr nz,.v
+    ld b,0
+    ld hl,PL_TEMPO
+    ld a,(PL_SUM)
+    add a,(hl)
+    jr c,.s
+.l: cp 150
+    jr c,.d
+.s: sub 150
+    inc b
+    jr .l
+.d: ld (PL_SUM),a
+    ld a,b
+    ld (PL_E),a
+    ret
+; PL_EVENT: the voice of page D (HL = its units left) has run out: events up to its next note or rest. At most 8 are taken (only a POKE can make more).
+PL_EVENT:
+    push hl
+    inc l
+    ld e,(hl)
+    ld b,8
+.n: ld a,(de)
+    inc e
+    or a
+    jp m,.set
+    cp 3
+    jr c,.ctl
+    call .store
+    or PLV_PEND + PLV_EVT
+    ld (hl),a
+    ld l,c
+    ld h,0
+    add hl,hl
+    ld bc,PL_PER - 42
+    add hl,bc
+    ld a,d
+    add a,a
+    add a,low ($80 - 2 * PL_PAGE)
+    out (CH_SEL),a
+    ld b,a
+    ld a,(hl)
+    out (CH_DAT),a
+    inc hl
+    ld a,b
+    inc a
+    out (CH_SEL),a
+    ld a,(hl)
+    out (CH_DAT),a
+    ld a,$87
+    out (CH_SEL),a
+    ld a,d
+    add a,a
+    add a,low (PL_MIX - 2 * PL_PAGE)
+    ld l,a
+    ld h,high PL_MIX
+    in a,(CH_DAT)
+    and (hl)
+    inc l
+    or (hl)
+    out (CH_DAT),a
+.quiet:
+    ld a,d
+    add a,$88 - PL_PAGE
+    out (CH_SEL),a
+    xor a
+    out (CH_DAT),a
+    pop hl
+    ret
+.set:
+    cp $E0
+    jr nc,.vt
+    add a,a
+    inc l
+    inc l
+    ld (hl),a
+    dec l
+    dec l
+    djnz .n
+    jr .end
+.vt:cp $F0
+    jr nc,.t
+    and 15
+    inc l
+    ld (hl),a
+    dec l
+    djnz .n
+    jr .end
+.t: ld a,(de)
+    inc e
+    ld (PL_TEMPO),a
+    djnz .n
+    jr .end
+.ctl:
+    or a
+    jr z,.end
+    dec a
+    jr z,.rest
+    ld e,1
+    inc l
+    ld (hl),15
+    inc l
+    ld (hl),24
+    dec l
+    dec l
+    ld a,d
+    cp PL_PAGE
+    jr nz,.lp
+    ld a,120
+    ld (PL_TEMPO),a
+.lp:dec b
+    jp nz,.n
+.end:
+    dec l
+    dec l
+    ld a,(hl)
+    ld (hl),0
+    ld e,a
+    ld a,(PL_VOICES)
+    ld hl,PL_VOICES+5
+    or (hl)
+    ld hl,PL_VOICES+10
+    or (hl)
+    jr nz,.e2
+    call PL_OFF
+    pop hl
+    ret
+.e2:bit 1,e                             ; PLV_EVT: a voice that played nothing leaves the chip alone
+    jr nz,.quiet
+    pop hl
+    ret
+.rest:
+    call .store
+    or PLV_EVT
+    ld (hl),a
+    jr .quiet
+.store:                     ; pos; the length added to what is left; HL -> flags, A = them; C = A in
+    ld c,a
+    ld (hl),e
+    inc l
+    inc l
+    ld a,(hl)
+    dec l
+    dec l
+    dec l
+    add a,(hl)
+    ld (hl),a
+    dec l
+    ld a,(hl)
     ret
 PL_SEMI:    DB 9, 11, 0, 2, 4, 5, 7     ; a b c d e f g
+PL_MIX:     DB $FE,$08,$FD,$10,$FB,$20   ; per voice: the mixer's AND (tone on) and OR (noise off)
+    ASSERT high PL_MIX == high (PL_MIX+5)
+; the tone period (110,250 / f) of notes 21 (A0) to 119
+PL_PER:     DW 4009,3784,3572,3371,3182,3003,2835,2676,2526,2384,2250,2124,2005,1892,1786,1686,1591,1502,1417,1338,1263,1192,1125,1062,1002,946,893,843,796,751,709,669,631,596,563,531,501,473,446,421,398,375,354,334,316,298,281,265,251,237,223,211,199,188,177,167,158,149,141,133,125,118,112,105,99,94,89,84,79,74,70,66,63,59,56,53,50,47,44,42,39,37,35,33,31,30,28,26,25,23,22,21,20,19,18,17,16,15,14

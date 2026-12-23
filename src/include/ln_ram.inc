@@ -49,10 +49,15 @@ PL_ON               EQU $A300     ; 1: a tune is playing (cleared before the fir
 PL_LOOP             EQU $A301     ; 1: a voice of the tune ends in ))
 PL_TEMPO            EQU $A302     ; quarter notes a minute
 PL_SUM              EQU $A303     ; the clock: + PL_TEMPO each frame, a unit for every 150
-PL_W                EQU $A304     ; 7: the voice in hand: pos, units left (signed), length, octave, volume, flags, accidental
-PL_VOICES           EQU $A30B     ; 3 x 7
+PL_W                EQU $A304     ; 7: PLAY's reader: pos, -, length, octave, volume, flags, accidental
+PL_WR               EQU $A30B     ; PLAY's compile: where the next event goes
+PL_LL               EQU $A30C     ;   the length, volume and tempo last written
+PL_LV               EQU $A30D
+PL_LT               EQU $A30E
+PL_E                EQU $A30F     ; the units of this frame
+PL_VOICES           EQU $A310     ; 3 x 5: flags, units left (signed), position, volume, length
 RT_FLOOR            EQU $A320     ; the floor of the run tables and control stack
-    ASSERT PL_BUF == RUN_BASE && PL_VOICES + 3 * 7 <= RT_FLOOR
+    ASSERT PL_BUF == RUN_BASE && PL_VOICES + 3 * 5 <= RT_FLOOR
 RUN_TOP             EQU $DC00     ; the end of the run tables = the start of the operand stack
 RT_BOT              EQU RAM_VM + $04   ; 2
 RT_LIMIT            EQU RAM_VM + $06   ; 2: the lowest address the control stack may use (PLAN 1.4; P6.4's spill can move it); written at cold start

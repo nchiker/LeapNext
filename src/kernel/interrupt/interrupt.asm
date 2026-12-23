@@ -294,11 +294,16 @@ KBD_ISR_TICK:
     ; setting it to KBD_REPDEL) -- no need to touch it here
 
 .done:
+    IFDEF V2_PRODUCTION
+    jp   PL_TAIL                       ; P12.4: the music's tick, then the four pops and ret (rom/ln_pltail.asm)
+    DS   2                             ; (the size of this file stays)
+    ELSE
     pop  hl
     pop  de
     pop  bc
     pop  af
     ret
+    ENDIF
 
 ; ============================================================================
 ; INT_GET_FRAMES
