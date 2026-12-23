@@ -36,24 +36,6 @@
     INCLUDE "rom/exrom_v2_fuse.asm"        ; 5.4: the combined-opcode peepholes (step 3: compile-only, so with the compiler)
     INCLUDE "rom/ln_whencomp.asm"          ; P12.3: COMPILE_WHEN
 
-; VM_TEST_ARGTYPE_BIT -- moved here from the VM core (P4.4, plan review L2): the compiler is its only caller.
-; Input: A = argtypes bitmask, B = argument index (0-7). Output: Z flag set if that bit is clear (numeric), NZ if set (string). Destroys: AF, B, D.
-VM_TEST_ARGTYPE_BIT:
-        ld d,b                  ; D = index (rotation count)
-        ld b,a                  ; B = mask (rotated in place)
-.rot_loop:
-        ld a,d
-        or a
-        jr z,.done
-        ld a,b
-        srl a
-        ld b,a
-        dec d
-        jr .rot_loop
-.done:
-        ld a,b
-        bit 0,a
-        ret
     ASSERT $ <= $4000
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

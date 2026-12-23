@@ -2181,10 +2181,11 @@ COMPILE_FACTOR:
         sub c
         ld b,a                      ; B = rotate count for the bit test
         ld a,e
-        call VM_TEST_ARGTYPE_BIT    ; Z = numeric, NZ = string (shared
-                                       ; with COMPILE_EXT_CALL/the
-                                       ; decompiler's identical need)
-        jr z,.fn_arg_num
+        inc b                       ; P12.5b pick 1: bit B of the type mask into carry, in line (clear = numeric)
+.fn_type:
+        rrca
+        djnz .fn_type
+        jr nc,.fn_arg_num
         call COMPILE_STR_EXPR         ; LEN/CODE/VAL/UPPER$/LOWER$/LEFT$/
                                         ; RIGHT$ (Group 6): this argument
                                         ; is a string expression

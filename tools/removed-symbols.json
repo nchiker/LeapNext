@@ -452,7 +452,8 @@
    "reason": "P6.5 e (compiler size review): COMPILE_STATEMENT_LIST dispatches by a 2-byte table (STMT_TABLE) and its handler labels are gone; the 'expected token X, else error N' sites are one EXPECT helper (their .have_x labels are gone); the one-argument statement stubs (BORDER INK PAPER FLASH BRIGHT OVER INVERSE TAB) are table words (argument count << 8 | opcode) sent to COMPILE_NARG",
    "names": ["COMPILE_BORDER", "COMPILE_INK", "COMPILE_PAPER", "COMPILE_FLASH", "COMPILE_BRIGHT", "COMPILE_OVER", "COMPILE_INVERSE", "COMPILE_TAB"]
   },
-    {"reason": "P6.2b stage B: the carve's descriptor table and the session move are bank 0's (banks/ln_wide.inc W_CDESC / W_SDESC); HOME keeps the two entry stubs (VM_CARVE_PTRS, VM_INIT_SESSION)", "names": ["VM_CARVE_DESC"]}
+    {"reason": "P6.2b stage B: the carve's descriptor table and the session move are bank 0's (banks/ln_wide.inc W_CDESC / W_SDESC); HOME keeps the two entry stubs (VM_CARVE_PTRS, VM_INIT_SESSION)", "names": ["VM_CARVE_DESC"]},
+  {"reason": "P12.5b size pick 1 (docs/parts/P12.5b_size_review.md): the argument-type bit test is written in line at its one call in the compiler", "names": ["VM_TEST_ARGTYPE_BIT"]}
   ],
  "locals": [
   "COMPILE_IF.have_then",
