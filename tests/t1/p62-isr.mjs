@@ -48,7 +48,7 @@ export default async function run(ctx) {
       const pc = st.pc;
       if (pc === 0x38 && isrSp === null) { isrSp = st.sp; entry = `${cmd()},${shown()}`; }
       if (isrSp === null) {
-        if (k === at && !injected) {
+        if (at >= 0 && k >= at && !injected && !st.ei) {   // EI delay: taken one instruction later, as the CPU does
           injected = true;
           if (!m.cpu.irq()) return { fault: `the interrupt was refused at $${pc.toString(16)}` };
           if (spoil) spoil.armed = true;
