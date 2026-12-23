@@ -3,10 +3,13 @@
 // same RAM and registers, just after a frame interrupt. End state equal to the reference (the same pass with its interrupt before the CALL): registers, SP, IFF, GATE_SHOWN, $32, GATE_JP and all RAM
 // but the free stack below SP and FRAMES. In every ISR run: no instruction in the gate, none in $2000-$3FFF, $32 and GATE_SHOWN as the ISR found them. $32 changes only at gate PCs, after GATE_SHOWN.
 // Control: a handler that spoils the gate's saved bank word on the stack must be seen.
+// P12.5b size picks: bank 2's cold compiler routines on a program of 1,800 lines (two code banks, three source blocks): one CHUNK_REFILL_X call that steps to the next source block, CODE_CLOSE_X during RUN and SYMREL_X on the
+// line edit after it, each from its first fetch to its return in the caller; every boundary outside loops, a loop's by p64-isr's rule.
 import { pathToFileURL } from 'node:url';
-import { runUntil, typeKeys, peek, w16, doorCounts, readMapped, poke, addedRamHashExcept, chipPort } from '../../tools/machine.mjs';
+import { runUntil, typeKeys, peek, w16, doorCounts, readMapped, poke, addedRamHashExcept, chipPort, fileKit } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
+const LOOPN = 40;   // a PC fetched more often than this in one routine call is part of a loop (p64-isr)
 const STRIDE = 97, MARK = 0xF600, STACK_LOW = 0xFA00, RAM = 0x4000, NONE = 4096;   // RAM: $4000-$FFFF as the CPU sees it (the windows included); NONE: no added bank is left out of the hash
 
 export default async function run(ctx) {
@@ -39,13 +42,16 @@ export default async function run(ctx) {
     Object.assign(st, { iff1: 1, iff2: 1, ei: 0, halted: 0, prefix: 0, pc: MARK, sp: 0xFF00 });
     const f0 = w16(m, FRAMES); let n = 0;
     while (w16(m, FRAMES) === f0 || st.pc !== MARK) { m.stepInstruction(); if (++n > 800_000) throw new Error('no frame interrupt'); }
+    const sh = S('WIN_SH') - RAM;   // the poke below writes $4000-$9FFF through the windows: slots 2-4 first show what the snapshot saw
+    for (let i = 0; i < 3; i++) chipPort(m, 0x12 + i, s.ram[sh + i]);
     poke(m, RAM, s.ram);
+    chipPort(m, 0x32, s.ram[SHOWN - RAM]);   // the bank over slot 1, as the snapshot's GATE_SHOWN says (a bank-2 routine starts with its bank shown)
     Object.assign(st, s.regs, { pc: s.pc, ei: 0, halted: 0, prefix: 0 });
   }
   // From the snapshot to `end` (SP back), an interrupt before boundary `at`. spoil: the control's handler.
-  function pass(s, end, at, { spoil = null, trace = null, inComp = null } = {}) {
+  function pass(s, end, at, { spoil = null, trace = null, inComp = null, endSp = s.regs.sp, bank = 3 } = {}) {
     restore(s);
-    const sp0 = s.regs.sp;
+    const sp0 = endSp;
     let k = 0, injected = false, fault = null, isrSp = null, entry = null, natural = 0, prev = cmd();
     for (let n = 0; st.pc !== end || st.sp !== sp0; n++) {
       if (n > 3_000_000) return { fault: `did not return (pc $${st.pc.toString(16)})` };
@@ -58,7 +64,7 @@ export default async function run(ctx) {
           if (spoil) spoil.armed = true;
           continue;
         }
-        trace?.push(pc); inComp?.push(shown() === 3); k++;
+        trace?.push(pc); inComp?.push(shown() === bank); k++;
       } else {
         if (inGate(pc)) fault ??= `G1: gate instruction $${pc.toString(16)} inside the ISR`;
         if (pc >= 0x2000 && pc <= 0x3FFF) fault ??= `the ISR ran $${pc.toString(16)}, in slot 1`;
@@ -129,6 +135,70 @@ export default async function run(ctx) {
   restore(s1);
   go();
   if (cmd() !== null || shown() !== 0xFF || peek(m, S('COMPILE_ERROR_CODE'), 1)[0] !== 0) bad.push(`after the sweeps: bank ${cmd()}, GATE_SHOWN ${shown()}, compile error ${peek(m, S('COMPILE_ERROR_CODE'), 1)[0]}`);
+  // bank 2's routines (P12.5b)
+  const B2 = (n) => ctx.sym('file:out/build/banks/2/bank.sym', n);
+  const F = fileKit(m, SY);
+  const key = (t) => typeKeys(m, SY, [...Buffer.from(t, 'latin1'), 13], { maxInstr: 900_000_000 });
+  const ret = (s) => { const i = s.regs.sp + 4 - RAM; return s.ram[i] | s.ram[i + 1] << 8; };   // the far call's frame: the return address at SP+4, popped by FARCALL_BACK with SP = start + 6
+  // to the first fetch of a bank-2 routine (bank 3 has other code at the same address)
+  function reach(label) {
+    const at = B2(label);
+    for (;;) {
+      const r = runUntil(m, [at, KEY], { maxInstr: 900_000_000 });
+      if (r.status !== 'HIT' || st.pc === KEY) return false;
+      if (shown() === 2) return true;
+      m.stepInstruction();
+    }
+  }
+  function routine(what, s) {
+    const end = ret(s), endSp = s.regs.sp + 6, o = { endSp, bank: 2 };
+    const trace = [], inComp = [], plain = pass(s, end, -1, { ...o, trace, inComp });
+    if (plain.fault) { bad.push(`${what}: plain run: ${plain.fault}`); return; }
+    const ref = pass(s, end, 0, o), N = trace.length, cnt = new Map(), seen = new Map();
+    if (ref.fault) bad.push(`${what}: reference run: ${ref.fault}`);
+    for (const pc of trace) cnt.set(pc, (cnt.get(pc) || 0) + 1);
+    let tried = 0, fails = 0, first = null;
+    for (let at = 0; at < N; at++) {
+      const pc = trace[at], occ = seen.get(pc) || 0, c = cnt.get(pc); seen.set(pc, occ + 1);
+      if (c > LOOPN && occ > 1 && occ < c - 1 && at % STRIDE && !inGate(pc)) continue;
+      tried++;
+      const r = pass(s, end, at, o), d = !r.injected && !r.fault ? 'no interrupt was injected' : differs(ref, r, endSp);
+      if (d) { fails++; first ??= `at ${at} ($${pc.toString(16)}): ${d}`; }
+    }
+    if (fails) bad.push(`${what}: ${fails} of ${tried} interrupted runs differ; first ${first}`);
+    if (!inComp.some(Boolean)) bad.push(`${what}: no bank 2 boundary`);
+    notes.push(`${what}: ${N} boundaries (${inComp.filter(Boolean).length} in bank 2), ${tried} interrupted`);
+  }
+  // back to the snapshot and on to the end of what was typed
+  const finish = (s) => { chipPort(m, 0x32, 0xFF); restore(s); go(); };
+  const anyKey = () => { typeKeys(m, SY, [32], { maxInstr: 300_000_000 }); go(); };
+  anyKey();
+  F.setProgram([...Array.from({ length: 1800 }, () => 'f = f + 1'), 'PRINT f', 'END']);
+
+  key('RUN');
+  let s3 = null;
+  const blk = S('CHUNK_BLK');
+  while (!s3 && reach('CHUNK_REFILL_X')) {
+    const s = snapshot(), b = peek(m, blk, 1)[0];
+    for (let n = 0; st.pc !== ret(s) || st.sp !== s.regs.sp + 6; n++) { if (n > 3_000_000) throw new Error('CHUNK_REFILL_X did not return'); m.stepInstruction(); }
+    if (peek(m, blk, 1)[0] !== b) s3 = s;
+  }
+  if (!s3) bad.push('no CHUNK_REFILL_X call crossed a source block');
+  else { routine('CHUNK_REFILL_X across a source block', s3); finish(s3); }
+  anyKey();
+
+  key('RUN');
+  if (!reach('CODE_CLOSE_X')) bad.push('CODE_CLOSE_X was not reached in RUN');
+  else { const s = snapshot(); routine('CODE_CLOSE_X in RUN', s); finish(s); }
+  anyKey();
+
+  key('f = 0');
+  if (!reach('SYMREL_X')) bad.push('SYMREL_X was not reached on the line edit');
+  else {
+    if (!peek(m, S('CODE_NB'), 1)[0]) bad.push('SYMREL_X: no code bank to release (the inner bank-0 call is not tested)');
+    const s = snapshot(); routine('SYMREL_X on a line edit', s); finish(s);
+  }
+  if (cmd() !== null || shown() !== 0xFF) bad.push(`after the bank 2 sweeps: bank ${cmd()}, GATE_SHOWN ${shown()}`);
   for (const l of notes) ctx.log(l);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join('; ') : notes.join(' | ') };
 }

@@ -39,7 +39,7 @@ export default async function run(ctx) {
     Object.assign(st, s.regs, { pc: s.pc, ei: 0, halted: 0, prefix: 0 });
   }
   // From the snapshot to `end` (SP back), an interrupt before boundary `at`. spoil: the control's handler.
-  function pass(s, end, at, { spoil = null, trace = null, inComp = null } = {}) {
+  function pass(s, end, at, { spoil = null, trace = null, inComp = null, inB2 = null } = {}) {
     restore(s);
     const sp0 = s.regs.sp;
     let k = 0, injected = false, fault = null, isrSp = null, entry = null, natural = 0, prev = cmd();
@@ -54,7 +54,7 @@ export default async function run(ctx) {
           if (spoil) spoil.armed = true;
           continue;
         }
-        trace?.push(pc); inComp?.push(shown() === 3); k++;
+        trace?.push(pc); inComp?.push(shown() === 3); inB2?.push(shown() === 2); k++;
       } else {
         if (inGate(pc)) fault ??= `G1: gate instruction $${pc.toString(16)} inside the ISR`;
         if (pc >= 0x2000 && pc <= 0x3FFF) fault ??= `the ISR ran $${pc.toString(16)}, in slot 1`;
@@ -89,7 +89,7 @@ export default async function run(ctx) {
   }
   const names = ['CS_SHOW', 'SYM_FIND', 'SYM_ADD', 'HASH_LINK', 'HASH_BUILD', 'CS_GROW', 'CS_LEAVE'].map((n) => [n, S(n)]);
   const s2 = snapshot();
-  const trace = [], inComp = [], plain = pass(s2, site2 + 4, -1, { trace, inComp });
+  const trace = [], inComp = [], inB2 = [], plain = pass(s2, site2 + 4, -1, { trace, inComp, inB2 });
   if (plain.fault) bad.push(`plain run: ${plain.fault}`);
   const ref = pass(s2, site2 + 4, 0);
   // The sample (P6.2 stride, speed-of-test change, not a weakening): HOT routines (CS_SHOW, SYM_FIND with its inline hit test and walk head, SYM_ADD, HASH_LINK) keep EVERY boundary of the window after the sampled entries (the first and every 600th;
@@ -124,10 +124,18 @@ export default async function run(ctx) {
   for (const k of pick) if (k < trace.length && inComp[k] && inRange(trace[k])) covered.add(trace[k]);
   const windowCovered = covered.size;
   trace.forEach((pc, i) => { if (inComp[i] && inRange(pc) && !covered.has(pc)) { pick.add(i); covered.add(pc); } });
+  // P12.5b size picks: the compiler's cold routines in bank 2 (banks/ln_compcold.inc). Their addresses overlap bank 3's, so they have their own sets (shown() === 2, CC_SHOW .. $3FFF): every executed address is interrupted at least once
+  const B2 = (n) => ctx.sym('file:out/build/banks/2/bank.sym', n), lo2 = B2('CC_SHOW');
+  const executed2 = new Set(), covered2 = new Set(), interrupted2 = new Set();
+  const in2 = (i) => inB2[i] && trace[i] >= lo2 && trace[i] < 0x4000;
+  trace.forEach((pc, i) => { if (in2(i)) executed2.add(pc); });
+  for (const k of pick) if (k < trace.length && in2(k)) covered2.add(trace[k]);
+  trace.forEach((pc, i) => { if (in2(i) && !covered2.has(pc)) { pick.add(i); covered2.add(pc); } });
   let tried = 0, fails = 0, first = null;
   const interrupted = new Set();
   for (const at of [...pick].filter((i) => i < trace.length).sort((a, b) => a - b)) {
     if (inComp[at]) interrupted.add(trace[at]);
+    if (in2(at)) interrupted2.add(trace[at]);
     tried++;
     const r = pass(s2, site2 + 4, at), d = !r.injected && !r.fault ? 'no interrupt was injected' : differs(ref, r, s2.regs.sp);
     if (d) { fails++; first ??= `at ${at} ($${trace[at].toString(16)}): ${d}`; }
@@ -140,6 +148,10 @@ export default async function run(ctx) {
   if (!executed.has(hitA)) bad.push('M1: SYM_FIND .hit never ran in the compile (no linear find with a hit)');
   if (!executed.has(missA)) bad.push('M1: the CS_SHOW miss path (call MAP_S2) never ran in the compile');
   if (!interrupted.has(hitA) || !interrupted.has(missA)) bad.push('M1: SYM_FIND .hit or the CS_SHOW miss path was never interrupted');
+  const missed2 = [...executed2].filter((a) => !interrupted2.has(a)).sort((x, y) => x - y);
+  if (missed2.length) bad.push(`bank 2 coverage: ${missed2.length} of ${executed2.size} executed addresses never interrupted, first $${missed2[0].toString(16)}`);
+  for (const [n, a] of [['LABEL_CHECK_ALL_X', B2('LABEL_CHECK_ALL_X')], ['CHUNK_REFILL_X', B2('CHUNK_REFILL_X')], ['the CC_SHOW miss path', B2('CC_SHOW.hit') - 4]]) if (!executed2.has(a) || !interrupted2.has(a)) bad.push(`bank 2: ${n} never ran or was never interrupted`);
+  notes.push(`bank 2: ${executed2.size} distinct addresses executed, ${executed2.size - missed2.length} interrupted`);
   notes.push(`${trace.length} boundaries, ${tried} interrupted; entries seen ${JSON.stringify(seen)}; coverage: ${executed.size} distinct table-code addresses executed, the windows reach ${windowCovered}, ${executed.size - missed.length} interrupted at least once, 0 missed required`);
   // control: the gate frame's old-bank word is spoiled after the ISR, as in t4:p44-compile-far
   const at0 = inComp.indexOf(true), frame = s2.regs.sp - 4;
