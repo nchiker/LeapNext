@@ -100,7 +100,7 @@ Supersedes "numbers only in 9a" above.
 
 ## Step 11a (P6.6, warm start)
 - After Reset your program comes back, and row 23 says `PROGRAM KEPT`. Variables and the screen do not come back. `NEW` removes the program.
-- Hold `N` during Reset to start with an empty program.
+- Hold `N` during Reset, until the picture appears, to start with an empty program.
 - A Reset during `LOAD` gives an empty program.
 - A Reset at the very moment a line is being stored or deleted can also give an empty program.
 - A long press or power off may lose the program. Save your work.

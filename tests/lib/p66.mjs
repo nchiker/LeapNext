@@ -8,16 +8,21 @@ export const N_KEY = [[7, 3]];               // port $7FFE bit 3
 
 export function noiseStock(m, seed = 66) { const rnd = lcg(seed); for (let a = 0x4000; a < 0x10000; a++) m.memory.ram[a] = rnd(256); }
 
-// Reset and boot to the first key wait; returns the ticks it took. n: N held through the boot.
+// Reset and boot to the first key wait; returns the ticks it took. n: N held from the Reset and released at frame n after it (true: frame N_RELEASE). The boot waits for N to come up (code review M1), so the key wait is not
+// a point at which the harness can release it.
+export const N_RELEASE = 150;
 export function reset(m, S, { n = false, seed = 66, noise = true } = {}) {
   if (noise) noiseStock(m, seed);
   m.reset();
   if (n) pressKeys(m, N_KEY, true);
   const t0 = ticks(m);
+  if (n) {
+    const up = t0 + (n === true ? N_RELEASE : n) * TICKS_PER_FRAME;
+    while (ticks(m) < up) m.stepInstruction();
+    pressKeys(m, N_KEY, false);
+  }
   if (runUntil(m, [S('IO_READ_KEY')], { maxInstr: 80_000_000 }).status !== 'HIT') throw new Error('Reset did not reach the key wait');
-  const t = ticks(m) - t0;
-  if (n) pressKeys(m, N_KEY, false);
-  return t;
+  return ticks(m) - t0;
 }
 
 export const cells = (m, S) => { const b = (name) => peek(m, S(name))[0]; return { nblk: b('SRC_NBLK'), lines: b('SRC_LINES') | (peek(m, S('SRC_LINES') + 1)[0] << 8), free: b('MGR_FREE_CNT'), floor: b('MGR_FLOOR') }; };

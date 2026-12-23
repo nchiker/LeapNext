@@ -50,6 +50,15 @@ export default async function run(ctx) {
     r = K.rdwr('read', 0, K.BUF, 100); if (r.carry) bad.push(`hangAfter: the first handle no longer reads: ${r.a}`);
     notes.push(`a host hung after one OPEN: the second OPEN 11 after ${f2} frames, the first handle still reads`);
   }
+  {   // P6.6 (P8 L1, its code review L1): INFO, the barrier before an OPEN with a handle already open, never answers: status 11, ABORT sent, the part idle
+    const d = diskHost({ files, hangAfter: { method: 'info', after: 0 } }), m = ctx.machine('full', { images: 'build', disk: d.host }), K = storageKit(m, S);
+    K.boot();
+    let r = K.open(1, 'S.DAT', { h: 0 }); if (r.carry) bad.push(`hung INFO: first open ${r.a}`);      // owned: a user open through this kit sets no FS_USER bit, so no barrier would run
+    r = K.open(1, 'S.DAT', { h: 1 });
+    const busy = part(m, 0xC1) & 1;
+    if (!r.carry || r.a !== 11 || r.frames > 182 || part(m, 0xC2) !== 9 || busy) bad.push(`hung INFO: second OPEN ${JSON.stringify({ carry: r.carry, a: r.a, frames: r.frames })}, last command ${part(m, 0xC2)}, part busy ${busy}`);
+    notes.push(`a second OPEN with INFO hung: 11 after ${r.frames} frames, ABORT sent`);
+  }
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

@@ -2,7 +2,7 @@
 // at the next Reset. Two good chains planted: one comes back, the other loses its signature, and NEW then Reset gives empty.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
-import { fileKit, addedRamSave, addedRamLoad, diskHost } from '../../tools/machine.mjs';
+import { fileKit, addedRamSave, addedRamLoad, diskHost, runFrames } from '../../tools/machine.mjs';
 import { rawRecord } from '../../tools/srcstore.mjs';
 import { reset, cells, signed, plant } from '../lib/p66.mjs';
 
@@ -37,8 +37,17 @@ export default async function run(ctx) {
   reset(m, S, { n: true }); empty('N held');
   reset(m, S); empty('the Reset after N');
   notes.push('N held: empty, and empty again at the next Reset');
+  // code review M1: the held N does not reach the edit line, whenever it is let go. The machine runs on first, so that a key still latched by the interrupt would be typed before the line
+  for (const at of [50, 84, 150]) {
+    F.type('NEW'); F.type('PRINT 44');
+    reset(m, S, { n: at }); empty(`N released at frame ${at}`);
+    runFrames(m, 10); F.wait();
+    F.type('PRINT 5');
+    if (F.prog().toString('latin1') !== rawRecord('PRINT 5').toString('latin1')) bad.push(`N released at frame ${at}: the typed line is stored as ${JSON.stringify(F.prog().toString('latin1').slice(2, 40))}`);
+  }
+  notes.push('N released at frames 50, 84 and 150: the next typed line is stored as typed');
   // two good chains
-  F.type('PRINT 55'); reset(m, S);
+  F.type('NEW'); F.type('PRINT 55'); reset(m, S);
   {
     const copy = addedRamSave(m), mine = signed(copy), other = mine[0] + 3;
     plant(copy, other, { records: [rawRecord('PRINT 66'), rawRecord('PRINT 77')] });

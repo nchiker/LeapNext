@@ -2,7 +2,7 @@
 // with no signature left; after every case the machine is at the key wait and a new line can be typed and run.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
-import { fileKit, addedRamSave, addedRamLoad, peek } from '../../tools/machine.mjs';
+import { fileKit, addedRamSave, addedRamLoad, peek, watchReads } from '../../tools/machine.mjs';
 import { rawRecord, chain } from '../../tools/srcstore.mjs';
 import { lcg } from '../lib/p61.mjs';
 import { reset, cells, signed, plant } from '../lib/p66.mjs';
@@ -48,6 +48,28 @@ export default async function run(ctx) {
   trial('record length 257', (x) => { x[at(a, 8)] = 1; x[at(a, 9)] = 1; });
   trial('record length 512', (x) => { x[at(a, 8)] = 0; x[at(a, 9)] = 2; });
   trial('a record that runs past SB_USED', (x) => { x.fill(0); plant(x, a, { records: [rawRecord('PRINT 1', 200)] }); });
+  // code review L2: a whole block that is good but for one record of 257 bytes (the reader would cut it to 255 characters)
+  trial('one record of 257 bytes, ended by CR', (x) => { x.fill(0); plant(x, a, { records: [rawRecord('x'.repeat(256))] }); });
+  // code review L2: three checks whose removal still ends in a refusal, but only after the walk has read past the block's window. The CPU's data reads at $8000-$9FFF during a Reset are counted and compared with a Reset that finds no
+  // block at all (the cold start's own clearing reads there). 31 records of 258 bytes (7,998) leave 186 of the 8,184. The fourth such check, length 0, cannot read further (the byte taken for the CR is the length's own 0): it is held
+  // by reading ln_warm.inc only.
+  {
+    const reads = (copy) => {
+      addedRamLoad(m, copy);
+      let n = 0;
+      const off = watchReads(m, (addr) => { if (addr >= 0x8000 && addr < 0xA000) n++; });
+      reset(m, S); off();
+      return n;
+    };
+    const base = reads(new Uint8Array(good.length));
+    const full = (last) => Array.from({ length: 31 }, () => rawRecord('x'.repeat(255))).concat([rawRecord('y'.repeat(last - 3))]);
+    for (const [name, o] of [['SB_USED 8,198, the records walking to it', { records: full(200) }], ['a record that runs past SB_USED at the window end', { records: full(200), used: 8184 }], ['one odd byte left at the window end', { records: full(185), used: 8184 }]]) {
+      trial(name, (x) => { x.fill(0); plant(x, a, o); });
+      const copy = new Uint8Array(good.length); plant(copy, a, o);
+      const past = reads(copy) - base;
+      if (past) bad.push(`${name}: ${past} read(s) past the block's window`);
+    }
+  }
   trial('a record not ended by CR', set(a, 8 + 257, 0x41));
   trial('SB_LINES one more', add(b, 2, 1));
   trial('SB_LINES one less', add(b, 2, -1));

@@ -317,9 +317,7 @@ V2_DRAW_TEXT:
 
 ; The editor hook redraws the authoritative source view.
 V2_REDRAW:
-    call FARCALL            ; A = V2_REDRAW_SCOPE (STUDY (flicker): typing/backspace only changed the
-    DB $FF
-    DW V2_VER_SCOPE
+    call V2_VER_SCOPE   ; A = V2_REDRAW_SCOPE (STUDY (flicker): typing/backspace only changed the
                                  ; active line); VER: 0 when the version leaves the status row
     or a
     jr z,.full
@@ -729,9 +727,7 @@ V2_MEASURE:
 ; V2's own generic line-store state (CUR_EDIT_INDEX/V2_LINE_COUNT), not
 ; restored V1 position-addressed tracking.
 V2_DRAW_STATUS:
-    call FARCALL        ; VER: NZ = the version is in V2_STATUS_BUF instead
-    DB $FF
-    DW V2_VER_STATUS
+    call V2_VER_STATUS  ; VER: NZ = the version is in V2_STATUS_BUF instead
     jr nz,.show
     ld hl,V2_STATUS_PREFIX
     ld de,V2_STATUS_BUF

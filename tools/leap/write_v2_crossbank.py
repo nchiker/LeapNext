@@ -108,8 +108,6 @@ NAMES = (
     "FP_TRUNC",
     "FP_TRUNC_ZERO",
     "MATH_MOD16",
-    "V2_VER_STATUS",        # VER: the version on the status row at power-on (rom/v2_version.asm)
-    "V2_VER_SCOPE",
     # P2.4: the storage driver's RAM cells (include/ln_fs_cells.inc, HOME only) and its BREAK flag
     "FS_OWN",
     "FS_WR",

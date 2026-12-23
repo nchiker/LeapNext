@@ -4,7 +4,7 @@
 ; down: the editor's first redraw (still before any key) leaves 1, the redraw after the first key leaves 0
 ; and is a full one, so the status row shows LINE n/m again. Keys that do not redraw (LEFT, RIGHT, the
 ; ignored codes) leave the version up. NEW and returns to the editor do not set the flag.
-; Both routines are called from the EXROM shell, with the EXROM paged in.
+; Both routines are in bank 4 beside their only callers (banks/ln_edview.inc); P6.6 moved them out of HOME.
 
     INCLUDE "include/v2_version.inc"
 V2_VERSION_LEN EQU $ - V2_VERSION_TEXT

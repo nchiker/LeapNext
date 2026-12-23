@@ -95,7 +95,7 @@ export function checkNoExrom(b) {
 export const BANK_EDITOR = 4;
 // P6.1 (bank-2 ruling): the line store's far entries (bank 2, include/ln_srcapi.inc): bank 4 names them only inside a CALL FARCALL / DB 2 / DW record.
 export const SRC_BANK = 2, SRC_ENTRIES = [0x2016, 0x2019, 0x201C, 0x201F, 0x2022, 0x2025];
-export const EDITOR_HOME_TARGETS = ['IO_READ_KEY', 'V2_STATUS_NUM', 'V2_VER_SCOPE', 'V2_VER_STATUS', 'V2_NAV', 'V2_NAV_COMMIT'];
+export const EDITOR_HOME_TARGETS = ['IO_READ_KEY', 'V2_STATUS_NUM', 'V2_NAV', 'V2_NAV_COMMIT'];
 export function checkEditorFence(b) {
   const bad = [];
   const bankLines = parseListing(b.bankLsts?.[BANK_EDITOR] ?? ''), homeLines = parseListing(b.homeLst ?? ''), homeSym = symMap(b.homeSym ?? '');

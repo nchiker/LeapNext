@@ -161,7 +161,7 @@ ARRSYM_COUNT:   equ SYM_COUNTS + SYM_K_ARR
 STRARRSYM_COUNT: equ SYM_COUNTS + SYM_K_SARR
 
 
-; Editor cells HOME's boot version (rom/v2_version.asm) shares with the EXROM shell (rom/exrom_v2_shell.asm).
+; Editor cells the boot version (rom/v2_version.asm, in bank 4 from P6.6) shares with the EXROM shell (rom/exrom_v2_shell.asm).
 ; P4.7c: the redraw cells, shared by HOME and bank 4 (from the heads of the shell and v2_home.asm)
 V2_DRAW_PTR EQU RAM_SHELL + $04
 V2_DRAW_ROW EQU RAM_SHELL + $06

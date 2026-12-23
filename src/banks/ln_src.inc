@@ -289,21 +289,15 @@ SRC_X_DEL:                           ; DE = index -> carry = no such record
 SRC_GO:
     ld hl,$FFFF
     ld (SRC_CUR_IDX),hl              ; any edit makes the reader's cursor stale (the editor's V2_COPY_RECORD then finds the record by its index)
-; P6.6 2.4: a change rewrites several header fields and moves records, so a Reset in the middle could pass the walk with a line lost and another doubled. The head is unsigned while the chain changes: a Reset then gives the empty program.
-    ld a,(SRC_NBLK)
-    or a
-    jr z,.go                         ; no block yet: nothing to hide
-    ld a,(SRC_HEAD)
-    call SRC_MAP
-    ld hl,0
-    ld (SRC_WIN + 6),hl
-.go:
     call SRC_EDIT
     call SRC_SIGN_HEAD
     jp SRC_DONE
-; SRC_SIGN_HEAD: the chain is whole again: its head is signed (no block: nothing). Keeps the flags and A; destroys HL.
+; SRC_SIGN_HEAD: the chain is whole again: its head is signed (no block, or a LOAD open: nothing). Keeps the flags and A; destroys HL.
 SRC_SIGN_HEAD:
     push af
+    ld a,(SRC_LOADING)
+    or a
+    jr nz,.none                      ; code review M2: the head stays unsigned until the LOAD ends
     ld a,(SRC_NBLK)
     or a
     jr z,.none
@@ -314,6 +308,19 @@ SRC_SIGN_HEAD:
 .none:
     pop af
     ret
+; SRC_UNSIGN (P6.6 2.4, code review M2): a change rewrites several header fields and moves records, so a Reset in the middle could pass the walk with a line lost and another doubled. The head is unsigned from the first write to a
+; block of the chain until SRC_SIGN_HEAD: a Reset then gives the empty program. Not called before the line search, which changes nothing. SS_BLK is shown again. A LOAD open: nothing (the head is unsigned already).
+; Destroys AF, HL.
+SRC_UNSIGN:
+    ld a,(SRC_LOADING)
+    or a
+    ret nz
+    ld a,(SRC_HEAD)
+    call SRC_MAP
+    ld hl,0
+    ld (SRC_WIN + 6),hl
+    ld a,(SS_BLK)
+    jp SRC_MAP
 
     DS 4, $FF                        ; P12.5b: a pad (as above)
 ; SRC_EDIT: SS_IDX, SS_TXT (0 = delete) and SS_SO (0, or $FFFF = the record at the index) set. Carry = refused.
@@ -431,6 +438,7 @@ SRC_EDIT:
     scf
     ret
 .moved:
+    call SRC_UNSIGN                  ; the new block is filled; the chain changes from here
     ld a,(SRC_WIN)
     ld (SS_O),a
     ld hl,(SRC_WIN + 2)
@@ -502,6 +510,7 @@ SRC_EDIT:
 
 ; SRC_FIT: the edit in place in SS_BLK (shown): move the tail by d with the DMA, write the record, the header's used and records, the lines. Then the merge checks after a shrink.
 SRC_FIT:
+    call SRC_UNSIGN
     ld hl,(SS_S)
     ld de,(SS_SO)
     or a

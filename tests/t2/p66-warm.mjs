@@ -2,7 +2,7 @@
 // (the recovered banks are taken before anything claims, 2.2). Then the ROM's own edits leave every block signed: splits at the head, the middle and the tail, and a merge, each followed by a Reset.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
-import { fileKit } from '../../tools/machine.mjs';
+import { fileKit, readMapped } from '../../tools/machine.mjs';
 import { rig, lineOf } from '../lib/p61.mjs';
 import { reset, cells } from '../lib/p66.mjs';
 
@@ -10,6 +10,9 @@ export default async function run(ctx) {
   const bad = [], notes = [];
   const SY = ctx.syms('build-exrom', 'build-home'), m = ctx.machine('full', { images: 'build' }), F = fileKit(m, SY), S = F.sym;
   F.boot();
+  // 2.2, code review L3: the recovery is the FIRST thing in V2_SHELL_ENTRY, before anything can claim a bank (ARR_RESET claims nothing at a cold start today, so no behaviour shows the order)
+  const e = S('SRC_E_RECOVER'), head = Array.from(readMapped(m, S('V2_SHELL_ENTRY'), 4));
+  if (head.join() !== [0xF7, S('BANK_SRC'), e & 255, e >> 8].join()) bad.push(`V2_SHELL_ENTRY starts with ${head}, not RST $30 to SRC_E_RECOVER`);
   if (F.row23().includes('PROGRAM KEPT')) bad.push('a cold start says PROGRAM KEPT');
   F.type('a = 6'); F.type('PRINT a * 7'); F.type('REM end');
   const state = () => { F.type('LIST'); const list = F.rows().slice(0, 23).join('|'); F.dismiss(); return { store: F.prog().toString('latin1'), list }; };

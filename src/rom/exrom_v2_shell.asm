@@ -68,6 +68,13 @@ V2_COMMAND_LOOP:
     rst $30
     DB 0
     DW CHIME_E                   ; P5.3b: the boot chime, in bank 0
+; P6.6 (code review M1): N, held for an empty start, must not reach the edit line. Wait until it is up (the picture and the chime tell the user when), then drop the key the interrupt has latched. (No label: t2:p21-layout pins the names.)
+    ld a,$7F
+    in a,($FE)                   ; port $7FFE, bit 3 = N
+    bit 3,a
+    jr z,$-6                     ; to the ld a,$7F
+    xor a
+    ld (KBD_KEYHIT),a
     ; R10.7: one-time boot chime -- this is
                                   ; V2_COMMAND_LOOP's own one-time head,
                                   ; reached only from V2_EXROM_ENTRY, NOT

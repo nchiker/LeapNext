@@ -351,6 +351,9 @@ export function resetMachine(m) { m.reset(); }
 // fn(addr) before each instruction fetch from one of addrs (bus.watchFetches: the call comes before the byte is read).
 // P4.4-2: every OUT the CPU makes: fn(port, value). (Units may not touch m.bus, so the wrapper lives here.)
 export function watchOuts(m, fn) { const cb = m.bus.cpuBus, out = cb.out; cb.out = (port, value, ...rest) => { fn(port, value); return out(port, value, ...rest); }; }
+// P6.6: every data read the CPU makes: fn(address). (Opcode fetches do not come this way.)
+// Returns the function that takes the watch off again.
+export function watchReads(m, fn) { const cb = m.bus.cpuBus, read = cb.read; cb.read = (addr, ...rest) => { fn(addr); return read(addr, ...rest); }; return () => { cb.read = read; }; }
 export function watchFetches(m, addrs, fn) { m.bus.watchFetches(addrs, fn); }
 // SHA-256 (hex) of all added RAM except bank `bank` (an index from 0): to show that nothing else was written.
 export function addedRamHashExcept(m, bank) {

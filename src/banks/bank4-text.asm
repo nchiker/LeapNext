@@ -1646,6 +1646,8 @@ KTAB_GFX_CELL_DEFAULT EQU GFX_CELL_DEFAULT
     INCLUDE "banks/ln_kwspans.inc"
     INCLUDE "banks/ln_edkeys.inc"          ; P4.7b
     INCLUDE "banks/ln_edview.inc"          ; P4.7c
+    DS 1,$FF                               ; P6.6: keeps the dec (hl) of V2_VER_SCOPE off the fetch-watched $3D00 (t1:p33-banks-watched)
+    INCLUDE "rom/v2_version.asm"           ; VER (P6.6: here from HOME, for the 704 B floor of t2:p21-layout)
 ; The editor's entry slots. A slot is any $2010+3k; these sit at the end of the bank so that the text and pixel code keep their places (B4_INIT stays at $2040, t1:p34-entries).
 ; P4.7a: one wrapped row of the editor in 64 columns. HL = the row's text (RAM or slot 0, never chunk 1), B = the row, C = its length (0-64), D = its offset in the line, E = nonzero: keywords
 ; (KW_SPAN_TABLE, by the offset) bold and upper case, function names (P12.9) upper case in ink 44. Ink 0 on paper 7. Spaces are not drawn (every caller clears the row or the screen first). Destroys AF, BC, DE, HL.

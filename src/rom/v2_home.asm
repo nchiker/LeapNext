@@ -87,7 +87,6 @@ DECOMP_END_ADDR EQU V2_DECOMP_END_ADDR
     ENDIF
     INCLUDE "rom/ln_numguard.asm"           ; P4.4: the compiler is bank 3 (banks/bank3-compile.asm); this is the one HOME piece it needs for literals
     INCLUDE "rom/v2_session_undo.asm"
-    INCLUDE "rom/v2_version.asm"            ; VER: the ROM's version on the status row at power-on
     INCLUDE "rom/v2_lowrom_fill.asm"        ; RC shrink: small routines in the RST-slot padding
     INCLUDE "rom/ln_modes.asm"              ; P3.3: MODE, PALETTE, the second opcode table and the colour and width hooks (HOME chunk 1)
 ; P4.4 step 3: what was the EXROM's hot half. The KTAB_ names are these files' own (they stay buildable for the standalone harnesses).
