@@ -217,6 +217,7 @@ ARR_B_DIM:
     ld hl,MGR_DATA_N
     sub (hl)                    ; the banks still needed
     jr z,.have
+    jr c,.have                  ; P12.5b: a released local array leaves claimed banks above DS_NEXT
     ld b,a
     call MGR_CLAIM_DATA         ; counts first, never takes the floor
     jp c,.full
@@ -596,6 +597,7 @@ ARR_B_RESET:
     rrca
     and $1F
     ld (DS_NEXT+2),a
+    call ARR_B_NOHOLE           ; P12.5b
     xor a
     ld hl,ACACHE_ORDER
     ld b,8
@@ -616,6 +618,105 @@ ARR_B_UNCACHE:
     or a
     ret
 
+; ARR_B_RELEASE (P12.5b): HL -> a local array's locator (the frame's restore, same generation): its block, [descriptor, descriptor + 16 + data to 16), goes back. The last block lowers DS_NEXT, and with
+; it the hole below if that ends there; another joins the hole (one, at RAM_GEN + 2: [start 3][end 3]) when it touches it, else becomes the hole. Nothing: not DIM'd, or a block of the store. Destroys AF, BC, DE, HL.
+ARR_B_RELEASE:
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    ld a,(hl)
+    ex de,hl                    ; A:HL = the descriptor
+    ld d,a
+    or h
+    or l
+    ret z
+    ld a,d
+    ld (ARR_LIN),hl             ; ARR_LIN = the start
+    ld (ARR_LIN+2),a
+    call ARR_B_BANK             ; E = its logical bank
+    ld a,(MGR_ST_N)
+    ld d,a
+    ld a,e
+    cp d
+    ret c
+    ld hl,(ARR_LIN)
+    ld a,(ARR_LIN+2)
+    call ARR_B_SHOW
+    ld de,9
+    add hl,de
+    ld a,(hl)                   ; element bytes
+    ld de,13 - 9
+    add hl,de
+    call ARR_B_MUL              ; A:HL = data bytes
+    ld de,15 + 16
+    add hl,de
+    adc a,0
+    ld c,a
+    ld a,l
+    and $F0
+    ld l,a                      ; C:HL = the block's size
+    ld de,(ARR_LIN)
+    add hl,de
+    ld a,(ARR_LIN+2)
+    adc a,c
+    ld (ARR_BYTES),hl           ; ARR_BYTES = the end
+    ld (ARR_BYTES+2),a
+    ld hl,ARR_BYTES
+    ld de,DS_NEXT
+    call ARR_B_EQ3
+    jr nz,.inner
+    ld hl,ARR_LIN               ; the last block
+    ld de,DS_NEXT
+    call ARR_B_CP3
+    ld hl,RAM_GEN + 5
+    ld de,DS_NEXT
+    call ARR_B_EQ3
+    ret nz
+    ld hl,RAM_GEN + 2           ; the hole was below it
+    ld de,DS_NEXT
+    call ARR_B_CP3
+    jr ARR_B_NOHOLE
+.inner:
+    ld hl,ARR_BYTES
+    ld de,RAM_GEN + 2
+    call ARR_B_EQ3
+    ld hl,ARR_LIN
+    ld de,RAM_GEN + 2
+    jr z,ARR_B_CP3              ; it ends where the hole starts
+    ld de,RAM_GEN + 5
+    call ARR_B_EQ3
+    ld hl,ARR_BYTES
+    ld de,RAM_GEN + 5
+    jr z,ARR_B_CP3              ; it starts where the hole ends
+    ld de,RAM_GEN + 5           ; apart: it is the hole now
+    call ARR_B_CP3
+    ld hl,ARR_LIN
+    ld de,RAM_GEN + 2
+ARR_B_CP3:                      ; 3 bytes (HL) -> (DE). Destroys BC
+    ld bc,3
+    ldir
+    ret
+ARR_B_EQ3:                      ; Z = the 3 bytes at HL and DE are equal. Destroys AF, B, DE, HL
+    ld b,3
+.l:
+    ld a,(de)
+    cp (hl)
+    ret nz
+    inc de
+    inc hl
+    djnz .l
+    ret
+ARR_B_NOHOLE:                   ; the hole emptied. Destroys AF, B, HL
+    ld hl,RAM_GEN + 2
+    ld b,6
+    xor a
+.z:
+    ld (hl),a
+    inc hl
+    djnz .z
+    ret
+
 ; ARR_B_CLEAR: CLEAR in a program: the reset, then the stored arrays bound again (the store cannot have changed inside a session, so no error path).
 ARR_B_CLEAR:
     call ARR_B_RESET
@@ -633,7 +734,7 @@ ARR_B_NEW:
     xor a
     ld (MGR_DATA_BASE),a
     ld (MGR_ST_N),a
-    jr ARR_B_RESET              ; releases banks 0 .. N-1, then base 0
+    jp ARR_B_RESET              ; releases banks 0 .. N-1, then base 0
 
 ; ---- P6.2 (plan review H1): the walker over the compile space's records, for ARR_B_BIND, its check and ARR_B_FIND. A cursor is HL = a record in slot 2 and D = its L (the map index of its bank); a record is valid only
 ; while slot 2 shows its bank, so the callers keep the cursor on the stack across the Array Store's maps and CSW_NEXT shows it again. Records: [rec_len][kind][namelen][index:2][next:3][name][extra] (P6.2b: index 2 bytes, name at +8).

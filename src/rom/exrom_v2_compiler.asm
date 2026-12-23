@@ -4870,9 +4870,6 @@ PARSE_HEAD:
         or a
         jr nz,.e20              ; a string array has one dimension
 .arr:
-        ld hl,(PROC_PARAM_INDEX_TMP)
-        bit 7,(hl)
-        jr nz,.e20              ; (a local array: part 9)
         push de                 ; past the ')'
         call HEAD_ARR           ; BC = the id, its kind and dimensions
         pop hl
@@ -5301,10 +5298,6 @@ DIM_SYM:
         jr z,.write             ; a new name
         cp c
         jr nz,.e38
-        inc hl
-        bit 0,(hl)
-        dec hl
-        jr nz,.e38
         push hl
         push bc
         push de
@@ -5316,11 +5309,18 @@ DIM_SYM:
         or d
         ld b,a
         ld c,e                  ; BC = the id and its kind, as in a head
-        call HEAD_IS_PARAM
+        call HEAD_ROLE
         pop de
         pop bc
         pop hl
-        jr z,.e38
+        cp 1
+        jr z,.e38               ; a parameter of this PROC
+        cp 2
+        jr z,.done              ; its local: the run time DIMs it, the symbol stays as it is
+        inc hl
+        bit 0,(hl)
+        dec hl
+        jr nz,.e38              ; declared twice
 .write:
         ld (hl),c
         inc hl
@@ -5339,20 +5339,22 @@ DIM_SYM:
         scf
         jp COMPILE_RAISE_ERROR
 
-; HEAD_IS_PARAM -- P12.5b: BC = an id and its kind -> Z = a parameter of the PROC being compiled. Destroys AF, E, HL.
-HEAD_IS_PARAM:
+; HEAD_ROLE -- P12.5b: BC = an id and its kind -> A = 1: a parameter of the PROC being compiled, 2: its local, 0: neither. Destroys F, E, HL; keeps BC and D.
+HEAD_ROLE:
         ld hl,(PROC_PARAM_INDEX_TMP)  ; the PROC whose body this is, 0 outside
         ld a,h
         or l
-        jr z,.no
+        ret z
+        push de
         inc hl
-        ld e,(hl)               ; n
+        ld a,(hl)               ; n
         inc hl
+        ld d,(hl)               ; m
         inc hl                  ; -> the ids, the parameters first
-        inc e
+        add a,d
+        jr z,.done
+        ld e,a                  ; the names left, this one included
 .l:
-        dec e
-        jr z,.no
         ld a,(hl)
         inc hl
         cp c
@@ -5360,12 +5362,21 @@ HEAD_IS_PARAM:
         ld a,(hl)
         and $3F
         cp b
-        ret z
+        jr z,.found
 .next:
         inc hl
-        jr .l
-.no:
-        or 1
+        dec e
+        jr nz,.l
+        xor a
+        jr .done
+.found:
+        ld a,d
+        cp e                    ; carry: more names left than locals = a parameter
+        ld a,1
+        jr c,.done
+        inc a
+.done:
+        pop de
         ret
 
 ; ARR_MARK -- P12.5b: is the current token a name with an array mark, '(' ')' or '(' commas ')' (at most four dimensions)? The mark is read from the source text, not as tokens (TOK_NAME stays good).

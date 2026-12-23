@@ -62,7 +62,11 @@ for (const n of [0, 7]) {
   add(`42 after ${n}`, [`CALL p(${before}q())`], 42, 1);
 }
 add('53 a bad mark in DEF FN', ['DEF FN f(q(1)) = 1'], 53, 1);
-add('20 a local array is part 9', proc('; t()'), 20, 1);
+// local arrays (part 9)
+add('38 a local, then a second DIM of other dimensions', ['PROC p(; t()):', 'DIM t(2, 2)', 'ENDP'], 38, 2);
+add('38 a parameter and a local of the other shape', ['PROC p(t(); u(,)):', 'ENDP', 'PROC q(; t(,)):', 'ENDP'], 38, 3);
+add('27 a local array twice', proc('; t(), t()'), 27, 1);
+add('20 a local string array with two dimensions', proc('; w$(,)'), 20, 1);
 add('DEF FN$ is part 10', ['DEF FN f$(a$) = a$'], 50, 1);
 
 export default async function run(ctx) {

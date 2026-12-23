@@ -1,6 +1,6 @@
 ; LeapNext P12.5b (docs/parts/P12.5b.md 3): bank 0's opcode 125: a string or array parameter or local of a PROC, a DEF FN string or array parameter. The frame is [T_SAVE][kind][id lo][id h][saved locator 3][generation 2].
 ; The kind is the sub-code AND $17 (4 string, 6 number array, 7 string array, + 16 local). A string's block is never shared: a parameter is bound to a copy, so the frame's restore frees the variable's present block
-; and puts the saved locator back. An array parameter is the caller's array under another name: its locator is written, and put back. After CLEAR (another generation) a saved block is gone: a string is left empty,
+; and puts the saved locator back. An array parameter is the caller's array under another name: its locator is written, and put back. An array local starts not DIM'd; its block is released when the frame goes. After CLEAR (another generation) a saved block is gone: a string is left empty,
 ; an array not DIM'd (a saved locator in the Array Store still goes back).
 
 ; W_SAVEOP: the sub-code at VM_IP: 0 UNBIND, 1 COPY, 2 / 3 PUSH REF [lo][h] of a number / string array, 4 and up BIND [lo][h]
@@ -87,6 +87,8 @@ W_FRAME:
 
 ; an array parameter: the pushed locator (tag $80 + bits 16-23) becomes the name's. Error 7: not a reference (a GOTO between PROCs); 10: not DIM'd; 65: another number of dimensions
 W_ABIND:
+    bit 4,b
+    jp nz,W_SAVEOP.new          ; a local: not DIM'd (locator 0), nothing on the stack
     push bc
     call VM_POP                 ; A = the tag, HL = bits 0-15
     pop bc
@@ -198,7 +200,21 @@ W_SREST:
     inc hl
     or c                        ; Z = the generation it was saved in
     ex (sp),hl                  ; HL = the saved locator, (SP) = the frame's end
+    jr nz,.other
+    bit 1,b
     jr z,.copy
+    bit 4,b
+    jr z,.copy
+    push bc                     ; a local array: its present block goes back
+    push de
+    push hl
+    ex de,hl
+    call ARR_B_RELEASE
+    pop hl
+    pop de
+    pop bc
+    jr .copy
+.other:
     bit 1,b
     jr z,.gone
     push de                     ; an array after CLEAR: a saved locator in the Array Store is still good

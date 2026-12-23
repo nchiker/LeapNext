@@ -79,6 +79,13 @@ export default async function run(ctx) {
     clean('after the error 7', is('after the error 7: the next program', ['PRINT "ok"'], 'ok', k));
   }
   clean('string unbind, array frame', is('a string unbind meets an array frame', ['DIM s(2) : t$ = "T"', 's(0) = 3', 'CALL o()', 'PRINT t$; s(0)', 'END', 'PROC o(; t$):', 't$ = "in"', 'CALL i(s())', 'done:', 'ENDP', 'PROC i(a()):', 'GOTO done', 'ENDP'], 'T3'));
+  // the M1 program: a GOTO from a callee with array parameters back into the caller's body, which has local arrays and a number local: error 7, then RUN is clean
+  {
+    const k = kit(ctx), lines = ['CALL outer()', 'PRINT "no"', 'END', 'PROC outer(; t(), n):', 'DIM t(3)', 'CALL inner(t(), t())', 'done:', 'ENDP', 'PROC inner(a(), b()):', 'GOTO done', 'ENDP'];
+    for (let i = 0; i < 2; i++) { const r = k.exec(lines); if (r.ve !== 7) bad.push(`M1, run ${i + 1}: ce ${r.ce} ve ${r.ve} "${r.text}"`); }
+    clean('M1', is('M1: the next program', ['CALL p()', 'PRINT "ok"', 'END', 'PROC p(; t()):', 'DIM t(9)', 'ENDP'], 'ok', k));
+  }
+  clean('CLEAR with a local array', is('CLEAR inside a PROC with a local array', ['CALL p()', 'DIM s(3) : s(2) = 4 : PRINT s(2)', 'END', 'PROC p(; t()):', 'DIM t(100)', 'CLEAR', 'DIM t(5)', 'ENDP'], '4'));
   {
     // control: the cache not emptied after a bind (ARR_B_UNCACHE returns at once)
     const k = kit(ctx, { patch: (banks) => { banks[bankSym(ctx, 0, 'ARR_B_UNCACHE') - 0x2000] = 0xC9; } });

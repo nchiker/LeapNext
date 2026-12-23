@@ -315,7 +315,7 @@ const FROZEN = {
   "banks/3/bank.lst|PROC_BODY|CSTK_FRAME_LEN": 1,   // P12.5: renewed from P62B_DUMP=1; the list head (LIST_FRAME, PARSE_HEAD, HEAD_*) replaces COMPILE_PROC / COMPILE_DEF_FN's one-parameter cells
     "banks/3/bank.lst|LIST_FRAME|PROC_PARAM_INDEX_TMP": 3,   // P12.5b S2: LIST_FRAME parks and restores the enclosing block (was PROC_BODY's park)
   "banks/3/bank.lst|COMPILER_INIT_COMMON|PROC_PARAM_INDEX_TMP": 1,   // P12.5b S2: 0 = no PROC body
-  "banks/3/bank.lst|HEAD_IS_PARAM|PROC_PARAM_INDEX_TMP": 1,   // P12.5b S2: DIM asks whether a name is a parameter
+  "banks/3/bank.lst|HEAD_ROLE|PROC_PARAM_INDEX_TMP": 1,   // P12.5b S3: DIM asks whether a name is a parameter or a local
   "banks/3/bank.lst|PARSE_HEAD.kind|SYM_FOC": 1,   // P12.5b S1: a head name's kind picks the symbol kind; the string bind; the signature
   "banks/3/bank.lst|EMIT_BINDS.sub|EMIT_WIDE": 1,   // P12.5b S1: a head name's kind picks the symbol kind; the string bind; the signature
   "banks/3/bank.lst|HEAD_DEFINE.sig|HEAD_ID": 1,   // P12.5b S1: a head name's kind picks the symbol kind; the string bind; the signature
@@ -334,7 +334,6 @@ const FROZEN = {
   "banks/3/bank.lst|HEAD_ADD|HEAD_ADD": 1,   // P12.5 review L2: HEAD_ADD and HEAD_ID carry the id in BC, so their callers are watched
   "banks/3/bank.lst|HEAD_ID|HEAD_ID": 1,   // P12.5 review L2: HEAD_ADD and HEAD_ID carry the id in BC, so their callers are watched
   "banks/0/bank.lst|W_VLOC|ARR_B_LOCATOR": 1,   // P12.5b S2: array parameters: DIM and a head share ARRSYM_GET; an array argument is looked up and pushed by id; opcode 125's array locator
-  "banks/3/bank.lst|PARSE_HEAD.arr|PROC_PARAM_INDEX_TMP": 1,   // P12.5b S2: array parameters: DIM and a head share ARRSYM_GET; an array argument is looked up and pushed by id; opcode 125's array locator
   "banks/3/bank.lst|PARSE_HEAD.add|HEAD_ADD": 1,   // P12.5b S2: array parameters: DIM and a head share ARRSYM_GET; an array argument is looked up and pushed by id; opcode 125's array locator
   "banks/3/bank.lst|DIM_SYM|ARRSYM_GET": 1,   // P12.5b S2: array parameters: DIM and a head share ARRSYM_GET; an array argument is looked up and pushed by id; opcode 125's array locator
   "banks/3/bank.lst|HEAD_ARR|ARRSYM_GET": 1,   // P12.5b S2: array parameters: DIM and a head share ARRSYM_GET; an array argument is looked up and pushed by id; opcode 125's array locator

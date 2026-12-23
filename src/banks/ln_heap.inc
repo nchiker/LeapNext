@@ -129,6 +129,7 @@ B0_STR_PAGE:
     ld hl,MGR_DATA_N
     sub (hl)                    ; the banks still needed
     jr z,.have
+    jr c,.have                  ; P12.5b: a released local array leaves claimed banks above DS_NEXT
     ld b,a
     call MGR_CLAIM_DATA         ; counts first, never takes the floor
     jr c,.full
