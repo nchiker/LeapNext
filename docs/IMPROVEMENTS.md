@@ -69,3 +69,5 @@ From the FPGA session's answers (Hardware-IDE), checked against the source and r
 | 2026-12-22 | A smaller second `DIM` of a local array keeps the old block's tail: in `ARR_B_DIM`, when a block reused in place ends at `DS_NEXT`, lower `DS_NEXT` to the new end (P12.5b code review M1) | no memory lost in that shrinking case | 40-60 B of bank 0 (review estimate; bank 0 is 90 B above its floor) | - | offered |
 
 **Editor colours built-in functions (owner approved 2026-12-23, build as a short step after step 10):** a built-in function name followed by `(` shows in capitals and green (ink 4), not bold, on finished lines and in `LIST`; the line being typed and the saved text do not change. Today `V2_KW_DETECT_SPANS` (`src/banks/ln_kwspans.inc`) looks up statement words only (`NAME_KW_ADDR`); functions have their own lookup (`NAME_FN_ADDR`).
+
+**`SOUND` follows `PLAY`'s stop rules (owner, 2026-12-23; built in one short step with the editor colouring above, next):** BREAK, errors, `RUN` and `NEW` silence it. At program end a sound that dies away by itself finishes and a steady one stops. A typed `SOUND` keeps playing.

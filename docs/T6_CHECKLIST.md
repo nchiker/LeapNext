@@ -15,7 +15,7 @@ Not tried on a Pi 400. `PLAY` is silent on the FPGA board (it has no second soun
 - After output, press a key to go back (SPACE is good). That key is not typed.
 - After an error the cursor is on the failing line. Press **Shift+Down** before typing more.
 - Lab keys: Backspace = DELETE. Esc = BREAK. Left Ctrl = SYMBOL SHIFT.
-- **`^` in the lab: press Ctrl+H.** Typing the `^` character (Shift+6) does nothing: the lab's Leap key table has no `^` (`app/pc-keyboard.js`, `LEAP_SYMBOLS`). On a real 2068 keyboard it is SYMBOL SHIFT + H.
+- **`^` in the lab: press Ctrl+H.** Typing the `^` character (Shift+6) does nothing: the lab's Leap key table has no `^` (`app/pc-keyboard.js`, `LEAP_SYMBOLS`). On a real 2068 keyboard it is SYMBOL SHIFT + H. PC Shift+6 gets `^` in the lab's next change.
 - Arrays count from 0. `DIM a(3)` gives `a(0)` to `a(2)`.
 
 ## Session 1: numbers, ^, IF, LIST (about 10 minutes)

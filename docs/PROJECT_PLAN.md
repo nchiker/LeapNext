@@ -132,9 +132,9 @@ exist only because of memory.
 | P12.1 | `REPEAT`, named `EXIT` | C | P11.2 | 0.2-0.5K | - | - | done (step 7), `4c4f421`, fixes `645be75` |
 | P12.2 | `SELECT ON` | C | P12.1 | 0.2-0.5K | - | - | done (step 7), `a796ffe`, fixes `645be75`, `ref-p122` |
 | P12.3 | `WHEN ERROR` | F | P12.2 | 0.2-0.5K | - | - | done (step 8), `6774544`..`d225b38`, fixes `01c9f97`, `ref-p123`; 1,011 B before fixes (accepted) |
-| P12.4 | `PLAY` | F | P12.3 | 0.2-0.5K | - | - | built (step 10); code review and full run owed |
+| P12.4 | `PLAY` | F | P12.3 | 0.2-0.5K | - | - | done (step 10), `3898ac0`..`792340b`, test fixes `86a5a88`, build `8d3694378e2e`; bank 1 free 5,423, HOME 704, `N_CAP` 10,043; `ref-p124`; not pushed |
 | P12.5a | several numeric parameters and locals of `PROC`/`DEF FN` | F | P12.3 | 0.3K | - | - | done (step 9a), `74c6e9f`..`8937a0e`, review fixes `153c09e`; bank 3 288 B; `N_CAP` 10,584; `ref-p125` |
-| P12.5b | strings by value, arrays by reference, locals of both, `FN f$` results if room | F | P12.5a | 0.25-0.42K | ok | ok (APPROVE, fix pass done) | done (step 9b), `79d1421`..`54aa2bd`, expectations `1cf63fd`; free: bank 3 285 B, bank 0 1,590 B; not pushed, `ref-p125b` not made |
+| P12.5b | strings by value, arrays by reference, locals of both, `FN f$` results if room | F | P12.5a | 0.25-0.42K | ok | ok (APPROVE, fix pass done) | done (step 9b), `79d1421`..`54aa2bd`, expectations `1cf63fd`; free: bank 3 285 B, bank 0 1,590 B; pushed, `ref-p125b` |
 | P12.6 | `INPUT "prompt"; v` | - | - | none | - | - | **nothing to build**: already in Leap and kept (found 2026-12-16; `corpus:input.prompt`) |
 | P12.7 | User windows (option, if room) | C | P12.5 | 0.5K | - | - | not started (step 12) |
 | P12.8 | Speed check and T6 | L | P12.7 | none | - | - | not started (step 13) |
