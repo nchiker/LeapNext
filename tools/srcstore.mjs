@@ -7,6 +7,8 @@
 import { peek, poke } from './machine.mjs';
 
 export const SRC_CAP = 8184, SRC_FLOOR_BANKS = 4;
+export const SRC_SIG = 0x4C, SRC_SIG_XOR = 0xA5;   // P6.6: header bytes 6-7 of every block
+const sign = (r, b) => { r[b * 8192 + 6] = SRC_SIG; r[b * 8192 + 7] = b ^ SRC_SIG_XOR; };
 
 const hasSym = (S, n) => { try { return S(n) !== undefined; } catch { return false; } };
 export const hasSource = (S) => hasSym(S, 'SRC_NBLK');
@@ -72,6 +74,7 @@ export function claim(m, S) {
 // SRC_E_FREE: every block back, the floor lowered with the last
 export function freeAll(m, S) {
   for (const b of chain(m, S).banks) {
+    ram(m).fill(0, b * 8192 + 6, b * 8192 + 8);   // P6.6: a release clears the signature (SRC_FREE1)
     setFree(m, S, b, true);
     const n = byte(m, S('SRC_NBLK'));
     if (n) { put(m, S('SRC_NBLK'), n - 1); if (n === 1) put(m, S('MGR_FLOOR'), byte(m, S('MGR_FLOOR')) - 1); }
@@ -90,7 +93,7 @@ export function append(m, S, line) {
     if (nb === null) return false;
     const o = nb * 8192;
     r.fill(0, o, o + 8);
-    r[o] = 0xFF; r[o + 1] = tail === null ? 0xFF : tail;
+    r[o] = 0xFF; r[o + 1] = tail === null ? 0xFF : tail; sign(r, nb);
     if (tail === null) put(m, S('SRC_HEAD'), nb); else r[tail * 8192] = nb;
     put(m, S('SRC_TAIL'), nb);
     tail = nb; used = 0;
@@ -143,7 +146,7 @@ export function putRaw(m, S, recs) {
   if (nb === null) throw new Error('putRaw: no block');
   const r = ram(m), o = nb * 8192, body = Buffer.concat(recs);
   if (body.length > SRC_CAP) throw new Error('putRaw: more than one block');
-  r.fill(0, o, o + 8); r[o] = 0xFF; r[o + 1] = 0xFF;
+  r.fill(0, o, o + 8); r[o] = 0xFF; r[o + 1] = 0xFF; sign(r, nb);
   r.set(body, o + 8);
   r[o + 2] = recs.length & 255; r[o + 3] = recs.length >> 8; r[o + 4] = body.length & 255; r[o + 5] = body.length >> 8;
   put(m, S('SRC_HEAD'), nb); put(m, S('SRC_TAIL'), nb); put16(m, S('SRC_LINES'), recs.length); put16(m, S('SRC_CUR_IDX'), 0xFFFF);   // M1

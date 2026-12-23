@@ -431,8 +431,8 @@ SRC_EDIT:
     ld (SRC_WIN + 2),hl
     ld hl,(SS_RLEN)
     ld (SRC_WIN + 4),hl
-    ld hl,0
-    ld (SRC_WIN + 6),hl
+    ld a,(SS_N2)
+    call SRC_SIGN                    ; P6.6 (plan review H1): a split writes its own header, so it signs here
     ld a,(SS_BLK)                    ; the left block's
     call SRC_MAP
     ld a,(SS_N2)
@@ -668,7 +668,12 @@ SRC_UNLINK:
     ld (SRC_WIN + 1),a
 .rel:
     ld a,(SS_N2)
-SRC_FREE1:
+SRC_FREE1:                           ; A = a source bank: its signature goes first (P6.6), then the bank goes back. Every release passes here; it leaves the block shown (the callers map again or end in SRC_DONE)
+    push af
+    call SRC_MAP
+    ld hl,0
+    ld (SRC_WIN + 6),hl
+    pop af
     call FARCALL
     DB 0
     DW MGR_E_RELEASE_ONE
@@ -712,6 +717,16 @@ SRC_HDR:
 .z: ld (hl),a
     inc hl
     djnz .z
+    ld a,(SS_BLK)
+    call SRC_SIGN
+    ld hl,SRC_REC
+    ret
+; SRC_SIGN: A = the bank shown over slot 3: sign it (P6.6 2.1). Destroys AF, HL.
+SRC_SIGN:
+    xor SRC_SIG_XOR
+    ld h,a
+    ld l,SRC_SIG
+    ld (SRC_WIN + 6),hl
     ret
 ; SRC_FIRST: the first block (D4: lazily): head = tail. Carry = refused.
 SRC_FIRST:
@@ -722,17 +737,21 @@ SRC_FIRST:
     ld c,$FF
     jr SRC_HDR
 ; SRC_NEWTAIL: a block after the tail (shown, empty, SS_BLK, SS_P). Carry = refused.
-SRC_NEWTAIL:
+SRC_NEWTAIL:                         ; (P6.6: the new block's header is written first and linked last)
     call SRC_CLAIM
     ret c
     ld b,a
     ld a,(SRC_TAIL)
     ld c,a
-    call SRC_MAP
     ld a,b
+    call SRC_HDR                     ; SS_BLK = the new block
+    ld a,(SRC_TAIL)
+    call SRC_MAP
+    ld a,(SS_BLK)
     ld (SRC_WIN),a
     ld (SRC_TAIL),a
-    call SRC_HDR
+    call SRC_MAP
+    ld hl,SRC_REC
     ld (SS_P),hl
     or a
     ret

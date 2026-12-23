@@ -50,7 +50,8 @@ export function rig(ctx, { memory = 'plus-512k' } = {}) {
       if (cnt !== h.lines || p !== 8 + h.used) bad.push(`block ${i}: its records add to ${p - 8} B in ${cnt}, the header says ${h.used} B in ${h.lines}`);
       if (h.lines === 0 && c.n > 1) bad.push(`block ${i}: empty but kept`);
       if (pair && i && c.headers[i - 1].used + h.used <= MERGE_MAX) bad.push(`blocks ${i - 1},${i}: ${c.headers[i - 1].used} + ${h.used} B <= ${MERGE_MAX} (H1 invariant)`);
-      if (h.reserved !== 0) bad.push(`block ${i}: reserved ${h.reserved}`);
+      const sig = ss.SRC_SIG | ((h.bank ^ ss.SRC_SIG_XOR) << 8);   // P6.6 2.1: bytes 6-7 are the block's signature (they were reserved, zero)
+      if (h.reserved !== sig) bad.push(`block ${i}: signature ${h.reserved.toString(16)}, want ${sig.toString(16)}`);
       sum += h.used;
     });
     if (c.n && c.headers[0].prev !== 0xFF) bad.push('head has a previous block');

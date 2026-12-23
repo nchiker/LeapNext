@@ -143,6 +143,9 @@ SRC_CUR_IDX         EQU RAM_MGR + 23      ; 2: ... the index of that record
 SRC_MAX_LINES       EQU 32767             ; LEX_LINE is 15 bits (plan review L3)
 SRC_WIN             EQU $6000             ; slot 3: the block shown over it; the 8-byte header, then the records from SRC_REC
 SRC_REC             EQU $6008
+; P6.6 (docs/parts/P6.6.md 2.1): header bytes 6-7 are the block's signature: SRC_SIG, bank XOR SRC_SIG_XOR (the bank stops a copied block passing). SRC_SIG is also the block format's version: a later change of the format must use another value.
+SRC_SIG             EQU $4C
+SRC_SIG_XOR         EQU $A5
 SRC_CAP             EQU 8184              ; the record area of a block
 SRC_MERGE_MAX       EQU SRC_CAP - 258     ; plan review H1: adjacent blocks never sum to this or less
 MGR_H_SRC           EQU 3
