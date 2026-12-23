@@ -97,3 +97,12 @@ Supersedes "numbers only in 9a" above.
 - Built-in function names before `(` show in dark green capitals, on finished lines and in `LIST`. The line being typed and the saved text do not change. A string function is coloured only with its `$`; `PLAY` and `SPEED` only as `PLAY()` and `SPEED()`.
 - When a program ends, a sound that dies away finishes and a steady one stops. An error, BREAK, `RUN` and `NEW` silence all sound. A `SOUND` typed at the prompt keeps playing (BREAK stops it). BREAK that ends a `LIST` page does not silence `SOUND`.
 - A tune that ends or stops also silences `SOUND 2`.
+
+## Step 11a (P6.6, warm start)
+- After Reset your program comes back, and row 23 says `PROGRAM KEPT`. Variables and the screen do not come back. `NEW` removes the program.
+- Hold `N` during Reset to start with an empty program.
+- A Reset during `LOAD` gives an empty program.
+- A Reset at the very moment a line is being stored or deleted can also give an empty program.
+- A long press or power off may lose the program. Save your work.
+- Reset closes open files and network links.
+- **T6 lines:** type a few lines, press Reset, `LIST` and `RUN`; Reset with `N` held.

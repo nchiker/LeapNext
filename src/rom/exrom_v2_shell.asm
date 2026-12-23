@@ -58,6 +58,9 @@ V2_COMMAND_LOOP:
     DB 4
     DW B4_E_EDSTAT               ; VER: the ROM's version on row 23 (V2_VER_FLAG, armed by V2_COLD_START), up
                                  ; before the chime's first note and kept to the first key's redraw
+    rst $30                      ; P6.6 2.6: close and ABORT every storage and network handle, as NEW does: a Reset leaves them to the host. After the status row (a silent host can take 107 frames) and before the chime
+    DB 6
+    DW FS_E_RESET
     ld a,5                       ; SC17: sprite shapes 0-255 read empty. This one-time head only: NEW keeps
     rst $30                      ; video memory
     DB 5

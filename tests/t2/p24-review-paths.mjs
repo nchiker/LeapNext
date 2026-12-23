@@ -86,9 +86,11 @@ export default async function run(ctx) {
   }
   {   // (11)
     const { m, K } = mk({ files: { 'A.BIN': new Uint8Array(10) } });
+    const boot = part(m, 0xC2);                                  // P6.6 2.6: the cold start's FS_RESET leaves ABORT (9) as the last command (it was 0): "no command sent" = unchanged
+    if (boot !== 9) bad.push(`(11) the cold start's last command is ${boot}, not ABORT`);
     for (const mode of [0, 4, 5, 9, 255]) {
       const r = K.open(mode, 'A.BIN', { owned: true, h: 0 });
-      if (!r.carry || r.a !== 10 || part(m, 0xC2) !== 0 || K.own() !== 0 || K.wr() !== 0 || partHandle(m, 0).state !== 'closed' || partHandle(m, 0).name !== '') bad.push(`(11) mode ${mode}: ${R(r)} last command ${part(m, 0xC2)}`);
+      if (!r.carry || r.a !== 10 || part(m, 0xC2) !== boot || K.own() !== 0 || K.wr() !== 0 || partHandle(m, 0).state !== 'closed' || partHandle(m, 0).name !== '') bad.push(`(11) mode ${mode}: ${R(r)} last command ${part(m, 0xC2)}`);
     }
   }
   if (!bad.length) notes.unshift('name 13 characters, partial last piece 4 with OLD.BIN kept, part-reported 10, failed m: OPEN clears the bits, RESET with a queued OPEN, BREAK in a write, stale ERROR before a write, 5 and 9');

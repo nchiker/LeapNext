@@ -343,7 +343,7 @@ FS_OPEN: bit 1,b                        ; P9.1: B bit 1 = a net volume (w:, n:):
         push hl
         call FS_BARRIER_O                     ; P8.3 (M1): another handle's failed background job must not show as this OPEN's error
         pop hl
-        jp c,.nf
+        jp c,.wf                              ; P6.6 (P8.1 code review L1): after a timeout, ABORT
         pop bc
         push bc                               ; B = flags
         ld a,(FS_H)
