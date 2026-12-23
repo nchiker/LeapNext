@@ -2,6 +2,7 @@
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { kit, noCameraGuard } from '../lib/p71.mjs';
+import { runUntil } from '../../tools/machine.mjs';
 
 export default async function run(ctx) {
   const bad = [];
@@ -17,6 +18,8 @@ export default async function run(ctx) {
     const k = kit(ctx, { patch }); k.program(['FOR i = 1 TO 30000', 'CAMERA i, i', 'NEXT i', 'INPUT a$']);
     k.m.setSpeed(speed); k.go();
     const seen = k.frames(FRAMES_SEEN, () => [k.v.offset.x, k.v.offset.y]);
+    // The program still runs and about one frame in eight ends inside CAMERA's far call (bank 5 shown): go on to the next opcode (or INPUT's key wait: at 8x the loop is over), where HOME is shown.
+    if (runUntil(k.m, [k.S('VM_RUN.next'), k.S('IO_READ_KEY')], { maxInstr: 1_000_000, home: true }).status !== 'HIT') bad.push(`${speed}x: CAMERA did not return`);
     return { seen, half: seen.filter(([x, y]) => x !== y) };
   };
   for (const speed of [1, 8]) {

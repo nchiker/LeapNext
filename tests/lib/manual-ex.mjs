@@ -7,7 +7,7 @@
 import { ROMS, editorText, chipWide, atHome, runUntil, poke, peek, w16, callRoutine, pressKeys, nativeKey, runFrames } from '../../tools/machine.mjs';
 import { createHash } from 'node:crypto';
 import { LEAP_FONT, LEAP_ORDER } from '../../vendor/hw-core/tests/lib.mjs';
-import { boot, putStore, snapScreen, screenFields, leapScreen, leapScreenBold, rowsText, makeEnv, glyphPath, classify } from './t3.mjs';
+import { boot, atEndWait, putStore, snapScreen, screenFields, leapScreen, leapScreenBold, rowsText, makeEnv, glyphPath, classify } from './t3.mjs';
 
 export const SPECIAL_KEYS = { ENTER: 0x0D, LEFT: 0x01, DOWN: 0x02, UP: 0x03, RIGHT: 0x04, DEL: 0x08, INSLINE: 0x0B, DELLINE: 0x0F, BREAK: 0x10, ANY: 0x20 };
 // The key spec of tools/p32-cases.json (the syntax of Leap's `keys` block, one string): plain characters, `\n` = ENTER, `{NAME}` a special key.
@@ -37,7 +37,7 @@ export function callLeap(m, env, routine, keys = [], maxi = 60_000_000) {
     }
     if (r.pc === ret) { status = 'OK'; break; }
     if (r.pc === iok) {
-      if (w16(m, st(m).sp) === ret) { status = 'OK'; break; }                       // V2_COMPILE_RUN's final `jp IO_READ_KEY` after a clean run
+      if (atEndWait(m, S, ret)) { status = 'OK'; break; }                           // V2_COMPILE_RUN's final key wait after a clean run
       if (peek(m, S('KBD_KEYHIT'))[0] !== 0) { m.stepInstruction(); continue; }       // an interrupt taken at the stop: the key is still unread
       if (queue.length) { poke(m, S('KBD_LASTK'), [queue.shift()]); poke(m, S('KBD_KEYHIT'), [1]); m.stepInstruction(); continue; }
       status = 'WAIT'; break;

@@ -247,6 +247,16 @@ function finish(m, env, status, msg, scr, line, want) {
   return want?.end || legacy ? { rec, end: { scr: snap(m), attr8x1: ext }, legacy } : { rec };
 }
 
+// The CPU is at IO_READ_KEY: is it the wait that ends a run or a message (its return leads to the command loop), not a program's own wait (INPUT, PAUSE)?
+// Leap and LeapNext up to P12.8 jump to IO_READ_KEY, so the command loop is on top of the stack. Since P12.9 the wait is V2_WAIT_KEY's `call` (3 bytes), which looks for BREAK
+// before it returns: its own return address is on top and the command loop below it. Both are tested, so no other caller of the wait is taken for the end.
+export function atEndWait(m, sym, loop) {
+  const sp = st(m).sp, ret = w16(m, sp);
+  if (ret === loop) return true;
+  if (w16(m, sp + 2) !== loop) return false;
+  try { return ret === sym('V2_WAIT_KEY') + 3; } catch { return false; }   // Leap has no V2_WAIT_KEY
+}
+
 // ---- T3r: qharness.call_routine, continuing the machine T3c left (the compile is not run twice) ----
 function t3r(m, env, kase, c, want) {
   const S = env.sym, iok = S('IO_READ_KEY'), msgAt = S('V2_SHOW_MESSAGE'), loop = S('V2_COMMAND_LOOP.loop'), maxi = kase.maxi;
@@ -271,7 +281,7 @@ function t3r(m, env, kase, c, want) {
       m.stepInstruction();
     } else if (pc === loop) status = 'OK';
     else if (pc === iok) {
-      if (w16(m, st(m).sp) === loop) status = 'OK';                                         // V2_COMPILE_RUN's final jp IO_READ_KEY
+      if (atEndWait(m, S, loop)) status = 'OK';                                             // V2_COMPILE_RUN's final key wait
       else if (peek(m, S('KBD_KEYHIT'))[0] !== 0) m.stepInstruction();                       // interrupt taken at the stop: the key is still unread
       else if (keys.length) { poke(m, S('KBD_LASTK'), [keys.shift()]); poke(m, S('KBD_KEYHIT'), [1]); m.stepInstruction(); }
       else status = 'WAIT';
