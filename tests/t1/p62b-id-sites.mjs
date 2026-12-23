@@ -155,6 +155,7 @@ export function bank0Reach(bank0Text, homeText, symMap) {
 }
 
 const FROZEN = {
+  "banks/2/bank.lst|SYM_RESET_X|SYM_COUNTS_H": 2,   // P12.5b size pick 4: SYM_RESET moved to bank 2 (banks/ln_compcold.inc). In bank 3 it sat in a second-level include, which this scan's line pattern does not read, so it was not listed before; the use is unchanged
   "banks/0/bank.lst|ARR_B_BIND.put|ARR_B_LOCATOR": 1,
   "banks/0/bank.lst|ARR_B_DIM.zeroed|ARR_B_LOCATOR": 1,
   "banks/0/bank.lst|ARR_B_FIND.sym|ARR_B_LOCATOR": 1,
