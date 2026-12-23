@@ -81,11 +81,11 @@ CSTK_LIMIT:     equ $6000               ; the compile stack's lowest byte (D3: t
     IFNDEF PADV_8
     DEFINE PADV_8 0
     ENDIF
-    IFNDEF PADV_9               ; P12.5: 9 (below) and 10 (exrom_v2_fuse.asm), from a search over every point after an unconditional jump: 16 B in all; 1-8 are 0
-    DEFINE PADV_9 2
+    IFNDEF PADV_9               ; P12.5b: 9 alone (before .plain), 10 B; 1-8 and 10 are 0
+    DEFINE PADV_9 10
     ENDIF
     IFNDEF PADV_10
-    DEFINE PADV_10 14
+    DEFINE PADV_10 0
     ENDIF
 CS_PAD: equ PADV_1
 CS_PAD2: equ PADV_3
@@ -431,9 +431,6 @@ SYM_FIND:
         call CS_SHOW
         ld hl,CS_LOWIN
         jr .lin
-        IF PADV_9 > 0
-         DS PADV_9,$FF        ; P12.5 (found by a search over all cut points): keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
-        ENDIF
 .hashed:
         ld hl,(SS_NAME)
         call CS_HASH
@@ -662,6 +659,9 @@ SYM_TAKE_ID:
         jr nz,.out              ; numbers, strings: below 252
         ld (hl),0
         jr .carry
+        IF PADV_9 > 0
+        DS PADV_9,$FF        ; P12.5b (size picks): keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched; a search over every point after an unconditional jump, 10 B in all)
+        ENDIF
 .plain:
         ld a,(hl)
         or a

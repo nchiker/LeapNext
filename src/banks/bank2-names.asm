@@ -32,10 +32,6 @@ E_ERRLINE: JP B3_ERRLINE_X                              ; P6.5 e: bank 3's B3_ER
     DS $2030 - $, $FF
     INCLUDE "banks/ln_names_code.inc"
     INCLUDE "banks/ln_names_rows.inc"
-    IFNDEF PADV_B2
-PADV_B2 EQU 13
-    ENDIF
-    DS PADV_B2, $FF                                      ; P8.2: keeps the line store's and the error-line code off the watched fetch addresses (t2:p23-registry (5)); the two new rows (SAVE, LOAD) moved them
     INCLUDE "banks/ln_src.inc"
     INCLUDE "banks/ln_errline.inc"                       ; P6.5 e
     INCLUDE "banks/ln_compcold.inc"                      ; P12.5b: the compiler's cold routines

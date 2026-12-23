@@ -250,6 +250,7 @@ SRC_NONE:
     scf
     ret
 
+    DS 1, $FF                        ; P12.5b: this pad and the two below keep bank 2's code off the watched fetch addresses (t1:p33-banks-watched, t2:p23-registry (5))
 ; ---- the writers ----
 SRC_X_PUT:                           ; DE = index (SRC_LINES = append), HL = the text -> carry = refused (PROGRAM FULL), nothing changed
     ld (SS_TXT),hl
@@ -291,6 +292,7 @@ SRC_GO:
     call SRC_EDIT
     jp SRC_DONE
 
+    DS 4, $FF                        ; P12.5b: a pad (as above)
 ; SRC_EDIT: SS_IDX, SS_TXT (0 = delete) and SS_SO (0, or $FFFF = the record at the index) set. Carry = refused.
 SRC_EDIT:
     xor a

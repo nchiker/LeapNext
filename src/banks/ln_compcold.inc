@@ -86,6 +86,7 @@ CC_MAP_E:
         ld e,a
         jp MAP_S4
 
+        DS 2, $FF                ; P12.5b: a pad (ln_src.inc's note)
 ; CODE_CLOSE_X -- the far jump at the end of the bank, the fill, the next bank. The next bank is the trailer's `next` when the bank has one (a session statement
 ; that closed it was undone: M3, D13: no second claim), else a claim from the manager above the floor (refused = error 55). A fresh claim is linked at once and its
 ; trailer written at once (no BREAK poll between, M7). Destroys AF, BC, DE, HL.
