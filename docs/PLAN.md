@@ -509,7 +509,7 @@ tests and review focus; where a level differs, the one here counts. How a step r
 | **7** | P12.1 `REPEAT` and named `EXIT`, P12.2 `SELECT ON` (P12.6 is already in Leap), the step-7 items of OD21, and deeper bracket nesting | C | - |
 | **8** | P12.3 `WHEN ERROR` | F | all of it |
 | **9a** | P12.5a several parameters and locals, numbers | F | the frame layout |
-| **9b** | P12.5b strings and arrays (built and code reviewed; t3c, t3r and the full run to do) | F | bank 3 room |
+| **9b** | P12.5b strings and arrays (closed 2026-12-23) | F | bank 3 room |
 | **10** | P12.4 `PLAY` | C | - |
 | **11** | P6.6 session file and warm start, without the `LOAD` release | F | the file format and what Reset keeps |
 | **12** | P12.7 user windows, only if there is room | C | - |
