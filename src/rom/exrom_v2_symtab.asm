@@ -900,7 +900,7 @@ LABEL_REF:
         ret
 
 ; LABEL_DEFINE -- HL = name, B = length: defines the label at the CURRENT code position and patches every pending forward reference. A label that is
-; already defined keeps its address here; its second definition site is compile error 57 (LABEL_ARITY).
+; already defined keeps its address here; its second definition site is compile error 57.
 LABEL_DEFINE:
         push hl
         push bc

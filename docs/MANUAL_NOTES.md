@@ -57,5 +57,5 @@ Sprite shapes 0-255 read empty after a cold start [R: the simulator; not tried o
 
 - **`GOTO` out of a `PROC`** leaks a level a pass. Do not `GOTO` from one `PROC` into another: with different numbers of saved values it ends in error 7 at `ENDP`, with equal numbers a parameter is not restored.
 - **Waiting floats.** At most 8 decimal numbers may wait at once (4 with 252 or more numeric names), including those inside the argument being worked out; one more is error 2.
-- **Errors 26 and 27.** 26: a call has the wrong number of arguments. 27: a ninth parameter or local, or a name twice in the head.
+- **Errors 26 and 27.** 26: a call has the wrong number of arguments. 27: a ninth parameter or local, or a name twice in the head. A plain label counts as taking one argument, so calling it with none or with two is error 26.
 - **`DEF FN` with a decimal parameter** now returns the right value.
