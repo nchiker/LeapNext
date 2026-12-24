@@ -3,7 +3,6 @@
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { pressKeys, runFrames, runUntil, typeKeys, peek } from '../../tools/machine.mjs';
-import { ERROR } from '../../vendor/hw-core/core/storage-part.js';
 import { kit, lns, text, padded, latin, int, arr, num, sval, entry } from '../lib/p66.mjs';
 
 export default async function run(ctx) {
@@ -89,7 +88,8 @@ export default async function run(ctx) {
     // the variables run over several 256 B pieces (the first one is read with the store, before the session starts)
     put('C.LNS', lns({ lines, store: [entry(2, 'kept', na([3], three))], vars: [num('x', int(5)), entry(2, 'ghost', na([400], Array.from({ length: 400 }, () => int(4)))), sval('s', 'hi')] }));
     k.chk('LOAD "ref" ALL', 'NO VARIABLES');
-    readHook = () => (cell('SESS_VALID') !== 0 ? (fails++, { error: ERROR.failed }) : null);
+    // 6 = the host's "failed" status (storage-part.js ERROR.failed; a unit may not import vendor/): the driver's error is 20 + status
+    readHook = () => (cell('SESS_VALID') !== 0 ? (fails++, { error: 6 }) : null);
     const t = k.cmd('LOAD "c" ALL');
     readHook = null;
     if (!fails) bad.push('driver error set-up: no read in the variables failed');

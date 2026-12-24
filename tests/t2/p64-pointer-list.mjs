@@ -144,8 +144,11 @@ const FROZEN = {
   "banks/0/bank.lst|W_TOFRAME.l|RT_BOT": 1,
   "banks/0/bank.lst|W_TOFRAME.l|T_FOR": 1,
   "banks/0/bank.lst|W_TOFRAME.l|T_FOR_LEN": 1,
-  "banks/0/bank.lst|W_PARAM_UNBIND|T_PARAM": 1
+  "banks/0/bank.lst|W_PARAM_UNBIND|T_PARAM": 1,
 // P6.2b stage B: bank 0's W_CARVE / W_FIND_FW / W_FOR_INIT / W_PARAM_* hold the run-table and frame pointers the carve and the wide frames use (the HOME carve moved there); the HOME carve's own groups are gone.
+  // P6.6b (docs/parts/P6.6.md 14): SAVE "x" ALL's "room for the variable tables" test (M3): both words are loaded, subtracted and dropped before the next call, so no pointer is kept over anything that could move the tables.
+  "banks/2/bank.lst|SV_SAVE.stored|RT_BOT": 1,
+  "banks/2/bank.lst|SV_SAVE.stored|RT_LIMIT": 1,
 };
 
 export default async function run(ctx) {

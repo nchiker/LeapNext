@@ -27,6 +27,7 @@ First finish 11b: fix the two test faults above, rerun (`--all` selects what is 
 
 ## Known faults (not fixed)
 - After `BREAK` in a `PROC` whose array has a stored array's name, the next typed statement binds the name to the store again, but `PRINT a(1)` still shows the `PROC`'s value (P6.6b review L3; older than 11b; likely the descriptor cache, read in source, not proven).
+- Array elements past subscript 32,767 cannot be reached (error 11), though `DIM` accepts sizes up to 65,535 (older than 11b).
 
 ## Blockers
 - None.
