@@ -9,6 +9,7 @@ B5_WIN:
     jp c,UW_CLOSEALL                        ; 0
     jp z,UW_SELECT                          ; 1
     cp 5
+    jp c,UW_SCROLL                          ; 2, 3
     jp z,UW_OPENW
     cp 7
     jp c,UW_CLS                             ; 6
@@ -377,6 +378,141 @@ UW_LSCROLL:
     call UW_CMD
     xor a
     jp UW_SEL
+
+; WINDOW SCROLL rows (A = 2) and WINDOW PAN columns (A = 3), the signed count in S5_A0: the current window's contents move down or right (negative: up or left), the current paper fills in.
+; Command 5 copies the whole window (the chip clips both places to it), command 4 clears the strip left behind. On the screen the open windows are kept out, so the boxes repair what the copy skipped.
+UW_SCROLL:
+    sub 2
+    ld c,a                                  ; C = 0 rows, 1 columns
+    ld a,(PR_ROWS)
+    jr z,.size
+    ld a,(PR_COLS)
+.size:
+    ld e,a                                  ; E = the size along the axis; the count is cut to -E..E
+    ld hl,(S5_A0)
+    bit 7,h
+    jr nz,.neg
+    ld a,h
+    or a
+    jr nz,.most
+    ld a,l
+    cp e
+    jr c,.have
+.most:
+    ld a,e
+    jr .have
+.neg:
+    ld a,h
+    inc a
+    jr nz,.least
+    ld a,l
+    neg
+    jr z,.least
+    cp e
+    jr c,.minus
+.least:
+    ld a,e
+.minus:
+    neg
+.have:
+    or a
+    ret z                                   ; (no carry)
+    ld b,a                                  ; B = the count
+    push bc
+    call UW_SELCUR
+    call UW_PAINT
+    pop bc
+    xor a
+    call UW_PIDX
+    xor a
+    out (CH_DAT),a                          ; 0-3: x = 0, y = 0
+    out (CH_DAT),a
+    out (CH_DAT),a
+    out (CH_DAT),a
+    ld a,(PR_COLS)
+    call UW_OUTX8                           ; 4-5: width
+    ld a,(PR_ROWS)
+    call UW_OUTX8                           ; 6-7: height
+    call UW_SHIFT
+    ld a,d
+    call UW_OUTX8                           ; 8-9: to x
+    ld a,e
+    call UW_OUTX8                           ; 10-11: to y
+    ld a,14
+    call UW_PIDX
+    xor a
+    out (CH_DAT),a                          ; from the drawn picture
+    ld a,5
+    call UW_CMD
+    ld hl,0                                 ; the strip: the window, cut to |count| along the axis, at its start (count > 0) or its end
+    ld (S5_BX),hl
+    ld (S5_BY),hl
+    ld a,(PR_COLS)
+    call UW_X8
+    ld (S5_BW),hl
+    ld a,(PR_ROWS)
+    call UW_X8
+    ld (S5_BH),hl
+    ld a,b
+    or a
+    jp p,.len
+    neg
+.len:
+    call UW_X8
+    ld a,c
+    or a
+    jr nz,.cols
+    ld (S5_BH),hl
+    ld a,(PR_ROWS)
+    bit 7,b
+    jr z,.box
+    add a,b
+    call UW_X8
+    ld (S5_BY),hl
+    jr .box
+.cols:
+    ld (S5_BW),hl
+    ld a,(PR_COLS)
+    bit 7,b
+    jr z,.box
+    add a,b
+    call UW_X8
+    ld (S5_BX),hl
+.box:
+    push bc
+    ld a,1
+    call B5_BOX4A
+    pop bc
+    ld a,(UW_CUR)
+    or a
+    jr nz,.done
+    ld a,1
+    ld (MOT_USED),a                         ; P7.1's cells: as opening a window
+    ld (MOT_WIDE),a
+    call UW_SHIFT
+    call UW_BOXES
+.done:
+    xor a
+    jp UW_SEL
+; B = the count, C = the axis -> D = the cells across, E = down.
+UW_SHIFT:
+    ld de,0
+    ld a,c
+    or a
+    jr nz,.cols
+    ld e,b
+    ret
+.cols:
+    ld d,b
+    ret
+; Two parameter bytes: the signed cell count A in pixels. Destroys AF, HL.
+UW_OUTX8:
+    call UW_X8
+    ld a,l
+    out (CH_DAT),a
+    ld a,h
+    out (CH_DAT),a
+    ret
 
 ; B5_PRINT in a window: HL text, B row, C col -> B, C after it (row = PR_ROWS, column 0: full).
 UW_PRINT:

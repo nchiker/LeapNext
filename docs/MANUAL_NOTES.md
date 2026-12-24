@@ -168,3 +168,5 @@ again: MOVE s(,) : PAUSE 1 : GOTO again
 - Not tried on a Pi 400 or an FPGA board.
 - Each window keeps its own print position, `INK`, `PAPER`, `BRIGHT`, `FLASH`, `INVERSE` and `OVER`. A new window takes the ones in force; `WINDOW 0` brings the screen's back.
 - In a window `AT` and `TAB` count from the window's corner: the column wraps at the width and the row stops at the last row. Comma zones are 16 columns, cut at the width. `INPUT` types in the window; `DELETE` cannot go back over a wrapped line (narrow windows meet this often).
+- `WINDOW SCROLL rows` and `WINDOW PAN columns` move the current window's contents down or right (negative numbers: up or left) by whole cells and fill the space with the current paper. The print position stays. A count past the size clears the window. On the screen (window 0) the open windows stay, and what comes out from under one is blank. A graphics-only program uses them the same way.
+- A statement starting `WINDOW SCROLL` or `WINDOW PAN` always means these; a variable named `scroll` needs `WINDOW (scroll)`.
