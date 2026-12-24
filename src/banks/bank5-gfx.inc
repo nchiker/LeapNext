@@ -428,6 +428,7 @@ B5_NORM:
 ; ---- BLOCK, FRAME, INVERT, CPLOT -----------------------------------------------------------------------------------------------------------------------------------------------
 ; The cell loop. S5_X0.. = the box (cut, ordered), S5_FL its edge flags and the shape (bit 7: outline only). For every cell of the box: S5_MASK = the shape's pixels in that cell, then the path:
 ; narrow (TXT_X = 0): ask, OR or XOR the mask in, the shadow attribute, TXT_CELL_B; wide with OVER: command 10 with the OVER flag on the mask (chip XOR, plan review H1: parameter 27 = the cell's own paper).
+    DS 4, $FF                               ; P12.7: no instruction starts at a fetch-watched address (t1:p33-banks-watched)
 B5_CELLS:
     ld hl,(S5_Y0)
     call B5_CELLN
@@ -511,6 +512,7 @@ B5_CELLS:
     jp .row
 
 ; carry = the cell (S5_R, S5_C) lies strictly inside the box's cell rectangle, so the box covers all of it. Destroys AF, HL.
+    DS 6, $FF                               ; P12.7: no instruction starts at a fetch-watched address (t1:p33-banks-watched)
 B5_INNER:
     ld hl,S5_C
     ld a,(S5_C0)

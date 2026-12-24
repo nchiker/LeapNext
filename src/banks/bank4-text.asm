@@ -71,6 +71,7 @@ B4_INIT:
 
 ; P3.3: the colour cells and the print path at their defaults: INK 0, PAPER 7 (as V2_RESET_DISPLAY's CURRENT_* cells), the narrow path in TXT_PVEC, and the mode cells at mode 2 / 32 x 24
 ; (code review L7: the editor return does not trust the RAM cells; P4.7a: B4_MODE or B4_SETMODE's fast path then sets the editor's mode 4 / 64 columns). Destroys AF, HL.
+    DS 10, $FF                               ; P12.7: no instruction starts at a fetch-watched address (t1:p33-banks-watched)
 B4_CELLS:
     ld a,2
     ld (TXT_MODE),a
@@ -874,6 +875,7 @@ PXL_PAD EQU 1
     INCLUDE "banks/ln_px.inc"
 
 ; POINT and PIXEL(): HL = x, DE = y (each to the nearest edge) -> A = 1 if the pixel is not its cell's paper (question $80, answer byte 0), B = its colour number (byte 1).
+    DS 27, $FF                               ; P12.7: no instruction starts at a fetch-watched address (t1:p33-banks-watched)
 B4_POINT:
     push de
     push hl

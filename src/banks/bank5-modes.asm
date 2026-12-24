@@ -59,6 +59,7 @@ B5_PALETTE:
 
 ; The wide print path: HL text, B row, C col, A attribute (the 3-bit one, with BRIGHT and FLASH), D OVER -> B/C after the text. As GFX_PRINT_STRING_ATTR (a position off the screen draws nothing
 ; and steps the column; the row full wraps; past the last row it scrolls through the slot-0 stub), with TXT_COLS and TXT_ROWS for the size and the 8-bit TXT_INK8/TXT_PAPER8 for the colours.
+    DS 28, $FF                               ; P12.7: no instruction starts at a fetch-watched address (t1:p33-banks-watched)
 B5_PRINT:
     ld (TXT_ATTR),a
     ld a,d
