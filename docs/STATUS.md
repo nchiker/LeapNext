@@ -13,13 +13,12 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 or later has been tried on a Pi 400 |
 
 ## Start here (next session)
-Step 13 (final speed check, Pi 400 run, typed test, release), PLAN 5.3. Never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Name the model on every subagent call.
+Step 13 (final speed check, Pi 400 run, release), PLAN 5.3. Never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Name the model on every subagent call.
 
 ## Next
-1. Step 13 (final speed check, Pi 400 run, typed test, release). For the typed test the owner first approves copying the three ROM files into Hardware-IDE `roms/`.
+1. Step 13 (final speed check, Pi 400 run, release).
 - Lead from the FPGA 8x session: one `N` press held 120 ms after ENTER was lost on the board. A rare way to lose a press was found and fixed (night fix G); it does not explain that report well.
-2. Owner's typed test (T6) owed for steps 2-10, P12.9, 11a, 11b, 12 and the night additions: all in `docs/T6_CHECKLIST.md` (build `e041676ca8f1`). The lab has this build (Hardware-IDE `070eb0d`, not pushed); PC Shift+6 types `^` there now. Does not block the next step.
-   - 2026-12-24, owner on `e041676ca8f1`: old items 1.1 to 2.6 passed (2.1 to 2.3 with `INK 2`); owner approved the short checklist (19 items, about 20 minutes), now `docs/T6_CHECKLIST.md`.
+2. Owner's typed test (T6) **passed** 2026-12-24 on build `e041676ca8f1` (owner's report): old items 1.1 to 2.6, then the short checklist (`docs/T6_CHECKLIST.md`). The optional headless-only section was not run by the owner.
 3. FPGA: separate sessions, with meeting points after W1 (LeapNext on the board at 4x), at the storage brief (LeapNext checks it) and after W3 (8x). Source: Hardware-IDE `docs/HANDOFF_FPGA_RUN.md` (read only).
 4. The manual is `docs/MANUAL.md`; `MANUAL_NOTES.md` is its source notes (newer facts go to the manual).
 5. Owner may pick: the HW-ROM cross-check, the rest of `docs/IMPROVEMENTS.md`.
