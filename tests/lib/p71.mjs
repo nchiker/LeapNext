@@ -117,6 +117,8 @@ export const noLineWait = (banks) => { const at = find(banks, [0xFE, 40, 0x38, n
 export const noCameraGuard = (banks) => { const at = find(banks, [0x5F, 0xF6, 4, 0x57, 0x3E, 0x64, 0xD3, 0x27, 0x7A, 0xD3, 0x2F]); banks[at + 9] = 0; banks[at + 10] = 0; };
 // P7.2 mutants. "go" never taken off before a record is written (.gooff's $64 write removed).
 export const noGoOff = (banks) => { const at = find(banks, [0x57, 0xE6, 5, 0x4F, 0x3E, 0x64, 0xD3, 0x27, 0x79, 0xD3, 0x2F]); banks[at + 9] = 0; banks[at + 10] = 0; };
+// .gooff's guard removed (it does not start in lines 36-38): a jr over all 13 bytes of it, so the timing is as before the guard (the call .ln left in would move .gooff out of line 39).
+export const noGoGuard = (banks) => { const at = find(banks, [0xCD, null, null, 0x20, null, 0xFE, 39, 0x30, null, 0xFE, 36, 0x30, null]); banks[at] = 0x18; banks[at + 1] = 11; };
 // MOVE and HIDE drop the sprite layer's bit (.keepgo's and 5 -> and 4).
 export const hideLayer = (banks) => { const at = find(banks, [0x7A, 0xE6, 5, 0xF6, 2]); banks[at + 2] = 4; };
 // P7.2: the shapes in video memory; the palette-independent screen pixel of mode-2 picture point (x, y), sprites painted.

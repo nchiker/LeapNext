@@ -215,8 +215,15 @@ B5_MOTION:
     ld a,l
     cp 64
     ret
-; D = $64 as it was; "go" off; the record pointer at sprite S5_A0, the data register selected. Destroys AF, C.
+; D = $64 as it was; "go" off; the record pointer at sprite S5_A0, the data register selected. Destroys AF, C, H. Waits at most 3 lines.
 .gooff:
+    call .ln                                ; not in lines 36-38: "go" off across line 39 cancels a waiting update for that frame, every frame for a loop paced to the frames (code review M2)
+    jr nz,.gonow
+    cp LATCH_LINE
+    jr nc,.gonow
+    cp LATCH_LINE-3
+    jr nc,.gooff
+.gonow:
     SELR CR_MOTCTL
     in a,(CH_DAT)
     ld d,a
