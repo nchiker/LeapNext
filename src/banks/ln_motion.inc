@@ -418,6 +418,13 @@ B5_MOTION:
     ret
 ; The program's exit (end, STOP, error, BREAK): drawn := shown so the messages are seen, "with flip" off; on an error or BREAK the sprite layer and "go" off too.
 .exit:
+    ld a,(UW_OPEN)                          ; P12.7: the program's exit closes the windows (the pixels stay)
+    or a
+    jr z,.shown
+    push bc
+    call UW_CLOSEALL
+    pop bc
+.shown:
     SELR CR_SHOWN
     in a,(CH_DAT)
     ld c,a

@@ -74,6 +74,14 @@ MOT_TOUCH           EQU RAM_MOT + 2      ; 16: the touch bits not yet told (TOUC
 RAM_HW              EQU $EBE2
 RAM_HW_SIZE         EQU 2
 CB_SAVED            EQU RAM_HW
+; P12.7 (docs/parts/P12.7.md 5.1): user windows. UW_CUR: the current window 0-6 (0 = the screen). UW_OPEN: bit n-1 = window n is open. PR_COLS, PR_ROWS: the PRINT size (the current window's, else TXT_COLS/TXT_ROWS).
+RAM_UW              EQU $EBE4
+RAM_UW_SIZE         EQU 4
+UW_CUR              EQU RAM_UW
+UW_OPEN             EQU RAM_UW + 1
+PR_COLS             EQU RAM_UW + 2
+PR_ROWS             EQU RAM_UW + 3
+    ASSERT RAM_HW + RAM_HW_SIZE <= RAM_UW && RAM_UW + RAM_UW_SIZE <= RAM_VM
 ; P12.3 (docs/parts/P12.3.md 7): WHEN ERROR. WH_LIVE: 1 = a WHEN_ON ran in this program run, the error trap searches the control stack. Cleared by VM_INIT_REGS, every VM exit and HW_RESET.
 WH_LIVE             EQU RAM_HW + 1
     ASSERT RAM_MOT + RAM_MOT_SIZE <= RAM_HW && RAM_HW + RAM_HW_SIZE <= RAM_VM

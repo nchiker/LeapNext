@@ -411,6 +411,7 @@ TOK_KW_REPEAT:      equ 96   ; P12.1: built (ny false in tools/names.json)
 TOK_KW_SELECT:      equ 97   ; P12.2: built (ny false in tools/names.json)
 TOK_KW_WHEN:        equ 98   ; P12.3: built (ny false in tools/names.json)
 TOK_KW_PLAY:        equ 99   ; P12.4: PLAY (statement) and PLAY() (function): the second dual word
+TOK_KW_WINDOW:      equ 102  ; P12.7: built
 TOK_KW_PLOT:        equ 31
 TOK_KW_LINE:        equ 32   ; R7 Phase 2: the REAL remainder of this
 TOK_KW_BEEP:        equ 33    ; ROM's own graphics/system statement set
@@ -4576,7 +4577,7 @@ COMPILE_STATEMENT_LIST:
         ; so a handler's ret comes back to it (the same 2 B of Z80 stack a call used). The paths that go back to .loop or leave the list drop that return first.
         ; A = the token on entry to the handler (and B, D for the fixed-argument words). A token over 77 is a word of P3-P12 with no handler yet: error NOT_YET_CODE. Tokens that start no statement: error 64.
         ld a,(TOK_TYPE)
-        cp 102                   ; P12.1: the table is direct for tokens 0-101 (was: 96-99 by a range test and 100-101 as entries 96-97 by sub 4)
+        cp 103                   ; P12.1: the table is direct for tokens 0-102 (P12.7: WINDOW is 102) (was: 96-99 by a range test and 100-101 as entries 96-97 by sub 4)
         jr nc,.not_yet
 .tok:   ld hl,STMT_TABLE
         add a,a
@@ -4737,7 +4738,8 @@ STMT_TABLE:
         DW COMPILE_REPEAT, COMPILE_SELECT                        ; tokens 96-97 (REPEAT: P12.1; SELECT: P12.2)
         DW COMPILE_WHEN, COMPILE_PLAY                                        ; tokens 98-99 (WHEN: P12.3; PLAY: P12.4)
         DW COMPILE_SAVE, COMPILE_LOAD                            ; tokens 100-101 (P8.2)
-        ASSERT $ - STMT_TABLE == 204
+        DW COMPILE_WINDOW                                        ; token 102 (P12.7)
+        ASSERT $ - STMT_TABLE == 206
 
 ; COMPILE_PROGRAM — the top-level entry point. Primes the first token,
 ; compiles the whole program via COMPILE_STATEMENT_LIST (which must stop

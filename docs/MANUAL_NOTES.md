@@ -153,3 +153,16 @@ NEXT i
 again: MOVE s(,) : PAUSE 1 : GOTO again
 ```
 - **T6 lines:** the two entries "Many sprites" in Session 4 of the checklist. Not tried on a Pi 400 or an FPGA board.
+
+## P12.7: user windows
+- `WINDOW n, left, top, width, height` opens window n (1-6), clears it to the current paper and homes its cursor. It does not select it. A width or height of 0 closes it. Sizes are in cells: the screen is 32 x 24 (modes 1, 2), 64 x 24 (3, 4) or 64 x 48 (5, 6).
+- `WINDOW n` makes `PRINT`, `INPUT` and `CLS` work in window n; `WINDOW 0` is the screen. `WINDOW` closes all windows. A number out of range, a rectangle off the screen or selecting a closed window is error 14.
+- Text in a window wraps at its right edge. A full window scrolls when the next letter arrives.
+- While a window is open the screen's text and graphics draw nothing inside it. `FILL` does not treat a window as a wall: it runs through the window's empty cells and paints nothing inside. `POINT`, `PIXEL` and `ATTR` use screen positions. Sprites lie over windows. Graphics do not draw into a window.
+- When the screen scrolls, what was on rows under a window is lost. Give text that scrolls a window of its own.
+- `COPY` leaves a cell unchanged when its source is inside a window.
+- `CAMERA` moves only the top 176 lines (368 in modes 5, 6): a window over the bottom rows is cut in two.
+- Windows close when the program stops (the pixels stay), at `MODE`, and at `NEW`. A trapped error keeps them. A typed line's windows last for that line.
+- In modes 1 and 2, from the first `WINDOW` to the next `MODE` or program end, text prints about 2.4 times slower and graphics follow the chip's colour rule, as after `FLIP`.
+- `window` is a reserved word: a program that used it as a name stops with a compile error at that line. `scroll` and `pan` stay free.
+- Not tried on a Pi 400 or an FPGA board.

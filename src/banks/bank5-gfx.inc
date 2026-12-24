@@ -183,6 +183,10 @@ B5_WCOL:
 
 ; Command 4 with the box S5_BX, S5_BY, S5_BW, S5_BH (parameters 0-7), parameter 15 = 0 (ink). Polls first. Destroys AF, B, HL.
 B5_BOX4:
+    xor a
+; The same with parameter 15 = A (1: the paper).
+B5_BOX4A:
+    push af
     IDLE
     SELR CR_PIDX
     xor a
@@ -198,7 +202,7 @@ B5_BOX4:
     ld a,15
     out (CH_DAT),a
     SELR CR_PDAT
-    xor a
+    pop af
     out (CH_DAT),a
     SELR CR_CMD
     ld a,4

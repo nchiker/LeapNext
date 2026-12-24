@@ -34,9 +34,10 @@ B5_TAB_CPLOT:    JP B5_CPLOT                 ; $2025
 B5_TAB_COPY:     JP B5_COPY                  ; $2028
 B5_TAB_MOTION:   JP B5_MOTION                ; $202B (P7.1)
 B5_TAB_HW:       JP B5_HW                    ; $202E (P10.1)
+B5_TAB_WIN:      JP B5_WIN                   ; $2031 (P12.7)
     ASSERT B5_TAB_PALETTE == B5_E_PALETTE && B5_TAB_PRINT == B5_E_PRINT
     ASSERT B5_TAB_CIRCLE == B5_E_CIRCLE && B5_TAB_FILL == B5_E_FILL && B5_TAB_BLOCK == B5_E_BLOCK && B5_TAB_FRAME == B5_E_FRAME
-    ASSERT B5_TAB_INVERT == B5_E_INVERT && B5_TAB_CPLOT == B5_E_CPLOT && B5_TAB_COPY == B5_E_COPY && B5_TAB_MOTION == B5_E_MOTION && B5_TAB_HW == B5_E_HW
+    ASSERT B5_TAB_INVERT == B5_E_INVERT && B5_TAB_CPLOT == B5_E_CPLOT && B5_TAB_COPY == B5_E_COPY && B5_TAB_MOTION == B5_E_MOTION && B5_TAB_HW == B5_E_HW && B5_TAB_WIN == B5_E_WIN
     DS $2040 - $, $FF
 
 ; PALETTE: B entry, C red, D green, E blue (each 0-255; the caller checked). TXT_PALDIRTY = 1: the editor return restores the reset palette.
@@ -62,6 +63,9 @@ B5_PRINT:
     ld (TXT_ATTR),a
     ld a,d
     ld (TXT_OVER),a
+    ld a,(UW_CUR)
+    or a
+    jp nz,UW_PRINT                          ; P12.7: a window: the chip's command 3
 .top:
     ld a,(hl)
     or a
@@ -105,6 +109,8 @@ B5_PRINT:
 .scroll:
     push hl
     call GFX_SCROLL_OUTPUT_UP               ; a nested far call (bank 5 -> slot 0 -> bank 4), as any call
+    ld de,$00FF
+    call UW_BOXES                           ; P12.7: the boxes of the open windows, one row up
     pop hl
     ld a,(TXT_ROWS)
     dec a
@@ -186,5 +192,6 @@ PXL_PAD EQU 1
     INCLUDE "banks/bank5-gfx.inc"
     INCLUDE "banks/ln_motion.inc"
     INCLUDE "banks/ln_hw.inc"
+    INCLUDE "banks/ln_uwin.inc"             ; P12.7: user windows
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

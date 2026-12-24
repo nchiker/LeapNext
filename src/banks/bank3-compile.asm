@@ -36,6 +36,7 @@
     INCLUDE "rom/exrom_v2_compiler.asm"      ; includes rom/exrom_v2_symtab.asm
     INCLUDE "rom/exrom_v2_fuse.asm"        ; 5.4: the combined-opcode peepholes (step 3: compile-only, so with the compiler)
     INCLUDE "rom/ln_whencomp.asm"          ; P12.3: COMPILE_WHEN
+    INCLUDE "rom/ln_wincomp.asm"           ; P12.7: COMPILE_WINDOW
 
     ASSERT $ <= $4000
     DS $4000 - $, $FF

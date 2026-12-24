@@ -154,6 +154,7 @@ NAMES = (
     # P6.6b: bank 6's LOAD ... ALL (banks/ln_sfile.inc) refreshes the editor and starts the session before it loads the variables
     "V2_FILE_REFRESH",
     "V2_ENSURE_SESSION",
+    "VM_OUTPUT_ROW",             # P12.7: bank 5's windows save and load the print position (VM_OUTPUT_COL is the byte after it)
 )
 # P2.4: names exported under another name. FRAMES is a sysvars.inc label that the EXROM defines itself, so exporting it as FRAMES would be a duplicate label there.
 # P2.5: the program store and the three scratch buffers, for bank 6 (the same names are sysvars.inc labels in the EXROM, so they go out under LN_).

@@ -8,6 +8,7 @@ const CASES = [
   ['CIRCLE 1,2:PRINT ABS(3)', ['CIRCLE', 'PRINT', 'ABS*']],  // reserved word marked; ABS( is a function (P12.9, '*' = length bit 6)
   ['frame = 1 : REM CIRCLE here', ['frame', 'REM', ' CIRCLE here']],          // frame is reserved (OD17); the text after REM is not scanned: it is one span of its own (P4.7c: its colour)
   ['PRINT "CIRCLE" : GOTO 10', ['PRINT', 'GOTO']],            // a word in a string is not marked
+  ['WINDOW 1 : WINDOW SCROLL 2 : scroll = window', ['WINDOW', 'WINDOW', 'window']],   // P12.7: SCROLL is matched as text after WINDOW, not a word
   ['x = showx + count', []],                                  // a name that merely starts with a reserved word
   ['FOR i = 1 TO 3 : NEXT i', ['FOR', 'TO', 'NEXT']],
   ['IF a THEN PRINT b ELSE PRINT c', ['IF', 'THEN', 'PRINT', 'ELSE', 'PRINT']],

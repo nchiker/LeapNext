@@ -1087,6 +1087,14 @@
    "part": "P8.2"
   },
   {
+   "name": "WINDOW",
+   "cls": "KW",
+   "tok": 102,
+   "sym": "TOK_KW_WINDOW",
+   "ny": false,
+   "part": "P12.7"
+  },
+  {
    "name": "PIXEL",
    "cls": "FN",
    "argc": 2,

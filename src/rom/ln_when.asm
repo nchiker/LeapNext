@@ -123,6 +123,8 @@ VM_OP_EXT_W3:
     jp (iy)
 ; COPY x0,y0,x1,y1 TO tx,ty,picture (opcode 127): the seventh value lies in S5_A0 + 12; bank 5 reads it when the opcode behind VM_IP is this one.
 OP_COPY_PIC:
+    cp 8
+    jp z,OP_WINDOW                      ; P12.7: 128
     cp 7
     jp nz,VM_ERR_ILLEGAL_OPCODE
     ld b,7

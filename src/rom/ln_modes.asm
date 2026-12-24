@@ -364,6 +364,62 @@ VM_AT_ROW:
         dec a
         ret
 
+; P12.7 (docs/parts/P12.7.md): opcode 128 [OPC_WINDOW][sub]: 0 close all, 1 select (n), 2 SCROLL (rows), 3 PAN (columns), 5 open (n, left, top, width, height). Bank 5 does the work (banks/ln_uwin.inc).
+OP_WINDOW:
+        ld hl,(VM_IP)
+        ld a,(hl)
+        inc hl
+        ld (VM_IP),hl
+        or a
+        jr z,.go
+        ld b,1
+        cp 5
+        jr nz,.pop
+        ld b,a
+.pop:   push af
+        call GFX5_ARGS
+        pop af
+.go:    call WIN_FAR
+        jp c,VM_ERR_RANGE14
+        call VM_SETX
+        jp (iy)
+; OP_CLS's clear: A = the attribute. In a window bank 5 clears it (the caller homes the position).
+VM_CLS:
+        ld e,a
+        ld a,(UW_CUR)
+        or a
+        ld a,e
+        jp z,GFX_CLS_ATTR
+        ld a,6
+WIN_FAR:
+        rst $30
+        DB 5
+        DW B5_E_WIN
+        ret
+; VM_ADVANCE_OUTPUT_ROW past the last row (A = row + 1, the flags of `cp (PR_ROWS)`). The screen: scroll (and the boxes of the open windows). A window: Z = that was the last row: it only becomes full
+; (row = PR_ROWS); NZ = it was full: one row up, still full. Both drop the return address, so the row stored there is not used.
+VM_SCROLL_NL:
+        push af
+        ld a,(UW_OPEN)
+        or a
+        jr nz,.some
+        pop af
+        jp GFX_SCROLL_OUTPUT_UP
+.some:  ld a,(UW_CUR)
+        or a
+        jr nz,.win
+        pop af
+        call GFX_SCROLL_OUTPUT_UP
+        ld a,8
+        jr WIN_FAR
+.win:   pop af
+        jr z,.full
+        ld a,7
+        call WIN_FAR
+.full:  ld a,(PR_ROWS)
+        ld (VM_OUTPUT_ROW),a
+        pop hl
+        ret
 ; ============================================================================
 ; P8.1: FILES ["vol"], DELETE s$, COPY a$ TO b$, RAMDISK kb (docs/parts/P8.1.md). The work is bank 6's FS_WORD; HOME pops the operands, writes the names as quoted text
 ; (FW_NAMEA, FW_NAMEB), prints the FILES lines and raises the errors (GATE_ERR: it also DISCARDs an owned handle, R6 step 8).

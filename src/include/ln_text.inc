@@ -87,6 +87,7 @@ B4_E_ED_ROW     EQU $3FF9    ; P4.7a: HL text, B row, C length (0-64), D offset 
 B4_E_ED_LEAVE   EQU $3FFC    ; P4.7a: mode 2, 32 x 24, cleared (the program's screen)
 B5_E_PALETTE    EQU $2010    ; bank 5 (P3.3): B entry, C red, D green, E blue
 B5_E_PRINT      EQU $2013    ; bank 5: HL text, B row, C col, A attribute, D OVER -> B/C (the wide path)
+B5_E_WIN        EQU $2031    ; bank 5 (P12.7, banks/ln_uwin.inc): A = 0 close all, 1 select, 2 SCROLL, 3 PAN, 5 open (values in S5_A0..), 6 CLS, 7 line end in a full window, 8 the boxes after a one-row main scroll; carry = out of range
 ; P3.5 (docs/parts/P3.5.md): the graphics statements, bank 5. Every entry: the values in S5_A0.. (raw 16-bit, as VM_POP_ADDR gave them, the first value in S5_A0), A = the print attribute, B = OVER (0/1;
 ; INVERT passes 1). B5_E_FILL returns carry set when no statement claim is held (P5.1: MGR_E_FILL in bank 0 claims the scratch banks, then calls it; refused claim = the VM's run-time error 64).
 B5_E_CIRCLE     EQU $2016    ; S5_A0 x, S5_A1 y, S5_A2 r

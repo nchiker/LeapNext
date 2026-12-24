@@ -76,9 +76,13 @@ B4_CELLS:
     ld (TXT_MODE),a
     ld a,32
     ld (TXT_COLS),a
+    ld (PR_COLS),a                          ; P12.7
     ld a,24
     ld (TXT_ROWS),a
+    ld (PR_ROWS),a
     xor a
+    ld (UW_CUR),a                           ; P12.7: no window
+    ld (UW_OPEN),a
     ld (TXT_INK8),a
     ld (TXT_X),a
     ld a,7
@@ -116,8 +120,10 @@ B4_MODE:
 .cells:
     ld a,c
     ld (TXT_COLS),a
+    ld (PR_COLS),a                          ; P12.7
     ld a,d
     ld (TXT_ROWS),a
+    ld (PR_ROWS),a
 ; falls into B4_MOTCLR: P7.1, a mode write resets the chip's motion state (MOT_USED, MOT_WIDE, the held touch bits). A = 0. Keeps BC, HL.
 B4_MOTCLR:
     push bc
@@ -129,6 +135,8 @@ B4_MOTCLR:
     ld (hl),a
     inc hl
     djnz .clr
+    ld (UW_CUR),a                           ; P12.7: a mode write wipes the windows' records
+    ld (UW_OPEN),a
     pop hl
     pop bc
     ret
@@ -165,6 +173,7 @@ B4_SETMODE:
     ld (TXT_MODE),a                         ; B4_CELLS set the 32-column values
     ld a,64
     ld (TXT_COLS),a
+    ld (PR_COLS),a                          ; P12.7
 .pal:
     ld a,(TXT_PALDIRTY)
     or a

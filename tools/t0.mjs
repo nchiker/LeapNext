@@ -341,6 +341,9 @@ export const R3_ALLOW = [
   // P3.5: the graphics statements of bank 5 (and the shared pixel primitives, now in bank 5 too): one row per enclosing label, no OUT (C) or block-out site.
   ...['B5_ASK', 'B5_PUT', 'B5_SYNCALL', 'B5_CMD10', 'B5_WCOL', 'B5_BOX4', 'B5_COPY', 'B5_FILL', 'F5_UNMAP2', 'F5_UNMAP3', 'F5_MAP'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 (select $27, data $2F); the graphics statements', part: 'none (P3.5; P4.5 keeps the OUT guard)' })),
+  // P12.7: user windows (bank 5, banks/ln_uwin.inc): $50-$55 by constant; B5_BOX4A is B5_BOX4's body under its second label. No OUT (C) or block-out site.
+  ...['UW_SEL', 'UW_IDX', 'UW_PIDX', 'UW_CMD', 'UW_PAINT', 'UW_SAVE', 'UW_OPENW', 'UW_CLOSE1', 'UW_LSCROLL', 'UW_PRINT', 'B5_BOX4A'].map((label) => ({
+    listing: 'banks', label, count: 0, reason: 'the SCLD 2 parameter, command, window and record registers $50-$55 (select $27, data $2F), by constant: user windows', part: 'none (P12.7; P4.5 keeps the OUT guard)' })),
   ...['B4_MODE', 'B4_PALRESET', 'B4_WINCOLW', 'B4_STATUS_W', 'B4_WCELL', 'B5_PALETTE', 'B5_CELL'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 and the palette $42/$43 (select $27, data $2F); the modes part', part: 'none (P3.3; P4.5 keeps the OUT guard)' })),
   // P4.7a: the 64-column editor's drawing (bank 4): the box, the two halves of the cell drawer, the cursor. No OUT (C) or block-out site (the pattern bytes go out by `ld a,(hl) / out`, the answer comes in by INIR).

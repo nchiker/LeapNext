@@ -175,6 +175,7 @@ G_V:
     DB 0
 G_W:
     DB 4|$00, "WHEN", 98   ; P12.3
+    DB 6|$00, "WINDOW", 102   ; P12.7
     DB 0
 G_X:
     DB 0

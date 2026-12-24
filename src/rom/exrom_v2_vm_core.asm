@@ -3467,7 +3467,7 @@ VM_CLAMP_COORD:                 ; HL -> A = 0..255 (negative -> 0)
 
 OP_CLS:
         call VM_COMPUTE_PRINT_ATTR   ; A = attr (P3.1: one call clears every cell to it; GFX_PAINT_ATTR is gone)
-        call GFX_CLS_ATTR
+        call VM_CLS              ; P12.7: the current window, or GFX_CLS_ATTR
         ld hl,0                  ; QUAL (Q-14): CLS homes the PRINT position (it kept the old row/column)
         ld (VM_OUTPUT_ROW),hl    ; (VM_OUTPUT_ROW, VM_OUTPUT_COL are adjacent)
         jp (iy)
@@ -3980,11 +3980,11 @@ VM_ADVANCE_OUTPUT_ROW:
         ld (VM_OUTPUT_COL),a
         ld a,(VM_OUTPUT_ROW)
         inc a
-        ld hl,TXT_ROWS           ; P3.3: the last row of the mode (23, or 47 in modes 5-6)
+        ld hl,PR_ROWS            ; P3.3: the last row of the mode (23, or 47 in modes 5-6); P12.7: of the current window
         cp (hl)
         jr c,.no_wrap
-        call GFX_SCROLL_OUTPUT_UP
-        ld a,(TXT_ROWS)
+        call VM_SCROLL_NL        ; P12.7 (rom/ln_modes.asm): in a window it does not return here
+        ld a,(PR_ROWS)
         dec a
         ld (VM_OUTPUT_ROW),a
         ret

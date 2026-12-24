@@ -28,6 +28,27 @@ EMIT_STORE_ID:
         ld a,OPW_STORE_N
         jp EMIT_WIDE
 
+; NAME_IS -- Z = the current token is the name at DE (B letters, upper case). P12.7: shared with WINDOW SCROLL and WINDOW PAN. Keeps C; destroys AF, B, DE, HL.
+NAME_IS:
+        ld a,(TOK_TYPE)
+        cp TOK_IDENT
+        ret nz
+        ld a,(TOK_LEN)
+        cp b
+        ret nz
+        ld hl,(TOK_NAME)
+.word:
+        ld a,(hl)
+        call FOLD_UPPER
+        ex de,hl
+        cp (hl)
+        ex de,hl
+        ret nz
+        inc hl
+        inc de
+        djnz .word
+        ret
+
 COMPILE_WHEN:
         call ONELINE_TOP         ; a block straight inside a one-line IF's body: error 9, as a block IF
         jp z,.e9
@@ -37,25 +58,10 @@ COMPILE_WHEN:
         add hl,de
         ld (hl),$60
         rst $08                 ; consume WHEN
-        ld a,(TOK_TYPE)
-        cp TOK_IDENT
-        jp nz,.e58
-        ld a,(TOK_LEN)
-        cp 5
-        jp nz,.e58
-        ld hl,(TOK_NAME)
         ld de,WHEN_WORD
         ld b,5
-.word:
-        ld a,(hl)
-        call FOLD_UPPER
-        ex de,hl
-        cp (hl)
-        ex de,hl
+        call NAME_IS
         jp nz,.e58
-        inc hl
-        inc de
-        djnz .word
         rst $08                 ; consume ERROR
         ld a,(TOK_TYPE)
         cp TOK_IDENT
