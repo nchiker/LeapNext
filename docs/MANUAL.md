@@ -6,19 +6,27 @@ It grew from 2068 Leap V2. There is no tape, no printer, no packages and no ULAp
 Marks: **[CHECK]** means the point has not been confirmed well enough; test it before you rely on it.
 
 ## Not tried on real hardware
-- Nothing built after stage P5 (arrays, strings, numbers) has been tried on a Pi 400: pictures, sprites, file words, network, `SPEED`, keys, `REG`, `MEMCOPY`, `REPEAT`, `SELECT ON`, `WHEN ERROR`, `PLAY`, string and array parameters. The owner typed on a P5 build (2026-12-15).
+- Nothing built after stage P5 (arrays, strings, numbers) has been tried on a Pi 400: pictures, sprites, file words, network, `SPEED`, keys, `REG`, `MEMCOPY`, `REPEAT`, `SELECT ON`, `WHEN ERROR`, `PLAY`, string and array parameters, the program coming back after Reset. The owner typed on a P5 build (2026-12-15).
 - The behaviour described here is from the source, the design notes and the simulator.
 - On the FPGA board today:
   - `PLAY` and `SOUND 2` are silent (no second sound chip yet).
   - The `c:` storage, the second sound chip, the new keys and the network are not there.
-  - The board runs LeapNext at 1x. In a picture mode `SPEED()` is 1, also after `SPEED 4`, while `MAXSPEED()` gives the ceiling. A program that waits for them to match never ends.
-  - `MEMCOPY` with video banks (256-319) gives error 15.
+  - The board runs LeapNext at 1x, 4x and 8x, also in picture modes, with no tearing and the same sound (reported from the board session of 2026-12-23, not checked by us).
+  - `MEMCOPY` with video banks (256-319) still gives error 15 (same report).
   - Sprites are not there yet.
 
 ## 1. Starting
 The machine starts in the editor: 64 columns, an empty program, a status line at the bottom. A machine with less than 512K shows `LeapNext needs 512K of RAM.` and stops.
 
 A program is a list of lines. There are no line numbers. Type a line and press ENTER. Then type `RUN`.
+
+### Reset
+- After Reset your program comes back, and row 23 says `PROGRAM KEPT`. Variables and the screen do not come back. `NEW` removes the program.
+- Hold `N` during Reset, until the picture appears, to start with an empty program.
+- A Reset during `LOAD` gives an empty program.
+- A Reset at the very moment a line is being stored or deleted can also give an empty program.
+- A long press or power off may lose the program. Save your work.
+- Reset closes open files and network links.
 
 ## 2. The editor
 

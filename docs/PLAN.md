@@ -228,7 +228,7 @@ Rules G1-G9 (P2.2 note) and G2b are the gate's contract [D P2.2.md:172]; an erro
    - `$35` >= N and the bank headers check out;
    - the network (`$05` bit 0) is optional: its words give an error when it is absent.
 3. Fixed RAM is zeroed; the allocator, the logical map and the manager's cells are built; the source chain (warm start) and the shim's copy bank are marked owned **before the first claim** [D review L3].
-4. **Warm start:** banks survive Reset [R mapper.js:14,41], so a source-chain signature offers the program back (P6.6).
+4. **Warm start:** banks survive Reset [R mapper.js:14,41], so a source-chain signature brings the program back (P6.6, built in step 11a). Source block header bytes 6-7 are `$4C` and `bank XOR $A5` [C `parts/P6.6.md` 2.1]. N held during Reset clears the signatures and starts empty. Open storage and network handles are closed at the cold start.
 5. `MACHINE_RESTORE`, `MODE 2`, the editor.
 
 **`$0D31`** is never a door now (1.3).
@@ -444,7 +444,7 @@ Budgets are [G]. "Tests" are acceptance tests; "T3c, T3r" means both tiers pass 
 | **P6.3** Code banks | F | 3-byte targets, far jumps, bank-end padding | 0.5K + slot 0 0.1K | a 64K-bytecode program runs; T3r; **T3c's bytecode compare ends here** | jump encoding / bank crossing |
 | **P6.4** Spill | F | the control stack spills to banks; list of every pointer into a frame; its banks are claims on the manager (OD19) | 0.4K (as built: HOME +64 B, bank 0 +338 B, slot 0 -2 B, slot 7 +2 B, banks 1-6 0; budget cap 120/360/0/4/0) | 5,000-deep recursion; error unwind across a spill; `manual:app.verr.ve6` (`CALL r(5000)`) stops giving error 6 here; `corpus:proc.runaway` must still end in error 6 in bounded time (a runaway recursion drains the pool toward the floor, so a cap on the control stack's share is P6.4's decision [D review L6]) | pointer list / unwind |
 | **P6.5** `ELSEIF` | F | `ELSEIF`; **at least 212 block-`IF` levels again** (thread the open IF slots through the 3-byte placeholders with one head cell, about 318 levels; fallback a compile-stack frame kind); `ELSEIF` arms compiled in a loop (a 500-arm chain compiles and runs); class N ends here (Fable review 2026-12-16, followed by the owner) | 0.2K bank 2 | compile and run cases | grammar / fix-up chains of `ELSEIF`/`ELSE`/`ENDIF` |
-| **P6.6** Session file and warm start (step 11 of 5.3; the `LOAD` release moves to step 2) | F | `SAVE ... ALL` (`.LNS`); the program offered back after Reset; **`LOAD` releases the code chain, compile banks and run data banks at `FP_RESET` (the first successful read), about 12 B of bank 6**; boot stays within 90 frames (owner, 2026-12-16) | 1K | round trip; recovery after Reset | format / validation |
+| **P6.6** Session file and warm start (step 11 of 5.3; the `LOAD` release moves to step 2) | F | `SAVE ... ALL` (`.LNS`); the program offered back after Reset; **`LOAD` releases the code chain, compile banks and run data banks at `FP_RESET` (the first successful read), about 12 B of bank 6**; boot stays within 90 frames (owner, 2026-12-16) | per place, `parts/P6.6.md` section 4 (plan with, 11a and 11b: bank 0 20 B, bank 2 650, bank 3 0, bank 6 1,100, HOME below the shim 320; HOME floor 704) | round trip; recovery after Reset | format / validation |
 | **P6.7** Speed check (**dropped as a separate part, OD20**: every step of 5.3 runs T5) | L | T5 for P6 | none | within 6.1, column P5-P6 | - / numbers vs 6.1 |
 | **P7.1** Pictures | F | `PICTURE`, `FLIP`, `CAMERA`, `FRAMES()` | 0.4K bank 5 | frame-exact with "with flip" [R SCLD2_REGISTERS.md:459] | latch use / latch timing at line 39 |
 | **P7.2** Sprites | F | `SPRITE MOVE SHOW HIDE GRAB`, `TOUCH()`, `HIT()` | 0.8K | HW's `sprites-words` behaviours as reference [Survey 03] | the break with cell sprites is listed / records protocol |
@@ -511,7 +511,7 @@ tests and review focus; where a level differs, the one here counts. How a step r
 | **9a** | P12.5a several parameters and locals, numbers | F | the frame layout |
 | **9b** | P12.5b strings and arrays (closed 2026-12-23) | F | bank 3 room |
 | **10** | P12.4 `PLAY` (closed 2026-12-23) | F | the Opus plan review covers the interrupt, paging and stop paths |
-| **11** | P6.6 session file and warm start, without the `LOAD` release | F | the file format and what Reset keeps |
+| **11** | P6.6 session file and warm start, without the `LOAD` release: **11a** warm start, then **11b** session file, each with its own code review, full run and close | F | the file format and what Reset keeps |
 | **12** | P12.7 user windows, only if there is room | C | - |
 | **13** | P11.1, P11.2 and P12.8 as one: the final speed check, the Pi 400 run, the owner's typed test, the release | L | - |
 
