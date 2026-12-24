@@ -5,7 +5,18 @@ import { pathToFileURL } from 'node:url';
 import { textKit, chipWide, chipState, chipColour, selected, nativeKey, poke } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
-export default async function run(ctx) {
+// RUNBOOK 12.4 (as t4:p34-sel-isr): split by operation into the shards below, which run side by side under --jobs; each operation (base pass, injections, control) is in exactly one. P13.D: the temporary whole-screen resync after a FILL
+// made the single unit longer than the runner's limit (20.7 min measured on a loaded machine).
+const SHARDS = {
+  'p35-sel-isr-fill': [0],
+  'p35-sel-isr-fill2': [1],
+  'p35-sel-isr-box': [2],
+};
+const NOPS = 3;
+{ const all = Object.values(SHARDS).flat().sort((a, b) => a - b); if (all.length !== NOPS || all.some((v, i) => v !== i)) throw new Error('the shards do not cover every operation exactly once'); }
+export function cases() { return Object.keys(SHARDS); }
+
+export async function run(ctx, id) {
   const bad = [], notes = [], S = (n) => ctx.sym('build-home', n);
   const home = ctx.file('out/build/leapnext-0.rom'), bank = ctx.file('out/build/banks/4/bank.bin'), bank5 = ctx.file('out/build/banks/5/bank.bin');
   const GS = S('GATE_START'), GE = S('GATE_END'), NKS = S('NK_SAMPLE');
@@ -18,14 +29,14 @@ export default async function run(ctx) {
   const words = (a) => a.flatMap((v) => [v & 255, (v >> 8) & 255]);
   const draw = (K, m) => { poke(m, S('S5_A0'), words([60, 60, 76, 68])); K.call(STUB + 0x10, { a: 0x39, b: 0 }); };   // FRAME 60,60,76,68 (ink 1) drawn before the sampled statement
   const OPS = [
-    ['FILL inside a frame (scratch banks over slots 2 and 3)', (K, m) => { poke(m, S('S5_A0'), words([66, 64])); K.call(STUB, { a: 0x3A, b: 0 }, { iff: 1 }); }, 1, draw, 120, true],
-    ['FILL with the seed limit 2 (overflow, the sweep, the resume)', (K, m) => { poke(m, 0xF5B6, [2, 0]); poke(m, S('S5_A0'), words([66, 64])); K.call(STUB, { a: 0x3A, b: 0 }, { iff: 1 }); }, 1, draw, 120, true],
+    ['FILL inside a frame (the chip\'s command 12)', (K, m) => { poke(m, S('S5_A0'), words([66, 64])); K.call(STUB, { a: 0x3A, b: 0 }, { iff: 1 }); }, 1, draw, 120, true],
+    ['FILL a second time over the drawn frame', (K, m) => { poke(m, S('S5_A0'), words([66, 64])); K.call(STUB, { a: 0x3A, b: 0 }, { iff: 1 }); }, 1, draw, 120, true],
     ['BLOCK, INVERT, COPY in modes 2 (cells, shadow under the hold)', (K, m) => { poke(m, S('S5_A0'), words([10, 10, 50, 40])); K.call(STUB + 0x20, { a: 0x3A, b: 0 }, { iff: 1 }); poke(m, S('S5_A0'), words([20, 20, 70, 60])); K.call(STUB + 0x30, { a: 0x3A, b: 1 }, { iff: 1 }); poke(m, S('S5_A0'), words([0, 0, 40, 40, 100, 100])); K.call(STUB + 0x40, { a: 0x3A, b: 0 }, { iff: 1 }); }, 1, () => {}, 6],
   ];
   const fresh = (leave, setup) => {
     const m = leave ? ctx.machine('full', { images: 'build', home: mutant, invariant: { off: 'the control runs a mutant ISR (the HOME bytes are patched) that leaves $27 changed on purpose: the driver then writes the wrong register, which may show a command bank' } }) : ctx.machine('full', { images: 'build' });
     const K = textKit(m, S); K.boot(); K.progScreen(); const fc = (at, bank, e) => poke(m, at, [0xCD, S('FARCALL') & 255, S('FARCALL') >> 8, bank, e & 255, e >> 8, 0xC9]);
-    fc(STUB, 0, ctx.sym('build-home', 'MGR_E_FILL')); fc(STUB + 0x10, 5, S('B5_E_FRAME')); fc(STUB + 0x20, 5, S('B5_E_BLOCK')); fc(STUB + 0x30, 5, S('B5_E_INVERT')); fc(STUB + 0x40, 5, S('B5_E_COPY'));
+    fc(STUB, 5, S('B5_E_FILL')); fc(STUB + 0x10, 5, S('B5_E_FRAME')); fc(STUB + 0x20, 5, S('B5_E_BLOCK')); fc(STUB + 0x30, 5, S('B5_E_INVERT')); fc(STUB + 0x40, 5, S('B5_E_COPY'));
     setup && setup(K, m); nativeKey(m, 3, true); return { m, K };
   };
   // P3.5 code review L5: the signature hashes EVERY pixel (the 8 pattern bytes of every cell: all 49,152 / 196,608 pixels, not one in nine) and every cell record, besides the mode, $45, the register set, the colours and $27
@@ -33,8 +44,9 @@ export default async function run(ctx) {
   const isPair = (b0, b1) => (b0 === 0xDB && b1 === 0x2F) || (b0 === 0xD3 && (b1 === 0x2F || b1 === 0x27)) || (b0 === 0xED && (b1 === 0xA3 || b1 === 0xB2 || b1 === 0xB3 || b1 === 0xA2 || b1 === 0xB0));
   const byteAt = (pc) => (pc < 0x2000 ? home[pc] : bank[pc - 0x2000]), byteAt5 = (pc) => (pc < 0x2000 ? home[pc] : bank5[pc - 0x2000]);
   let gateRun = 0;
-  const POP = ctx.syms('file:out/build/banks/5/bank.sym').get('F5_POP');   // L5: the control of a FILL starts at its first seed pop (after the snapshot), found by the label
-  for (const [name, op, stride, setup, mustStep = 1, ctlFill = false] of OPS) {
+  const POP = ctx.syms('file:out/build/banks/5/bank.sym').get('B5_FILL'), RESYNC = ctx.syms('file:out/build/banks/5/bank.sym').get('B5_SYNCBOX');   // P13.D: the control of a FILL takes its own select/access boundaries, from its entry to the resync (a wrong register in the resync changes only the attribute copy, which the signature does not see)
+  if (OPS.length !== NOPS) throw new Error('NOPS is out of date');
+  for (const [name, op, stride, setup, mustStep = 1, ctlFill = false] of OPS.filter((_, i) => SHARDS[id].includes(i))) {
     const sites = []; let firstPop = -1;
     const pass = (at, leave) => {
       const { m, K } = fresh(leave, setup); let k = 0, injected = false;
@@ -65,7 +77,7 @@ export default async function run(ctx) {
     // control: the mutant ISR at the boundaries between a select and its access
     let tried = 0, differs = 0;
     const pairs = Array.from({ length: N }, (_, i) => i).filter((i) => i >= firstPop && !(sites[i] >= GS && sites[i] < GE) && (isPair(byteAt(sites[i]), byteAt(sites[i] + 1)) || isPair(byteAt5(sites[i]), byteAt5(sites[i] + 1)))),
-      mustL = ctlFill ? pairs : [...must].filter((i) => !(sites[i] >= GS && sites[i] < GE)),   // P3.5 code review L5, FILL: most boundaries are the snapshot's questions about cells far from the shape, where a wrong read changes nothing; the control takes EVERY select/access boundary from the first seed pop (the label F5_POP) on, not thinned by mustStep: the fill, the sweep, the write-back
+      mustL = ctlFill ? pairs.filter((i) => i < sites.indexOf(RESYNC, firstPop)) : [...must].filter((i) => !(sites[i] >= GS && sites[i] < GE)),   // P3.5 code review L5, FILL: most boundaries are the snapshot's questions about cells far from the shape, where a wrong read changes nothing; the control takes EVERY select/access boundary from the first seed pop (the label F5_POP) on, not thinned by mustStep: the fill, the sweep, the write-back
       mstep = Math.max(1, Math.floor(mustL.length / 40));   // P3.3: spread over the whole operation
     for (const at of mustL.filter((_, j) => j % mstep === 0)) {
       if (tried >= 40) break; tried++;
@@ -79,4 +91,4 @@ export default async function run(ctx) {
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') + '; G1: no gate instruction ran inside the ISR' };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't4:p35-sel-isr');
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await standalone((ctx) => run(ctx, process.argv[2]), `t4:${process.argv[2]}`);

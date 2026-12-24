@@ -1,4 +1,4 @@
-// P12.3 t2:p123-continue (docs/parts/P12.3.md, acceptance tests): after a caught error the same array, string and float work: a failed DIM, a bad subscript, an error in a string expression, the string heap's out of memory (64), FILL refused with 64, an error in a sprite word.
+// P12.3 t2:p123-continue (docs/parts/P12.3.md, acceptance tests): after a caught error the same array, string and float work: a failed DIM, a bad subscript, an error in a string expression, the string heap's out of memory (64), a DIM refused a bank with 64, an error in a sprite word.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { fill } from '../lib/p62b.mjs';
@@ -22,16 +22,16 @@ export default async function run(ctx) {
     const r = h.exec(['DIM a(1380)', 'k$ = "keep"', 'p$ = ""', 'FOR i = 1 TO 200', 'p$ = p$ + "q"', 'NEXT i', 'b1$ = p$', 'c = 0', 'WHEN ERROR c', 'b2$ = p$', 'b3$ = p$', 'END WHEN', 'PRINT c; " "; k$; " "; LEN(p$); " "; LEN(b1$)', 'k$ = "k2" : PRINT k$']);
     if (r.text !== '64 keep 200 200|k2') bad.push(`string heap out of memory: "${r.text}" (ce ${r.ce} ve ${r.ve}), wanted "64 keep 200 200|k2"`);
   }
-  // FILL with no bank left: every free bank is claimed (the floor set to 0 first), so the statement claim is refused with 64: caught the first time, uncaught the second
-  s.prog(['CLS', 'CIRCLE 120, 90, 40', 'WHEN ERROR c', 'FILL 120, 90', 'END WHEN', 'PRINT c', 'FILL 120, 90', 'PRINT "no"']);
+  // P13.D (review change 3): FILL claims no banks now, so the refused statement is a DIM. No bank left: every free bank is claimed (the floor set to 0 first), so the DIM's claim is refused with 64: caught the first time, uncaught the second
+  s.prog(['CLS', 'CIRCLE 120, 90, 40', 'WHEN ERROR c', 'DIM y(3000)', 'END WHEN', 'PRINT c', 'DIM y(3000)', 'PRINT "no"']);
   const floor = s.byte('MGR_FLOOR');
   poke(s.m, s.S('MGR_FLOOR'), [0]);
   const st = s.m.cpu.state, saved = { ...st }, stack = Array.from(peek(s.m, 0xFEC0, 0x40)), n = s.byte('MGR_FREE_CNT');
   s.k.csp(n);
   poke(s.m, 0xFEC0, stack); Object.assign(st, saved);
   const t = s.run(), rows = t.split('|');   // '?' rows of the drawn picture sit between the caught 64 and the message
-  if (rows[0] !== '64' || rows.at(-1) !== 'OUT OF MEMORY LINE 7' || s.byte('MGR_STMT_N') !== 0 || s.byte('MGR_CSP_N') !== n) bad.push(`FILL with no bank free: first row "${rows[0]}", last "${rows.at(-1)}", statement claims ${s.byte('MGR_STMT_N')}, compile claims ${s.byte('MGR_CSP_N')} (claimed ${n}), wanted 64 caught once, then uncaught at line 7`);
-  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.join(' | ') : 'after a failed DIM, a bad subscript, an error in a string expression, a string array, 200 errors in mid-expression, a sprite word, a refused string growth and a refused FILL the same variables work' };
+  if (rows[0] !== '64' || rows.at(-1) !== 'OUT OF MEMORY LINE 7' || s.byte('MGR_STMT_N') !== 0 || s.byte('MGR_CSP_N') !== n) bad.push(`DIM with no bank free: first row "${rows[0]}", last "${rows.at(-1)}", statement claims ${s.byte('MGR_STMT_N')}, compile claims ${s.byte('MGR_CSP_N')} (claimed ${n}), wanted 64 caught once, then uncaught at line 7`);
+  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.join(' | ') : 'after a failed DIM, a bad subscript, an error in a string expression, a string array, 200 errors in mid-expression, a sprite word, a refused string growth and a DIM refused a bank the same variables work' };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p123-continue');

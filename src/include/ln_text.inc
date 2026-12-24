@@ -89,9 +89,9 @@ B5_E_PALETTE    EQU $2010    ; bank 5 (P3.3): B entry, C red, D green, E blue
 B5_E_PRINT      EQU $2013    ; bank 5: HL text, B row, C col, A attribute, D OVER -> B/C (the wide path)
 B5_E_WIN        EQU $2031    ; bank 5 (P12.7, banks/ln_uwin.inc): A = 0 close all, 1 select, 2 SCROLL, 3 PAN, 5 open (values in S5_A0..), 6 CLS, 7 line end in a full window, 8 the boxes after a one-row main scroll; carry = out of range
 ; P3.5 (docs/parts/P3.5.md): the graphics statements, bank 5. Every entry: the values in S5_A0.. (raw 16-bit, as VM_POP_ADDR gave them, the first value in S5_A0), A = the print attribute, B = OVER (0/1;
-; INVERT passes 1). B5_E_FILL returns carry set when no statement claim is held (P5.1: MGR_E_FILL in bank 0 claims the scratch banks, then calls it; refused claim = the VM's run-time error 64).
+; INVERT passes 1).
 B5_E_CIRCLE     EQU $2016    ; S5_A0 x, S5_A1 y, S5_A2 r
-B5_E_FILL       EQU $2019    ; S5_A0 x, S5_A1 y; ignores B (Leap passes OVER 0)
+B5_E_FILL       EQU $2019    ; S5_A0 x, S5_A1 y; ignores B (Leap passes OVER 0); no result (P13.D: the chip's command 12)
 B5_E_BLOCK      EQU $201C    ; S5_A0..A3 x0,y0,x1,y1
 B5_E_FRAME      EQU $201F
 B5_E_INVERT     EQU $2022
@@ -118,7 +118,7 @@ PX_CL       EQU $F54E        ; 1: nonzero = clamp (a statement), 0 = clip (a poi
 PX_XMAX     EQU $F54F        ; 2: the mode's largest x (255 or 511)
 PX_YMAX     EQU $F551        ; 2: the mode's largest y (191 or 383)
 PX_BOX      EQU $F553        ; 4: the line's cell box: column low, column high, row low, row high
-; P3.5: the statement cells (the spare run $F557-$F7FF, after the pixel cells), and FILL's state. Scratch: set before each use; nothing keeps them between statements.
+; P3.5: the statement cells (the spare run $F557-$F7FF, after the pixel cells), and the box scratch. Scratch: set before each use; nothing keeps them between statements.
 S5_A0       EQU $F557        ; 12: the statement's values (6 words), the first in S5_A0 (COPY ... ,picture: a 7th word lies in S5_X0, read before S5_X0 is written)
 S5_X0       EQU $F563        ; 2: the box after clipping (signed 16-bit, ordered): x0 y0 x1 y1
 S5_Y0       EQU $F565        ; 2
@@ -139,40 +139,17 @@ S5_BX       EQU $F587        ; 2: command 4's box: x, y, w, h
 S5_BY       EQU $F589        ; 2
 S5_BW       EQU $F58B        ; 2
 S5_BH       EQU $F58D        ; 2
-F5_SP       EQU $F58F        ; 2: the seed stack's next free address (slot 2)
-F5_LIM      EQU $F591        ; 2: the address one past the last seed that fits (the unit tests lower it to overflow)
-F5_T        EQU $F593        ; 1: the target value 0/1
-F5_TX       EQU $F594        ; 1: $FF when the target is 1, else 0 (W xor TX: a 0 bit is a fillable pixel)
-F5_OVF      EQU $F595        ; 1
-F5_DIRTY    EQU $F596        ; 1
-F5_SCAN     EQU $F597        ; 1
-F5_PUSHED   EQU $F598        ; 1
-F5_XL       EQU $F599        ; 2
+F5_XL       EQU $F599        ; 2: FRAME's and ROW1's scratch (named for FILL's state, where they lay)
 F5_XR       EQU $F59B        ; 2
 F5_Y        EQU $F59D        ; 2
-F5_PREV     EQU $F59F        ; 1
-F5_BAND     EQU $F5A0        ; 1: the band shown in slot 3 ($FF none)
-F5_TOP      EQU $F5A1        ; 1: the stack bank (statement cell 0, P5.1); the band banks are cells 1-3
-F5_RB       EQU $F5A2        ; 2: the base address of the row in hand (slot 3)
-F5_SX       EQU $F5A4        ; 2: the seed popped / pushed: x
-F5_SY       EQU $F5A6        ; 2: y
-F5_RR       EQU $F5A8        ; 1: the sweep cursor: cell row, cell column, scanline, bit
-F5_RC       EQU $F5A9        ; 1
-F5_RSL      EQU $F5AA        ; 1
-F5_RBIT     EQU $F5AB        ; 1
-F5_V        EQU $F5AC        ; 8: the visited bits of the cell in hand
-F5_IDX      EQU $F5B4        ; 2: a touched cell's index (row * columns + column)
-F5_CAP      EQU $F5B6        ; 2: a test's seed limit (0 = the whole bank: 2,048 seeds); FILL reads it at its start
-F5_YR       EQU $F5BD        ; 2: the row FILL seeds
 S5_YL       EQU $F5B8        ; 1: the cell row's first and last scanline of the box, its top and bottom edge scanline (8 = none), the scanline in hand
 S5_YH       EQU $F5B9
 S5_TR       EQU $F5BA
 S5_BR       EQU $F5BB
 S5_K        EQU $F5BC
-F5_STK      EQU $4000        ; slot 2 (the stack bank): the seed stack grows up from here to $6000 (4 bytes a seed)
-F5_TCH      EQU $F5C0        ; fixed RAM: the touched-cell bits, one per cell (up to 3,072 cells = 384 bytes, to $F73F)
-; P4.7d: while the editor is up FILL is not running, so its bitmap holds the undo copy of the last deleted line and the
-; definition search's cells. FILL clears all 384 bytes before use; UNDO_OK is zeroed after every command and at cold start.
+F5_TCH      EQU $F5C0        ; 384 bytes of fixed RAM to $F73F (FILL's touched-cell bits until P13.D; now the cells below)
+; P4.7d: the area holds the undo copy of the last deleted line and the
+; definition search's cells. UNDO_OK is zeroed after every command and at cold start.
 UNDO_OK     EQU F5_TCH + 0   ; UNDO_ON = a copy is held
 UNDO_INDEX  EQU F5_TCH + 1   ; its line index
 UNDO_REC    EQU F5_TCH + 3   ; the record: [length:2][text][CR]

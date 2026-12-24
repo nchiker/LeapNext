@@ -58,7 +58,7 @@ A program is a list of lines. There are no line numbers.
 ### Not tried on real hardware
 
 - Arrays, strings and numbers have been tried on a Pi 400. Nothing added after them has: pictures, sprites, file words, network, `SPEED`, keys, `REG`, `MEMCOPY`, `REPEAT`, `SELECT ON`, `WHEN ERROR`, `PLAY`, string and array parameters, the program coming back after Reset, `SAVE ... ALL`, windows.
-- On the FPGA board (reported by the hardware project, not checked for this manual): LeapNext has run at 1x, 2x, 4x and 8x in picture modes 1 to 4. Not built on the board yet: storage (so no `SAVE`, `LOAD` or file words), the second sound chip (`PLAY` and `SOUND 2` are silent), the extra PC keys, sprites, modes 5 and 6, the network, and copying to video memory (`MEMCOPY` to banks 256-319 is error 15). Without sprites `TOUCH(n)` and `HIT(n, m)` are 0. An open window is not protected on the board yet. `COPY` from another picture may not work there.
+- On the FPGA board (reported by the hardware project, not checked for this manual): LeapNext has run at 1x, 2x, 4x and 8x in picture modes 1 to 4. Not built on the board yet: storage (so no `SAVE`, `LOAD` or file words), the second sound chip (`PLAY` and `SOUND 2` are silent), the extra PC keys, sprites, modes 5 and 6, the network, and copying to video memory (`MEMCOPY` to banks 256-319 is error 15). Without sprites `TOUCH(n)` and `HIT(n, m)` are 0. An open window is not protected on the board yet. `COPY` from another picture may not work there. `FILL` needs a drawing command the board does not have yet: it draws nothing there.
 
 ## 3. The editor and the typed commands
 
@@ -1009,7 +1009,9 @@ CIRCLE 128, 96, 50
 FILL x, y
 ```
 
-Fills from that point outward until it meets set pixels. BREAK stops it, leaving the part done.
+Fills from that point outward over the pixels like the one it starts on: in modes 1 and 2 set (or not set) pixels, in modes 3-6 pixels of the same colour. The video chip does the work. An open window stops it, like a wall. BREAK stops it: whole text cells are left painted, possibly none.
+
+`FILL` uses video memory for its working data and overwrites banks 312-313 (modes 1, 2), 312-314 (modes 3, 4) or 312-317 (modes 5, 6): keep no `MEMCOPY` data there.
 
 ```basic
 INK 2 : CIRCLE 128, 96, 50

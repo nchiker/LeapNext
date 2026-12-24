@@ -10,7 +10,7 @@ E_MGR_CLAIM_CSP:  JP MGR_CLAIM_CSP
 E_MGR_RELEASE:    JP MGR_RELEASE
 E_MGR_FREE:       JP MGR_FREE
     ASSERT E_MGR_INIT == MGR_E_INIT && E_MGR_CLAIM_STMT == MGR_E_CLAIM_STMT && E_MGR_CLAIM_DATA == MGR_E_CLAIM_DATA
-E_MGR_FILL:       JP MGR_FILL
+E_MGR_FILL:       DB $C9,$C9,$C9        ; P13.D: free slot (was MGR_FILL; FILL claims no banks)
 E_ARR_DIM:        JP ARR_B_DIMW        ; P5.2 (banks/ln_arr.inc)
 E_ARR_LOAD:       JP ARR_B_LOAD
 E_ARR_FREE:       JP ARR_B_FREE
@@ -36,34 +36,7 @@ E_MGR_RELEASE_CODE: JP MGR_RELEASE_CODE ; P6.3: the code chain back
     ASSERT E_FMT == FMT_E_FLOAT && E_CHIME == CHIME_E
     ASSERT E_MGR_CLAIM_CSP == MGR_E_CLAIM_CSP && E_MGR_RELEASE == MGR_E_RELEASE && E_MGR_FREE == MGR_E_FREE && E_MGR_FILL == MGR_E_FILL
 
-; MGR_FILL: FILL with its scratch claimed for the statement (P5.1 step b; plan review M2). In: B5_E_FILL's (A = the print attribute, S5_A0.. the values). Out: carry set = refused (the claim: OP_FILL raises error 64), nothing drawn.
-; The claim by the chip's mode: the stack bank and 1 band (modes 1-2: MODE 0 is chip mode 2), 2 bands (3-4) or 3 (5-6). The release covers FILL's normal end and its BREAK exit (both return here).
-MGR_FILL:
-    push af
-    ld a,(TXT_MODE)
-    ld b,2
-    cp 3
-    jr c,.claim
-    inc b
-    cp 5
-    jr c,.claim
-    inc b
-.claim:
-    call MGR_CLAIM_STMT
-    jr c,.refused
-    pop af
-    CALL FARCALL
-    DB 5
-    DW B5_E_FILL
-    push af
-    ld a,MGR_H_STMT
-    call MGR_RELEASE
-    pop af
-    ret
-.refused:
-    pop bc                          ; (the flags stay: carry set)
-    ret
-
+    DS 38, $FF                               ; P13.D: MGR_FILL is gone; this keeps the code after it off the watched fetch addresses (t1:p33-banks-watched)
 ; MGR_INIT: cold start, after WIN_BOOT (WIN_FIT and the window cells set; never below 64 banks). Destroys AF, BC, DE, HL.
 ; Free = banks 0 .. fitted-1, less the shim's slot-0 copy (fitted-1, computed as the shim computes it: no cell holds it) and the three window banks (read from their cells).
 MGR_INIT:

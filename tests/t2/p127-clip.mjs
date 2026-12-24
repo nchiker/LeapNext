@@ -1,4 +1,4 @@
-// P12.7 t2:p127-clip: the screen's text and graphics keep out of open windows; after main-screen scrolls (from a PRINT's line end and from inside one string) no old text is left above a window (two overlapping windows); FILL runs through a window; a sprite program with no window scrolls without the box call (N2). Mutants: no boxes after a main scroll; no box call after a scroll inside a string.
+// P12.7 t2:p127-clip: the screen's text and graphics keep out of open windows; after main-screen scrolls (from a PRINT's line end and from inside one string) no old text is left above a window (two overlapping windows); FILL stops at a window (P13.D: the chip's command 12 takes covered cells as walls); a sprite program with no window scrolls without the box call (N2). Mutants: no boxes after a main scroll; no box call after a scroll inside a string.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { watchOuts } from '../../tools/machine.mjs';
@@ -50,9 +50,9 @@ export default async function run(ctx) {
     k.done();
   }
   {
-    // FILL does not take a window for a wall: it runs through the window's empty cells and paints nothing inside
+    // FILL takes a window for a wall (P13.D, chip command 12; until then it ran through): the cells beyond the window stay empty, nothing is painted inside
     const k = kit(ctx); const r = k.run(['WINDOW 1, 8, 0, 4, 24', 'INK 2 : FILL 8, 100']);
-    is('FILL through a window', [r.ve, k.cell(12, 2).bytes[0], k.cell(12, 20).bytes[0], k.cell(12, 9).bytes[0]], [0, 255, 255, 0]);
+    is('FILL stops at a window', [r.ve, k.cell(12, 2).bytes[0], k.cell(12, 20).bytes[0], k.cell(12, 9).bytes[0]], [0, 255, 0, 0]);
     k.done();
   }
   {
@@ -60,6 +60,6 @@ export default async function run(ctx) {
     is('a sprite program without a window: no $53 write', count(['SPRITE 0, 1, 1, 0 : CAMERA 1, 1', fill]), [0, 0]);
     if (!count(['WINDOW 1, 0, 0, 2, 2', fill])[1]) bad.push('control: a program with a window writes no $53');
   }
-  return result("screen text and graphics kept out, no old text after main scrolls, FILL runs through, no box call without a window; both mutants seen");
+  return result("screen text and graphics kept out, no old text after main scrolls, FILL stops at a window, no box call without a window; both mutants seen");
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p127-clip');

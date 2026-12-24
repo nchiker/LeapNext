@@ -7,8 +7,9 @@
 import { pathToFileURL } from 'node:url';
 import { LINK_NORMAL, textKit, chipWide, chipState, peek, typeKeys, runUntil, slotState, watchFetches, doorCounts } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
+// P13.D (FILL by the chip's command 12; docs/parts/P13.D_drawing.md 3, review change 3, owner Q4 yes): removed with their subject, the seed limit (F5_CAP at $F5B6), the hooks on F5_POP and F5_SWEEP.nr and the BREAK
+// inside the overflow sweep (the ROM keeps no seed stack and makes no sweep; the chip spreads). The BREAK case now sets VM_HALTED at a status poll. Modes 3-6 now spread over the seed's colour number (owner's rule B).
 
-const CAP = 62902;   // F5_CAP $F5B6
 // P4.4: HOME chunk 1 has code at bank 5's addresses, so a watch counts only while bank 5 is shown.
 const watch5 = (m, addrs, fn) => watchFetches(m, addrs, () => { if (doorCounts(m).command === 5) fn(); });
 
@@ -24,10 +25,11 @@ export default async function run(ctx) {
   };
   // the pattern bits and cell records of the whole picture
   const grab = (m) => { const w = chipWide(m), { cols, rows, width, height } = w.shape, bits = new Uint8Array(width * height), recs = [];
+    const colour = new Uint8Array(width * height); if (w.mode >= 3) for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) colour[y * width + x] = w.pixel(x, y);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const cl = w.cell(r, c); recs.push(`${cl.ink},${cl.paper},${cl.flags}`); for (let k = 0; k < 8; k++) for (let x = 0; x < 8; x++) bits[(r * 8 + k) * width + c * 8 + x] = (cl.bytes[k] >> (7 - x)) & 1; }
-    return { bits, recs, width, height, cols, rows, mode: w.mode }; };
-  const flood = (g, sx, sy) => { const { bits, width, height } = g, out = Uint8Array.from(bits), seen = new Uint8Array(width * height), T = bits[sy * width + sx], st = [[sx, sy]], region = [];
-    while (st.length) { const [x, y] = st.pop(); if (x < 0 || y < 0 || x >= width || y >= height) continue; const i = y * width + x; if (seen[i] || bits[i] !== T) continue; seen[i] = 1; region.push(i); st.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]); }
+    return { bits, colour, recs, width, height, cols, rows, mode: w.mode }; };
+  const flood = (g, sx, sy) => { const { bits, width, height } = g, out = Uint8Array.from(bits), seen = new Uint8Array(width * height), T = bits[sy * width + sx], by = g.mode >= 3 ? g.colour : bits, S = by[sy * width + sx], st = [[sx, sy]], region = [];
+    while (st.length) { const [x, y] = st.pop(); if (x < 0 || y < 0 || x >= width || y >= height) continue; const i = y * width + x; if (seen[i] || by[i] !== S) continue; seen[i] = 1; region.push(i); st.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]); }
     if (T === 0) for (const i of region) out[i] = 1;
     return { out, region, T, seen }; };
   const fixtures = {
@@ -40,18 +42,18 @@ export default async function run(ctx) {
 
     dots: ['FOR y = 0 TO 60 STEP 2', 'FOR x = 0 TO 254 STEP 2', 'PLOT x,y', 'NEXT x', 'NEXT y'],
   };
-  const sets = [  // [mode, memory, fixture, seed x, seed y, cap, note]
-    [1, null, 'onepix', 100, 100, 0], [1, null, 'onepix', 101, 100, 0], [2, null, 'empty', 5, 5, 0], [1, null, 'outline', 100, 100, 0], [2, null, 'outline', 300, 250, 0],
-    [1, null, 'circles', 120, 90, 0], [2, null, 'circles', 120, 40, 0], [1, null, 'circles', 5, 5, 0], [2, null, 'comb', 2, 100, 0], [2, null, 'ccomb', 2, 100, 1], [2, null, 'ccomb', 6, 100, 1], [2, null, 'comb', 2, 100, 3], [1, null, 'comb', 253, 100, 3], [2, null, 'dots', 1, 1, 3], [1, null, 'dots', 2, 2, 0],
-    [3, null, 'empty', 100, 100, 0], [4, null, 'circles', 120, 90, 0], [3, null, 'comb', 2, 100, 3], [5, null, 'circles', 120, 90, 0], [6, null, 'empty', 300, 300, 0], [5, 'plus-1792k', 'circles', 120, 90, 0],
+  const sets = [  // [mode, memory, fixture, seed x, seed y]
+    [1, null, 'onepix', 100, 100], [1, null, 'onepix', 101, 100], [2, null, 'empty', 5, 5], [1, null, 'outline', 100, 100], [2, null, 'outline', 300, 250],
+    [1, null, 'circles', 120, 90], [2, null, 'circles', 120, 40], [1, null, 'circles', 5, 5], [2, null, 'comb', 2, 100], [2, null, 'ccomb', 2, 100], [2, null, 'ccomb', 6, 100], [2, null, 'comb', 2, 100], [1, null, 'comb', 253, 100], [2, null, 'dots', 1, 1], [1, null, 'dots', 2, 2],
+    [3, null, 'empty', 100, 100], [4, null, 'circles', 120, 90], [3, null, 'comb', 2, 100], [5, null, 'circles', 120, 90], [6, null, 'empty', 300, 300], [5, 'plus-1792k', 'circles', 120, 90],
   ];
   const wideFix = { circles: ['CIRCLE 300,200,100', 'CIRCLE 300,200,60', 'CIRCLE 300,200,20'], comb: ['FOR x = 8 TO 500 STEP 8', 'LINE x,0 TO x,150', 'NEXT x'], empty: [], onepix: ['PLOT 100,100'], outline: [], dots: [] };
   let n = 0, touchedAll = 0, setAll = 0;
   const slots = (m) => slotState(m).slots, attrOf = (c) => { const [ink, paper, flags] = c.split(',').map(Number); return { ink, paper, flags }; };
-  for (const [mode, mem, fx, sx, sy, cap] of sets) {
-    const lines = mode >= 3 ? wideFix[fx] : fixtures[fx], tag = `mode ${mode} ${fx} seed ${sx},${sy} cap ${cap}${mem ? ' ' + mem : ''}`;
+  for (const [mode, mem, fx, sx, sy] of sets) {
+    const lines = mode >= 3 ? wideFix[fx] : fixtures[fx], tag = `mode ${mode} ${fx} seed ${sx},${sy}${mem ? ' ' + mem : ''}`;
     const pre = ['MODE ' + mode, 'INK 0', 'PAPER 7', 'CLS', ...lines];
-    const fill = ['INK 5', ...(cap ? [`POKE ${CAP},${cap}`, `POKE ${CAP + 1},0`] : []), `FILL ${sx},${sy}`];
+    const fill = ['INK 5', `FILL ${sx},${sy}`];
     const A = kit(img(mem)); A.program(pre); const g0 = grab(A.m);
     const B = kit(img(mem)); B.program([...pre, ...fill]); const g1 = grab(B.m);
     n++;
@@ -80,41 +82,26 @@ export default async function run(ctx) {
     if (st.link !== LINK_NORMAL) bad.push(`${tag}: $45 is ${st.link} after the fill`);
     if (mode < 3 && B.K.i1() !== 0) bad.push(`${tag}: I1 broken: ${B.K.i1()} cells`);
   }
-  notes.push(`${n} fills (modes 1-6; 512K (the 128K case moved to 512K: P4.3 halts below 64 banks) and 1,792K machines; one pixel, empty screens, an outline, nested circles, a comb and a dotted screen with the seed limit lowered to 3, seeds outside the screen) equal the model's bits, touched cells take the print attribute (${touchedAll} cells, ${setAll} region pixels), the others keep their record, slots 2-3 and $45 restored, I1`);
+  notes.push(`${n} fills (modes 1-6; 512K (the 128K case moved to 512K: P4.3 halts below 64 banks) and 1,792K machines; one pixel, empty screens, an outline, nested circles, a comb and a dotted screen, seeds outside the screen) equal the model's bits, touched cells take the print attribute (${touchedAll} cells, ${setAll} region pixels), the others keep their record, slots 2-3 and $45 restored, I1`);
   // ---- BREAK in the middle of a fill: a partial result, a subset of the region, everything restored ----
   for (const mode of [2, 5]) {
     const lines = mode < 3 ? ['CIRCLE 120,90,70', 'CIRCLE 120,90,50'] : ['CIRCLE 300,150,120'], seed = mode < 3 ? [120, 90] : [300, 150];
     const pre = ['MODE ' + mode, 'INK 0', 'PAPER 7', 'CLS', ...lines];
     const A = kit(img(null)); A.program(pre); const g0 = grab(A.m), full = flood(g0, ...seed);
     const B = kit(img(null)); B.type('NEW'); [...pre, 'INK 5', `FILL ${seed[0]},${seed[1]}`].forEach((l) => B.type(l)); B.type('INPUT a$');
-    const loop = B.mapLabel ? 0 : 0; void loop;
-    // hook: after 200 pops of the seed stack, BREAK (VM_HALTED = 1, as the ISR does)
-    const POP = ctx.syms('file:out/build/banks/5/bank.sym').get('F5_POP'); let hits = 0, fired = false;
-    watch5(B.m, [POP], () => { if (++hits === 40 && !fired) { fired = true; B.m.memory.ram[B.S('VM_HALTED')] = 1; } });
+    // hook: at the status poll nine tenths through the fill (the chip spreads first and paints last), BREAK (VM_HALTED = 1, as the ISR does)
+    const BUSY = ctx.syms('file:out/build/banks/5/bank.sym').get('B5_FILL.busy'); let hits = 0, fired = false, total = 0;
+    const C = kit(img(null)); C.type('NEW'); [...pre, 'INK 5', `FILL ${seed[0]},${seed[1]}`].forEach((l) => C.type(l)); C.type('INPUT a$');
+    watch5(C.m, [BUSY], () => { total++; }); typeKeys(C.m, C.SY, [...Buffer.from('RUN', 'latin1'), 13], { maxInstr: 900_000_000 }); runUntil(C.m, [C.iok], { maxInstr: 900_000_000 });
+    watch5(B.m, [BUSY], () => { if (++hits === Math.floor(total * 9 / 10) && !fired) { fired = true; B.m.memory.ram[B.S('VM_HALTED')] = 1; } });
     typeKeys(B.m, B.SY, [...Buffer.from('RUN', 'latin1'), 13], { maxInstr: 900_000_000 }); runUntil(B.m, [B.iok], { maxInstr: 900_000_000 });
     const g1 = grab(B.m); let outside = 0, inside = 0; for (let i = 0; i < g1.bits.length; i++) { if (g1.bits[i] !== g0.bits[i]) { if (full.seen[i]) inside++; else outside++; } }
     const sl = slots(B.m), st = chipState(B.m);
-    if (!fired) bad.push(`BREAK mode ${mode}: the fill made only ${hits} pops (wanted 40)`);
+    if (!fired) bad.push(`BREAK mode ${mode}: the fill made only ${hits} polls`);
     if (outside) bad.push(`BREAK mode ${mode}: ${outside} pixels outside the region changed`);
     if (inside === 0 || inside >= full.region.length) bad.push(`BREAK mode ${mode}: ${inside} of ${full.region.length} region pixels set (want a partial fill)`);
     if (sl.join() !== sl0(A.m).join() || st.link !== LINK_NORMAL) bad.push(`BREAK mode ${mode}: slots ${sl.join(',')} (were ${sl0(A.m).join(',')}) $45 ${st.link}`);
-    notes.push(`BREAK after 40 seeds in mode ${mode}: ${inside} of ${full.region.length} region pixels set, none outside, slots and $45 restored`);
-  }
-  // ---- BREAK inside the overflow sweep (seed limit 3 on a comb): the sweep polls at every cell (P3.5 code review M1), so it stops at the next cell: no more cell ends are reached, the paint is written back, everything restored ----
-  {
-    const pre = ['MODE 2', 'INK 0', 'PAPER 7', 'CLS', ...fixtures.comb];
-    const A = kit(img(null)); A.program(pre); const g0 = grab(A.m), full = flood(g0, 2, 100);
-    const B = kit(img(null)); B.type('NEW'); [...pre, 'INK 5', `POKE ${CAP},3`, `POKE ${CAP + 1},0`, 'FILL 2,100'].forEach((l) => B.type(l)); B.type('INPUT a$');
-    const NR = ctx.syms('file:out/build/banks/5/bank.sym').get('F5_SWEEP.nr'); let hits = 0, fired = false, after = 0;
-    watch5(B.m, [NR], () => { if (fired) after++; else if (++hits === 300) { fired = true; B.m.memory.ram[B.S('VM_HALTED')] = 1; } });
-    typeKeys(B.m, B.SY, [...Buffer.from('RUN', 'latin1'), 13], { maxInstr: 900_000_000 }); runUntil(B.m, [B.iok], { maxInstr: 900_000_000 });
-    const g1 = grab(B.m); let outside = 0, inside = 0; for (let i = 0; i < g1.bits.length; i++) { if (g1.bits[i] !== g0.bits[i]) { if (full.seen[i]) inside++; else outside++; } }
-    const sl = slots(B.m), st = chipState(B.m);
-    if (!fired) bad.push('BREAK in the sweep: the sweep did not reach its 300th cell');
-    if (after) bad.push(`BREAK in the sweep: ${after} cell ends reached after the BREAK (the sweep has no per-cell BREAK poll)`);
-    if (outside || inside === 0) bad.push(`BREAK in the sweep: ${inside} inside, ${outside} outside pixels changed`);
-    if (sl.join() !== sl0(A.m).join() || st.link !== LINK_NORMAL) bad.push(`BREAK in the sweep: slots ${sl.join(',')} $45 ${st.link}`);
-    notes.push(`BREAK in the sweep: ${inside} region pixels set, none outside, no cell end after it (BREAK at the 300th), slots and $45 restored`);
+    notes.push(`BREAK nine tenths through the fill in mode ${mode}: ${inside} of ${full.region.length} region pixels set, none outside, slots and $45 restored`);
   }
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
