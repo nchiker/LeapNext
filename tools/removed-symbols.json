@@ -455,7 +455,8 @@
     {"reason": "P6.2b stage B: the carve's descriptor table and the session move are bank 0's (banks/ln_wide.inc W_CDESC / W_SDESC); HOME keeps the two entry stubs (VM_CARVE_PTRS, VM_INIT_SESSION)", "names": ["VM_CARVE_DESC"]},
   {"reason": "P12.5b size pick 1 (docs/parts/P12.5b_size_review.md): the argument-type bit test is written in line at its one call in the compiler", "names": ["VM_TEST_ARGTYPE_BIT"]},
   {"reason": "P12.5b part 8: DIM and an array in a PROC head share one find-or-add routine, ARRSYM_GET", "names": ["ARRSYM_FIND_OR_CREATE", "ARRSYM_FIND_OR_CREATE.nf", "STRARRSYM_FIND_OR_CREATE", "STRARRSYM_FIND_OR_CREATE.nf"]},
-  {"reason": "P12.5b size picks 2-5: the cold compiler routines moved to bank 2 (banks/ln_compcold.inc) under new names (_X)", "names": ["LABEL_CHECK_ALL", "SYM_RESET", "CHUNK_APPEND_ONE_RECORD", "CHUNK_REFILL.fill_loop", "CHUNK_REFILL.no_remainder"]}
+  {"reason": "P12.5b size picks 2-5: the cold compiler routines moved to bank 2 (banks/ln_compcold.inc) under new names (_X)", "names": ["LABEL_CHECK_ALL", "SYM_RESET", "CHUNK_APPEND_ONE_RECORD", "CHUNK_REFILL.fill_loop", "CHUNK_REFILL.no_remainder"]},
+  {"reason": "P12.5b size pick 6: adding a symbol moved to bank 2 (banks/ln_symadd.inc) under new names (_X); bank 3 keeps the SYM_ADD stub", "names": ["SYM_CAPS", "CS_GROW", "HASH_LINK", "HASH_BUILD", "CS_REPAIR", "SYM_TAKE_ID", "SYM_ADD.capok", "SYM_ADD.fits", "SYM_ADD.noext", "SYM_ADD.newbank", "SYM_ADD.zx", "SYM_ADD.nohash", "SYM_ADD.done", "SYM_ADD.fail", "SYM_ADD.copy"]}
   ],
  "locals": [
   "COMPILE_IF.have_then",

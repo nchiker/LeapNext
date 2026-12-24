@@ -48,12 +48,13 @@ export default async function run(ctx) {
   s3.run();
   if (s3.byte('COMPILE_ERROR_CODE') === 62) bad.push('700 nested FORs gave 62');
   // 5 and 6: no compiler site raises them (L4: wider than a direct ld a,N / COMPILE_RAISE_ERROR pair)
-  const symtab = Buffer.from(ctx.file('src/rom/exrom_v2_symtab.asm')).toString('utf8'), comp = Buffer.from(ctx.file('src/rom/exrom_v2_compiler.asm')).toString('utf8');
+  const symadd = Buffer.from(ctx.file('src/banks/ln_symadd.inc')).toString('utf8');   // P12.5b pick 6: SYM_CAPS and the add path are bank 2's
+  const symtab = Buffer.from(ctx.file('src/rom/exrom_v2_symtab.asm')).toString('utf8') + symadd, comp = Buffer.from(ctx.file('src/rom/exrom_v2_compiler.asm')).toString('utf8');
   const code = (t) => t.split('\n').map((l) => l.replace(/;.*$/, '')).join('\n');
   const raiseStyle = /ld a,[56]\b[^\n]*\n(?:[^\n]*\n){0,2}?[^\n]*\b(?:COMPILE_RAISE_ERROR|scf)\b/;   // ld a,N then (within three lines) the raise call or a scf return
   if (raiseStyle.test(code(symtab)) || raiseStyle.test(code(comp))) bad.push('a compiler site raises 5 or 6 (ld a,N then COMPILE_RAISE_ERROR or scf)');
   if (/ld a,[56]\b/.test(code(symtab))) bad.push('symtab.asm has an ld a,5 or ld a,6 (it raises no such code)');
-  const caps = /SYM_CAPS:\s*\n((?:\s*db [^\n]*\n){5})/.exec(symtab);
+  const caps = /SYM_CAPS_X:\s*\n((?:\s*db [^\n]*\n){5})/.exec(symtab);
   const codes = caps ? [...new Set(caps[1].trim().split('\n').map((l) => l.replace(/;.*$/, '').trim().replace(/^db\s+/, '').split(',').pop().trim()))].sort().join(',') : null;
   if (codes !== '0,1,39') bad.push(`SYM_CAPS error codes are {${codes}}, want {0,1,39}`);
   notes.push(`62 with the floor kept (free ${byte('MGR_FREE_CNT')}, floor ${byte('MGR_FLOOR')}), the bank given back at once, DIM and an edit work after it; 55 when the code claim fails (the floor kept); 2,600 PRINT lines compile on a chain; 700 nested FORs compile; no site raises 5 or 6`);

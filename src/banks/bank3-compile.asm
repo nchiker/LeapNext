@@ -19,6 +19,7 @@
     ORG $2000
     DB "LN", 1, BANK_NUMBER, BUILD_ID_HI, BUILD_ID_LO   ; bank header: signature, format 1, bank number, build id (2 bytes)
     ASSERT BANK_NUMBER == BANK_COMPILE
+    ASSERT {b $2002} == 1                   ; P12.5b pick 6: SEL_NAME is this byte (rom/exrom_v2_compiler.asm)
     DS B3_E_BASE - $, $FF
     jp LEX_NEXT_TOKEN           ; B3_E_LEX
     jp EMIT_BYTE                ; B3_E_EMIT

@@ -28,6 +28,13 @@ export default async function run(ctx) {
     if (mx > 2 * mean) bad.push(`${nm}: the longest chain ${mx}, mean ${mean.toFixed(1)} (limit twice the mean)`);
     notes.push(`${nm}: 128 used, longest ${mx} (mean ${mean.toFixed(1)})`);
   }
+  // P12.5b pick 6: CS_HASH is in two banks (bank 3 finds, bank 2 links); if the bodies ever differ, names are lost silently
+  {
+    const body = (bank, from, to) => { const at = (n) => ctx.sym(`file:out/build/banks/${bank}/bank.sym`, n), bin = ctx.file(`out/build/banks/${bank}/bank.bin`); return Buffer.from(bin.subarray(at(from) - 0x2000, at(to) - 0x2000)).toString('hex'); };
+    const b3 = body(3, 'CS_HASH', 'CS_HASH_END'), b2 = body(2, 'CS_HASH_X', 'CS_HASH_X_END');
+    if (b3.length < 40 || b3 !== b2) bad.push(`CS_HASH differs between bank 3 (${b3}) and bank 2 (${b2})`);
+    notes.push(`CS_HASH: ${b3.length / 2} B, the same in banks 3 and 2`);
+  }
   // fold: Ab, aB, AB hash to one bucket
   { const [a, c, d] = ['Ab', 'aB', 'AB'].map((x) => buckets([x]).findIndex((v) => v)); if (a !== c || c !== d) bad.push(`the fold: Ab ${a}, aB ${c}, AB ${d} are in different buckets`); }
   // (2) the threshold

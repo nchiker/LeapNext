@@ -95,22 +95,22 @@ export async function run(ctx, id) {
     if (a.added !== b.added) return 'the added RAM differs';
     return null;
   }
-  const names = ['CS_SHOW', 'SYM_FIND', 'SYM_ADD', 'HASH_LINK', 'HASH_BUILD', 'CS_GROW', 'CS_LEAVE'].map((n) => [n, S(n)]);
+  // P12.5b pick 6: the add path (SYM_ADD_X, HASH_LINK_X, HASH_BUILD_X, CS_GROW_X) is bank 2's; bank 3 keeps the SYM_ADD stub. An entry is matched by its address and by the bank shown.
+  const names = ['CS_SHOW', 'SYM_FIND', 'SYM_ADD', 'CS_LEAVE'].map((n) => [n, S(n), 3]).concat(['SYM_ADD_X', 'HASH_LINK_X', 'HASH_BUILD_X', 'CS_GROW_X'].map((n) => [n, ctx.sym('file:out/build/banks/2/bank.sym', n), 2]));
   const s2 = snapshot();
   const trace = [], inComp = [], inB2 = [], plain = pass(s2, site2 + 4, -1, { trace, inComp, inB2 });
   if (plain.fault) bad.push(`plain run: ${plain.fault}`);
   const ref = pass(s2, site2 + 4, 0);
-  // The sample (P6.2 stride, speed-of-test change, not a weakening): HOT routines (CS_SHOW, SYM_FIND with its inline hit test and walk head, SYM_ADD, HASH_LINK) keep EVERY boundary of the window after the sampled entries (the first and every 600th;
-  // SYM_FIND every 150th, window 64, since its inline window test is the new code). The DENSE routines (HASH_BUILD, CS_GROW: one entry; CS_LEAVE) run loops, so their 60-boundary window repeats the same instructions: stride 3, plus every
+  // The sample (P6.2 stride, speed-of-test change, not a weakening): HOT routines (CS_SHOW, SYM_FIND with its inline hit test and walk head, SYM_ADD, SYM_ADD_X, HASH_LINK_X) keep EVERY boundary of the window after the sampled entries (the first and every 600th;
+  // SYM_FIND every 150th, window 64, since its inline window test is the new code). The DENSE routines (HASH_BUILD_X, CS_GROW_X: one entry; CS_LEAVE) run loops, so their 60-boundary window repeats the same instructions: stride 3, plus every
   // boundary whose instruction address has not been tried yet in that routine (every distinct instruction address of the window is interrupted at least once; only repeats of an address are skipped).
   const pick = new Set(), seen = {}, addrDone = {};
   trace.forEach((pc, i) => {
-    if (!inComp[i]) return;
-    const nm = names.find(([, a]) => a === pc);
+    const nm = names.find(([, a, bank]) => a === pc && (bank === 3 ? inComp[i] : inB2[i]));
     if (!nm) return;
     const n = nm[0];
     seen[n] = (seen[n] ?? 0) + 1;
-    const dense = ['HASH_BUILD', 'CS_GROW'].includes(n), every = n === 'SYM_FIND' ? 150 : ['CS_SHOW', 'SYM_ADD', 'HASH_LINK'].includes(n) ? 600 : 1;
+    const dense = ['HASH_BUILD_X', 'CS_GROW_X'].includes(n), every = n === 'SYM_FIND' ? 150 : ['CS_SHOW', 'SYM_ADD', 'SYM_ADD_X', 'HASH_LINK_X'].includes(n) ? 600 : 1;
     if (seen[n] % every !== 1 && every !== 1) return;
     const win = dense ? 60 : n === 'SYM_FIND' ? 64 : 24;
     for (let j = 0; j < win; j++) {

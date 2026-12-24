@@ -17,6 +17,8 @@ CC_CLOSE_ADDR       EQU $3FF9
 CC_CINIT_ADDR       EQU $3FF6
 CC_SYMREL_ADDR      EQU $3FF3
 CC_CHUNK_ADDR       EQU $3FF0
+CC_REPAIR_ADDR      EQU $3FE1             ; P12.5b pick 6: CS_REPAIR_X and SYM_ADD_X (banks/ln_symadd.inc), below SV_E_ADDR
+CC_SYMADD_ADDR      EQU $3FDE
 FMSG_ADDR           EQU $3FE7             ; P6.6b S0: the file commands' message texts (banks/ln_fmsg.inc)
 SV_E_ADDR           EQU $3FE4             ; P6.6b: the session file's per-variable code (banks/ln_sess.inc): A = the operation
 SV_SAVE_OP          EQU 0

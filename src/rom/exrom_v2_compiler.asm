@@ -480,7 +480,9 @@ COMPILER_INIT:
 ; program's variables, labels, procedures and functions); its new symbols go on the log (P6.2: the log's
 ; terminator and a stale hash index are repaired first, D5; the entry B3_E_INIT_SESSION is the exit stub).
 COMPILER_INIT_SESSION:
-        call CS_REPAIR
+        call FARCALL             ; P12.5b pick 6: CS_REPAIR is bank 2's (banks/ln_symadd.inc)
+        DB BANK_NAMES
+        DW CC_REPAIR_ADDR
         call CODE_SESSION        ; P6.3: slot 4 shows the bank the program's code ends in
 COMPILER_INIT_SBASE:
         ld hl,V2_SOURCE_END
@@ -1438,6 +1440,9 @@ EMIT_OP_HALT:              xor a   : jr EMIT_BYTE
                                                        ; byte-pattern guessing needed.
 
 ; COMPILE_HERE -- P6.3 (was COMPILE_RELATIVE_OFFSET): the current bytecode position as a code address. Out: HL = EMIT_PTR, A = EMIT_BANK. Keeps flags (none are set).
+        IF PADV_4 > 0
+        DS PADV_4,$FF        ; P12.5b pick 6: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched; searched again)
+        ENDIF
 COMPILE_HERE:
         ld hl,(EMIT_PTR)
         ld a,(EMIT_BANK)
@@ -4074,8 +4079,7 @@ COMPILE_REPEAT:
 ; then JMPZ to the next arm. A numeric selector only (a string is error 3 from the expression compiler); at least one arm.
 ; Errors: 58 SELECT not followed by ON, 69 the list does not end at = / ELSE / END SELECT (or no first arm).
 ; ---------------------------------------------------------------------------
-SEL_NAME:
-        DB 1
+SEL_NAME        EQU $2002               ; P12.5b pick 6: the bank header's format byte, 1 in banks 2 and 3 alike (SYM_ADD copies the name with bank 2 shown); ASSERTed in both bank files
 ; SEL_REF -- A = 3 (LOAD_VAR) or 4 (STORE_VAR): emits it for the hidden scalar (the wide twin for h >= 1). Destroys AF, BC, DE, HL.
 SEL_REF:
         push af

@@ -14,6 +14,7 @@
     ORG $2000
     DB "LN", 1, BANK_NUMBER, BUILD_ID_HI, BUILD_ID_LO   ; bank header: signature, format 1, bank number, build id (2 bytes)
     ASSERT BANK_NUMBER == BANK_NAMES                    ; HOME's far calls name this bank by BANK_NAMES
+    ASSERT {b $2002} == 1                               ; P12.5b pick 6: SEL_NAME (bank 3) is this byte; SYM_ADD_X copies it from here
     DS $2010 - $, $FF
 E_KW:
     jp NAME_KW                                           ; $2010 = NAME_KW_ADDR
@@ -40,8 +41,13 @@ E_ERRLINE: JP B3_ERRLINE_X                              ; P6.5 e: bank 3's B3_ER
     INCLUDE "banks/ln_compcold.inc"                      ; P12.5b: the compiler's cold routines
     INCLUDE "banks/ln_fmsg.inc"                          ; P6.6b S0: the file commands' messages
     INCLUDE "banks/ln_sess.inc"                          ; P6.6b: the session file's variables
-    ASSERT $ <= SV_E_ADDR
-    DS SV_E_ADDR - $, $FF                                ; the free room is $FF
+    INCLUDE "banks/ln_symadd.inc"                        ; P12.5b pick 6: adding a symbol
+    ASSERT $ <= CC_SYMADD_ADDR
+    DS CC_SYMADD_ADDR - $, $FF                           ; the free room is $FF
+E_CC_SYMADD: JP SYM_ADD_X                                ; P12.5b pick 6
+    ASSERT E_CC_SYMADD == CC_SYMADD_ADDR && $ == CC_REPAIR_ADDR
+E_CC_REPAIR: JP CS_REPAIR_X
+    ASSERT E_CC_REPAIR == CC_REPAIR_ADDR && $ == SV_E_ADDR
 E_SV:   JP SV_X                                          ; P6.6b
     ASSERT $ == FMSG_ADDR
 E_FMSG: JP FMSG_X                                        ; P6.6b S0
