@@ -38,10 +38,16 @@ export default async function run(ctx) {
   for (const f of forms) e.now(f);
   e.want('empty program stays empty', e.lines(), []);
   e.k.type('FILES'); e.dismiss(); e.press('KEY_EDIT'); e.want('EDIT recalls :FILES', e.buf(), ':FILES'); e.press('KEY_F5');
-  e.k.type('for i = 1 to 2'); e.k.type('print i');
+  e.k.type('for i = 1 to 2'); e.k.type('  print i');
   const prog = e.lines();
-  e.want('program typed', prog.length, 2);
+  e.want('program typed', prog.length, 2); e.want('the second line is indented', prog[1].startsWith('  '), true);
+  e.want('the append line starts indented', e.buf(), '  ');
+  e.now('FILES'); e.want('after FILES the append line is indented again', e.buf(), '  ');
   for (const f of forms) e.now(f);
+  e.want('still indented after all forms', e.buf(), '  ');
+  // a space before the ':' of a second statement runs; with none the line is stored (below)
+  e.k.type('FILES : PRINT 1'); e.want('FILES : PRINT 1: listed', e.listed(), true); e.want('FILES : PRINT 1: printed', rowsOf(e.k).includes('1'), true);
+  e.want('FILES : PRINT 1: program', e.lines(), prog); e.dismiss();
   // ENTER with the cursor inside the line
   poke(e.m, e.S('VM_ERROR_CODE'), [0]);
   e.k.key([...Buffer.from('files', 'latin1')]); e.k.wait(); e.press('KEY_CURSOR_LEFT', 'KEY_CURSOR_LEFT'); e.k.key([13]); e.k.wait();
@@ -61,7 +67,9 @@ export default async function run(ctx) {
   e.k.type('CLS');
   e.k.key([...Buffer.from('FILES', 'latin1'), e.S('KEY_CURSOR_UP')]); e.k.wait();
   e.want('Up: stored', e.lines(), ['CLS', 'FILES']); e.want('Up: not run', e.listed(), false);
-  e.toAppend(); e.k.run(); e.want('RUN: listed', e.listed(), true); e.want('RUN: error', e.k.err(), 0); e.dismiss();
+  const at = () => peek(e.m, e.S('CUR_EDIT_INDEX'), 2)[0];
+  e.want('Up: the cursor is on the stored line', [at(), e.buf()], [1, 'FILES']);
+  e.press('KEY_CURSOR_DOWN'); e.want('one Down: the append line', [at(), e.buf()], [2, '']); e.k.run(); e.want('RUN: listed', e.listed(), true); e.want('RUN: error', e.k.err(), 0); e.dismiss();
   // stored: ENTER on the existing line
   e.toAppend(); e.press('KEY_CURSOR_UP'); e.want('cursor on the FILES line', e.buf(), 'FILES');
   e.k.key([13]); e.k.wait(); e.want('ENTER on an existing line: program', e.lines(), ['CLS', 'FILES']); e.want('ENTER on an existing line: not run', e.listed(), false);
@@ -73,6 +81,9 @@ export default async function run(ctx) {
   e = session();
   e.k.program(['FILES', 'PRINT 2']);
   e.want('kit: a first line FILES', e.lines(), ['FILES', 'PRINT 2']);
+  e = session();
+  e.k.program(['CLS', 'FILES', 'PRINT 2']);
+  e.want('kit: a later line FILES', e.lines(), ['CLS', 'FILES', 'PRINT 2']);
   // stored: an inserted blank line
   e = session();
   e.k.type('PRINT 1'); e.press('KEY_CURSOR_UP', 'KEY_INSERT_LINE');

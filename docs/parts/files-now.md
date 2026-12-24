@@ -19,10 +19,10 @@ is stored. `DELETE`, `COPY`, `RAMDISK` do not change.
 - `FILES:PRINT 1` is stored (`:` is not in the rule's list).
 - Up does nothing in an empty program (`V2_NAV`, `.up`: index 0 returns), so a first line `FILES` cannot be stored with Up.
   Type the line that follows first, then insert above it.
-- After Up on the append line the cursor is on the line above the stored one: Down twice reaches the append line.
+- After Up on the append line the cursor is on the stored line: one Down reaches the append line.
 
 ## Tests
 - New: `t2:files-now`.
-- Kits `tests/lib/p81.mjs` and `tests/lib/p91.mjs`: `program()` stores a `FILES` line with Up, Down, Down; a first line
+- Kits `tests/lib/p81.mjs` and `tests/lib/p91.mjs`: `program()` stores a `FILES` line with Up, Down; a first line
   `FILES` goes in above a placeholder `REM` line. No unit changed.
 - Not tried on a Pi 400 or on the board.
