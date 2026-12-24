@@ -351,6 +351,7 @@ const FROZEN = {
 };
 // P6.2b stage B (as built): bank 0 gained ARR_B_LOAD.hl (the wide scratch-entry entry), W_ARR.sf / W_STORE_N_CORE.f (float address by id16: VM_FLOAT_ADDR+3); HOME lost VM_CARVE_PTRS / VM_INIT_SESSION
 // bodies to bank 0 (stubs now: W_CARVE / W_SESSION read the counts) and gained the INPUT store stubs; COMPILE_NEXT.one_pop is the second FOR_POP of a wide NEXT (S2).
+// P12.7 (user windows): VM_ADVANCE_OUTPUT_ROW calls VM_SCROLL_NL (chunk 1) in place of GFX_SCROLL_OUTPUT_UP, so OP_INPUT_STR's C1 list gains it; OP_INPUT_STR does not run in bank 0
 // P12.1 (OD21-f, step 7): OP_INPUT_NUM and OP_INPUT_STR gain the call to VM_INPUT_BACK (HOME, DELETE in INPUT); the rest is unchanged
 // P12.3: the narrow handlers gained their chunk-1 tag-4 slow paths (FOR_DROP, VM_FF_OTHER, VM_CSU_OTHER) and BIND its id tail (VM_PARAM_ID); bank 0 has wide walkers of its own and calls none of them
 const FROZEN_CALLEES = {
@@ -392,7 +393,7 @@ const FROZEN_CALLEES = {
   ],
   "OP_INPUT_STR": [
     "D:INPUT_STR_DONE@chunk1 IO_READ_KEY@HOME VM_ADVANCE_OUTPUT_ROW@HOME VM_COMPUTE_PRINT_ATTR@HOME VM_INPUT_BACK@HOME VM_STR_ALLOC_TEMP@HOME",
-    "C1:INPUT_STR_DONE STR_VAR VM_ERR_STACK_OVERFLOW"
+    "C1:INPUT_STR_DONE STR_VAR VM_ERR_STACK_OVERFLOW VM_SCROLL_NL"
   ],
   "OP_ARR_LOAD": [
     "D:ARR_LOAD1@HOME VM_ERR_ARRAY_TYPE@chunk1",
