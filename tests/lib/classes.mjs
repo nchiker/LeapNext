@@ -20,6 +20,8 @@ const J_INT = new Set(['corpus:fn.int.fneg', 'corpus:fn.int.neg_trunc', 'manual:
 const T_CASES = new Map([['corpus:proc.two_params', [20, 0]], ['corpus:fn.def_two_args', [53, 0]], ['corpus:proc.no_params', [19, 0]], ['manual:app.cerr.ce19', [19, 16]]]);
 // P12.5b (step 9b): class U is this case only (a DEF FN string function, `DEF FN s$(x) = "a"`): the oracle stopped at compile error 50; LeapNext compiles and runs it
 const U_CASES = new Set(['corpus:fn.def_string']);
+// Night fix A: class M is these cases only (a second DIM of an array with the same number of dimensions): the oracle stopped at compile error 38
+const M_CASES = new Set(['corpus:arr.redim', 'corpus:clear.arrays', 'manual:app.cerr.ce38']);
 const strip = (lines) => lines.join('\n').replace(/"[^"]*"/g, '""');
 const word = (text, names) => new RegExp(`(?<![A-Za-z0-9_])(${names})(?![A-Za-z0-9_$])`, 'i').test(text);
 const shows = (base) => (base.rows ?? []).slice(0, 23).some((r) => String(r).trim() !== '');   // the oracle's screen has text in rows 0-22
@@ -54,6 +56,10 @@ function numTrimmed(base, w) {
 }
 
 export const CLASSES = [
+  { id: 'M', name: 'DIM again', ends: 'permanent', tiers: ['t3c', 't3r'],
+    reason: 'class M (night fix A, owner request): DIM of a name that has a DIM, with the same number of dimensions, is allowed (CLEAR then DIM was error 38), so the oracle\'s compile error 38 is gone: the program compiles and runs; the stop, the line, the message and the screen differ by construction',
+    detect: (text, base, witness) => M_CASES.has(witness?.id) && base?.ce === 38 && witness?.rec?.ce === 0,
+    fields: () => true },
   { id: 'U', name: 'P12.5b string functions', ends: 'permanent', tiers: ['t3c', 't3r'],
     reason: 'class U (P12.5b, step 9b): DEF FN name$ returns a string, so the oracle\'s compile error 50 (a name ending in $) is gone: the program compiles and runs, printing nothing; the stop, the message and the screen differ by construction',
     detect: (text, base, witness) => U_CASES.has(witness?.id) && base?.ce === 50 && witness?.rec?.ce === 0,
