@@ -26,7 +26,7 @@ FS_FILE:
 .nv:    ld c,a                               ; C = word
         ld a,(FS_KIND)
         bit 1,a
-        jp nz,FA_CMD                         ; P5.3: ... ARRAY (kind 2), after FP_END
+        jp nz,SF_ROUTE                       ; P5.3: ... ARRAY (kind 2), after FP_END; P6.6b: ... ALL (kind 6)
         and 1
         jr nz,.code
         ld a,c
@@ -111,7 +111,7 @@ FS_PARSE:
         ld hl,FX_TAP
         dec a
         jr z,.cpy
-        ld hl,FX_ARR
+        call SF_EXT                          ; P5.3: .ARR; P6.6b: .LNS
 .cpy:   ld bc,5
         ldir
         or a
@@ -217,7 +217,7 @@ FP_QUAL: xor a
         call FP_SKIP
         or a
         ret z
-        call FA_QUAL                         ; P5.3: ARRAY name (Z = it was; carry = bad)
+        call SF_QUAL                         ; P5.3: ARRAY name (Z = it was; carry = bad); P6.6b: ALL
         jr c,.syn
         ret z
         ld de,FK_CODE
@@ -457,7 +457,7 @@ FP_LOAD_BAS:
         ret c
         ld a,(FS_TOUCH)
         or a
-        call z,FP_RESET
+        call z,SF_GUARD                      ; P6.6b: a session file is refused before the old program goes; else FP_RESET
         push de                              ; the bytes NOT read (not 0 = the end of the file)
         ld hl,256
         or a

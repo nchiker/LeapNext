@@ -23,7 +23,7 @@ export default async function run(ctx) {
   { const E = mk({}, false); E.F.setProgram(['PRINT 1']); chk(E, 'SAVE "x"', 'RUNTIME ERROR 21'); notes.push('no storage part: 21'); }
   // P2.5's own statuses
   { const E = mk({ files: { 'Z.BAS': Uint8Array.from([0x50, 0x00, 0x0D]), 'H.BAS': Uint8Array.from(Buffer.from('PRINT 1\rPRINT 2\r')) } }); E.F.setProgram(['PRINT 1']);
-    chk(E, 'LOAD "Z"', 'BAD FILE'); E.F.setProgram(['PRINT 1']); chk(E, 'VERIFY "H"', 'VERIFY FAILED'); chk(E, 'SAVE "x" ALL', 'SYNTAX ERROR'); chk(E, 'SAVE "x', 'SYNTAX ERROR'); notes.push('12 BAD FILE, 13 VERIFY FAILED, 14 SYNTAX ERROR'); }
+    chk(E, 'LOAD "Z"', 'BAD FILE'); E.F.setProgram(['PRINT 1']); chk(E, 'VERIFY "H"', 'VERIFY FAILED'); chk(E, 'SAVE "x" ALLX', 'SYNTAX ERROR'); chk(E, 'SAVE "x', 'SYNTAX ERROR'); notes.push('12 BAD FILE, 13 VERIFY FAILED, 14 SYNTAX ERROR'); }
   { const E = mk({ files: { 'HUGE.BAS': Uint8Array.from(Buffer.from(Array.from({ length: 1800 }, () => 'REM ' + 'h'.repeat(251) + '\r').join(''))) } }); chk(E, 'LOAD "HUGE"', 'PROGRAM FULL'); if (E.F.end() !== E.F.START) bad.push('PROGRAM FULL left a program'); notes.push('15 PROGRAM FULL (empty program)'); }
   // a missing file leaves the program, the session and the Array Store alone
   { const E = mk(); const F = E.F; F.type('NEW'); F.type('A = 5'); F.type('DIM z(100)'); F.type('PRINT A'); F.type('RUN'); F.dismiss();

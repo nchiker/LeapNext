@@ -42,7 +42,7 @@ export default async function run(ctx) {
   const want = (tag, r, a) => { if (!r.carry || r.a !== a) bad.push(`${tag}: ${JSON.stringify({ c: r.carry, a: r.a })}, wanted status ${a}`); if (!closed3()) bad.push(`${tag}: handle 3 left open`); };
   want('not found', file(1, '"NONE"'), 22);
   want('bad name', file(0, '"a b"'), 23);
-  want('syntax: ALL', file(0, '"x" ALL'), 14);
+  want('syntax: ALLX', file(0, '"x" ALLX'), 14);
   want('syntax: open quote', file(0, '"x'), 14);
   want('bad file: an empty .TAP', file(1, '"EMPTY" CODE 40000'), 12);
   want('bad file: VERIFY CODE of an empty file', file(2, '"EMPTY" CODE 40000'), 12);
