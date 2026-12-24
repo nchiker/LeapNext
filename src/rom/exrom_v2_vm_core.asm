@@ -2619,7 +2619,7 @@ VM_FOR_POP5_AT:
 ; compiler.asm's COMPILE_NEXT), so the frame is popped exactly once
 ; regardless of which path exits the loop.
 OP_FOR_POP:
-        ld hl,(VM_CSP)
+        call FOR_POP_TOP        ; HL = VM_CSP; an empty stack is the underflow (night fix C; the same 3 bytes)
         ld a,(hl)
         cp T_FOR
         jp nz,VM_FOR_POP_OTHER  ; P12.3: T_WHEN frames above the loop's stay; else the underflow

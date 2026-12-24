@@ -93,6 +93,16 @@ FOR_DROP:
     pop bc
     ret
 
+; FOR_POP's read of the top: HL = VM_CSP. An empty stack is the underflow here: the byte at RT_BOT is a variable's record, and a FLOAT record's first byte reads as T_FOR. Destroys F, DE.
+FOR_POP_TOP:
+    ld hl,(VM_CSP)
+    ld de,(RT_BOT)
+    or a
+    sbc hl,de
+    add hl,de
+    ret nz
+    jp VM_ERR_CALL_STACK_UNDERFLOW
+
 ; FOR_POP with something else than its frame on top: A = the tag
 VM_FOR_POP_OTHER:
     cp T_WHEN
