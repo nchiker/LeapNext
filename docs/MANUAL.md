@@ -127,7 +127,7 @@ SAVE "scores" ARRAY a
 LOAD "scores" ARRAY a
 SAVE "names" ARRAY n$
 ```
-These are typed commands. A loaded array is kept in the array store until `NEW`. A later `DIM` of the same name must have the same shape, or you get `ARRAY SIZE MISMATCH`. `SAVE` of an array that does not exist says `ARRAY NOT DIMD`.
+These are typed commands. A keyword as the array name (`LOAD "x" ARRAY print`) is `SYNTAX ERROR`; a string array may still be called `print$`. A loaded array is kept in the array store until `NEW`. A later `DIM` of the same name must have the same shape, or you get `ARRAY SIZE MISMATCH`. `SAVE` of an array that does not exist says `ARRAY NOT DIMD`.
 
 ### Pictures
 `SAVE "shot" PICTURE` and `LOAD "shot" PICTURE` are program statements. They save or load the picture being drawn on, with its colours. Loading a picture from another mode switches the mode. Typed without a colon, the line is stored in the program; `:SAVE "shot" PICTURE` does it at once.
@@ -214,7 +214,8 @@ a(3) = 2.5
 - Sizes may be calculated: any whole number from 1 to 65,535 is accepted as a size (each dimension up to 32,767 [CHECK: which of the two limits applies]). A fraction is error 11, zero or less error 10, 65,536 or more error 64.
 - String arrays have one dimension. The second number is the width, 2-255, default 16. An element holds width - 1 characters (at most 254).
 - `DIMN(a)` gives the first dimension of a numeric array.
-- One array name has one number of dimensions in the whole program. A second `DIM` with another number of dimensions is error 38 (`DIM a(3)` then `DIM a(3, 3)`); with the same number it makes a new, empty array. A stored string array (`LOAD ... ARRAY`) keeps its width: another width is error 65.
+- One array name has one number of dimensions in the whole program. A second `DIM` with another number of dimensions is error 38 (`DIM a(3)` then `DIM a(3, 3)`); with the same number it makes a new, empty array, for example after `CLEAR`. Without `CLEAR`, a larger `DIM` takes new memory and the old is given back only by `CLEAR` or `RUN`. A `DIM` of an array parameter in its own `PROC` is also error 38. A stored array (`LOAD ... ARRAY`) keeps its elements when the new `DIM` has its shape, and is error 65 otherwise; a stored string array also keeps its width.
+- After a program stops inside a `PROC` whose own array has a stored array's name, typed statements read the stored array.
 
 ### Flow
 **IF.** Block form:
@@ -241,7 +242,7 @@ FOR i = 1 TO 10 STEP 2
   PRINT i
 NEXT i
 ```
-`STEP` and the name after `NEXT` are optional.
+`STEP` and the name after `NEXT` are optional. `EXIT FOR` reached without its `FOR` (by `GOTO` into the loop) is error 7.
 
 **REPEAT.** The name is required.
 ```
@@ -358,7 +359,7 @@ x counts from the left, y **from the top**. The screen size depends on the mode.
 | `FRAME x0, y0, x1, y1` | box outline |
 | `INVERT x0, y0, x1, y1` | flips the pixels of a box |
 | `CPLOT x, y` | a big 4 x 4 pixel on a 64 x 48 grid |
-| `COPY x0, y0, x1, y1 TO tx, ty` | copies a box of pixels |
+| `COPY x0, y0, x1, y1 TO tx, ty [, p]` | copies a box of pixels to the drawn picture, from picture p (0 or 1; left out: the drawn one). Another p is error 14 |
 | `POINT(x, y)` | 1 if the pixel is set |
 | `PIXEL(x, y)` | the colour number of the pixel |
 
@@ -388,9 +389,20 @@ There are two pictures, 0 and 1.
 | `HIT(n, m)` | 1 if the two shown sprites overlap now |
 | `FRAMES()` | frame counter 0-65535 (60 a second) |
 
+**Many sprites at once.** `MOVE s(,) [, n]` takes a number array with two dimensions: row `i` is sprite `n + i` (n is 0 if left out).
+- 2 columns (x, y) place each sprite; the array is not changed.
+- 4 or more columns (x, y, dx, dy) move x and y by dx and dy and bounce at the screen edges; all four are written back. Later columns are yours.
+- Set each sprite up with `SPRITE` first. Shapes, mirroring and hidden sprites stay as they are.
+- Numbers are rounded to whole numbers (halves go up). dx and dy run from -255 to 255.
+- All sprites of one `MOVE s(,)` change in the same frame. It waits, at most one frame, until any sprite change not yet shown has been shown, so a loop of it needs no `PAUSE`. After `FLIP` the change shows with the next `FLIP`.
+- Several `MOVE s(,)` in one frame: put them in rising order of n; they then show together.
+- `DIM` the array earlier in the program text (else error 42). Error 10: not yet `DIM`'d. Error 14: 1 or 3 columns, more than 64 rows, rows past sprite 63, or a number out of range; then nothing is changed.
+- From the classic `*sprites MOVE`: y counts from the top here. Use `H - 16 - y` and `-dy`, where H is 176, or 368 in modes 5 and 6.
+
 - A value out of range is error 14.
 - The bottom 16 lines (last two text rows) do not move with `CAMERA` and show no sprites.
 - At most 16 sprites on one line; lower numbers are on top.
+- On a board without sprites `TOUCH(n)` and `HIT(n, m)` are 0.
 - `MODE` and `RUN` hide sprites and reset the camera. Shapes stay until power off. The ROM clears all 256 shapes at power-on.
 - The old Leap cell sprites are gone. An old `MOVE slot,row,col` or `HIDE slot` now means something else.
 
@@ -528,7 +540,7 @@ Messages with words: `STACK OVERFLOW`, `OUT OF MEMORY`, `ARRAY SIZE MISMATCH`, `
 | 28 | missing comma in a drawing, sprite or `FPRINT` statement |
 | 29-31 | function: no `(`, `,` or `)` |
 | 32-37 | `DIM` written wrongly (32 also `LPRINT`) |
-| 38 | array declared twice, or used with another number of dimensions |
+| 38 | array used with another number of dimensions, or `DIM` of an array parameter in its own `PROC` |
 | 41, 42 | array index not closed; array never DIM'd |
 | 43 | `INPUT` without a variable |
 | 44, 58 | `EXIT` without `FOR` or a loop name; 58 also a missing name after `REPEAT`, `SELECT` without `ON`, `WHEN` without `ERROR` |

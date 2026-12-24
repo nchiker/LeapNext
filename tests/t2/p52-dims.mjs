@@ -39,7 +39,9 @@ export default async function run(ctx) {
   go('size 65536 (a float of 65,536 or more)', ['DIM a(65536)'], { ve: 64 });
   go('size 1.5', ['DIM a(1.5)'], { ve: 11 });
   go('string width from a variable', ['w = 9', 'DIM a$(3, w)'], { ce: 34 });
-  go('the same name twice', ['DIM a(3)', 'DIM a(4)'], { ce: 38 });
+  // night fix A: a second DIM with the same number of dimensions makes a new, empty array; another number is still error 38
+  go('the same name twice', ['DIM a(3)', 'a(2) = 7', 'DIM a(4)', 'PRINT a(2); " "; DIMN(a)'], { out: ['0 4'] });
+  go('the same name with more dimensions', ['DIM a(3)', 'DIM a(3, 3)'], { ce: 38 });
   go('literal 0', ['DIM a(3, 0)'], { ce: 35 });
   go('five dimensions', ['DIM a(1, 1, 1, 1, 1)'], { ce: 37 });
   go('too few subscripts', ['DIM a(2, 2)', 'PRINT a(1)'], { ce: 41 });
