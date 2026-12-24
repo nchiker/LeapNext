@@ -3,6 +3,7 @@
 // Tried boundaries (see the sample comment below: hot routines every boundary of the sampled windows, loop routines stride 3 plus every distinct address). The end state must equal the
 // reference (an interrupt before the first boundary): registers, SP, IFF, GATE_SHOWN, $32, GATE_JP, all RAM but the free stack below SP and FRAMES, the added RAM; in every ISR run no instruction in the gate or in $2000-$3FFF,
 // and $32 and GATE_SHOWN as the ISR found them. Control: a handler that spoils the gate's saved bank word is seen (as t4:p44-compile-far).
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { runUntil, typeKeys, peek, w16, doorCounts, poke, addedRamHashExcept, chipPort } from '../../tools/machine.mjs';
 import { session } from '../lib/p53.mjs';
@@ -11,7 +12,14 @@ import { standalone } from '../lib/standalone.mjs';
 
 const MARK = 0xF600, STACK_LOW = 0xFA00, RAM = 0x4000, NONE = 4096;
 
-export default async function run(ctx) {
+// Split (P6.6b ruling, as RUNBOOK 12.4): the sorted boundary list is dealt out in turn, place j to shard j % 4, so the four units together interrupt exactly the boundaries the single unit did. Each shard builds the whole list and
+// asserts the coverage rules on it, asserts that it ran its whole share, and runs the reference, the plain run, the control and the end check itself.
+const SHARDS = ['p62-isr-1', 'p62-isr-2', 'p62-isr-3', 'p62-isr-4'];
+export function cases() { return SHARDS; }
+
+export async function run(ctx, id) {
+  const shard = SHARDS.indexOf(id);
+  if (shard < 0) throw new Error(`no shard ${id}`);
   const bad = [], notes = [];
   const sess = session(ctx), { m, F } = sess, st = m.cpu.state;
   const SY = ctx.syms('build-exrom', 'build-home', 'build-bank3'), S = (n) => SY.get(n);
@@ -132,14 +140,15 @@ export default async function run(ctx) {
   for (const k of pick) if (k < trace.length && in2(k)) covered2.add(trace[k]);
   trace.forEach((pc, i) => { if (in2(i) && !covered2.has(pc)) { pick.add(i); covered2.add(pc); } });
   let tried = 0, fails = 0, first = null;
-  const interrupted = new Set();
-  for (const at of [...pick].filter((i) => i < trace.length).sort((a, b) => a - b)) {
-    if (inComp[at]) interrupted.add(trace[at]);
-    if (in2(at)) interrupted2.add(trace[at]);
+  const interrupted = new Set();   // over the whole list: the four shards together
+  const list = [...pick].filter((i) => i < trace.length).sort((a, b) => a - b), mine = list.filter((_, j) => j % SHARDS.length === shard);
+  for (const at of list) { if (inComp[at]) interrupted.add(trace[at]); if (in2(at)) interrupted2.add(trace[at]); }
+  for (const at of mine) {
     tried++;
     const r = pass(s2, site2 + 4, at), d = !r.injected && !r.fault ? 'no interrupt was injected' : differs(ref, r, s2.regs.sp);
     if (d) { fails++; first ??= `at ${at} ($${trace[at].toString(16)}): ${d}`; }
   }
+  if (tried !== mine.length || tried < Math.floor(list.length / SHARDS.length)) bad.push(`shard ${id} ran ${tried} of its ${mine.length} boundaries`);
   if (fails) bad.push(`${fails} of ${tried} interrupted runs differ; first ${first}`);
   for (const [n] of names) if (!seen[n]) bad.push(`${n} was never entered in the compile (the unit does not test it)`);
   const missed = [...executed].filter((a) => !interrupted.has(a)).sort((x, y) => x - y);
@@ -152,7 +161,7 @@ export default async function run(ctx) {
   if (missed2.length) bad.push(`bank 2 coverage: ${missed2.length} of ${executed2.size} executed addresses never interrupted, first $${missed2[0].toString(16)}`);
   for (const [n, a] of [['LABEL_CHECK_ALL_X', B2('LABEL_CHECK_ALL_X')], ['CHUNK_REFILL_X', B2('CHUNK_REFILL_X')], ['the CC_SHOW miss path', B2('CC_SHOW.hit') - 4]]) if (!executed2.has(a) || !interrupted2.has(a)) bad.push(`bank 2: ${n} never ran or was never interrupted`);
   notes.push(`bank 2: ${executed2.size} distinct addresses executed, ${executed2.size - missed2.length} interrupted`);
-  notes.push(`${trace.length} boundaries, ${tried} interrupted; entries seen ${JSON.stringify(seen)}; coverage: ${executed.size} distinct table-code addresses executed, the windows reach ${windowCovered}, ${executed.size - missed.length} interrupted at least once, 0 missed required`);
+  notes.push(`${trace.length} boundaries, ${tried} of ${list.length} interrupted in this shard (list ${createHash('sha256').update(list.join()).digest('hex').slice(0, 12)}); entries seen ${JSON.stringify(seen)}; coverage: ${executed.size} distinct table-code addresses executed, the windows reach ${windowCovered}, ${executed.size - missed.length} interrupted at least once, 0 missed required`);
   // control: the gate frame's old-bank word is spoiled after the ISR, as in t4:p44-compile-far
   const at0 = inComp.indexOf(true), frame = s2.regs.sp - 4;
   let was = null;
@@ -166,4 +175,4 @@ export default async function run(ctx) {
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join('; ') : notes.join(' | ') + '; control seen' };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't1:p62-isr');
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await standalone((ctx) => run(ctx, process.argv[2]), `t1:${process.argv[2]}`);
