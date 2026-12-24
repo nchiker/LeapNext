@@ -73,7 +73,6 @@ NAMES = (
     "GFX_CLS_ATTR",              # P3.1: the text driver (replaces GFX_SET_ATTR and GFX_CLEAR_ROW_TEXT)
     "GFX_STATUS_BAR",
     "GFX_CELL_DEFAULT",
-    "TXT_CELL_B",                # P3.1: bank 4 draws cells through the slot-0 drawer
     "GFX_PRINT_STRING_ATTR",     # P3.3: bank 4 puts the narrow print path in TXT_PVEC
     "VM_PRINT_WIDE",             # P3.3: the wide path's far-call stub (HOME chunk 1), also put in TXT_PVEC
     "MAP_S2",                    # P4.3: the shadow-checked window mappers FILL uses (slot 0); they replace LN_SCRMAP

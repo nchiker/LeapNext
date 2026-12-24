@@ -117,24 +117,15 @@ PX_OV       EQU $F54D        ; 1: OVER, 0 or 1
 PX_CL       EQU $F54E        ; 1: nonzero = clamp (a statement), 0 = clip (a point outside draws nothing)
 PX_XMAX     EQU $F54F        ; 2: the mode's largest x (255 or 511)
 PX_YMAX     EQU $F551        ; 2: the mode's largest y (191 or 383)
-PX_BOX      EQU $F553        ; 4: the line's cell box: column low, column high, row low, row high
 ; P3.5: the statement cells (the spare run $F557-$F7FF, after the pixel cells), and the box scratch. Scratch: set before each use; nothing keeps them between statements.
 S5_A0       EQU $F557        ; 12: the statement's values (6 words), the first in S5_A0 (COPY ... ,picture: a 7th word lies in S5_X0, read before S5_X0 is written)
 S5_X0       EQU $F563        ; 2: the box after clipping (signed 16-bit, ordered): x0 y0 x1 y1
 S5_Y0       EQU $F565        ; 2
 S5_X1       EQU $F567        ; 2
 S5_Y1       EQU $F569        ; 2
-S5_FL       EQU $F56B        ; 1: the box's edge flags (bit 0 top, 1 bottom, 2 left, 3 right visible); bit 7: draw the outline only (FRAME)
-S5_BUF      EQU $F56C        ; 11: a cell's question answer: 8 pattern bytes, ink, paper, flags
-S5_MASK     EQU $F577        ; 8: the cell's mask of the shape
-S5_R0       EQU $F57F        ; 1: first cell row, last cell row, first cell column, last cell column of the box
-S5_R1       EQU $F580        ; 1
-S5_C0       EQU $F581        ; 1
-S5_C1       EQU $F582        ; 1
-S5_R        EQU $F583        ; 1: the cell in hand
-S5_C        EQU $F584        ; 1
-S5_XM       EQU $F585        ; 1: the cell's x mask (bits of the box inside the cell); 1: its edge bits
-S5_EB       EQU $F586        ; 1
+S5_FL       EQU $F56B        ; 1: the box's edge flags (bit 0 top, 1 bottom, 2 left, 3 right visible)
+S5_BUF      EQU $F56C        ; 11: scratch of MEMCOPY (ln_hw.inc) and the sprite words
+S5_OP       EQU $F585        ; 1: BLOCK FRAME INVERT CPLOT: the word's part of command 4's parameter 15 ($F577-$F584 and $F586 are free since P13.D stage 3)
 S5_BX       EQU $F587        ; 2: command 4's box: x, y, w, h
 S5_BY       EQU $F589        ; 2
 S5_BW       EQU $F58B        ; 2
@@ -142,11 +133,6 @@ S5_BH       EQU $F58D        ; 2
 F5_XL       EQU $F599        ; 2: FRAME's and ROW1's scratch (named for FILL's state, where they lay)
 F5_XR       EQU $F59B        ; 2
 F5_Y        EQU $F59D        ; 2
-S5_YL       EQU $F5B8        ; 1: the cell row's first and last scanline of the box, its top and bottom edge scanline (8 = none), the scanline in hand
-S5_YH       EQU $F5B9
-S5_TR       EQU $F5BA
-S5_BR       EQU $F5BB
-S5_K        EQU $F5BC
 F5_TCH      EQU $F5C0        ; 384 bytes of fixed RAM to $F73F (FILL's touched-cell bits until P13.D; now the cells below)
 ; P4.7d: the area holds the undo copy of the last deleted line and the
 ; definition search's cells. UNDO_OK is zeroed after every command and at cold start.

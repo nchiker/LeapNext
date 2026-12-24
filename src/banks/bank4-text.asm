@@ -820,7 +820,7 @@ P36_PAD EQU 10                              ; P13.D 2b: 53 -> 10; P7.2: 57 -> 53
     INCLUDE "banks/ln_px.inc"
 
 ; POINT and PIXEL(): HL = x, DE = y (each to the nearest edge) -> A = 1 if the pixel is not its cell's paper (question $80, answer byte 0), B = its colour number (byte 1).
-    DS 27, $FF                               ; P12.7: no instruction starts at a fetch-watched address (t1:p33-banks-watched)
+    DS 26, $FF                               ; P13.D stage 3 (27 -> 26); P12.7: no instruction starts at a fetch-watched address (t1:p33-banks-watched)
 B4_POINT:
     push de
     push hl
@@ -984,7 +984,7 @@ B4_LINES:
     ret
 
 PX_END:
-P13D_PAD4 EQU 2
+P13D_PAD4 EQU 3
     IF P13D_PAD4 > 0
     DS P13D_PAD4,$FF                        ; P13.D 2b: the second pad (t1:p33-banks-watched)
     ENDIF

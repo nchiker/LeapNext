@@ -1028,6 +1028,11 @@ INVERT x0, y0, x1, y1
 
 A filled box, a box outline, and flipping the pixels of a box. The corners may be in either order.
 
+`INVERT` in modes 1 and 2 with `INK` and `PAPER` 0-7 sets the pixels the other way round and gives the cells the print colours. In modes
+3-6 (and in modes 1-2 with a colour above 7, or after `LOAD ... PICTURE`) it swaps each cell's own two colours and ignores `INK`,
+`PAPER`, `BRIGHT`, `FLASH`, `INVERSE` and `OVER`; nothing shows where a cell's ink equals its paper, and a second `INVERT` of the same
+box puts the picture back. For the other effect there, use `OVER 1 : BLOCK`.
+
 ```basic
 INK 1 : BLOCK 20, 20, 100, 80
 INK 2 : FRAME 110, 20, 200, 80
