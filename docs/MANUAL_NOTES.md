@@ -1,6 +1,6 @@
 # Manual notes (for P11.2, step 13, which writes the manual)
 
-LeapNext has no manual yet. These are the sentences owed to it, collected where they were found. Started in step 7 (P12.1). Marks: [R] read in source, [D] taken from a document, [M] measured. Not tried on a Pi 400.
+The manual is now `docs/MANUAL.md` (full draft, 2026-12-24) and is what to correct. These were the sentences owed to it, collected where they were found. Started in step 7 (P12.1). Marks: [R] read in source, [D] taken from a document, [M] measured. Not tried on a Pi 400.
 
 ## Warnings owed since steps 2-6 (HANDOFF_STEP7 3(f))
 1. **REG** [R ln_hw.inc guard; vendor/hw-core/core/*.js]. The guard refuses only registers `$10-$1F`, `$30-$3F`, `$4A`, `$F0-$FF` (PLAN 1.7). Everything else is written: the SCLD 2 registers `$40-$49` (`$45` the stock-screen link and video-ROM switch, `$48` the video window base, `$44` banks), `$50-$6F` (drawing engine and sprites), `$20-$2F` keyboard (`$24` bit 0 stops new keys pressing stock keys), `$A0-$BF` Pi, `$C0-$CF` storage, `$D0-$DF` network. Wording: "REG writes the hardware directly; outside the registers this manual documents, a write can leave the screen, keyboard, files or network in a state LeapNext does not expect, until NEW or a reset."
@@ -11,10 +11,10 @@ LeapNext has no manual yet. These are the sentences owed to it, collected where 
 6. **Error 6 example** [D STATUS_HISTORY.md:37 item 11]: carried from step 4; check the wording when the manual quotes error 6.
 7. **Words that are no longer free names:** `save`, `load` (statements since P8.2), the sprite words `SPRITE MOVE SHOW HIDE GRAB` and the functions `TOUCH`, `HIT` (class G, P7.2), `REPEAT`, `SELECT` (step 7) and every other keyword of PLAN 2.
 
-## FPGA board checks (SC17, SC18; 2026-12-22)
+## FPGA board checks (SC17; 2026-12-22)
 Sprite shapes 0-255 read empty after a cold start [R: the simulator; not tried on the board or a Pi 400].
 - **Video memory is not all cleared.** `REG 65,n` sets a mode without clearing video memory, and memory outside the current mode's pictures is not cleared either (`MEMCOPY` can read it).
-- **Speed on the FPGA board.** In a picture mode `SPEED()` is 1, also after `SPEED 4`, while `MAXSPEED()` gives the ceiling: a program that waits for them to match never ends.
+- **Speed on the FPGA board.** Out of date: the picture-mode limit (SC18) was ended by the board project's decision F-181 (its notes, reported, not checked here).
 - **`MEMCOPY` on the FPGA board.** Banks 256-319 (video memory) give error 15 until the board's DMA to video memory is built.
 
 ## Step 7 (P12.1, P12.2, OD21 a-g)
