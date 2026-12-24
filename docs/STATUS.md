@@ -7,14 +7,14 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 | Item | Value |
 |---|---|
 | Last closed step | **Step 11a** (warm start), closed 2026-12-23: `65f2fcf`..`ee6bb7b`, build `fb8da0f175a4`, `ref-p66`. Before it P12.9 `256d408`..`8b494dd` |
-| In progress | **11b, stopped at the full run** (2026-12-23). Built S0-S3, code review fixed (`fd628b8`, local). Full run on it: 484 pass, **3 fail**, 1,907 skip: `t1:p66-session-damage` (lint: the new case imports from `vendor/`), `t2:p64-pointer-list` (`SV_SAVE.stored` reads `RT_BOT` and `RT_LIMIT`, not in the frozen list), `t1:p62-isr` (killed, machine loaded). T5 and the close are not done |
+| In progress | **11b, stopped before T5** (2026-12-24). Built, code review fixed, two test faults fixed (`9d55dbc`, local). `--all` on it: 24 pass, **1 fail**, 2,369 skip. The fail is `t1:p62-isr`, killed at the runner's 20-minute limit twice (full CPU the second time, machine load 7-8); it has not passed on an 11b build. An existing unit failing twice goes to Opus (RUNBOOK 7). T5 and the close are not done |
 | Pushed | All of `main`, step 11a included |
 | Last full run | On `fb8da0f175a4`: 0 fail, in three parts (t3c + t3r at the fix commit; an `--all` stopped by a time limit at 23:50 UTC, no failure; an `--all` that finished, 366 pass, 0 fail, 2,026 skip). `t1:p62-isr` takes about 15 min alone and nearly hits the runner's 20-minute limit under load. T5 `--part P6.6 --column Final`: 13/13, boot 84.26 frames (`docs/SPEED.md`) |
 | Size \(free\) | On `ee6bb7b`: HOME below the shim 732 (floor 704), bank 0 1,579 (floor 1,500), bank 2 4,431, bank 3 250, bank 4 647, bank 6 1,676; bank 1 and 5 unchanged. Boot with no program 84-86 frames (limit 90); with a kept program 100 at 1,000 lines, 143 at 10,000 |
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 or later has been tried on a Pi 400 |
 
 ## Start here (next session)
-First finish 11b: fix the two test faults above, rerun (`--all` selects what is left), then T5 and the close. The text below is from before 11b was built.
+First finish 11b: settle `t1:p62-isr` (Opus; slow or a hang is not known), rerun `--all`, then T5 and the close. The text below is from before 11b was built.
 11b: first a short Opus check of `P6.6.md` section 3 (RUNBOOK 12). **HOME floor:** 732 B free below the shim, floor 704, so 28 B are usable and 11b plans at least 110: its note must find the room or ask the owner before it is built. 11b's T5: `ref-p66` exists, so `--make-ref P6.6` refuses without `--force --reason`; settle the name first. Never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Name the model on every subagent call.
 
 ## Next
