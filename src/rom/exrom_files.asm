@@ -47,36 +47,17 @@ V2_FILE_CMD:
     call V2_FILE_REFRESH
 .touched:
     pop af
-    jr c,.err
-    ld hl,V2_FILE_MSG_SAVED
-    or a
-    jr z,.show
-    ld hl,V2_FILE_MSG_LOADED
-    dec a
-    jr z,.show
-    ld hl,V2_FILE_MSG_VERIFIED
-    jr .show
-.err:
-    ld hl,V2_FILE_MSG_BADFILE
-    cp 12
-    jr z,.show
-    ld hl,V2_FILE_MSG_VFAIL
-    cp 13
-    jr z,.show
-    ld hl,V2_MSG_SYNTAX
-    cp 14
-    jr z,.show
-    ld hl,V2_MSG_FULL
-    cp 15
-    jr z,.show
-    ld hl,V2_FILE_MSG_NOTDIMD
-    cp 16
-    jr z,.show
-    call V2_RUNTIME_MSG                  ; 66 BREAK; 21-31 "RUNTIME ERROR n" (the texts belong to P3.1/P8.1)
+.msg:
+    rst $30                              ; P6.6b S0: the text is bank 2's (FMSG_X): HL = V2_STATUS_BUF; carry = a run-time code
+    DB BANK_SRC
+    DW FMSG_ADDR
+    call c,V2_RUNTIME_MSG                ; 66 BREAK; 21-31 "RUNTIME ERROR n" (the texts belong to P3.1/P8.1)
     jr .show
 .bare:
     call V2_HIST_REC
-    ld hl,V2_MSG_SYNTAX                  ; the bare word
+    ld a,14                              ; the bare word: SYNTAX ERROR
+    scf
+    jr .msg
 .show:
     call V2_SHOW_MESSAGE
     or a
@@ -130,15 +111,4 @@ V2_FILE_PLAIN:
 V2_FILE_KW_SAVE: DB "SAVE",0
 V2_FILE_KW_LOAD: DB "LOAD",0
 V2_FILE_KW_VERIFY: DB "VERIFY",0
-V2_FILE_MSG_SAVED: DB "SAVED",0
-    ASSERT $ - V2_FILE_MSG_SAVED <= 20
-V2_FILE_MSG_LOADED: DB "LOADED",0
-    ASSERT $ - V2_FILE_MSG_LOADED <= 20
-V2_FILE_MSG_VERIFIED: DB "VERIFIED",0
-    ASSERT $ - V2_FILE_MSG_VERIFIED <= 20
-V2_FILE_MSG_BADFILE: DB "BAD FILE",0
-    ASSERT $ - V2_FILE_MSG_BADFILE <= 20
-V2_FILE_MSG_NOTDIMD: DB "ARRAY NOT DIMD",0
-    ASSERT $ - V2_FILE_MSG_NOTDIMD <= 20
-V2_FILE_MSG_VFAIL: DB "VERIFY FAILED",0
-    ASSERT $ - V2_FILE_MSG_VFAIL <= 20
+; P6.6b S0: the message texts are in bank 2 (banks/ln_fmsg.inc)

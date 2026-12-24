@@ -17,6 +17,7 @@ CC_CLOSE_ADDR       EQU $3FF9
 CC_CINIT_ADDR       EQU $3FF6
 CC_SYMREL_ADDR      EQU $3FF3
 CC_CHUNK_ADDR       EQU $3FF0
+FMSG_ADDR           EQU $3FE7             ; P6.6b S0: the file commands' message texts (banks/ln_fmsg.inc)
 SRC_LOADING         EQU $E273             ; 1: P6.6: a LOAD is storing lines (RAM_MGR + 25; 0 at cold start): while it is set the head block is not signed, so a Reset gives the empty program
 SRC_LINES           EQU $E269             ; 2: records in all blocks (RAM_MGR + 15; at most 32,767)
     ENDIF
