@@ -88,8 +88,10 @@ export function parse(b) {
 }
 
 // a booted machine with a disk; bad collects the faults
-export function kit(ctx, bad, { files = {}, memory = 'plus-512k', ...disk } = {}) {
-  const SY = ctx.syms('build-exrom', 'build-home'), d = diskHost({ files, ...disk }), m = ctx.machine('full', { images: 'build', disk: d.host, memory }), F = fileKit(m, SY);
+export function kit(ctx, bad, { files = {}, memory = 'plus-512k', onHost = null, ...disk } = {}) {
+  const SY = ctx.syms('build-exrom', 'build-home'), d = diskHost({ files, ...disk });
+  onHost?.(d.host);            // before the machine: the storage part takes the host's functions when it is built
+  const m = ctx.machine('full', { images: 'build', disk: d.host, memory }), F = fileKit(m, SY);
   F.boot();
   // a typed command: the row-23 text, and the file handle is closed after it
   const cmd = (line) => { const t = F.cmd(line); if (F.own() !== 0 || partHandle(m, 3).state !== 'closed') bad.push(`${line}: handle 3 or FS_OWN left open`); return t; };

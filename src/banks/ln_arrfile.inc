@@ -1,5 +1,5 @@
 ; LeapNext P5.3 (docs/parts/P5.3.md 1.5): SAVE / LOAD "name" ARRAY a, in bank 6 after FP_END. The file "LNA1": "LNA1", kind 1 B (2 numeric, 3 string), dimensions 1 B (1-4; strings 1),
-; each dimension 2 B little-endian (1-32,767), width 1 B (numeric 5; string 2-255), then count x width bytes (numeric: the element form; string: [len][content][zeros]).
+; each dimension 2 B little-endian (1-65,535, as DIM: OD21-g), width 1 B (numeric 5; string 2-255), then count x width bytes (numeric: the element form; string: [len][content][zeros]).
 ; The data pair is mapped straight from here (MAP_DATA, slot 0); the pool pair comes back on every exit. BREAK is the driver's poll, a piece at a time.
 S_NOTDIM    EQU 16
 S_NOMEM     EQU 64
@@ -409,8 +409,6 @@ FA_HEAD:
         inc hl
         ld a,(hl)
         inc hl
-        bit 7,a
-        jp nz,FA_BAD
         or e
         jp z,FA_BAD
         djnz .sz

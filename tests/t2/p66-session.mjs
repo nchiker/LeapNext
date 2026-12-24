@@ -1,8 +1,20 @@
 // P6.6b t2:p66-session (docs/parts/P6.6.md 3, 6): SAVE "x" ALL and LOAD "x" ALL: the file's layout, the text part with its padding, the program brought back, and what a plain LOAD makes of a session file.
 import { pathToFileURL } from 'node:url';
-import { ticks, pressKeys, runFrames, runUntil, typeKeys } from '../../tools/machine.mjs';
+import { ticks, pressKeys, runFrames, runUntil, typeKeys, peek } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
-import { kit, lns, parse, text, latin, int, arr, num, sval, entry, TICKS_PER_FRAME } from '../lib/p66.mjs';
+import { kit, lns, parse, text, latin, int, arr, num, str, sval, entry, reset, TICKS_PER_FRAME } from '../lib/p66.mjs';
+
+// RUN, then BREAK while the program's loop runs (it prints "go" first)
+function breakInLoop(k, bad, tag) {
+  typeKeys(k.m, k.SY, [...latin('RUN'), 13], { maxInstr: 300_000_000 });
+  for (let i = 0; i < 100 && !k.F.rows().slice(0, 23).includes('go'); i++) runFrames(k.m, 5);
+  if (!k.F.rows().slice(0, 23).includes('go')) bad.push(`${tag}: the loop never started: ${k.F.rows().filter((x) => x).join('|').slice(-120)}`);
+  pressKeys(k.m, [[0, 0], [7, 0]], true); runFrames(k.m, 5);
+  if (runUntil(k.m, [k.S('IO_READ_KEY')], { maxInstr: 300_000_000 }).status !== 'HIT') bad.push(`${tag}: BREAK did not stop the loop`);
+  pressKeys(k.m, [[0, 0], [7, 0]], false);
+  if (!k.F.row23().startsWith('BREAK')) bad.push(`${tag}: "${k.F.row23()}", wanted BREAK; ${k.F.rows().filter((x) => x).join('|')}`);
+  k.F.dismiss();
+}
 
 export default async function run(ctx) {
   const bad = [], notes = [];
@@ -41,7 +53,7 @@ export default async function run(ctx) {
     const lines = ['PRINT 1', 'PRINT 2'];
     const k = kit(ctx, bad, { files: { 'S.LNS': lns({ lines }), 'NEW.LNS': lns({ lines, fmt: 2, store: [Buffer.from([9, 9, 9])] }), 'MAGIC.LNS': lns({ lines, magic: 'LNX' }), 'ZERO.LNS': lns({ lines, fmt: 0 }), 'TXT.LNS': text(lines), 'EMPTY.BAS': new Uint8Array(0) } });
     const old = () => { k.F.setProgram(['REM old']); return k.F.prog().toString('latin1'); };
-    for (const f of ['MAGIC', 'ZERO', 'TXT']) { const p = old(); k.chk(`LOAD "${f}" ALL`, f === 'TXT' ? 'BAD FILE' : 'BAD FILE'); if (k.F.prog().toString('latin1') !== p) bad.push(`${f}: the old program went`); }
+    for (const f of ['MAGIC', 'ZERO', 'TXT']) { const p = old(); k.chk(`LOAD "${f}" ALL`, 'BAD FILE'); if (k.F.prog().toString('latin1') !== p) bad.push(`${f}: the old program went`); }
     { const p = old(); k.chk('LOAD "s.lns"', 'BAD FILE'); if (k.F.prog().toString('latin1') !== p) bad.push('a plain LOAD of a session file dropped the old program'); }
     old(); k.chk('LOAD "empty"', 'LOADED'); if (k.F.prog().length !== 0) bad.push('an empty .BAS did not give an empty program');
     old(); k.chk('LOAD "new" ALL', 'NO VARIABLES'); if (!k.F.prog().toString('latin1').includes('PRINT 2')) bad.push('a newer format: the text did not load');
@@ -61,6 +73,7 @@ export default async function run(ctx) {
     if (p.store.length !== 1 || p.store[0].name.toLowerCase() !== 'kept' || !Buffer.concat(p.store[0].data).equals(Buffer.concat([int(10), int(20), int(30)]))) bad.push('the store entry is not in the file as it was loaded');
     for (const [n, v] of [['a', 6], ['b', -32768], ['c', 32767], ['z', 0]]) if (!by.get(n)?.value.equals(int(v))) bad.push(`${n}: ${by.get(n)?.value?.toString('hex')}`);
     for (const n of ['d', 'e']) if (!by.has(n)) bad.push(`${n} is not in the file`);
+    if (by.get('e')?.value.toString('hex') !== '0000000001') bad.push(`e, a decimal zero in the small form: ${by.get('e')?.value.toString('hex')}, wanted 0000000001`);
     if (by.get('t$')?.value !== 'hello' || by.get('u$')?.value !== '') bad.push('the strings differ');
     if (by.has('kept') || by.has('never')) bad.push('an array bound to the store, or not DIM\'d, was written as a variable');
     if (by.get('n')?.data[2].toString('hex') !== int(42).toString('hex') || by.get('g')?.dims.join() !== '2,2,2,2' || by.get('s$')?.width !== 8) bad.push(`the arrays differ: ${p.vars.filter((v) => v.kind > 1).map((v) => `${v.name} ${v.dims} w${v.width} ${v.data.slice(0, 3).map((x) => x.toString('hex'))}`).join('; ')}`);
@@ -104,6 +117,101 @@ export default async function run(ctx) {
     if (k.F.w16(k.S('SESS_VALID')) % 256 !== 0) bad.push('the session survived an edit');
     notes.push('records in another order, unknown names skipped, decimals and whole numbers: every value right (H1); an edit ends the session');
   }
+  // ---- L1: the small form's mark is in the file and not in the variable ----
+  {
+    const k = kit(ctx, bad);
+    k.F.setProgram(['e = 1.5 - 1.5']); k.F.type('RUN'); k.F.dismiss();
+    const slot = () => Buffer.from(peek(k.m, k.F.w16(k.S('RT_FLOATTAB_PTR')), 5)).toString('hex'), before = slot();
+    if (before !== '0000000000') bad.push(`mark set-up: the slot is ${before}`);
+    k.chk('SAVE "z" ALL', 'SAVED');
+    const e = k.d.get('Z.LNS') && parse(k.d.get('Z.LNS')).vars[0];
+    if (e?.value.toString('hex') !== '0000000001') bad.push(`mark: the file has ${e?.value.toString('hex')}`);
+    k.F.type('NEW'); k.chk('LOAD "z" ALL', 'LOADED');
+    if (slot() !== before) bad.push(`mark: the loaded slot is ${slot()}, wanted ${before}`);
+    notes.push('a decimal zero: marked in the file, not in the variable');
+  }
+  // ---- L1: array ids over 255 ----
+  {
+    const k = kit(ctx, bad);
+    const n = 300, lines = [];
+    for (let i = 0; i < n; i++) lines.push(`DIM a${i}(2)`, `a${i}(1) = ${i}`);
+    for (let i = 0; i < n; i++) lines.push(`DIM s${i}$(2,6)`, `s${i}$(1) = "t${i}"`);
+    k.F.setProgram(lines); k.F.type('RUN'); k.F.dismiss();
+    k.chk('SAVE "ids" ALL', 'SAVED');
+    const ask = ':PRINT a0(1); " "; a255(1); " "; a256(1); " "; a299(1); " "; s0$(1); " "; s256$(1); " "; s299$(1)';
+    const out = () => { k.F.type(ask); const r = k.F.rows().slice(0, 23).filter((x) => x).join(''); k.F.dismiss(); return r; };
+    const before = out();
+    if (!before.includes('0 255 256 299 t0 t256 t299')) bad.push(`array ids set-up: ${before.slice(-60)}`);
+    k.F.type('NEW'); k.chk('LOAD "ids" ALL', 'LOADED');
+    const after = out(); if (after !== before) bad.push(`array ids: ${after.slice(-60)}, wanted ${before.slice(-60)}`);
+    notes.push('300 number arrays and 300 string arrays (ids over 255): all back');
+  }
+  // ---- H1 of the code review: sizes over 32,767, by SAVE ALL and by SAVE ... ARRAY ----
+  {
+    const k = kit(ctx, bad, { memory: 'plus-1792k' });
+    k.F.setProgram(['x = 5', 'DIM b(40000)', 'DIM s$(40000,2)', 'b(0) = 2.5', 'b(32767) = 7', 's$(32767) = "z"']); k.F.type('RUN'); k.F.dismiss();     // (a subscript is at most 32,767)
+    const ask = ':PRINT x; " "; b(0); " "; b(32767); " "; s$(32767)';
+    const out = () => { k.F.type(ask); const r = k.F.rows().slice(0, 23).filter((x) => x).join(''); k.F.dismiss(); return r; };
+    const before = out();
+    if (!before.includes('5 2.5 7 z')) bad.push(`40,000 set-up: ${before.slice(-60)}`);
+    k.chk('SAVE "huge" ALL', 'SAVED');
+    const len = k.d.get('HUGE.LNS')?.length ?? 0;
+    if (len < 40000 * 5 + 40000 * 2) bad.push(`40,000: HUGE.LNS is ${len} B`);
+    k.chk('SAVE "bn" ARRAY b', 'SAVED'); k.chk('SAVE "bs" ARRAY s$', 'SAVED');
+    k.F.type('NEW'); k.chk('LOAD "huge" ALL', 'LOADED');
+    const after = out(); if (after !== before) bad.push(`40,000: ${after.slice(-60)}, wanted ${before.slice(-60)}`);
+    k.F.type('NEW'); k.chk('LOAD "bn" ARRAY p', 'LOADED'); k.chk('LOAD "bs" ARRAY q$', 'LOADED');
+    k.F.setProgram(['DIM p(40000)', 'DIM q$(40000,2)', 'PRINT p(0); " "; p(32767); " "; q$(32767)']); k.F.type('RUN');
+    const got = k.F.rows().slice(0, 23).filter((x) => x).join(''); k.F.dismiss();
+    if (!got.includes('2.5 7 z')) bad.push(`40,000 by SAVE ... ARRAY: ${got}`);
+    notes.push('number and string arrays of 40,000: back from SAVE ALL and from SAVE ... ARRAY (H1)');
+  }
+  // ---- M1 of the code review: after BREAK in a PROC whose own array has a stored array's name, the stored one is loaded ----
+  for (const [tag, main, head, own] of [['a parameter', ['DIM m(3)', 'm(1) = 5', 'CALL f(m())'], 'PROC f(a())', []], ['a local', ['CALL f()'], 'PROC f(; a())', ['DIM a(6)', 'a(1) = 5']]]) {
+    const k = kit(ctx, bad, { files: { 'K.ARR': arr(2, [3], 5, [int(10), int(20), int(30)]) } });
+    k.chk('LOAD "k" ARRAY a', 'LOADED');
+    k.F.setProgram(['DIM a(3)', ...main, 'END', head, ...own, 'PRINT "go"', 'FOR i = 1 TO 30000', 'NEXT i', 'ENDP']);
+    breakInLoop(k, bad, tag);
+    k.chk('SAVE "own" ALL', 'SAVED');
+    const p = k.d.get('OWN.LNS') && parse(k.d.get('OWN.LNS'));
+    if (!p || p.store.length !== 1 || !p.vars.some((v) => v.kind === 2 && v.name.toLowerCase() === 'a')) bad.push(`${tag}: the file does not hold both the stored a and the variable a`);
+    k.F.type('NEW'); k.chk('LOAD "own" ALL', 'LOADED');
+    k.F.type(':PRINT a(0); " "; a(1); " "; a(2)'); const got = k.F.rows().slice(0, 23).filter((x) => x).join(''); k.F.dismiss();
+    if (!got.includes('10 20 30')) bad.push(`${tag}: after LOAD ALL a is ${got.slice(-40)}, wanted the stored 10 20 30`);
+    notes.push(`BREAK in a PROC with ${tag} under a stored array's name: LOADED, the stored values`);
+  }
+  // ---- M2 of the code review: every entry of the store, one of them over a bank edge ----
+  {
+    const many = (n, from) => Array.from({ length: n }, (_, i) => int(from + i));
+    const img = [['one', arr(2, [3], 5, many(3, 1))], ['two', arr(2, [2000], 5, many(2000, 0))], ['three', arr(2, [7], 5, many(7, 100))], ['four', arr(3, [3], 7, [str('ab', 7), str('', 7), str('cdefg', 7)])]];
+    const k = kit(ctx, bad, { files: Object.fromEntries(img.map(([n, b]) => [`${n.toUpperCase()}.ARR`, b])) });
+    for (const [n] of img) k.chk(`LOAD "${n}" ARRAY ${n}${n === 'four' ? '$' : ''}`, 'LOADED');
+    k.chk('SAVE "many" ALL', 'SAVED, NO VARIABLES');
+    const same = (tag) => {
+      const p = k.d.get('MANY.LNS') && parse(k.d.get('MANY.LNS'));
+      const got = p?.store.map((e) => `${e.name.toLowerCase()} ${Buffer.concat(e.data).toString('hex')}`), want = img.map(([n, b]) => `${n} ${b.subarray(7 + 2 * b[5]).toString('hex')}`);
+      if (got?.join() !== want.join() || p.rest !== 0) bad.push(`${tag}: the store in the file is ${p?.store.map((e) => `${e.name} ${e.data.length}`).join()}`);
+    };
+    same('store walk');
+    k.F.type('NEW'); k.chk('LOAD "many" ALL', 'NO VARIABLES');
+    k.d.put('MANY.LNS', new Uint8Array(0)); k.chk('SAVE "many" ALL', 'SAVED, NO VARIABLES'); same('store loaded and saved again');
+    notes.push('four stored arrays, one over a bank edge: all in the file, and all back');
+  }
+  // ---- M2 of the code review: a Reset during the variables, and after LOADED, keeps the program ----
+  {
+    const lines = ['x = 1', 'DIM big(8000)', 'PRINT "ok"'];
+    const k = kit(ctx, bad, { files: { 'R.LNS': lns({ lines, vars: [num('x', int(5)), entry(2, 'big', arr(2, [8000], 5, Array.from({ length: 8000 }, () => int(4))))] }) } });
+    const want = Buffer.concat(lines.map((l) => Buffer.from([(l.length + 1) & 255, (l.length + 1) >> 8, ...latin(l), 13]))).toString('latin1');
+    const after = (tag) => { reset(k.m, k.S); if (k.F.prog().toString('latin1') !== want) bad.push(`Reset ${tag}: ${k.F.prog().length} B of program, wanted ${want.length}`); };
+    k.chk('LOAD "r" ALL', 'LOADED');
+    after('after LOADED');
+    k.F.type('NEW');
+    typeKeys(k.m, k.SY, [...latin('LOAD "r" ALL'), 13], { maxInstr: 300_000_000 });
+    let i = 0; while (peek(k.m, k.S('MGR_DATA_N'))[0] === 0 && i++ < 3_000_000) k.m.stepInstruction();
+    if (i >= 3_000_000) bad.push('Reset set-up: the load never claimed its data banks');
+    after('during the variables');
+    notes.push('a Reset during the variables, and after LOADED: the program is there');
+  }
   // ---- more than 252 numbers and strings (ids of two bytes), 1,000 variables timed ----
   {
     const k = kit(ctx, bad);
@@ -124,15 +232,7 @@ export default async function run(ctx) {
   {
     const k = kit(ctx, bad);
     k.F.setProgram(['x = 7', 's$ = "out"', 'DIM m(3)', 'DIM w$(2,4)', 'CALL f(1, "in", m(), w$())', 'END', 'PROC f(x, s$, q(), r$(); y)', 'y = 9', 'q(1) = 5', 'r$(1) = "ab"', 'PRINT "go"', 'FOR i = 1 TO 30000', 'NEXT i', 'ENDP']);
-    // RUN, then BREAK while the PROC's loop runs
-    typeKeys(k.m, k.SY, [...latin('RUN'), 13], { maxInstr: 300_000_000 });
-    for (let i = 0; i < 100 && !k.F.rows().slice(0, 23).includes('go'); i++) runFrames(k.m, 5);
-    if (!k.F.rows().slice(0, 23).includes('go')) bad.push(`PROC: the loop never started: ${k.F.rows().filter((x) => x).join('|').slice(-120)}`);
-    pressKeys(k.m, [[0, 0], [7, 0]], true); runFrames(k.m, 5);
-    if (runUntil(k.m, [k.S('IO_READ_KEY')], { maxInstr: 300_000_000 }).status !== 'HIT') bad.push('PROC: BREAK did not stop the loop');
-    pressKeys(k.m, [[0, 0], [7, 0]], false);
-    if (!k.F.row23().startsWith('BREAK')) bad.push(`PROC: "${k.F.row23()}", wanted BREAK; ${k.F.rows().filter((x) => x).join('|')}`);
-    k.F.dismiss();
+    breakInLoop(k, bad, 'PROC');
     const ask = ':PRINT x; " "; s$; " "; y; " "; m(1); " "; w$(1); " "; q(1); " "; r$(1)';
     const out = () => { k.F.type(ask); const r = k.F.rows().slice(0, 23).filter((x) => x).join(''); k.F.dismiss(); return r; };
     const before = out();

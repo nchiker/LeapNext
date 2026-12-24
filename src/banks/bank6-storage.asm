@@ -689,7 +689,7 @@ FS_END:
     INCLUDE "banks/ln_hand.inc"              ; P8.3: the user handles (FWH_END)
     INCLUDE "banks/ln_net.inc"               ; P9.1: the network part, web side (FN_END)
     INCLUDE "banks/ln_sfile.inc"             ; P6.6b: the session file, SAVE / LOAD ... ALL (SF_END)
-    ASSERT SF_END - FN_END <= 650            ; P6.6b: the note's plan 500 B (docs/parts/P6.6.md 4); stop rule: 600 B free in the bank
+    ASSERT SF_END - FN_END <= 650            ; P6.6b: the note's plan 500 B (docs/parts/P6.6.md 4); the note's stop rules: under 900 B free ask Opus, under 500 B stop
     ASSERT $ <= $4000
     ASSERT FS_END - $2000 <= 1228
     ASSERT FP_END - $2000 <= 2572           ; P6.6 W3: +21 (the load mark and FP_LDONE), -3 (the pad before FS_END); P8.3: +101 = the 6 B pad and the driver (FS_CLEAR, FS_CLOSE, FS_OPEN, FS_RESET, the barrier) and the FW_CLOSEALL call in FP_RESET; old reasons:           ; P2.5: driver + file commands (measured 2,240); P6.1: 255-character lines, the lines through the source blocks (+46, 2,356); code review H1: FP_RANGE refuses $F228-$F4FF (+8) and the pads of P5.3/P6.1 that no longer help are gone (measured 2,357); P6.5 b: FP_RESET releases the data and compile banks (+12, 2,369)

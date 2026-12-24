@@ -134,9 +134,9 @@ export function checkEditorFence(b) {
 
 // P6.1 (bank-2 ruling): bank 2 (the names bank) now holds the line store, routine code. The editor fence's method on bank 2, with no HOME gate targets: it leaves itself only by slot 0 and by CALL FARCALL / DB 0 to
 // the manager's two source entries; no operand or DW word reaches another bank's address; its slot-0 closure reaches no HOME chunk 1 and no EXROM range.
-export const NAMES_BANK = 2, NAMES_MGR_TARGETS = ['MGR_E_CLAIM_SRC', 'MGR_E_RELEASE_ONE', 'MGR_E_CLAIM_CODE', 'MGR_E_RELEASE_CODE', 'MGR_E_RELEASE', 'MGR_E_SRC_TAKE', 'MGR_E_CSW_FIRST', 'MGR_E_CSW_NEXT', 'ARR_E_DIM', 'ARR_E_STAGE', 'ARR_E_COMMIT', 'STR_E_GROW'];
+export const NAMES_BANK = 2, NAMES_MGR_TARGETS = ['MGR_E_CLAIM_SRC', 'MGR_E_RELEASE_ONE', 'MGR_E_CLAIM_CODE', 'MGR_E_RELEASE_CODE', 'MGR_E_RELEASE', 'MGR_E_SRC_TAKE', 'MGR_E_CSW_FIRST', 'MGR_E_CSW_NEXT', 'ARR_E_DIM', 'ARR_E_STAGE', 'ARR_E_COMMIT', 'STR_E_GROW'];   // P12.5b pick 3: the code banks' claim; pick 4: their release and the compile banks'; P6.6 2.2: warm start takes a recovered source block
 // P6.6b: the session file's per-variable code (banks/ln_sess.inc) reads and writes its file and uses bank 6's .ARR code: bank 6, these entries only
-export const NAMES_STORE_TARGETS = { FS_E_WRITE: 0x201C, FS_E_SF: 0x2037 };   // P12.5b pick 3: the code banks' claim; pick 4: their release and the compile banks'; P6.6 2.2: warm start takes a recovered source block
+export const NAMES_STORE_TARGETS = { FS_E_WRITE: 0x201C, FS_E_SF: 0x2037 };
 export function checkNamesBankFence(b) {
   const bad = [], MGR = { MGR_E_CLAIM_SRC: 0x20C4, MGR_E_RELEASE_ONE: 0x20C7, MGR_E_CLAIM_CODE: 0x20CA, MGR_E_RELEASE_CODE: 0x20CD, MGR_E_RELEASE: 0x208B, MGR_E_SRC_TAKE: 0x3FD8, MGR_E_CSW_FIRST: 0x3FD2, MGR_E_CSW_NEXT: 0x3FD5, ARR_E_DIM: 0x2094, ARR_E_STAGE: 0x20AF, ARR_E_COMMIT: 0x20B2, STR_E_GROW: 0x20BE };   // P6.6b: the session file's load
   const GATE = { 0: Object.values(MGR), 6: Object.values(NAMES_STORE_TARGETS) };

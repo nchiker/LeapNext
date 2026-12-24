@@ -117,4 +117,5 @@ Supersedes "numbers only in 9a" above.
 - A session file does not keep the screen, sound or open files.
 - After a ROM update variables still load.
 - After BREAK inside a `PROC`, an array parameter that stood for an array loaded with `LOAD ... ARRAY` is not kept. The array under its own name is.
+- After BREAK inside a `PROC`, the `PROC`'s own array is not kept by `SAVE ALL` if it has a stored array's name; the stored one is.
 - **T6 lines:** make numbers, strings and arrays, `SAVE "a" ALL`, Reset with `N` held, `LOAD "a" ALL`, `:PRINT` them.

@@ -571,12 +571,26 @@ SV_VARS:
     ld hl,RT_STRARRPTR_PTR
 .loc:
     call SV_SLOT
-    ld a,(hl)                       ; M4: the name must be unbound (ARR_E_DIM adopts a bound one and sets no data address)
+    ld e,(hl)                       ; M4: the name must be unbound (ARR_E_DIM adopts a bound one and sets no data address)
     inc hl
-    or (hl)
+    ld d,(hl)
     inc hl
-    or (hl)
-    jp nz,SV_BAD
+    ld a,(hl)
+    ld h,d
+    ld l,a                          ; A:H = the locator's address, as SV_BANKOF takes it
+    or d
+    or e
+    jr z,.new
+    ld a,l
+    call SV_BANKOF                  ; bound: to the store (the session start binds a stored name), then the stored array wins and the record is read past
+    ld a,(MGR_ST_N)
+    ld d,a
+    ld a,e
+    cp d
+    jp nc,SV_BAD                    ; bound to a run array: the name is in the file twice
+    ld a,SF_OP_SKIP
+    jp SV_OP
+.new:
     ld de,(SV_REC+3)
     ld a,e
     ld (ARR_ID),a

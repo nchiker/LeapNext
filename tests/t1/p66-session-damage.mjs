@@ -3,12 +3,14 @@
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { pressKeys, runFrames, runUntil, typeKeys, peek } from '../../tools/machine.mjs';
+import { ERROR } from '../../vendor/hw-core/core/storage-part.js';
 import { kit, lns, text, padded, latin, int, arr, num, sval, entry } from '../lib/p66.mjs';
 
 export default async function run(ctx) {
   const bad = [], notes = [];
   const files = {};
-  const k = kit(ctx, bad, { files: {} });
+  let readHook = null;
+  const k = kit(ctx, bad, { files: {}, onHost: (h) => { const read = h.read; h.read = (...a) => readHook?.() ?? read(...a); } });
   const { d, F, S, SY, m } = k;
   const put = (name, bytes) => d.put(name, bytes);
   const cell = (n) => peek(m, S(n))[0];
@@ -63,7 +65,6 @@ export default async function run(ctx) {
   va('a minus zero decimal', num('x', el(0, 0xFF, 0, 0, 1)));
   va('an array of other dimensions', entry(2, 'a', na([2, 2], [int(1), int(2), int(3), int(4)])));
   va('an array given twice (M4)', entry(2, 'a', na([3], three)), entry(2, 'a', na([3], three)));
-  one('an array in the store and among the variables (M4)', lns({ lines, store: [entry(2, 'a', na([3], three))], vars: [entry(2, 'a', na([3], three))] }));
   va('a bad record in an array', entry(2, 'a', na([3], [int(1), el(0, 7, 1, 0, 0), int(3)])));
   va('more than memory', entry(2, 'b', arr(2, [3000, 100], 5, [])));
   va('an unknown array cut short (L5)', entry(2, 'ghost', na([50], three)));
@@ -74,6 +75,28 @@ export default async function run(ctx) {
   const many = Array.from({ length: 2100 }, (_, i) => `v${i} = 1`);
   one('M2: no room for the variable tables', lns({ lines: many, vars: [num('v0', int(5))] }), 'NO VARIABLES', many);
   notes.push(`${n} damaged files: NO VARIABLES, the program there, no session, store, data bank or lost bank`);
+  // ---- an array in the store and among the variables: the stored one wins (code review M1; it was NO VARIABLES under the plan review's M4) ----
+  {
+    put('C.LNS', lns({ lines, store: [entry(2, 'a', na([3], three))], vars: [entry(2, 'a', na([3], [int(7), int(8), int(9)])), num('x', int(5))] }));
+    k.chk('LOAD "c" ALL', 'LOADED');
+    F.type(':PRINT a(0); " "; a(1); " "; a(2); " "; x'); const got = F.rows().slice(0, 23).filter((x) => x).join(''); F.dismiss();
+    if (!got.includes('1 2 3 5')) bad.push(`an array in the store and among the variables: ${got.slice(-40)}, wanted 1 2 3 5`);
+    notes.push('an array in the store and among the variables: LOADED, the stored values, the records after it read');
+  }
+  // ---- a driver error in the variables is shown as it is, the program there, the rest empty (code review M2) ----
+  {
+    let fails = 0;
+    // the variables run over several 256 B pieces (the first one is read with the store, before the session starts)
+    put('C.LNS', lns({ lines, store: [entry(2, 'kept', na([3], three))], vars: [num('x', int(5)), entry(2, 'ghost', na([400], Array.from({ length: 400 }, () => int(4)))), sval('s', 'hi')] }));
+    k.chk('LOAD "ref" ALL', 'NO VARIABLES');
+    readHook = () => (cell('SESS_VALID') !== 0 ? (fails++, { error: ERROR.failed }) : null);
+    const t = k.cmd('LOAD "c" ALL');
+    readHook = null;
+    if (!fails) bad.push('driver error set-up: no read in the variables failed');
+    if (t !== 'RUNTIME ERROR 26') bad.push(`a read that fails in the variables: "${t}", wanted "RUNTIME ERROR 26"`);
+    if (F.prog().toString('latin1') !== src(lines) || cell('SESS_VALID') !== 0 || state() !== ref) bad.push(`a read that fails: program, session or memory ${state()} wrong`);
+    notes.push('a read that fails in the variables: RUNTIME ERROR 26, the program there, everything else back');
+  }
   // ---- cut at every length ----
   {
     const whole = lns({ lines, store: [entry(2, 'kept', na([3], three))], vars: [num('x', int(5)), sval('s', 'hi'), entry(2, 'a', na([3], three))] });

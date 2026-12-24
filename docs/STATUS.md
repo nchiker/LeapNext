@@ -24,6 +24,9 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 4. Manual sentences are in `docs/MANUAL_NOTES.md` for step 13.
 5. Owner may pick: the HW-ROM cross-check, `FILES` with a string expression (L6), the rest of `docs/IMPROVEMENTS.md`.
 
+## Known faults (not fixed)
+- After `BREAK` in a `PROC` whose array has a stored array's name, the next typed statement binds the name to the store again, but `PRINT a(1)` still shows the `PROC`'s value (P6.6b review L3; older than 11b; likely the descriptor cache, read in source, not proven).
+
 ## Blockers
 - None.
 
