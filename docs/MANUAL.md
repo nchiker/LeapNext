@@ -6,7 +6,7 @@ It grew from 2068 Leap V2. There is no tape, no printer, no packages and no ULAp
 Marks: **[CHECK]** means the point has not been confirmed well enough; test it before you rely on it.
 
 ## Not tried on real hardware
-- Nothing built after stage P5 (arrays, strings, numbers) has been tried on a Pi 400: pictures, sprites, file words, network, `SPEED`, keys, `REG`, `MEMCOPY`, `REPEAT`, `SELECT ON`, `WHEN ERROR`, `PLAY`, string and array parameters, the program coming back after Reset, `SAVE ... ALL`. The owner typed on a P5 build (2026-12-15).
+- Nothing built after stage P5 (arrays, strings, numbers) has been tried on a Pi 400: pictures, sprites, file words, network, `SPEED`, keys, `REG`, `MEMCOPY`, `REPEAT`, `SELECT ON`, `WHEN ERROR`, `PLAY`, string and array parameters, the program coming back after Reset, `SAVE ... ALL`, windows. The owner typed on a P5 build (2026-12-15).
 - The behaviour described here is from the source, the design notes and the simulator.
 - On the FPGA board today:
   - `PLAY` and `SOUND 2` are silent (no second sound chip yet).
@@ -14,6 +14,7 @@ Marks: **[CHECK]** means the point has not been confirmed well enough; test it b
   - The board runs LeapNext at 1x, 4x and 8x, also in picture modes, with no tearing and the same sound (reported from the board session of 2026-12-23, not checked by us).
   - `MEMCOPY` with video banks (256-319) still gives error 15 (same report).
   - Sprites are not there yet.
+  - Windows: the screen draws over an open window (the board's step R5 is not there; reported, not checked by us).
 
 ## 1. Starting
 The machine starts in the editor: 64 columns, an empty program, a status line at the bottom. A machine with less than 512K shows `LeapNext needs 512K of RAM.` and stops.
@@ -181,7 +182,7 @@ h = OPEN("n:3", "w")
 - Keywords may be typed in any case. Several statements on a line are separated by `:`.
 - `REM text` is a remark to the end of the line.
 - A name starts with a letter, then letters, digits or `_`. Up to 31 characters. String names end in `$`. Case does not matter.
-- Keywords and function names cannot be variable names. Note `save`, `load`, `move`, `show`, `hide`, `grab`, `sprite`, `touch`, `hit`, `repeat`, `select`, `key`, `speed`, `play`, `reg`, `copy`, `frames`.
+- Keywords and function names cannot be variable names. Note `save`, `load`, `move`, `show`, `hide`, `grab`, `sprite`, `touch`, `hit`, `repeat`, `select`, `key`, `speed`, `play`, `reg`, `copy`, `frames`, `window`.
 - A label is a name and a colon: `again:`. `GOTO again` jumps to it.
 
 ### Numbers and strings
@@ -342,6 +343,30 @@ Another value is error 12.
 | `ATTR(row, col)` | colour byte of a text cell: ink + 8 x paper + 64 bright + 128 flash, low colours only |
 
 In 16-colour modes only 0-15 are distinct [CHECK].
+
+### Windows
+Up to six rectangles of the screen with their own print position and colours. Sizes are in cells: 32 x 24 (modes 1, 2), 64 x 24 (3, 4), 64 x 48 (5, 6).
+
+| Statement | Does |
+|---|---|
+| `WINDOW n, left, top, width, height` | opens window n (1-6), clears it to the current paper and homes its cursor; does not select it. Width or height 0 closes it. A window already open is moved, cleared and homed |
+| `WINDOW n` | `PRINT`, `INPUT`, `AT`, `TAB`, `CLS`, `WINDOW SCROLL` and `PAN` work in window n; `WINDOW 0` is the screen |
+| `WINDOW` | closes all windows |
+| `WINDOW SCROLL rows`, `WINDOW PAN columns` | move the current window's contents down or right (negative: up or left) by whole cells; the current paper fills in; the print position stays |
+
+A number out of range, a rectangle off the screen or selecting a closed window is error 14.
+
+- Text wraps at the window's right edge. A full window scrolls when the next letter arrives.
+- `AT` and `TAB` count from the window's corner: the column wraps at the width and the row stops at the last row. Comma zones are 16 columns, cut at the width. `DELETE` in `INPUT` cannot go back over a wrapped line.
+- Each window keeps its own `INK`, `PAPER`, `BRIGHT`, `FLASH`, `INVERSE` and `OVER`. A new window takes the ones in force; `WINDOW 0` brings the screen's back.
+- While a window is open the screen's text and graphics draw nothing inside it, and graphics cannot draw into it. `FILL` does not treat it as a wall. `POINT`, `PIXEL` and `ATTR` use screen positions. Sprites lie over windows. `COPY` leaves a cell unchanged when its source is inside a window.
+- When the screen scrolls, what was on rows under a window is lost. Give text that scrolls a window of its own.
+- `WINDOW SCROLL` and `PAN` on the screen leave the open windows where they are; what comes out from under one is blank.
+- `CAMERA` moves only the top 176 lines (368 in modes 5, 6): a window over the bottom rows is cut in two.
+- With two pictures, `WINDOW` and `CLS` clear the window on the drawn picture only.
+- Windows close when the program stops (the pixels stay), at `MODE` and at `NEW`. A trapped error keeps them. A typed line's windows last for that line.
+- In modes 1 and 2, from the first `WINDOW` to the next `MODE` or program end, text prints about 2.4 times slower and graphics follow the chip's colour rule, as after `FLIP`.
+- `WINDOW SCROLL` and `WINDOW PAN` always mean these; for a variable named `scroll` write `WINDOW (scroll)`.
 
 ### User characters and graphics characters
 Codes 128-143 are block graphics. Codes 144-164 are your own characters. Define one by `POKE` to 61824 + 8 x (code - 144), 8 bytes, top row first [CHECK layout].
@@ -563,7 +588,7 @@ Messages with words: `STACK OVERFLOW`, `OUT OF MEMORY`, `ARRAY SIZE MISMATCH`, `
 | 8 | `SOUND` register |
 | 10, 11 | index or size out of range; fraction where a whole number is needed |
 | 12 | bad `MODE` |
-| 14 | value out of range (sprites, `SPEED`, `KEY`, `REG`, `MEMCOPY`, `SOUND` chip, file mode) |
+| 14 | value out of range (windows, sprites, `SPEED`, `KEY`, `REG`, `MEMCOPY`, `SOUND` chip, file mode) |
 | 15 | bad argument (`SQR(-1)`, `LN(0)`, `CHR$(256)`, `BEEP`, `CBEEP`, `PLAY` string, refused register or port) |
 | 21, 22, 23 | no media; file not found; bad name or drive |
 | 24, 25, 26 | disk full; read only; read or write failed, or bad picture file |

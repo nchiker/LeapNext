@@ -6,19 +6,19 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 ## Now
 | Item | Value |
 |---|---|
-| Last closed step | **Night 2026-12-23/24, rows 2 and 2b**, closed 2026-12-24: small fixes (`9452697`), size pick 6 (`4315f2c`), P12.8b `MOVE s(,)` (`fd3881c`) and its Opus code review's fixes (`feaff05`, `1aad9e0`), build `a834f5413db2`, `ref-p128b`. Before it step 11b (`0306b73`..`6a1f950`) |
-| In progress | Step 12 (P12.7 windows), built in a separate worktree on branch `windows` |
-| Full run | The night fixes' full run is **no longer pending**. On `a834f5413db2`: `--all` 492 pass, 2 fail (`t2:p32-row23`, `t2:p52-dims`: old expectations of the second `DIM`, renewed), then `--all` 30 pass, 0 fail, 2,382 skip. t3c + t3r 1,906 pass. T5 `--part P12.8b --column Final` 13/13, boot 84.26 frames |
-| Size \(free\) | On `a834f5413db2`: HOME below the shim 812 (floor 704), bank 0 1,542 (floor 1,500), bank 1 4,735, bank 2 2,584, bank 3 644 (floor 150), bank 4 643, bank 5 1,388, bank 6 1,063. Boot with a kept program 100 at 1,000 lines, 143 at 10,000 (measured at 11a) |
+| Last closed step | **Step 12, P12.7 user windows**, closed 2026-12-24: branch `windows` (`880dbc0`..`a6b00b0`), merged with main in `5863c05`, `42c7869` (a census renewal), build `e041676ca8f1`, `ref-p127`. Opus design and code review |
+| In progress | Nothing. Night runbook row 4 (the manual draft, T6 checklist, pending PLAN edits) is next |
+| Full run | On `e041676ca8f1`: `--all` 453 pass, 1 fail (`t1:p62b-id-sites`: the census gained `VM_SCROLL_NL`, renewed), then `--all` 35 pass, 0 fail, 2,386 skip; t3c + t3r 1,906 pass. T5 `--part P12.7 --column Final` 13/13, boot 84.26 frames |
+| Size \(free\) | On `e041676ca8f1`: HOME below the shim 712 (floor 704), bank 0 1,542 (floor 1,500), bank 1 4,735, bank 2 2,572, bank 3 547 (floor 150), bank 4 579, bank 5 268 (under 200: move window open, select, `SCROLL`, `PAN` to bank 1), bank 6 1,063. Boot with a kept program 100 at 1,000 lines, 143 at 10,000 (measured at 11a) |
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 or later has been tried on a Pi 400 |
 
 ## Start here (next session)
-Step 12 (P12.7, user windows), PLAN 5.3. Never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Name the model on every subagent call.
+Step 13 (final speed check, Pi 400 run, typed test, release), PLAN 5.3. Never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Name the model on every subagent call.
 
 ## Next
-1. Step 12 (P12.7), then step 13 (final speed check, Pi 400 run, typed test, release).
+1. Night runbook row 4, then step 13 (final speed check, Pi 400 run, typed test, release).
 - Lead from the FPGA 8x session: one `N` press held 120 ms after ENTER was lost on the board. A rare way to lose a press was found and fixed (night fix G); it does not explain that report well.
-2. Owner's typed test (T6) owed for steps 2-10, P12.9, 11a and 11b (`docs/T6_CHECKLIST.md`; the 11a and 11b lines are in `docs/MANUAL_NOTES.md` and need build `788668f8dc1e` or later, the sprite lines `a834f5413db2`; the FPGA session reported the lab holds `529648463a2b`). PC Shift+6 gets `^` in the lab's next change (Hardware-IDE). Does not block the next step.
+2. Owner's typed test (T6) owed for steps 2-10, P12.9, 11a, 11b and 12 (windows) (`docs/T6_CHECKLIST.md`; the 11a and 11b lines are in `docs/MANUAL_NOTES.md` and need build `788668f8dc1e` or later, the sprite lines `a834f5413db2`; the FPGA session reported the lab holds `529648463a2b`). PC Shift+6 gets `^` in the lab's next change (Hardware-IDE). Does not block the next step.
 3. FPGA: separate sessions, with meeting points after W1 (LeapNext on the board at 4x), at the storage brief (LeapNext checks it) and after W3 (8x). Source: Hardware-IDE `docs/HANDOFF_FPGA_RUN.md` (read only).
 4. Manual sentences are in `docs/MANUAL_NOTES.md` for step 13.
 5. Owner may pick: the HW-ROM cross-check, the rest of `docs/IMPROVEMENTS.md`.
@@ -37,6 +37,8 @@ Step 12 (P12.7, user windows), PLAN 5.3. Never touch `~/2068-Leap` or Hardware-I
 - 2026-12-23: step 11 variables also load after a ROM update (`P6.6.md`).
 
 ## For the owner to know
+- **Step 12, windows**: `WINDOW n, left, top, width, height`, `WINDOW n`, `WINDOW`, `WINDOW SCROLL`, `WINDOW PAN`; `window` is now a reserved word. A scrolled line costs 55 T more with no window open (`print-scroll` +0.03 point against Leap). HOME has 8 B left above its floor: the next HOME user needs a size review. Not tried on a Pi 400 or the board.
+- **Windows on the board** (the FPGA session's note, its bench, reported, not checked here): any open window makes a mode 4 main-screen scroll about 3.4 times slower; its step R5 is not on the board. Until R5 the board draws the main screen over open windows (P12.7 note section 1).
 - **Night 2026-12-24**: `MOVE s(,) [, n]` moves many sprites from one array. The review also found an older fault, now fixed: a `PAUSE 1` loop of `MOVE n`, `SPRITE`, `SHOW` or `HIDE` could lose every update. `$62` is now read and written by LeapNext (the FPGA session has been told). Not tried on a Pi 400 or the board.
 - **Step 11b**: `SAVE "x" ALL` keeps the program, variables and arrays in `x.LNS`; `LOAD "x" ALL` brings them back; after a ROM update the variables still load. A variable made by a typed statement and not used in the program is not brought back. After an edit the file holds the program and `LOAD ... ARRAY` arrays only (`SAVED, NO VARIABLES`). With 1,000 variables `SAVE` takes about 3 s and `LOAD` 10 s at 1x. Opus design and code review, fixed. Not tried on a Pi 400 or the board.
 - **Step 11a**: after Reset the program comes back with `PROGRAM KEPT`; variables and the screen do not; `NEW` removes it; hold N until the picture appears to start empty; a Reset at the exact moment a line is stored or deleted, or during `LOAD`, gives an empty program. Reset also closes files and links. `LOAD` of 3,000 lines is about 2% slower. Boot 84.26 frames (82.26 before). Not tried on a Pi 400 or the board.
