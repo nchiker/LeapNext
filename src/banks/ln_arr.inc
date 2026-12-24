@@ -912,6 +912,7 @@ ARR_B_BIND:
 .end:
     call CHIP_IDLE
     call MAP_POOL
+    call ARR_B_UNCACHE          ; the locators may have moved: after a stop in a PROC the cache still held the PROC's array (night fix F)
     ld a,(AS_BAD)
     or a
     ret z
