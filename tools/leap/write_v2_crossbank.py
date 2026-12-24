@@ -135,6 +135,7 @@ NAMES = (
     "KBD_REPPER",
     # P6.2b stage B: bank 0's wide-id code (banks/ln_wide.inc) calls HOME below $2000 directly, and the rest through a nested far call
     "VM_POP",
+    "VM_POP_ADDR",               # P12.8b: bank 0's MOVE s(,) pops n as MOVE does (chunk 1: by gate call)
     "VM_SYM_ADDR16",
     "VM_FLOAT_ADDR",
     "VM_FLOAT_ADDR16",

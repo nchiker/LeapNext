@@ -317,7 +317,7 @@ numbers or `#` streams.
 | `*mode`, `*palette` | `MODE` 0/1, `PALETTE` (ULAplus) | **HW wins**: `MODE 1-6`, `PALETTE c,r,g,b` |
 | `*box` (bottom-left origin, width and height) | `BLOCK x0,y0,x1,y1` (top-left) | **Leap's form wins**, drawn by chip command 4 |
 | `*copy` | none | `COPY ... TO` |
-| `*sprite`, `*hide`, `*shape`, `*touch`/`@touch`, `*hit`/`@hit` | `GRAB SHOW MOVE HIDE` (cells) | **HW wins**: `SPRITE n,x,y,s[,f]`, `MOVE n,x,y`, `SHOW n`, `HIDE n`, `GRAB s,x,y`, `TOUCH(n)`, `HIT(n,m)` |
+| `*sprite`, `*hide`, `*shape`, `*touch`/`@touch`, `*hit`/`@hit` | `GRAB SHOW MOVE HIDE` (cells) | **HW wins**: `SPRITE n,x,y,s[,f]`, `MOVE n,x,y`, `MOVE s(,) [,n]` (P12.8b, owner's request: `*sprites MOVE`'s 2-D array form), `SHOW n`, `HIDE n`, `GRAB s,x,y`, `TOUCH(n)`, `HIT(n,m)` |
 | `*draw`, `*show`, `*flip`, `*camera` | none | `PICTURE d,s`, `FLIP`, `CAMERA x,y` |
 | `*sound` | `SOUND r,v` | both: `SOUND chip,r,v` is added |
 | `*speed`, `@speed`, `@max` | none | `SPEED n`, `SPEED()`, `MAXSPEED()` |
@@ -326,7 +326,7 @@ numbers or `#` streams.
 | `*dma` | none | `MEMCOPY` (with the guards of 1.7) |
 | `CAT`, `ERASE`, `MOVE` file, `OPEN #`, `FORMAT` | none | `FILES`, `DELETE`, `COPY "a" TO "b"`, `OPEN()`/`CLOSE`/`FPRINT`/`FLINE$()`/`FEOF()`, `RAMDISK`, `NETID` |
 | `*save`/`*load` screen | none | `SAVE`/`LOAD "n" PICTURE` in **HW's picture file format**, so files move between the two ROMs [R SCLD2_REGISTERS.md:451-455; STORAGE.md:187-196] |
-| `*put`, `*get`, `*store`, `*fetch`, `*sprites`, `*keys`, `*tape`, windows | none | not adopted: they are workarounds, a 2-D array form, ROM-managed, or tape. Windows: P12.7 (option) |
+| `*put`, `*get`, `*store`, `*fetch`, `*sprites`, `*keys`, `*tape`, windows | none | not adopted: they are workarounds, a 2-D array form (`*sprites` came back as `MOVE s(,)`, P12.8b), ROM-managed, or tape. Windows: P12.7 (option) |
 
 ### 3.3 Limits (OD11) (Survey 01 section 3; Leap Appendix D [R LP 07_appendices.md:299-326])
 Limit tests name their machine: 512K by default; 1,792K for maximums (Rev1-L8). A machine below 512K does not boot (OD19), so a 128K machine is used only to test the refusal screen. Memory-exhaustion is tested in P5.1's T1 units with a reduced free-bank count (7.1). LeapNext assumes at least 512K (owner decision O5 of the P3.5 note, 2026-12-11; OD19).

@@ -364,6 +364,8 @@ export const R3_ALLOW = [
   // PL_TICK and PL_EVENT select AY 2 $80-$8A by the voice in hand: `runtime` = how many out ($27),a in the label take a computed A, exactly (never $32: $80 + a voice number).
   { listing: 'banks', label: 'PL_TICK', count: 0, runtime: 1, reason: 'AY 2 volume register $88 + voice (select $27, data $2F), in the interrupt', part: 'none (P12.4)' },
   { listing: 'banks', label: 'PL_EVENT', count: 0, runtime: 3, reason: 'AY 2 period $80 + 2 voice (two registers), mixer $87 and volume $88 + voice, in the interrupt', part: 'none (P12.4)' },
+  // P12.8b: MOVE s(,) (bank 1, banks/ln_sprs.inc): the sprite registers $60 / $61 / $64 by constant only (no OUT (C) or block-out site).
+  { listing: 'banks', label: 'B1_SPRS', count: 0, reason: 'video registers $60 / $61 / $62 / $64 (select $27, data $2F): MOVE s(,)', part: 'none (P12.8b)' },
   { listing: 'banks', label: 'PL_AY', count: 2, reason: 'AY 2 register $80 + r (select $27, data $2F) of PLAY: the voice is a run-time value, so an OUT (C) pair', part: 'none (P12.4)' },
   { listing: 'banks', label: 'B5_HW', count: 2, reason: 'AY 2 register $80 + r (select $27, data $2F) of SOUND chip,r,v: r is a run-time value (0-15, checked), so an OUT (C) pair', part: 'none (P10.1)' },
   ...['B5_HW_SOFT', 'B5_HW_SPDBACK', 'B5_HW_RESET', 'B5_AY2_OFF', 'B5_HW_PEND', 'B5_END2'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'DMA STOP $F1, AY 2 $87-$8A and $8D and the speed $08 (select $27, data $2F), by constant: the VM exits and NEW', part: 'none (P10.1)' })),

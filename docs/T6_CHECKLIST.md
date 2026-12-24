@@ -388,6 +388,37 @@ Not tried on a Pi 400. `PLAY` is silent on the FPGA board (it has no second soun
 
   See: `1`, then `0`.
 
+- [ ] **Many sprites**
+
+  ```
+  new
+  DIM s(8,4)
+  BLOCK 0,0,15,15 : GRAB 0,0,0 : CLS
+  FOR i=0 TO 7
+  s(i,0)=i*24 : s(i,1)=i*16 : s(i,2)=2 : s(i,3)=1
+  SPRITE i,s(i,0),s(i,1),0
+  NEXT i
+  a: MOVE s(,) : PAUSE 1 : GOTO a
+  run   (BREAK ends it)
+  ```
+
+  See: Eight squares that move together and bounce off all four edges, none leaving the screen. They turn above the bottom two text rows.
+
+- [ ] **Many sprites, modes 5**
+
+  ```
+  new
+  MODE 5
+  DIM s(2,4)
+  BLOCK 0,0,15,15 : GRAB 0,0,0 : CLS
+  s(0,2)=4 : s(0,3)=4 : s(1,0)=400 : s(1,2)=-4 : s(1,3)=3
+  SPRITE 0,0,0,0 : SPRITE 1,400,0,0
+  FOR t=1 TO 600 : MOVE s(,) : PAUSE 1 : NEXT t
+  run
+  ```
+
+  See: Two squares that bounce over the whole tall screen, above its bottom 16 lines.
+
 - [ ] **PICTURE and FLIP**
 
   ```

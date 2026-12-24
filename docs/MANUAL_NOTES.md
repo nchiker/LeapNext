@@ -128,3 +128,28 @@ Supersedes "numbers only in 9a" above.
 - After a program stops inside a `PROC` whose own array has a stored array's name, typed statements read the stored array (they showed the PROC's elements).
 - On a board without sprites `TOUCH(n)` and `HIT(n,m)` are 0 (the chip refuses the question). The FPGA board itself was not tried.
 - `COPY x0,y0,x1,y1 TO tx,ty,p` takes the box from picture `p` (0 or 1) and puts it on the drawn picture. Without `p` the drawn picture is the source. Another number is error 14. The FPGA board may not have this yet: not tried on it or on a Pi 400.
+
+## P12.8b: many sprites from one array
+- `MOVE s(,)` moves many sprites in one statement. `s` is a number array with two dimensions: row `i` is sprite `i`. `MOVE s(,), n` starts at sprite `n`: row `i` is sprite `n + i`. Indexes start at 0.
+- With 2 columns (x, y) each sprite is placed, and the array is not changed.
+- With 4 or more columns (x, y, dx, dy) x and y move by dx and dy, and the sprite bounces at the edges of the screen. All four numbers are written back, so calling it again moves the sprites on. Columns after the fourth are yours.
+- x and y are as in `SPRITE`: from the top left, y downwards. A sprite bounces so that it stays on the screen whole.
+- All the sprites of one `MOVE s(,)` change in the same frame.
+- `MOVE s(,)` waits, at most one frame, until its last change has been shown. So a loop of `MOVE s(,)` runs no faster than 60 times a second and needs no `PAUSE`. After `FLIP`, the change shows with the next `FLIP`.
+- It only moves: set each sprite up with `SPRITE` first. A hidden sprite stays hidden, and shapes and mirroring stay.
+- Numbers are rounded to whole numbers (halves go up) and written back whole. Speeds are whole numbers (0.5 becomes 1, -0.5 becomes 0): for slower movement, move every second frame. `n` is cut, as in `MOVE n, x, y`.
+- `DIM` the array earlier in the program text than the `MOVE s(,)` (else error 42).
+- Errors: 10 the array is not `DIM`'d yet; 14 not 2 or at least 4 columns, more than 64 rows, rows past sprite 63, x or y outside -32768 to 32767, dx or dy outside -255 to 255. Nothing moves and nothing is written when there is an error.
+- No sprite shows in the bottom 16 lines of the screen, so sprites turn round above them.
+- From `*sprites MOVE` on the classic ROM: y there counts from the bottom. Use `H - 16 - y` for y and `-dy` for dy, where H is 176, or 368 in modes 5 and 6.
+
+```
+DIM s(8, 4)
+BLOCK 0, 0, 15, 15 : GRAB 0, 0, 0 : CLS
+FOR i = 0 TO 7
+  s(i, 0) = i * 24 : s(i, 1) = i * 16 : s(i, 2) = 2 : s(i, 3) = 1
+  SPRITE i, s(i, 0), s(i, 1), 0
+NEXT i
+again: MOVE s(,) : PAUSE 1 : GOTO again
+```
+- **T6 lines:** the two entries "Many sprites" in Session 4 of the checklist. Not tried on a Pi 400 or an FPGA board.

@@ -71,11 +71,11 @@ CSTK_LIMIT:     equ $6000               ; the compile stack's lowest byte (D3: t
     IFNDEF PADV_10
     DEFINE PADV_10 0
     ENDIF
-    IFNDEF PADV_11              ; P12.5b pick 6: searched again (4: 1, before COMPILE_HERE; 6: 3; 8: 1; 12: 2, ln_whencomp.asm; the rest 0: 7 B in all)
+    IFNDEF PADV_11              ; P12.5b pick 6: searched again (4: 1, before COMPILE_HERE; 6: 3; 8: 1; the rest 0; with the 1 B before COMPILE_STATEMENT_LIST, P12.8b: 6 B in all)
     DEFINE PADV_11 0
     ENDIF
     IFNDEF PADV_12
-    DEFINE PADV_12 2
+    DEFINE PADV_12 0
     ENDIF
 CS_PAD: equ PADV_1
 CS_PAD2: equ PADV_3

@@ -382,6 +382,7 @@ There are two pictures, 0 and 1.
 | `GRAB s, x, y` | shape s (0-255) from the 16 x 16 pixels at x, y |
 | `SPRITE n, x, y, s [, f]` | sprite n (0-63) with shape s at x, y. f: 0 as is, 1 mirrored, 2 upside down, 3 both |
 | `MOVE n, x, y` | moves sprite n |
+| `MOVE s(,) [, n]` | moves or places sprites n, n+1, ... from the rows of the array s: x, y or x, y, dx, dy (bouncing) |
 | `HIDE n`, `SHOW n` | hides, shows |
 | `TOUCH(n)` | 0 none, 1 touched a sprite, 2 the picture, 3 both, since last asked |
 | `HIT(n, m)` | 1 if the two shown sprites overlap now |

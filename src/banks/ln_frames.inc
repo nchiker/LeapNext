@@ -3,13 +3,14 @@
 ; and puts the saved locator back. An array parameter is the caller's array under another name: its locator is written, and put back. An array local starts not DIM'd; its block is released when the frame goes. After CLEAR (another generation) a saved block is gone: a string is left empty,
 ; an array not DIM'd (a saved locator in the Array Store still goes back).
 
-; W_SAVEOP: the sub-code at VM_IP: 0 UNBIND, 1 COPY, 2 / 3 PUSH REF [lo][h] of a number / string array, 4 and up BIND [lo][h]
+; W_SAVEOP: the sub-code at VM_IP: 0 UNBIND, 1 COPY, 2 / 3 PUSH REF [lo][h] of a number / string array, 4 and up BIND [lo][h], $80 MOVE s(,) [, n] (P12.8b, 2 bytes)
 W_SAVEOP:
     ld hl,(VM_IP)
     ld a,(hl)
     inc hl
     ld (VM_IP),hl
     or a
+    jp m,W_SPRS                 ; before W_FETCH could read it as a string BIND
     jp z,W_UNBIND
     dec a
     jp z,W_SCOPY
@@ -144,6 +145,19 @@ W_VLOC:
     xor a
     ld (ARR_IDH),a
     ret
+
+; [125][$80] MOVE s(,) [, n] (P12.8b): n on top, under it the array's reference. n is cut as MOVE's (65,536 or more: error 15). Bank 1 does the work (banks/ln_sprs.inc).
+W_SPRS:
+    WFAR VM_POP_ADDR            ; HL = n
+    push hl
+    call VM_POP                 ; the reference: HL = bits 0-15, A = $80 + bits 16-23
+    and $7F
+    pop de                      ; DE = n
+    call FARCALL
+    DB 1
+    DW B1_E_SPRS
+    jp c,GATE_ERR               ; A = 10 or 14, nothing written
+    jp W_OK
 
 ; [125][1] COPY: the string on top goes into a temporary (a temporary stays itself)
 W_SCOPY:

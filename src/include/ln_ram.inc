@@ -308,6 +308,7 @@ WARR_ENT            EQU $EBA8             ; 14 B: the scratch descriptor entry o
     ENDIF
 
 B1_E_NUM EQU $207F
+B1_E_SPRS EQU $207C          ; P12.8b: bank 1's MOVE s(,) (banks/ln_sprs.inc), a JP just below the P5.5 entry
 ; P12.4: bank 1's PLAY entries ($2010 + 3k, after ln_num.inc's limit): the frame's tick, stop, and check-and-start
 B1_E_PL         EQU $2601
 B1_E_PLSTOP     EQU B1_E_PL + 3

@@ -3210,6 +3210,7 @@ COMPILE_ARGS:
 ; D = the opcode, B = the number of arguments: the whole statement.
 COMPILE_NARG:
         rst $08                 ; consume the keyword
+.in:
         push de
         call COMPILE_ARGS
         pop de
@@ -3344,20 +3345,48 @@ COMPILE_SPRITE:
         ld b,4
         call COMPILE_ARGS
         call CHK_ERR
-        ld a,(TOK_TYPE)
-        cp TOK_COMMA
-        jr z,.five
-        ld de,0
-        call COMPILE_INT_LITERAL
-        jr .emit
-.five:
-        rst $08
-        call COMPILE_EXPR
+        call COMPILE_OPT_ARG
         call CHK_ERR
-.emit:
         ld a,OPC_SPRITE
         rst $20
         ret
+; ", expr" if it is there, else a literal 0 (SPRITE's f, MOVE s(,)'s n).
+COMPILE_OPT_ARG:
+        ld a,(TOK_TYPE)
+        cp TOK_COMMA
+        jr z,.given
+        ld de,0
+        jp COMPILE_INT_LITERAL
+.given:
+        rst $08
+        jp COMPILE_EXPR
+
+; P12.8b: MOVE n,x,y (three values, as ever) or MOVE s(,) [, n]: rows of a two-dimension number array drive sprites ([125][$80]).
+COMPILE_MOVE:
+        rst $08                 ; consume MOVE
+        call ARR_MARK
+        jr c,.three
+        ld a,b
+        cp SYM_K_ARR
+        jr nz,.three            ; a function's name (MOVE FRAMES(),x,y) or a string array: an expression
+        ld a,c
+        dec a
+        ld a,41
+        jp nz,COMPILE_RAISE_ERROR   ; exactly one comma
+        call ARG_ARRAY          ; pushes the reference
+        call CHK_ERR
+        xor a
+        ld (STR_ARG),a          ; ARG_ARRAY leaves it set: a later CALL or FN would take its first number for an array
+        call COMPILE_OPT_ARG    ; n
+        call CHK_ERR
+        ld a,$80
+        call EMIT_STR_OP        ; OPC_SFRAME (A kept)
+        rst $20                 ; its sub-code
+        ret
+.three:
+        ld b,3
+        ld d,OPC_MOVE
+        jp COMPILE_NARG.in
 
 ; COMPILE_CLEAR — CLEAR, no arguments (R10.7).
     IFNDEF V2_PRODUCTION          ; RC: production places it in the low-ROM padding (rom/v2_lowrom_fill.asm)
@@ -4536,6 +4565,7 @@ SKIP_REM_LINE:
 ; just "the next statement's real logic. Sharing one dispatch means a bug
 ; fixed here (like COMPILE_PROGRAM's earlier ones) is fixed everywhere a
 ; statement can appear, not just at the top level.
+        DS 1,$FF               ; P12.8b: keeps later instructions off watched fetch addresses in bank 3 (t1:p33-banks-watched)
 COMPILE_STATEMENT_LIST:
         call COMPILE_STACK_CHECK
         ret c
@@ -4699,7 +4729,7 @@ STMT_TABLE:
         DW COMPILE_STATEMENT_LIST.bad, COMPILE_STATEMENT_LIST.bad, ($81<<8)|OPC_MODE, COMPILE_PALETTE, ($83<<8)|OPC_CIRCLE, ($82<<8)|OPC_FILL   ; tokens 66-71
         DW ($84<<8)|OPC_BLOCK, ($84<<8)|OPC_FRAME, ($84<<8)|OPC_INVERT, ($82<<8)|OPC_CPLOT, COMPILE_COPY, COMPILE_STATEMENT_LIST.end   ; tokens 72-77
         DW ($82<<8)|OPC_PICTURE, COMPILE_FLIP, ($82<<8)|OPC_CAMERA   ; tokens 78-80 (P7.1)
-        DW COMPILE_SPRITE, ($83<<8)|OPC_MOVE, ($81<<8)|OPC_SHOW, ($81<<8)|OPC_HIDE, ($83<<8)|OPC_GRAB   ; tokens 81-85 (P7.2)
+        DW COMPILE_SPRITE, COMPILE_MOVE, ($81<<8)|OPC_SHOW, ($81<<8)|OPC_HIDE, ($83<<8)|OPC_GRAB   ; tokens 81-85 (P7.2)
         DW COMPILE_FILES, COMPILE_DELETE, ($81<<8)|OPC_RAMDISK   ; tokens 86-88 (P8.1)
         DW ($81<<8)|OPC_CLOSE, COMPILE_FPRINT                    ; tokens 89-90 (CLOSE, FPRINT: P8.3)
         DW ($81<<8)|OPC_NETID                                    ; token 91 (NETID: P9.2)
