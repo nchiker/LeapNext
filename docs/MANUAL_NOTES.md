@@ -106,3 +106,15 @@ Supersedes "numbers only in 9a" above.
 - A long press or power off may lose the program. Save your work.
 - Reset closes open files and network links.
 - **T6 lines:** type a few lines, press Reset, `LIST` and `RUN`; Reset with `N` held.
+
+## Step 11b (P6.6, the session file)
+- `SAVE "x" ALL` keeps the program, its variables and its arrays (file `x.LNS`). `LOAD "x" ALL` brings them back.
+- A variable made by a typed statement, and not used in the program, is not brought back.
+- `RUN` starts with fresh variables, as always. Use the loaded ones from typed statements (`:PRINT x`).
+- After an edit of the program, `SAVE "x" ALL` keeps the program and the arrays loaded with `LOAD ... ARRAY` only, and says `SAVED, NO VARIABLES`.
+- If only the variables cannot be loaded, the program stays and the message is `NO VARIABLES`.
+- `LOAD "x" ALL` replaces the arrays loaded earlier with `LOAD ... ARRAY`.
+- A session file does not keep the screen, sound or open files.
+- After a ROM update variables still load.
+- After BREAK inside a `PROC`, an array parameter that stood for an array loaded with `LOAD ... ARRAY` is not kept. The array under its own name is.
+- **T6 lines:** make numbers, strings and arrays, `SAVE "a" ALL`, Reset with `N` held, `LOAD "a" ALL`, `:PRINT` them.
