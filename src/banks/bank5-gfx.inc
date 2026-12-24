@@ -1312,20 +1312,11 @@ B5_FILL:
     rlca
     jr c,.stop
 .done:
-    SELR CR_PIDX                            ; parameter 15 := 0 (the code of stage 1 does not write it before every command that reads it)
+    SELR CR_PIDX                            ; parameter 15 := 0 (every command that reads it writes it first; a value left behind would only meet a program's own REG command)
     ld a,15
     out (CH_DAT),a
     SELR CR_PDAT
     xor a
     out (CH_DAT),a
-    ld h,a
-    ld l,a
-    ld (S5_BX),hl
-    ld (S5_BY),hl
-    ld hl,(PX_XMAX)
-    inc hl
-    ld (S5_BW),hl
-    ld hl,(PX_YMAX)
-    inc hl
-    ld (S5_BH),hl
-    jp B5_SYNCBOX                           ; (returns at once in modes 3-6)
+.out:                                       ; t4:p35-sel-isr, t4:p13d-fill-isr: the end of FILL's own instructions
+    ret

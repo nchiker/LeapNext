@@ -332,6 +332,8 @@ VM_SETX:
         sbc a,a                         ; $FF in modes 3-6, else 0
         or b
         ld (TXT_X),a
+        ld hl,UW_OPEN                   ; P13.D 2b: an open window takes bank 5's print (it alone knows windows); TXT_X stays, so the colour rule stays on
+        or (hl)
         ld hl,GFX_PRINT_STRING_ATTR
         jr z,.set
         ld hl,VM_PRINT_WIDE

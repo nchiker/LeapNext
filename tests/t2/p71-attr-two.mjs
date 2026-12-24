@@ -1,7 +1,7 @@
-// P7.1 t2:p71-attr-two: modes 1-2 with two pictures: drawing, PRINT, INPUT and a run-time error message give the same records and pixels as one picture; the mutant without MOT_WIDE fails.
+// P7.1 t2:p71-attr-two: modes 1-2 with two pictures: drawing, PRINT, INPUT and a run-time error message give the same records and pixels as one picture; the chip's colour rule applies on the second picture (P13.D 2b, owner decision; the MOT_WIDE mutant went with that write).
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
-import { kit, PIC, noMotWide } from '../lib/p71.mjs';
+import { kit, PIC } from '../lib/p71.mjs';
 
 const DRAW = ['PLOT 3, 3', 'LINE 0, 0 TO 60, 40', 'BLOCK 10, 10, 30, 30', 'AT 5, 5 : PRINT "TWO"', 'INK 2', 'CIRCLE 100, 100, 30', 'AT 6, 5 : PRINT "PICS"'];
 const JUNK = ['INK 1 : PAPER 6', 'CLS', 'AT 5, 5 : PRINT "XXXX"', 'AT 0, 0 : PRINT "YYYYYYYY"', 'INK 0 : PAPER 7'];
@@ -13,9 +13,9 @@ function image(k, p, lo, hi) {
 }
 const diff = (a, b) => a.rec.filter((x, i) => x !== b.rec[i]).length + (a.px.equals(b.px) ? 0 : 1);
 
-// The chip's colour rule (D5) on the second picture: a part-cell BLOCK in PAPER 5 keeps the cell's paper 7. -> [drawn on picture 1, a cell took paper 5].
-function rule(ctx, mode, patch) {
-  const k = kit(ctx, { patch });
+// The colour rule on the second picture: a part-cell BLOCK in PAPER 5 gives the cell paper 5, as on the first. -> [drawn on picture 1, a cell took paper 5].
+function rule(ctx, mode) {
+  const k = kit(ctx);
   k.program([`MODE ${mode}`, 'FLIP', 'INK 2 : PAPER 5', 'BLOCK 10, 10, 12, 12', 'INPUT a$']);
   k.run();
   let drawn = 0, papers5 = 0;
@@ -43,12 +43,11 @@ export default async function run(ctx) {
     if (diff(one.input, two.input)) bad.push(`mode ${mode} at INPUT: ${diff(one.input, two.input)} differences`);
     if (diff(one.message, two.message) || one.err !== 5 || two.err !== 5 || !two.same) bad.push(`mode ${mode} at the error message: ${diff(one.message, two.message)} differences, error ${two.err}, drawn = shown ${two.same}`);
   }
-  for (const mode of [1, 2]) if (rule(ctx, mode) !== 'true,false') bad.push(`mode ${mode}: BLOCK on picture 1: ${rule(ctx, mode)}`);
+  for (const mode of [1, 2]) if (rule(ctx, mode) !== 'true,true') bad.push(`mode ${mode}: BLOCK on picture 1: ${rule(ctx, mode)}`);
   // the exit changes the drawn picture while MOT_WIDE is not set (PICTURE 0,1 draws on 0 and shows 1): the message is as on one picture
   const exit = (lines) => { const k = kit(ctx); k.program(['MODE 2', ...lines, 'a = 1 / 0']); k.run(); return { row: image(k, k.v.shown, 23, 23), state: [k.v.drawn, k.v.shown, k.cell('MOT_WIDE')[0], k.cell('VM_ERROR_CODE')[0]].join() }; };
   const plain = exit(['REM']), shown1 = exit(['PICTURE 0, 1']);
   if (shown1.state !== '1,1,0,5' || diff(plain.row, shown1.row)) bad.push(`error with PICTURE 0,1: drawn,shown,MOT_WIDE,error ${shown1.state}, ${diff(plain.row, shown1.row)} differences`);
-  if (rule(ctx, 2, noMotWide) !== 'true,true') bad.push('the mutant without MOT_WIDE passes');
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join('; ') : `modes 1 and 2: records and pixels after FLIP equal the one-picture reference, at INPUT and at the error message; a part cell on picture 1 follows the chip's colour rule, without MOT_WIDE it takes the narrow one` };
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join('; ') : `modes 1 and 2: records and pixels after FLIP equal the one-picture reference, at INPUT and at the error message; a part cell on picture 1 follows the colour rule` };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p71-attr-two');

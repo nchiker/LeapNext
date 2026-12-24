@@ -1,5 +1,5 @@
-// P13.D stage 1 t4:p13d-fill-isr (docs/parts/P13.D_drawing.md 3): the real frame interrupt injected at boundaries of B5_FILL up to its resync (every instruction of the routine at its first and last occurrences, and an even spread over the status polls) and at thinned
-// select/access boundaries of the resync; the picture, records and $27 must equal the run without interrupts. Also with PLAY running (PL_TAIL maps bank 1 and writes the second sound chip through $27/$2F).
+// P13.D stage 1 t4:p13d-fill-isr (docs/parts/P13.D_drawing.md 3): the real frame interrupt injected at boundaries of B5_FILL up to its return (every instruction of the routine at its first and last occurrences, and an even spread over the status polls) and at thinned
+// select/access boundaries of the statement; the picture, records and $27 must equal the run without interrupts. Also with PLAY running (PL_TAIL maps bank 1 and writes the second sound chip through $27/$2F).
 // Control: the mutant interrupt that does not restore $27 must break some.
 import { pathToFileURL } from 'node:url';
 import { textKit, chipWide, chipState, chipColour, selected, nativeKey, poke } from '../../tools/machine.mjs';
@@ -42,7 +42,7 @@ export default async function run(ctx) {
   const isPair = (b0, b1) => (b0 === 0xDB && b1 === 0x2F) || (b0 === 0xD3 && (b1 === 0x2F || b1 === 0x27)) || (b0 === 0xED && (b1 === 0xA3 || b1 === 0xB2 || b1 === 0xB3 || b1 === 0xA2 || b1 === 0xB0));
   const byteAt = (pc) => (pc < 0x2000 ? home[pc] : bank[pc - 0x2000]), byteAt5 = (pc) => (pc < 0x2000 ? home[pc] : bank5[pc - 0x2000]);
   let gateRun = 0;
-  const B5 = ctx.syms('file:out/build/banks/5/bank.sym'), POP = B5.get('B5_FILL'), END = B5.get('B5_SYNCBOX');
+  const B5 = ctx.syms('file:out/build/banks/5/bank.sym'), POP = B5.get('B5_FILL'), END = B5.get('B5_FILL.out');
   for (const [name, op, stride, setup, mustStep = 1, play = false] of OPS) {
     const sites = []; let firstPop = -1;
     const pass = (at, leave) => {
@@ -65,7 +65,7 @@ export default async function run(ctx) {
     const base = pass(-1, false), N = sites.length;
     const step = stride === 1 ? Math.max(1, Math.floor(N / 400)) : stride;
     const must = new Set();
-    // every boundary from B5_FILL's entry to the resync (the fill's own instructions, at most 600 of the polls' boundaries thinned evenly), and every mustStep-th select/access or gate boundary of the rest
+    // every boundary from B5_FILL's entry to its return (the fill's own instructions, at most 600 of the polls' boundaries thinned evenly), and every mustStep-th select/access or gate boundary of the rest
     const own = []; let inFill = false;
     for (let i = firstPop; i < N; i++) { const pc = sites[i]; if (pc === END) break; own.push(i); }
     const ownStep = Math.max(1, Math.floor(own.length / (play ? 60 : 250))), edge = play ? 2 : 4, seenAt = new Map();

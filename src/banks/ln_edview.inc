@@ -1051,4 +1051,3 @@ B4_MSG_CHR:
     call B4_WCELL
     inc c
     ret
-    DS 17,$FF                  ; P13.D 2a: what follows keeps its place (t1:p33-banks-watched)

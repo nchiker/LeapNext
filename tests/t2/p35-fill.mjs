@@ -1,7 +1,7 @@
 // P3.5 t2:p35-fill: FILL on the chip's picture, in every mode, against a JS model of Leap's 4-connected fill (tools: the flood of v2_fill_check.py) on the picture the program drew before the FILL (the fixture is drawn by
 // the program itself, then the same program is run again with the FILL line). The model works on the pattern bits (set = not the cell's paper, what question $81 gives): T = the seed pixel's bit, the region = the 4-connected
 // pixels with the same bit; T = 0 sets them, T = 1 leaves the bits (only the attribute changes). Checked: the final bits equal the model's, every touched cell takes the print attribute, an untouched cell keeps its record,
-// the scratch (slot 2 and slot 3 registers $12, $13, and the hold $45) is back to normal after every exit, I1 holds in modes 1-2. Cases: one pixel, a full empty screen, the screen with a 1-pixel outline, circles (nested,
+// the scratch (slot 2 and slot 3 registers $12, $13, and the hold $45) is back to normal after every exit. (P13.D 2b: no copy-equals-records check; the records are checked against the model's plain expectation.) Cases: one pixel, a full empty screen, the screen with a 1-pixel outline, circles (nested,
 // T = 0 and T = 1), a comb of 62 walls (many seeds) filled normally and again with the seed limit lowered to 3 through F5_CAP (the overflow and D7 sweep paths), a seed outside the screen (low-byte rule in modes 1-2, nearest
 // edge in 3-6), modes 1-6 (the band switch of the 512x384 modes), 512K (the 128K case moved to 512K: P4.3 halts below 64 banks) and 1,792K machines, and BREAK in the middle of a fill (a partial result that is a subset of the region, slots and hold restored).
 import { pathToFileURL } from 'node:url';
@@ -80,9 +80,8 @@ export default async function run(ctx) {
     const sl = slots(B.m), st = chipState(B.m);
     if (sl.join() !== sl0(A.m).join()) bad.push(`${tag}: slots after the fill ${sl.join(',')} (were ${sl0(A.m).join(',')})`);
     if (st.link !== LINK_NORMAL) bad.push(`${tag}: $45 is ${st.link} after the fill`);
-    if (mode < 3 && B.K.i1() !== 0) bad.push(`${tag}: I1 broken: ${B.K.i1()} cells`);
   }
-  notes.push(`${n} fills (modes 1-6; 512K (the 128K case moved to 512K: P4.3 halts below 64 banks) and 1,792K machines; one pixel, empty screens, an outline, nested circles, a comb and a dotted screen, seeds outside the screen) equal the model's bits, touched cells take the print attribute (${touchedAll} cells, ${setAll} region pixels), the others keep their record, slots 2-3 and $45 restored, I1`);
+  notes.push(`${n} fills (modes 1-6; 512K (the 128K case moved to 512K: P4.3 halts below 64 banks) and 1,792K machines; one pixel, empty screens, an outline, nested circles, a comb and a dotted screen, seeds outside the screen) equal the model's bits, touched cells take the print attribute (${touchedAll} cells, ${setAll} region pixels), the others keep their record, slots 2-3 and $45 restored`);
   // ---- BREAK in the middle of a fill: a partial result, a subset of the region, everything restored ----
   for (const mode of [2, 5]) {
     const lines = mode < 3 ? ['CIRCLE 120,90,70', 'CIRCLE 120,90,50'] : ['CIRCLE 300,150,120'], seed = mode < 3 ? [120, 90] : [300, 150];

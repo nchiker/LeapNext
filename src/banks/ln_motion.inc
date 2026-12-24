@@ -366,7 +366,7 @@ B5_MOTION:
     out (CH_DAT),a
     pop de
     ret
-; A = the picture to draw on. A change in modes 1-2 sets MOT_WIDE. Destroys AF, B.
+; A = the picture to draw on. Destroys AF, B. (P13.D 2b: a change no longer sets MOT_WIDE: the chip applies the colour rule to both pictures.)
 .draw:
     ld b,a
     SELR CR_DRAWN
@@ -377,11 +377,6 @@ B5_MOTION:
     SELR CR_DRAWN
     ld a,b
     out (CH_DAT),a
-    ld a,(TXT_MODE)
-    cp 3
-    ret nc
-    ld a,1
-    ld (MOT_WIDE),a
     ret
 ; After a $46 write: wait until the latch of that write is behind us (it is at line 39; no write made after this joins that frame). Z = done; NZ = BREAK. Destroys AF, HL.
 ; Fast test (the line read after the write): below 39 (and not 256 or later), the write was made before line 39 of this frame, or in an earlier frame whose line 39 is at the latest this frame's: only line 40 is waited for. Strictly below:
@@ -436,7 +431,7 @@ B5_MOTION:
     in a,(CH_DAT)
     ld c,a
     IDLE                                    ; R8
-    SELR CR_DRAWN                           ; not through .draw: MOT_WIDE stays as it is (only messages follow, and they write a cell before they read the copy)
+    SELR CR_DRAWN                           ; not through .draw: no need for the drawn-picture test (only messages follow)
     ld a,c
     out (CH_DAT),a
     SELR CR_MOTCTL

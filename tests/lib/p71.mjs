@@ -124,5 +124,3 @@ export const hideLayer = (banks) => { const at = find(banks, [0x7A, 0xE6, 5, 0xF
 // P7.2: the shapes in video memory; the palette-independent screen pixel of mode-2 picture point (x, y), sprites painted.
 export const SHAPES = 48 * 8192;
 export const shape = (k, s) => k.v.ram.slice(SHAPES + s * 256, SHAPES + (s + 1) * 256);
-// MOT_WIDE never set: ld a,1 / ld (MOT_WIDE),a in .draw.
-export const noMotWide = (banks) => { const at = find(banks, [0x3E, 1, 0x32, 0xD1, 0xEB]); banks.fill(0, at + 2, at + 5); };

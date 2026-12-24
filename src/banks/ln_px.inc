@@ -1,6 +1,6 @@
 ; LeapNext P3.5: the pixel primitives of P3.4 (PX_LIMITS .. PX_PLOT), ONE source assembled into both bank 4 and bank 5 (plan review M2: a bank cannot call another bank, and a second hand copy would drift).
-; The including bank defines, before the INCLUDE: the macros SELR, IDLE; PXL_CELLADDR (DE = the shadow attribute cell of B row, C col) and PXL_CELL (B row, C col, A attribute: ask the cell, set the shadow
-; in the attribute copy, draw the pattern again); PXL_PAD (bytes of pad before PX_SHADOWCH that keep an instruction off the fetch-watched $2AAD/$2AB0 in that bank's layout; t1:p33-banks-watched).
+; The including bank defines, before the INCLUDE: the macros SELR, IDLE.
+; P13.D 2b: the chip applies the colour rule itself (parameter 15 bit 1), so nothing here reads or writes the attribute copy. Every command 7 and 8 writes parameter 15 first (PX_RULE).
 PX_START:
 ; PX_XMAX = TXT_COLS * 8 - 1, PX_YMAX = TXT_ROWS * 8 - 1 (255/191, 511/191, 511/383). Destroys AF, HL.
 PX_LIMITS:
@@ -129,6 +129,14 @@ PX_INK:
     out (CH_DAT),a                          ; 28 flags
     ret
 
+; Parameter 15 for commands 7 and 8: 2 (the colour rule: a cell that takes a new ink or paper is rewritten whole) when TXT_X = 0 (modes 1-2, INK and PAPER 0-7, no loaded picture), else 0. Destroys F.
+PX_RULE:
+    ld a,(TXT_X)
+    cp 1
+    sbc a,a
+    and 2
+    ret
+
 ; Command 8 at (PX_X, PX_Y) (16 bits each). Polls first.
 PX_POINT:
     IDLE
@@ -144,135 +152,19 @@ PX_POINT:
     out (CH_DAT),a
     ld a,(PX_Y+1)
     out (CH_DAT),a
-    SELR CR_CMD
-    ld a,8
-    out (CH_DAT),a
-    ret
-
-; The cell of (PX_X, PX_Y) takes the attribute PX_ATT, its pattern kept: nothing to do when the shadow already holds it (I1), else ask the cell ($81) and draw it again (PXL_CELL).
-PX_SYNC:
-    ld a,(PX_Y)
-    rrca
-    rrca
-    rrca
-    and $1F
-    ld b,a
-    ld a,(PX_X)
-    rrca
-    rrca
-    rrca
-    and $1F
-    ld c,a
-    call PXL_CELLADDR
-    ld a,(PX_ATT)
-    ld h,a
-    ld a,(de)
-    cp h
-    ret z
-    ld a,h
-    jp PXL_CELL
-
-; The chip's own rule (TXT_X set), mode 2 or 1: the shadow cell of B row, C col keeps its paper and takes the ink bits and the flags of the drawing (I1: the shadow equals the chip's cell record's
-; stock-layout form). Modes 3-6 keep no shadow. Destroys AF, DE, HL.
-PX_SHADOWRC:
-    ld a,(TXT_MODE)
-    cp 3
-    ret nc
-    ld a,(PX_OV)
-    or a
-    jr nz,PX_SHADOWCH                       ; OVER: the chip decides whether the pixel ends set, so the record is read back
-    call PXL_CELLADDR
-    call PX_INKV
-    and 7
-    ld l,a
-    ld a,(PX_ATT)
-    and $C0
-    or l
-    ld l,a
-    ld a,(de)
-    and $38
-    or l
-    ld l,a
-    ld a,l
-    ld (de),a
-    ret
-
-    DS PXL_PAD,$FF                            ; keeps no instruction start at the fetch-watched $2AAD/$2AB0 (t1:p33-banks-watched); drop it when code moves
-; PX_SHADOWRC with OVER (review M1): a set pixel turned off leaves the record's old ink, so the shadow cell of B row, C col takes the chip's record ($81: ink bits, flags; paper kept). Call it after drawing.
-; Destroys AF, DE, HL.
-PX_SHADOWCH:
-    IDLE
     SELR CR_PIDX
-    xor a
+    ld a,15
     out (CH_DAT),a
     SELR CR_PDAT
-    ld a,c
-    out (CH_DAT),a
-    xor a
-    out (CH_DAT),a
-    ld a,b
-    out (CH_DAT),a
-    xor a
-    out (CH_DAT),a
+    call PX_RULE
+    out (CH_DAT),a                          ; 15
     SELR CR_CMD
-    ld a,$81
-    out (CH_DAT),a
-    IDLE
-    SELR CR_AIDX
     ld a,8
     out (CH_DAT),a
-    SELR CR_ADAT
-    in a,(CH_DAT)
-    and 7
-    ld l,a                                  ; ink bits
-    in a,(CH_DAT)                           ; paper: the shadow keeps its own
-    in a,(CH_DAT)
-    and $0C
-    rlca
-    rlca
-    rlca
-    rlca
-    or l
-    ld l,a
-    call PXL_CELLADDR
-    ld a,(de)
-    and $38
-    or l
-    ld l,a
-    ld a,l
-    ld (de),a
     ret
 
-; PLOT, the point at PX_X, PX_Y: the cell's colours first, then the drawing colours and command 8.
+; PLOT, the point at PX_X, PX_Y: the drawing colours, then command 8.
 PX_DRAW:
-    ld a,(TXT_X)
-    or a
-    jr nz,.wide
-    call PX_SYNC
-    jr .ink
-.wide:
-    ld a,(PX_Y)
-    rrca
-    rrca
-    rrca
-    and $1F
-    ld b,a
-    ld a,(PX_X)
-    rrca
-    rrca
-    rrca
-    and $1F
-    ld c,a
-    push bc
-    call PX_SHADOWRC
-    call PX_INK
-    call PX_POINT
-    pop bc
-    ld a,(PX_OV)
-    or a
-    ret z
-    jp PX_SHADOWRC                          ; OVER: read the record back after the draw (review M1)
-.ink:
     call PX_INK
     jp PX_POINT
 

@@ -303,8 +303,7 @@ UW_OPENW:
     or (hl)
     ld (hl),a
     ld a,1
-    ld (MOT_USED),a                         ; P7.1's cells: the exit closes, and modes 1-2 take the wide print path
-    ld (MOT_WIDE),a
+    ld (MOT_USED),a                         ; P7.1's cells: the exit closes the windows (P13.D 2b: MOT_WIDE is not set; VM_SETX looks at UW_OPEN)
     ld a,(UW_CUR)
     cp c
     jr nz,.done
@@ -489,7 +488,6 @@ UW_SCROLL:
     jr nz,.done
     ld a,1
     ld (MOT_USED),a                         ; P7.1's cells: as opening a window
-    ld (MOT_WIDE),a
     call UW_SHIFT
     call UW_BOXES
 .done:

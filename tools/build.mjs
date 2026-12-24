@@ -321,7 +321,7 @@ function selftest() {
   plant('CALL Z,FARCALL (a not-taken call runs the record as code)', N.cross, bank(bankSrc('xb_z', '    CALL Z,FARCALL', '    DB 0', '    DW $2010')), XB);
   plant('JP FARCALL (the caller\'s return address would be read as the record)', N.cross, bank(bankSrc('xb_jp', '    JP FARCALL', '    DB 0', '    DW $2010')), XB);
   plant('a bad site (bank 9) in an EXROM listing', N.cross, (b) => { b.exromLst = assemble('xb_exrom', `${HDR}FARCALL EQU $56\n    ORG $C000\n${site(9, '$2010').join('\n')}\n`); return b; }, XB);
-  plant('CALL FARCALL / DB $FF / DW $1240 ($1240 is not a HOME code label)', N.cross, bank(bankSrc('xb_ff', ...site('$FF', '$1240'))), XB);   // (P8.2: was $1234, which became ACACHE_GET when HOME grew)
+  plant('CALL FARCALL / DB $FF / DW $1241 ($1241 is not a HOME code label)', N.cross, bank(bankSrc('xb_ff', ...site('$FF', '$1241'))), XB);   // (P8.2: was $1234, which became ACACHE_GET when HOME grew; P13.D 2b: $1240 became OP_INPUT_NUM)
   // code review L2: an EQU alias of FARCALL, and $FF targets that are constants or RAM, not code labels
   plant('an EQU alias of FARCALL used as CALL Z,FCALIAS (the site is found by value)', N.cross, bank(bankSrc('xb_alias', 'FCALIAS EQU FARCALL', '    CALL Z,FCALIAS', '    DB 0', '    DW $2010')), XB);
   plant('an EQU alias of FARCALL used as JP FCALIAS', N.cross, bank(bankSrc('xb_aliasjp', 'FCALIAS EQU FARCALL', '    JP FCALIAS', '    DB 0', '    DW $2010')), XB);

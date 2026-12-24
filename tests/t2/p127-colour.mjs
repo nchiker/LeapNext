@@ -1,4 +1,4 @@
-// P12.7 t2:p127-colour: each window and the screen keep INK, PAPER, BRIGHT, FLASH, INVERSE, OVER and the position across switches, after CLS too; mode 2: open, print, close, then PLOT, BLOCK and INVERT on those cells; PLOT beside a window after a scroll. Mutant: MOT_WIDE not set.
+// P12.7 t2:p127-colour: each window and the screen keep INK, PAPER, BRIGHT, FLASH, INVERSE, OVER and the position across switches, after CLS too; mode 2: open, print, close, then PLOT, BLOCK and INVERT on those cells; PLOT beside a window after a scroll; PRINT in a window and a scrolling long string beside it (P13.D 2b). Mutants: OVER not saved, VM_SETX without the UW_OPEN test.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { kit, checker, patchBank, patchHome, runFrames, bankSym, diskHost } from '../lib/p127.mjs';
@@ -40,7 +40,22 @@ export default async function run(ctx) {
     if (JSON.stringify(over(patchBank(5, 'UW_KEEP', 16, [0x06, 0x06], [null, 0x05]))) === JSON.stringify([0, 1])) bad.push('the mutant that does not save OVER passes');
   }
   {
-    // modes 1 and 2: after the window is closed its cells behave as cells the screen printed (both on the wide path): PLOT, BLOCK and INVERT follow the chip's colour rule, not the old attribute copy
+    // P13.D 2b (owner Q2): the colour rule stays on with windows. PRINT in a window goes to the window (bank 5's print while a window is open), and a long string that scrolls the screen beside an open window
+    // leaves the window and no old text. Mutant: VM_SETX without its UW_OPEN test.
+    const long = 'A'.repeat(32) + 'B'.repeat(32) + 'CCCCCC';
+    const prog = ['WINDOW 1, 20, 10, 6, 4 : WINDOW 1 : PRINT "win"; : WINDOW 0', `AT 23, 0 : PRINT "${long}";`];
+    const look4 = (kk) => { const s = kk.screen().map((t) => t.padEnd(32)); return [kk.byte('TXT_X'), kk.box(20, 10, 6, 4), s[8].slice(20, 26), s[9].slice(20, 26), s[21], s[22], s[23].trimEnd()]; };
+    const want = [0, ['win', '', '', ''], ' '.repeat(6), ' '.repeat(6), 'A'.repeat(32), 'B'.repeat(32), 'CCCCCC'];
+    const r = k.run(prog);
+    is('PRINT in a window and a scroll beside it', [r.ve, look4(k)], [0, want]);
+    k.done();
+    const m = kit(ctx, { patch: (banks, home, c, S) => patchHome('VM_SETX', 48, [0x21, S('UW_OPEN') & 255, S('UW_OPEN') >> 8, 0xB6], [null, null, null, 0])(banks, home, c, S) });
+    m.run(prog);
+    if (JSON.stringify(look4(m)) === JSON.stringify(want)) bad.push('the mutant without the UW_OPEN test in VM_SETX passes');
+    m.done();
+  }
+  {
+    // modes 1 and 2: after the window is closed its cells behave as cells the screen printed: PLOT, BLOCK and INVERT follow the colour rule
     const draw = 'PLOT 17, 17 : BLOCK 32, 16, 39, 23 : INVERT 48, 16, 55, 23';
     const prog = ['PAPER 2 : WINDOW 1, 2, 2, 6, 3 : PAPER 7', 'WINDOW 1 : PRINT "hello " : WINDOW 0', 'WINDOW', draw];
     const look3 = (kk) => [2, 4, 6].map((col) => { const c = kk.cell(2, col); return [c.ink, c.paper, c.bytes.join(' ')]; });
@@ -50,10 +65,6 @@ export default async function run(ctx) {
     const r = k.run(prog);
     is('PLOT, BLOCK, INVERT on closed cells', [r.ve, look3(k)], [0, want]);
     k.done();
-    const m = kit(ctx, { patch: (banks, home, c, S) => patchBank(5, 'UW_OPENW', 200, [0x32, S('MOT_WIDE') & 255, S('MOT_WIDE') >> 8], [0, 0, 0])(banks, home, c) });
-    m.run(prog);
-    if (JSON.stringify(look3(m)) === JSON.stringify(want)) bad.push('the mutant without MOT_WIDE passes');
-    m.done();
   }
   {
     // PLOT beside a window after the screen scrolled
@@ -62,6 +73,6 @@ export default async function run(ctx) {
     k.done();
   }
 
-  return result("colours and position kept per window and for the screen, mode 2 graphics after close, PLOT after a scroll; OVER kept; mutants seen");
+  return result("colours and position kept per window and for the screen, mode 2 graphics after close, PLOT after a scroll; OVER kept; window PRINT and scroll; mutants seen");
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p127-colour');

@@ -936,7 +936,7 @@ Errors: compile 28 a missing comma; run 14 a number out of range, a rectangle of
 - While a window is open, the screen's text and graphics draw nothing inside it, and graphics cannot draw into it. `POINT`, `PIXEL` and `ATTR` use screen positions. Sprites lie over windows.
 - When the screen scrolls, rows under a window are lost.
 - Windows close when the program stops (the pixels stay), at `MODE` and at `NEW`.
-- In modes 1 and 2, after the first `WINDOW` text prints about 2.4 times slower, until the next `MODE` or the end.
+- In modes 1 and 2 the 8 x 8 cell colour rule stays on with windows, and while a window is open text prints about 2.4 times slower; for drawing without the rule use modes 3-6.
 - `scroll` and `pan` are still free variable names, but `WINDOW SCROLL` and `WINDOW PAN` always mean these forms (for a variable write `WINDOW (scroll)`).
 
 ```basic
@@ -962,7 +962,7 @@ PRINT CHR$(144); CHR$(137)
 
 x counts from the left and y **from the top**, from 0. The screen size depends on the mode. Keep coordinates on the screen: `PLOT` and `LINE` move a point that is off the screen to the nearest edge, but in the 256-wide modes `CIRCLE`, `FILL`, `BLOCK` and `FRAME` keep only the low 8 bits of x and the radius, so x = 300 draws at x = 44.
 
-Colours follow the 8 x 8 cell rule in modes 1 and 2 with colours 0-7: each cell has one ink and one paper, so drawing recolours the cell. With colours above 7, and in modes 3-6, each pixel takes its own colour. A pixel drawn in the paper colour may be lost when the cell is recoloured.
+Colours follow the 8 x 8 cell rule in modes 1 and 2 with colours 0-7: each cell has one ink and one paper, so drawing recolours the cell. With colours above 7, and in modes 3-6, each pixel takes its own colour. A pixel drawn in the paper colour may be lost when the cell is recoloured. The rule applies to both pictures; after `LOAD ... PICTURE` in modes 1 and 2 it is off on both until the next `MODE`.
 
 ### `PLOT`
 

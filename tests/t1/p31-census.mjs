@@ -1,4 +1,4 @@
-// P3.1 t1:p31-census (P3.6: rewritten, the display watch is off): a session that types, lists, runs, errors and clears makes NO CPU access (read, write or fetch) to the stock screen $4000-$5AFF by the ROM while stock is mapped, and every write to the link register $45 is 0; the attribute copy (ATTR_ADDR) is written (the non-vacuity proof: it is live there, 200+ writes) and equals the chip's records (I1). P3.4: PLOT and LINE are in the session.
+// P3.1 t1:p31-census (P3.6: rewritten, the display watch is off): a session that types, lists, runs, errors and clears makes NO CPU access (read, write or fetch) to the stock screen $4000-$5AFF by the ROM while stock is mapped, and every write to the link register $45 is 0; the attribute copy (ATTR_ADDR) is written (the non-vacuity proof: it is live there, 200+ writes) (P13.D 2b: no longer compared with the chip's records). P3.4: PLOT and LINE are in the session.
 import { pathToFileURL } from 'node:url';
 import { textKit, chipText, chipPicture, chipState, chipRecord, chipPort, peek, poke, ticks, typeKeys, runUntil, stockAccess, stockAccessBad } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -21,9 +21,8 @@ export default async function run(ctx) {
   if (badStock) bad.push(badStock);
   // non-vacuity: the driver wrote its attribute copy at ATTR_ADDR (it was the stock $5800-$5AFF until P3.5), and none of those writes reached the stock screen
   if (!(sa.copyW >= 200)) bad.push(`only ${sa.copyW} CPU writes to the attribute copy at $${aa.toString(16)}: the session did not run`);
-  const n = K.i1();
-  if (n) bad.push(`I1: ${n} cells`);
-  notes.push(`editor, LIST, RUN, a run-time error, CLS, a syntax error, OVER 1, PLOT and LINE (narrow and 8-bit colour): 0 reads, 0 writes, 0 fetches of $4000-$5AFF by the ROM while stock is mapped (${sa.mapped} accesses to a mapped bank ignored), ${sa.link.length} write(s) to $45, all 0; the driver made ${sa.copyW} writes to its attribute copy at ATTR_ADDR and I1 holds`);
+  // P13.D 2b (owner Q4, review change 3): the I1 check (copy = records) is gone: PLOT and LINE no longer write the copy, and nothing reads it for a colour.
+  notes.push(`editor, LIST, RUN, a run-time error, CLS, a syntax error, OVER 1, PLOT and LINE (narrow and 8-bit colour): 0 reads, 0 writes, 0 fetches of $4000-$5AFF by the ROM while stock is mapped (${sa.mapped} accesses to a mapped bank ignored), ${sa.link.length} write(s) to $45, all 0; the driver made ${sa.copyW} writes to its attribute copy at ATTR_ADDR`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

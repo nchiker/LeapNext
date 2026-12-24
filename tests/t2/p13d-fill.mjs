@@ -1,10 +1,9 @@
 // P13.D stage 1 t2:p13d-fill (docs/parts/P13.D_drawing.md 3): FILL by the chip's command 12 against a plain flood model on the picture as it was at FILL's entry (pixel colours and cell records), compared with the picture at its exit.
 // Rule A (modes 1-2: set or not set, the set-ness of the seed; with the colour rule a touched cell is recoloured); rule off (modes 1-2 with INK above 7 or after a window: only wholly painted cells take the colours); rule B
-// (modes 3-6: the seed's colour number); open windows are walls; seeds off the screen; a region in the last cell row; INVERSE, BRIGHT. Modes 1-2: the attribute copy equals the records afterwards. Mutant: no resync.
+// (modes 3-6: the seed's colour number); open windows are walls; seeds off the screen; a region in the last cell row; INVERSE, BRIGHT. (P13.D 2b: the full-screen resync of the attribute copy and its mutant are gone.)
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
-import { textKit } from '../../tools/machine.mjs';
-import { runFill, cellOf, patchBank, bankSym } from '../lib/p13d.mjs';
+import { runFill, cellOf } from '../lib/p13d.mjs';
 
 const WALL = ['LINE 0,0 TO 255,0', 'LINE 255,0 TO 255,190', 'LINE 255,190 TO 0,190', 'LINE 0,190 TO 0,0'];
 const CIRCLES = ['CIRCLE 120,90,60', 'CIRCLE 120,90,40', 'CIRCLE 120,90,20'];
@@ -69,18 +68,11 @@ export default async function run(ctx) {
     for (let c = 0; c < m.recs.length; c++) { const a = m.recs[c], b = r.post.recs[c]; if (a.ink !== b.ink || a.paper !== b.paper || a.flags !== b.flags) dr++; }
     if (r.ve !== 0 || dp || dr) bad.push(`${tag}: error ${r.ve}, ${dp} pixels and ${dr} records differ from the model (region ${m.region})`);
     if (!m.region) bad.push(`${tag}: the model's region is empty (the case tests nothing)`);
-    if (mode < 3) { const i1 = textKit(r.k.m, r.k.S).i1(); if (i1) bad.push(`${tag}: the attribute copy differs from the records in ${i1} cells`); }
     total += m.region; cells += m.cells;
     ctx.release?.(r.k.m);
   }
-  notes.push(`${CASES.length} fills equal the model in every pixel and cell record (${total} region pixels, ${cells} cells); modes 1-2: the copy equals the records`);
-  // mutant: without the resync (the jump to B5_SYNCBOX made a ret) the copy is stale
-  {
-    const to = bankSym(ctx, 5, 'B5_SYNCBOX');
-    const r = fill([], 2, [5, 5], { patch: patchBank(5, 'B5_FILL.done', 48, [0xC3, to & 255, to >> 8], [0xC9]) });
-    if (!textKit(r.k.m, r.k.S).i1()) bad.push('the mutant without the resync passes');
-  }
-  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 5).join('; ') : notes.join('; ') + '; the mutant without the resync is seen' };
+  notes.push(`${CASES.length} fills equal the model in every pixel and cell record (${total} region pixels, ${cells} cells)`);
+  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 5).join('; ') : notes.join('; ') };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p13d-fill');

@@ -44,7 +44,7 @@ export async function run(ctx, id) {
   const isPair = (b0, b1) => (b0 === 0xDB && b1 === 0x2F) || (b0 === 0xD3 && (b1 === 0x2F || b1 === 0x27)) || (b0 === 0xED && (b1 === 0xA3 || b1 === 0xB2 || b1 === 0xB3 || b1 === 0xA2 || b1 === 0xB0));
   const byteAt = (pc) => (pc < 0x2000 ? home[pc] : bank[pc - 0x2000]), byteAt5 = (pc) => (pc < 0x2000 ? home[pc] : bank5[pc - 0x2000]);
   let gateRun = 0;
-  const POP = ctx.syms('file:out/build/banks/5/bank.sym').get('B5_FILL'), RESYNC = ctx.syms('file:out/build/banks/5/bank.sym').get('B5_SYNCBOX');   // P13.D: the control of a FILL takes its own select/access boundaries, from its entry to the resync (a wrong register in the resync changes only the attribute copy, which the signature does not see)
+  const POP = ctx.syms('file:out/build/banks/5/bank.sym').get('B5_FILL'), END = ctx.syms('file:out/build/banks/5/bank.sym').get('B5_FILL.out');   // P13.D: the control of a FILL takes its own select/access boundaries, from its entry to its return (P13.D 2b: the resync of the attribute copy is gone)
   if (OPS.length !== NOPS) throw new Error('NOPS is out of date');
   for (const [name, op, stride, setup, mustStep = 1, ctlFill = false] of OPS.filter((_, i) => SHARDS[id].includes(i))) {
     const sites = []; let firstPop = -1;
@@ -77,7 +77,7 @@ export async function run(ctx, id) {
     // control: the mutant ISR at the boundaries between a select and its access
     let tried = 0, differs = 0;
     const pairs = Array.from({ length: N }, (_, i) => i).filter((i) => i >= firstPop && !(sites[i] >= GS && sites[i] < GE) && (isPair(byteAt(sites[i]), byteAt(sites[i] + 1)) || isPair(byteAt5(sites[i]), byteAt5(sites[i] + 1)))),
-      mustL = ctlFill ? pairs.filter((i) => i < sites.indexOf(RESYNC, firstPop)) : [...must].filter((i) => !(sites[i] >= GS && sites[i] < GE)),   // P3.5 code review L5, FILL: most boundaries are the snapshot's questions about cells far from the shape, where a wrong read changes nothing; the control takes EVERY select/access boundary from the first seed pop (the label F5_POP) on, not thinned by mustStep: the fill, the sweep, the write-back
+      mustL = ctlFill ? pairs.filter((i) => i < sites.indexOf(END, firstPop)) : [...must].filter((i) => !(sites[i] >= GS && sites[i] < GE)),   // P3.5 code review L5, FILL: most boundaries are the snapshot's questions about cells far from the shape, where a wrong read changes nothing; the control takes EVERY select/access boundary from the first seed pop (the label F5_POP) on, not thinned by mustStep: the fill, the sweep, the write-back
       mstep = Math.max(1, Math.floor(mustL.length / 40));   // P3.3: spread over the whole operation
     for (const at of mustL.filter((_, j) => j % mstep === 0)) {
       if (tried >= 40) break; tried++;

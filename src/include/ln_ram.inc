@@ -67,7 +67,7 @@ RAM_VM2_SIZE        EQU 22
 RAM_MOT             EQU $EBD0
 RAM_MOT_SIZE        EQU 18
 MOT_USED            EQU RAM_MOT          ; 1: a motion word ran since the last mode write
-MOT_WIDE            EQU RAM_MOT + 1      ; 1: the drawn picture has changed in modes 1-2: TXT_X stays set (the attribute copy describes one picture)
+MOT_WIDE            EQU RAM_MOT + 1      ; 1: a picture file was loaded in modes 1-2: TXT_X stays set (the colour rule is off until the next MODE)
 MOT_TOUCH           EQU RAM_MOT + 2      ; 16: the touch bits not yet told (TOUCH), 8 "a sprite" then 8 "the picture"
     ASSERT RAM_VM2 + RAM_VM2_SIZE <= RAM_MOT && RAM_MOT + RAM_MOT_SIZE <= RAM_VM
 ; P10.1 (docs/parts/P10.1.md 7): the hardware words' cells. CB_SAVED = the speed ($08) CBEEP took away, to be put back at a VM exit ($FF = nothing to put back; set by HW_RESET at cold start and NEW). 3 B: CB_SAVED, WH_LIVE, MOT_SPRTOP.

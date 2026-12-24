@@ -1,7 +1,7 @@
 // P3.4 t2:p34-modes: PLOT, LINE, POINT, PIXEL() and ATTR() in every mode and with 8-bit colours. Modes 3-6 have no Leap oracle and the 8-bit colours of PLAN 3.2 none either, so these are DESIGN-CHOICE PINS [G]
 // (expectations computed here from the mode's geometry, not recorded from the build): coordinates count from the top; a value outside goes to the nearest edge (x 0-255 or 0-511, y 0-191 or 0-383, plan review M3);
 // when TXT_X is set (INK or PAPER above 7 in mode 1-2, and every pixel of modes 3-6) the chip's own point rule draws in TXT_INK8 with no recolour (plan review H1): `INK 200: PLOT` is colour 200 (the low 4 bits, 8, in
-// the 16-colour modes 1, 3, 5), INVERSE draws in PAPER, OVER twice restores the paper, and in mode 2 the shadow cell takes the ink bits (I1); ATTR bounds are TXT_ROWS x TXT_COLS; POINT/PIXEL clamp. The checks read the
+// the 16-colour modes 1, 3, 5), INVERSE draws in PAPER, OVER twice restores the paper, and (P13.D 2b: no attribute-copy checks, the cells are read from the chip); ATTR bounds are TXT_ROWS x TXT_COLS; POINT/PIXEL clamp. The checks read the
 // chip's picture (chipWide) and bytes the program POKEs into the spare run $F7F0.. (PIXEL, POINT and ATTR results), one program per mode.
 import { pathToFileURL } from 'node:url';
 import { textKit, chipWide, peek, typeKeys, runUntil } from '../../tools/machine.mjs';
@@ -59,27 +59,25 @@ export default async function run(ctx) {
   }
   // ---- mode 2 with an 8-bit ink: the shadow (I1) and the 3-bit path again afterwards ----
   program(['MODE 2', 'INK 201', 'PAPER 100', 'PLOT 40,40', 'LINE 100,100 TO 120,100', `POKE ${POKE0},ATTR(5,5)`, `POKE ${POKE0 + 1},ATTR(12,14)`, 'PAPER 7', 'INK 3', 'PLOT 41,40', `POKE ${POKE0 + 2},ATTR(5,5)`, `POKE ${POKE0 + 3},PIXEL(40,40)`]);
-  const w = chipWide(m), o = out(4), sh = peek(m, S('ATTR_ADDR'), 768);
+  const w = chipWide(m), o = out(4);
   if (w.pixel(110, 100) !== 201) bad.push(`mode 2 INK 201: the line is colour ${w.pixel(110, 100)}, want 201`);
-  if (sh[12 * 32 + 14] !== 0x39) bad.push(`mode 2 shadow: the line cell (12,14) is $${sh[12 * 32 + 14].toString(16)}, want $39 (ink bits from 201, paper 7: I1)`);
   if (o[1] !== 0x39) bad.push(`mode 2: ATTR(12,14) after an INK 201 line is $${o[1].toString(16)}, want $39`);
   if (o[0] !== 0x39) bad.push(`mode 2: ATTR(5,5) after an INK 201 plot is $${o[0].toString(16)}, want $39`);
   if (o[2] !== 0x3B) bad.push(`mode 2: ATTR(5,5) after INK 3 PLOT 41,40 is $${o[2].toString(16)}, want $3B (the narrow path recolours the cell to the print attribute)`);
   fin();
-  notes.push('mode 2 with INK 201: the plot and the line are colour 201, the shadow cells take the ink bits ($39, I1), ATTR reads them, and a later INK 3 plot in the cell recolours it ($3B)');
+  notes.push('mode 2 with INK 201: the plot and the line are colour 201, the cells take the ink (ATTR $39), and a later INK 3 plot in the cell recolours it ($3B)');
   // ---- review M1: an 8-bit INK with OVER 1 (modes 1-2): a set pixel turned off leaves the record's old ink, so the shadow must be re-read from the chip (I1) ----
   program(['CLS', 'INK 3', 'PLOT 10,10', 'INK 200', 'OVER 1', 'PLOT 10,10', `POKE ${POKE0},ATTR(1,1)`]);
-  if (K.i1() !== 0) bad.push(`M1: INK 3 PLOT, then INK 200 OVER 1 PLOT on the same pixel leaves ${K.i1()} cell(s) with shadow != chip record (I1)`);
   if ((out(1)[0] & 7) !== 3) bad.push(`M1: ATTR(1,1) ink is ${out(1)[0] & 7}, want 3 (the record keeps the old ink when the pixel goes off)`);
   fin();
   program(['CLS', 'INK 3', 'LINE 0,10 TO 30,10', 'INK 200', 'OVER 1', 'LINE 0,10 TO 30,10']);
-  if (K.i1() !== 0) bad.push(`M1: an INK 200 OVER 1 LINE over an INK 3 LINE leaves ${K.i1()} cell(s) with shadow != chip record (I1)`);
+  { const w1 = chipWide(m), inks = [0, 1, 2, 3].map((c) => w1.cell(1, c).ink); if (inks.join() !== '3,3,3,3') bad.push(`M1: an INK 200 OVER 1 LINE over an INK 3 LINE leaves row 1 cells with inks ${inks.join()}, want 3 (the record keeps the old ink when the pixels go off)`); }
   fin();
   program(['CLS', 'INK 3', 'LINE 0,10 TO 30,10', 'INK 200', 'OVER 1', 'PLOT 0,10', 'OVER 0', 'INK 0', 'PLOT 0,12']);
   { const w2 = chipWide(m); let off = 0; for (let x = 1; x <= 7; x++) if (w2.pixel(x, 10) !== 0) off++;
-    if (off) bad.push(`M1: after the OVER step, INK 0 PLOT 0,12 left ${off} of row 10 pixels 1-7 not recoloured to 0 (PX_SYNC skipped the recolour)`); }
+    if (off) bad.push(`M1: after the OVER step, INK 0 PLOT 0,12 left ${off} of row 10 pixels 1-7 not recoloured to 0 (the recolour was skipped)`); }
   fin();
-  notes.push('M1: INK 3 then INK 200 OVER 1 (PLOT and LINE): shadow = chip record (I1), ATTR keeps ink 3, and a later INK 0 plot recolours the cell');
+  notes.push('M1: INK 3 then INK 200 OVER 1 (PLOT and LINE): the cell record keeps ink 3, and a later INK 0 plot recolours the cell');
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 
