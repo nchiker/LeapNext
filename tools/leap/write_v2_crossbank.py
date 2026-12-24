@@ -150,6 +150,9 @@ NAMES = (
     "ARR_MULTI_GO",
     "VM_INPUT_TARGET_TMP",
     "TAG_STR",
+    # P6.6b: bank 6's LOAD ... ALL (banks/ln_sfile.inc) refreshes the editor and starts the session before it loads the variables
+    "V2_FILE_REFRESH",
+    "V2_ENSURE_SESSION",
 )
 # P2.4: names exported under another name. FRAMES is a sysvars.inc label that the EXROM defines itself, so exporting it as FRAMES would be a duplicate label there.
 # P2.5: the program store and the three scratch buffers, for bank 6 (the same names are sysvars.inc labels in the EXROM, so they go out under LN_).

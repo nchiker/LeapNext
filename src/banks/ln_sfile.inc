@@ -167,8 +167,19 @@ SF_REST_OUT:
 
 ; SF_OPS: bank 6's services for bank 2 (SF_OP_*), the file on handle FH. Out: carry clear, or carry set and A = the status.
 SF_OPS: or a
-        jp nz,FA_IMG                    ; SF_OP_IMAGE
-        ; SF_OP_READ: HL = where, DE = how many, all of them
+        jr z,.read
+        dec a
+        jp z,FA_IMG                     ; SF_OP_IMAGE
+        dec a
+        jp z,FA_HEAD                    ; SF_OP_HEAD
+        dec a
+        jp z,FA_BODY                    ; SF_OP_BODY
+        dec a
+        jp z,SF_SKIP                    ; SF_OP_SKIP
+        call FA_CHECK                   ; SF_OP_CHECK: DE = a number's element
+        ret nc
+        jp FA_BAD
+.read:  ; SF_OP_READ: HL = where, DE = how many, all of them
         ld c,FH
         call FS_READ
         ret c
@@ -192,25 +203,110 @@ SF_LOAD:
         ld b,4
 .mg:    ld a,(de)
         cp (hl)
-        jr nz,.bad
+        jp nz,.bad
         inc de
         inc hl
         djnz .mg
         ld a,(hl)                       ; the format number: 0 is not one
         or a
-        jr z,.bad
+        jp z,.bad
         ld (SF_FMT),a
         call SF_TEXT_IN
         jp c,SF_ERR
         call FP_LDONE                   ; the program is whole: a Reset from here on keeps it (3.3 step 3)
-        ; S1: the rest of the file is not read yet; the program is in (a newer format ends here too)
+        ld a,(SF_FMT)
+        dec a
+        jr nz,.newer                    ; FS_TOUCH = 1: HOME refreshes the editor
+        ; 3.3 step 3 (M1): the refresh here (HOME would do it after the command and take the variables), then FS_TOUCH = 2 until all went well
+        call FARCALL
+        DB $FF
+        DW V2_FILE_REFRESH
+        ld a,2
+        ld (FS_TOUCH),a
+        ld a,SV_STORE_OP                ; the Array Store's entries first: a stage releases the run arrays
+        call SF_BANK2
+        jp c,SF_AFTER
+        ld hl,LN_CHUNK_BUF              ; the session flag
+        ld de,1
         ld c,FH
-        call FS_CLOSE
-        jp c,SF_ERR
+        call FS_READ
+        jp c,SF_AFTER
+        ld a,d
+        or e
+        jr nz,.short
+        ld a,(LN_CHUNK_BUF)
+        or a
+        jr z,.novars
+        dec a
+        jr nz,.short
+        call FARCALL                    ; compile and start the session (the stored arrays are bound)
+        DB $FF
+        DW V2_ENSURE_SESSION
+        jr nz,.nosess                   ; M2: the program does not compile
+        jr c,.nosess                    ; a stored array has another shape
+        ld a,(VM_HALTED)
+        or a
+        jr nz,.nosess                   ; no room for the variable tables: their pointers are not usable
+        ld a,SV_VARS_OP
+        call SF_BANK2
+        jp c,SF_AFTER
+        ld a,SF_LOADED
+        jr .done
+.novars:
+        ld a,SF_NOVARS
+.done:  push af
+        xor a
+        ld (FS_TOUCH),a
+        ld c,FH
+        call FS_DISCARD                 ; (a read handle)
+        pop af
+        jp SF_OK
+.newer: ld c,FH
+        call FS_DISCARD
         ld a,SF_NOVARS
         jp SF_OK
+.short:
+.nosess:
+        ld a,S_BADFILE                  ; any status but BREAK or a driver's: NO VARIABLES
+        jp SF_AFTER
 .bad:   ld a,S_BADFILE
         jp SF_ERR
+
+; SF_AFTER (3.4): a failure after the text: the Array Store goes, the program stays (FS_TOUCH = 2: HOME ends the session). BREAK and the driver's 1-11 are reported; anything else is NO VARIABLES.
+SF_AFTER:
+        push af
+        call FARCALL
+        DB 0
+        DW ARR_E_NEW
+        pop af
+        cp E_BREAK
+        jp z,SF_ERR
+        cp S_BADFILE
+        jp c,SF_ERR
+        ld c,FH
+        call FS_DISCARD
+        ld a,SF_NOVARS
+        jp SF_OK
+SF_BANK2:
+        call FARCALL
+        DB BANK_SRC
+        DW SV_E_ADDR
+        ret
+
+; SF_SKIP: the records of the array FA_HEAD described are read past (L5: its header is checked first).
+SF_SKIP:
+        call FA_SETUP
+.chunk: call FA_CHUNK
+        ret z
+        push bc
+        call FA_GET
+        pop bc
+        ret c
+.s:     push bc
+        call FA_STEP
+        pop bc
+        djnz .s
+        jr .chunk
 
 ; SF_TEXT_IN: the text, 256 B pieces (the padding makes them end with it). The first good read releases the program and the Array Store (L2). Stops at the first $00. Carry, A = status.
 SF_TEXT_IN:

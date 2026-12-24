@@ -1,7 +1,8 @@
 // P6.6b t2:p66-session (docs/parts/P6.6.md 3, 6): SAVE "x" ALL and LOAD "x" ALL: the file's layout, the text part with its padding, the program brought back, and what a plain LOAD makes of a session file.
 import { pathToFileURL } from 'node:url';
+import { ticks } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
-import { kit, lns, parse, text, latin, int, arr } from '../lib/p66.mjs';
+import { kit, lns, parse, text, latin, int, arr, num, sval, entry, TICKS_PER_FRAME } from '../lib/p66.mjs';
 
 export default async function run(ctx) {
   const bad = [], notes = [];
@@ -64,12 +65,91 @@ export default async function run(ctx) {
     if (by.has('kept') || by.has('never')) bad.push('an array bound to the store, or not DIM\'d, was written as a variable');
     if (by.get('n')?.data[2].toString('hex') !== int(42).toString('hex') || by.get('g')?.dims.join() !== '2,2,2,2' || by.get('s$')?.width !== 8) bad.push(`the arrays differ: ${p.vars.filter((v) => v.kind > 1).map((v) => `${v.name} ${v.dims} w${v.width} ${v.data.slice(0, 3).map((x) => x.toString('hex'))}`).join('; ')}`);
     notes.push('SAVE ALL: whole numbers, decimals, strings, arrays of 1 and 4 dimensions, a string array, and the store entry once');
+    // ---- and back ----
+    const shown = `:PRINT a; " "; b; " "; c; " "; z; " "; d; " "; e; " "; t$; " "; LEN(u$); " "; n(2); " "; g(1,0,1,0); " "; s$(2); " "; kept(1)`;
+    const out = () => { k.F.type(shown); const r = k.F.rows().slice(0, 23).filter((x) => x).join(''); k.F.dismiss(); return r; };
+    const before = out();
+    if (!before.includes('6 -32768 32767 0 1.5 0 hello 0 42 2.5 ab 20')) bad.push(`set-up: ${before}`);
+    const free = () => { k.F.type(':PRINT FREE()'); const r = k.F.rows().slice(0, 23).filter((x) => x).join('|'); k.F.dismiss(); return r; };
+    const free0 = free(), store = k.F.prog().toString('latin1');
+    k.F.type('NEW');
+    k.chk('LOAD "v" ALL', 'LOADED');
+    const after = out();
+    if (after !== before) bad.push(`after LOAD ALL: ${after}, wanted ${before}`);
+    if (k.F.prog().toString('latin1') !== store) bad.push('after LOAD ALL the program differs');
+    if (free() !== free0) bad.push('FREE() differs after LOAD ALL');
+    notes.push('NEW, LOAD ALL: the program, every value, the arrays and the stored array are back; FREE() as before');
     // after an edit there is no session
     k.F.type('REM edited');
     k.chk('SAVE "v" ALL', 'SAVED, NO VARIABLES');
     const q = parse(k.d.get('V.LNS'));
     if (q.flag !== 0 || q.store.length !== 1 || q.rest !== 0) bad.push(`after an edit: flag ${q.flag}, ${q.store.length} store entries, ${q.rest} B after the end`);
     notes.push('after an edit: the text and the store only');
+  }
+  // ---- H1: a file whose records are in another order than the names in the program (and a name the program does not use) ----
+  {
+    const dec = (...b) => Buffer.from(b);   // the calculator's form: exponent, mantissa (bit 7 = sign); the small form of zero has byte 4 = 1
+    const lines = ['p = 1', 'q = 2', 'r = 3', 's = 4', 'u = 5', 'v = 6', 'w$ = "x"', 'x$ = "y"', 'DIM h(1)'];
+    const vars = [sval('x', 'second'), num('v', dec(0x81, 0xA0, 0, 0, 0)), entry(2, 'ghost', arr(2, [4], 5, [int(1), int(2), int(3), int(4)])), num('u', dec(0, 0, 0, 0, 1)), num('gone', dec(0x82, 0x20, 0, 0, 0)),
+      num('s', int(0)), num('r', int(32767)), sval('ghost', 'skip'), num('Q', int(-32768)), num('p', dec(0x82, 0x20, 0, 0, 0)), entry(2, 'h', arr(2, [1], 5, [int(77)])), sval('w', 'first')];
+    const k = kit(ctx, bad, { files: { 'O.LNS': lns({ lines, vars }) } });
+    k.chk('LOAD "o" ALL', 'LOADED');
+    k.F.type(':PRINT p; " "; q; " "; r; " "; s; " "; u; " "; v; " "; w$; " "; x$; " "; h(0)'); const got = k.F.rows().slice(0, 23).filter((x) => x).join(''); k.F.dismiss();
+    if (!got.includes('2.5 -32768 32767 0 0 -1.25 first second 77')) bad.push(`another record order: ${got.slice(-80)}`);
+    k.F.type(':p = p + q : PRINT p'); const sum = k.F.rows().slice(0, 23).filter((x) => x).join(''); k.F.dismiss();
+    if (!sum.includes('-32765.5')) bad.push(`arithmetic on a loaded decimal: ${sum.slice(-40)}`);
+    // an edit ends the session, as after a RUN
+    if (k.F.w16(k.S('SESS_VALID')) % 256 !== 1) bad.push('no session after LOAD ALL');
+    k.F.type('REM edit');
+    if (k.F.w16(k.S('SESS_VALID')) % 256 !== 0) bad.push('the session survived an edit');
+    notes.push('records in another order, unknown names skipped, decimals and whole numbers: every value right (H1); an edit ends the session');
+  }
+  // ---- more than 252 numbers and strings (ids of two bytes), 1,000 variables timed ----
+  {
+    const k = kit(ctx, bad);
+    const n = 300, lines = [];
+    for (let i = 0; i < n; i++) lines.push(`a${i} = ${i % 7 === 0 ? i + '.5' : i}`);
+    for (let i = 0; i < n; i++) lines.push(`s${i}$ = "t${i}"`);
+    k.F.setProgram(lines); k.F.type('RUN'); k.F.dismiss();
+    k.chk('SAVE "wide" ALL', 'SAVED');
+    const ask = ':PRINT a0; " "; a251; " "; a252; " "; a259; " "; a299; " "; s251$; " "; s252$; " "; s299$';
+    const out = () => { k.F.type(ask); const r = k.F.rows().slice(0, 23).filter((x) => x).join(''); k.F.dismiss(); return r; };
+    const before = out();
+    if (!before.includes('0.5 251 252.0 259.5 299') && !before.includes('0.5 251 252')) bad.push(`wide set-up: ${before.slice(-60)}`);
+    k.F.type('NEW'); k.chk('LOAD "wide" ALL', 'LOADED');
+    const after = out(); if (after !== before) bad.push(`wide: ${after.slice(-60)}, wanted ${before.slice(-60)}`);
+    notes.push('300 numbers and 300 strings (ids over 252): all back');
+  }
+  // ---- after STOP inside a PROC: parameters, locals and array parameters as PRINT shows them (3.1, L7) ----
+  {
+    const k = kit(ctx, bad);
+    k.F.setProgram(['x = 7', 's$ = "out"', 'DIM m(3)', 'DIM w$(2,4)', 'CALL f(1, "in", m(), w$())', 'END', 'PROC f(x, s$, q(), r$(); y)', 'y = 9', 'q(1) = 5', 'r$(1) = "ab"', 'STOP', 'ENDP']);
+    k.F.type('RUN'); k.F.dismiss();
+    const ask = ':PRINT x; " "; s$; " "; y; " "; m(1); " "; w$(1)';
+    const out = () => { k.F.type(ask); const r = k.F.rows().slice(0, 23).filter((x) => x).join(''); k.F.dismiss(); return r; };
+    const before = out();
+    if (!before.includes('1 in 9 5 ab')) bad.push(`PROC set-up: ${before.slice(-60)}`);
+    k.chk('SAVE "proc" ALL', 'SAVED');
+    k.F.type('NEW'); k.chk('LOAD "proc" ALL', 'LOADED');
+    const after = out(); if (after !== before) bad.push(`PROC: ${after.slice(-60)}, wanted ${before.slice(-60)}`);
+    notes.push('after STOP in a PROC with a number, a string, two array parameters and a local: as PRINT showed them');
+  }
+  // ---- time: 1,000 variables, and a large program with large arrays (frames at 1x, less what the typing alone takes) ----
+  {
+    const k = kit(ctx, bad);
+    const time = (line) => { const t0 = ticks(k.m); k.F.type(line); const f = (ticks(k.m) - t0) / TICKS_PER_FRAME, msg = k.F.row23(); k.F.dismiss(); return { f, msg }; };
+    const timed = (name, want) => { const base = time(`VERIFY "${name}" ALL`).f, r = time(`${want === 'SAVED' ? 'SAVE' : 'LOAD'} "${name}" ALL`); if (r.msg !== want) bad.push(`${name}: "${r.msg}", wanted "${want}"`); return Math.round(r.f - base); };
+    const small = [];
+    for (let i = 0; i < 500; i++) small.push(`n${i} = ${i}`);
+    for (let i = 0; i < 500; i++) small.push(`t${i}$ = "v${i}"`);
+    k.F.setProgram(small); k.F.type('RUN'); k.F.dismiss();
+    const s1 = timed('k1', 'SAVED'), l1 = timed('k1', 'LOADED');
+    const big = [...small, 'DIM big(20000)', 'DIM grid(100,100)', 'DIM names$(1000,32)', 'big(20000 - 1) = 7'];
+    k.F.type('NEW'); k.F.setProgram(big); k.F.type('RUN'); k.F.dismiss();
+    const s2 = timed('k2', 'SAVED'), l2 = timed('k2', 'LOADED');
+    k.F.type(':PRINT big(19999); " "; t499$'); const got = k.F.rows().slice(0, 23).filter((x) => x).join(''); k.F.dismiss();
+    if (!got.includes('7 v499')) bad.push(`large case: ${got.slice(-40)}`);
+    notes.push(`frames at 1x: 1,000 variables SAVE ${s1}, LOAD ${l1}; with arrays of 30,000 numbers and 1,000 strings (${k.d.get('K2.LNS')?.length} B) SAVE ${s2}, LOAD ${l2}`);
   }
   // ---- M3: a RUN out of memory while the tables are made leaves SESS_VALID set ----
   {

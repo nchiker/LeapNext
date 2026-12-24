@@ -298,6 +298,38 @@ FA_LOAD:
         ld d,1
         call FP_OPEN
         ret c
+        call FA_HEAD
+        ret c
+        ld a,2
+        ld (FS_TOUCH),a                      ; the run arrays go now: the shell ends the session
+        CALL FARCALL
+        DB 0
+        DW ARR_E_STAGE
+        ld a,S_NOMEM
+        ret c
+        call FA_BODY
+        ret c
+        ld hl,FA_CB                          ; the length is exact: one more byte is not there
+        ld de,1
+        ld c,FH
+        call FS_READ
+        ret c
+        ld a,d
+        or e
+        jr z,FA_BAD
+        ld c,FH
+        call FS_CLOSE
+        ret c
+        CALL FARCALL
+        DB 0
+        DW ARR_E_COMMIT
+        or a
+        ret
+FA_BAD: ld a,S_BADFILE
+        scf
+        ret
+; FA_HEAD (P6.6b: also the session file's): "LNA1", kind (= AS_KIND), dimensions, sizes, width, from the file, with every check: ARR_DESC, ARR_STRIDE, the count. Carry: A = the status.
+FA_HEAD:
         ld de,6
         call FA_GET
         ret c
@@ -306,26 +338,26 @@ FA_LOAD:
         ld b,4
 .mg:    ld a,(de)
         cp (hl)
-        jp nz,.bad
+        jp nz,FA_BAD
         inc de
         inc hl
         djnz .mg
         ld a,(AS_KIND)
         cp (hl)                              ; the kind of the typed name
-        jp nz,.bad
+        jp nz,FA_BAD
         ld c,a
         inc hl
         ld a,(hl)                            ; dimensions
         ld b,a
         dec a
         cp 4
-        jp nc,.bad
+        jp nc,FA_BAD
         ld a,c
         cp 3
         jr nz,.dims
         ld a,b
         dec a
-        jp nz,.bad
+        jp nz,FA_BAD
 .dims:  push bc
         ld a,b
         add a,a
@@ -367,10 +399,10 @@ FA_LOAD:
         ld a,c
         jr z,.sw
         cp 5
-        jp nz,.bad
+        jp nz,FA_BAD
         jr .sizes
 .sw:    cp 2
-        jp c,.bad
+        jp c,FA_BAD
 .sizes: ld hl,ARR_DESC+1
         ld b,4
 .sz:    ld e,(hl)
@@ -378,24 +410,20 @@ FA_LOAD:
         ld a,(hl)
         inc hl
         bit 7,a
-        jr nz,.bad
+        jp nz,FA_BAD
         or e
-        jr z,.bad
+        jp z,FA_BAD
         djnz .sz
         CALL FARCALL
         DB 0
         DW ARR_E_COUNT                       ; the count and the bytes; carry = 2^24 elements or 2^21 bytes and over
-        jr c,.bad
-        ld a,2
-        ld (FS_TOUCH),a                      ; the run arrays go now: the shell ends the session
-        CALL FARCALL
-        DB 0
-        DW ARR_E_STAGE
-        ld a,S_NOMEM
-        ret c
+        jp c,FA_BAD
+        ret
+; FA_BODY (P6.6b: also the session file's): the records from the file into ARR_DESC's data, each checked. Carry: A = the status.
+FA_BODY:
         call FA_SETUP
 .chunk: call FA_CHUNK
-        jr z,.eof
+        ret z                                ; (no carry: `or a`)
         push bc
         call FA_GET
         pop bc
@@ -419,25 +447,7 @@ FA_LOAD:
         djnz .rec
         jr .chunk
 .badp:  pop bc
-.bad:   ld a,S_BADFILE
-        scf
-        ret
-.eof:   ld hl,FA_CB                          ; the length is exact: one more byte is not there
-        ld de,1
-        ld c,FH
-        call FS_READ
-        ret c
-        ld a,d
-        or e
-        jr z,.bad
-        ld c,FH
-        call FS_CLOSE
-        ret c
-        CALL FARCALL
-        DB 0
-        DW ARR_E_COMMIT
-        or a
-        ret
+        jp FA_BAD
 ; FA_CHECK: DE -> a record of the file. Carry = not one a program could have stored (M2). Keeps DE.
 FA_CHECK:
         ld a,(AS_KIND)

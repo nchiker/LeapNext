@@ -20,8 +20,14 @@ CC_CHUNK_ADDR       EQU $3FF0
 FMSG_ADDR           EQU $3FE7             ; P6.6b S0: the file commands' message texts (banks/ln_fmsg.inc)
 SV_E_ADDR           EQU $3FE4             ; P6.6b: the session file's per-variable code (banks/ln_sess.inc): A = the operation
 SV_SAVE_OP          EQU 0
+SV_STORE_OP         EQU 1                 ; the file's Array Store entries, up to $FF
+SV_VARS_OP          EQU 2                 ; the file's variables, up to $FF, into the session just started
 SF_OP_READ          EQU 0                 ; bank 6's services for it (banks/ln_sfile.inc SF_OPS): exactly DE bytes into HL
 SF_OP_IMAGE         EQU 1                 ; the .ARR image of ARR_DESC / ARR_STRIDE (its data mapped) to the file
+SF_OP_HEAD          EQU 2                 ; read and check an image's header (AS_KIND = the kind wanted)
+SF_OP_BODY          EQU 3                 ; read its records into ARR_DESC's data
+SF_OP_SKIP          EQU 4                 ; read past its records
+SF_OP_CHECK         EQU 5                 ; DE = a number's element: carry = not one a program could have stored
 FS_E_WRITE          EQU $201C             ; bank 6: FS_WRITE (include/ln_fs.inc names the entries HOME and the EXROM use)
 FS_E_SF             EQU $2037             ; bank 6: SF_OPS
 SRC_LOADING         EQU $E273             ; 1: P6.6: a LOAD is storing lines (RAM_MGR + 25; 0 at cold start): while it is set the head block is not signed, so a Reset gives the empty program

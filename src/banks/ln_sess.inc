@@ -6,12 +6,20 @@ SV_CHUNK    EQU LN_CHUNK_BUF
 SV_SP       EQU LN_TOKEN_BUF          ; 2
 SV_BYTE     EQU LN_TOKEN_BUF + 2      ; 1
 SV_CUR      EQU LN_TOKEN_BUF + 3      ; 3: the walk's cursor: record (2), its bank's map index
+SV_LAST     EQU LN_TOKEN_BUF + 6      ; 3: LOAD: the record last found
+SV_LASTF    EQU LN_TOKEN_BUF + 9      ; 1: there is one
+SV_START    EQU LN_TOKEN_BUF + 10     ; 3: where the look-up began
+SV_KIND     EQU LN_TOKEN_BUF + 13     ; 1
 SV_REC      EQU LN_TOKEN_BUF + 16     ; 48: a copy of a symbol record [len][kind][nlen][id:2][next:3][name][extra], or of a store entry's head
     ASSERT SV_REC + 48 <= LN_TOKEN_BUF + TOKEN_BUF_LEN
 
-SV_X:
+SV_X:                               ; A = SV_SAVE_OP, SV_STORE_OP or SV_VARS_OP
     ld (SV_SP),sp
-    jp SV_SAVE
+    or a
+    jp z,SV_SAVE
+    dec a
+    jp z,SV_STORE
+    jp SV_VARS
 
 SV_FAIL:                            ; A = the status
     ld sp,(SV_SP)
@@ -356,3 +364,334 @@ SV_PUTVAR:
     ld a,(SV_REC+1)
     ld hl,SV_REC+8
     jp SV_HDR
+
+; ---- LOAD: the Array Store's entries (3.3 step 4) ----
+SV_STORE:
+    call SV_RDKIND                  ; A = the kind, Z = the end
+    jr z,SV_DONE
+    cp 2
+    jp c,SV_BAD
+    call SV_RDNAME
+    ld a,SF_OP_HEAD
+    call SV_OP
+    call FARCALL
+    DB 0
+    DW ARR_E_STAGE
+    ld a,64                         ; OUT OF MEMORY
+    jp c,SV_FAIL
+    ld a,SF_OP_BODY
+    call SV_OP
+    call FARCALL
+    DB 0
+    DW ARR_E_COMMIT
+    jr SV_STORE
+SV_DONE:
+    xor a
+    ret
+SV_BAD:
+    ld a,12                         ; BAD FILE (bank 6 makes NO VARIABLES of it)
+    jp SV_FAIL
+
+; SV_READ: HL = where, DE = how many, all of them, from the file.
+SV_READ:
+    xor a                           ; SF_OP_READ
+    jp SV_OP
+    ASSERT SF_OP_READ == 0
+SV_RD1:                             ; -> A = the next byte
+    ld hl,SV_BYTE
+    ld de,1
+    call SV_READ
+    ld a,(SV_BYTE)
+    ret
+SV_RDKIND:                          ; -> A = SV_KIND = the next kind; Z = $FF, the end; a kind over 3 is damage
+    call SV_RD1
+    ld (SV_KIND),a
+    cp $FF
+    ret z
+    cp 4
+    jr nc,SV_BAD
+    cp $FF                          ; (NZ)
+    ld a,(SV_KIND)
+    ret
+; SV_RDNAME: A = the kind: [length][name] from the file into AS_KIND, AS_NLEN, ARR_NAME.
+SV_RDNAME:
+    ld (AS_KIND),a
+    call SV_RD1
+    ld b,a
+    dec a
+    cp 31
+    jr nc,SV_BAD                    ; 1 to 31
+    ld a,b
+    ld (AS_NLEN),a
+    ld e,b
+    ld d,0
+    ld hl,ARR_NAME
+    jr SV_READ
+
+; ---- LOAD: the variables, into the session just started (3.3 step 6) ----
+SV_VARS:
+    xor a
+    ld (SV_LASTF),a
+.var:
+    call SV_RDKIND
+    jr z,SV_DONE
+    call SV_RDNAME
+    ld a,(SV_KIND)
+    cp 1
+    jr z,.string
+    jr nc,.array
+    ld hl,SV_CHUNK                  ; a number's element
+    ld de,5
+    call SV_READ
+    call SV_FIND
+    jr c,.var
+    ld de,SV_CHUNK
+    ld a,SF_OP_CHECK
+    call SV_OP
+    call .setnum
+    jr .var
+.string:
+    call SV_RD1
+    ld (SV_CHUNK),a
+    ld e,a
+    ld d,0
+    ld hl,SV_CHUNK+1
+    call SV_READ                    ; (0 bytes: nothing)
+    call SV_FIND
+    jr c,.var
+    call .setstr
+    jr .var
+.array:
+    ld a,SF_OP_HEAD
+    call SV_OP
+    call SV_FIND
+    jr nc,.found
+    ld a,SF_OP_SKIP
+    call SV_OP
+    jr .var
+.found:
+    call .setarr
+    jr .var
+
+; a number: SV_CHUNK = its element, SV_REC = the name's record
+.setnum:
+    ld de,(SV_REC+3)
+    ld a,(SV_CHUNK)
+    ld hl,SV_CHUNK+4
+    or (hl)
+    jr nz,.float
+    ld hl,RT_SYMTAB_PTR
+    call SV_SLOT
+    ld (hl),TAG_INT
+    inc hl
+    ld de,(SV_CHUNK+2)
+    ld (hl),e
+    inc hl
+    ld (hl),d
+    ret
+.float:
+    call SV_FSLOT                   ; the name's own float (H1)
+    ex de,hl                        ; DE = the slot's float, HL = the id
+    push hl
+    push de
+    ld hl,SV_CHUNK
+    ld bc,5
+    ldir
+    ld a,(SV_CHUNK)
+    or a
+    jr nz,.own
+    dec de
+    xor a
+    ld (de),a                       ; the small form loses the file's mark, as ARR_LOADF
+.own:
+    pop de
+    pop de                          ; DE = the id (SV_SLOT keeps it)
+    ld hl,RT_SYMTAB_PTR
+    call SV_SLOT
+    ld (hl),TAG_FLOAT
+    inc hl
+    ld (hl),e
+    inc hl
+    ld (hl),d
+    ret
+
+; a string: SV_CHUNK = [len][content]
+.setstr:
+    ld a,(SV_CHUNK)
+    or a
+    ret z                           ; a fresh variable is empty
+    ld de,(SV_REC+3)
+    ld hl,RT_STRTAB_PTR
+    call SV_SLOT
+    push hl
+    call FARCALL
+    DB 0
+    DW STR_E_GROW
+    pop hl
+    ld a,64
+    jp c,SV_FAIL
+    call SV_STRWIN
+    ret c
+    ex de,hl
+    ld hl,SV_CHUNK
+    ld a,(hl)
+    ld c,a
+    ld b,0
+    inc bc
+    ldir
+    jp SV_UNMAP
+
+; an array: ARR_DESC = the header read, SV_REC = the name's record [.. name][extra: dimensions | 1, flags, width]
+.setarr:
+    ld a,(SV_REC+2)
+    add a,8
+    ld e,a
+    ld d,0
+    ld hl,SV_REC
+    add hl,de                       ; HL -> extra
+    ld a,(ARR_DESC)
+    rrca
+    rrca
+    rrca
+    rrca
+    and 3
+    inc a                           ; the file's dimension count
+    ld c,a
+    ld a,(hl)
+    or a
+    jr z,.anydim                    ; L9: the compiler saw the name only without dimensions
+    cp c
+    jp nz,SV_BAD
+.anydim:
+    ld de,(SV_REC+3)
+    ld hl,RT_ARRPTR_PTR
+    ld a,(SV_KIND)
+    cp 2
+    jr z,.loc
+    ld hl,RT_STRARRPTR_PTR
+.loc:
+    call SV_SLOT
+    ld a,(hl)                       ; M4: the name must be unbound (ARR_E_DIM adopts a bound one and sets no data address)
+    inc hl
+    or (hl)
+    inc hl
+    or (hl)
+    jp nz,SV_BAD
+    ld de,(SV_REC+3)
+    ld a,e
+    ld (ARR_ID),a
+    ld a,d
+    ld (ARR_IDH),a
+    ld a,(SV_KIND)
+    cp 3
+    ld a,(ARR_DESC+9)               ; a string array: the width
+    jr z,.n
+    ld a,c                          ; numbers: the dimensions
+.n:
+    ld (ARR_N),a
+    ld hl,ARR_DESC
+    ld a,(hl)
+    and 3
+    ld (hl),a
+    call FARCALL
+    DB 0
+    DW ARR_E_DIM                    ; carry: A = 64 or 65
+    jp c,SV_FAIL
+    ld a,SF_OP_BODY
+    jp SV_OP
+
+; ---- the look-up (M5): from the record after the last one found, once round. AS_KIND, AS_NLEN, ARR_NAME -> carry = not in the program; else SV_REC = a copy of its record.
+SV_FIND:
+    ld a,(SV_LASTF)
+    or a
+    jr z,.first
+    ld hl,(SV_LAST)
+    ld (SV_CUR),hl
+    ld a,(SV_LAST+2)
+    ld (SV_CUR+2),a
+    call SV_STEP
+    jr .start
+.first:
+    call SV_FIRST
+    ret c
+    call SV_SETCUR
+.start:
+    ld hl,(SV_CUR)
+    ld (SV_START),hl
+    ld a,(SV_CUR+2)
+    ld (SV_START+2),a
+.t:
+    call SV_SAME                    ; HL = the record at SV_CUR, shown
+    jr z,.hit
+    call SV_STEP
+    ld hl,(SV_CUR)
+    ld de,(SV_START)
+    or a
+    sbc hl,de
+    add hl,de
+    jr nz,.tn
+    ld a,(SV_CUR+2)
+    ld e,a
+    ld a,(SV_START+2)
+    cp e
+    jr nz,.tn
+    scf
+    ret
+.tn:
+    ld hl,(SV_CUR)
+    jr .t
+.hit:
+    ld a,(SV_CUR+2)
+    ld d,a
+    ld (SV_LAST+2),a
+    ld (SV_LAST),hl
+    ld a,1
+    ld (SV_LASTF),a
+    call SV_KEEP
+    or a
+    ret
+SV_SETCUR:                          ; HL, D -> SV_CUR (HL kept)
+    ld (SV_CUR),hl
+    ld a,d
+    ld (SV_CUR+2),a
+    ret
+SV_STEP:                            ; SV_CUR -> the next record, round to the first; HL = it, shown
+    call SV_NEXT
+    jr nc,SV_SETCUR
+    call SV_FIRST
+    jr SV_SETCUR
+; SV_SAME: HL = a record (shown): Z = it is (AS_KIND, ARR_NAME), case not counted. Keeps HL.
+SV_SAME:
+    push hl
+    inc hl
+    ld a,(AS_KIND)
+    cp (hl)
+    jr nz,.no
+    inc hl
+    ld a,(AS_NLEN)
+    cp (hl)
+    jr nz,.no
+    ld b,a
+    ld de,6
+    add hl,de                       ; the name, at +8
+    ld de,ARR_NAME
+.c:
+    ld a,(de)
+    xor (hl)
+    jr z,.ok
+    cp $20
+    jr nz,.no
+    ld a,(hl)
+    or $20
+    cp 'a'
+    jr c,.no
+    cp 'z'+1
+    jr nc,.no
+.ok:
+    inc hl
+    inc de
+    djnz .c
+    xor a
+.no:
+    pop hl
+    ret
