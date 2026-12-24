@@ -123,3 +123,4 @@ Supersedes "numbers only in 9a" above.
 ## Small fixes (2026-12-24)
 - `DIM` may be used again for a name with the same number of dimensions, for example after `CLEAR`. The array is new and empty. Without `CLEAR`, a `DIM` larger than the old one takes new memory and the old is only given back by `CLEAR` or `RUN`. A stored array (`LOAD ... ARRAY`) keeps its elements when the new `DIM` has its shape, and is error 65 otherwise.
 - `EXIT FOR` reached without its `FOR` (by `GOTO` into the loop) is `RUNTIME ERROR 7` in every case; before, a program whose first variable held a decimal ran on with a damaged stack.
+- `LOAD "x" ARRAY print` (a keyword as the array name) is `SYNTAX ERROR`, as is `SAVE`. A string array may still be called `print$`.

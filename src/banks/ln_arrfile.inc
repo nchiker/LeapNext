@@ -69,6 +69,17 @@ FA_QUAL:
 .tail:  call FP_SKIP
         or a
         jr nz,.syn
+        ld a,c
+        cp 2
+        jr nz,.named                         ; name$: no keyword ends in $
+        push bc
+        ld hl,ARR_NAME
+        CALL FARCALL                         ; night fix E: a keyword is no array name (no program could bind the entry)
+        DB BANK_NAMES
+        DW NAME_KW_ADDR                      ; carry = a keyword
+        pop bc
+        jr c,.syn
+.named:
         ld a,b
         ld (AS_NLEN),a
         ld a,c

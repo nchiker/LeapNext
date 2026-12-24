@@ -4,6 +4,7 @@
     INCLUDE "build/v2_crossbank.inc"        ; VM_HALTED, LN_FRAMES (= FRAMES), FS_OWN, FS_WR, FS_H, FS_G, FS_T0
     INCLUDE "include/ln_fs.inc"             ; FS_E_UNWIND, FS_E_RESET
     INCLUDE "include/ln_arrf.inc"           ; P5.3: the array cells and bank 0 entries
+    INCLUDE "include/ln_names.inc"           ; night fix E: BANK_NAMES, NAME_KW_ADDR
     INCLUDE "include/ln_compile.inc"        ; P6.5 b: BANK_COMPILE, B3_E_SYM_RESET (FP_RESET releases the compile banks)
     INCLUDE "include/ln_srcapi.inc"         ; P6.1: BANK_SRC, the source blocks' entries, SRC_LINES (SAVE, LOAD and VERIFY read and write the program through them)
 
@@ -697,7 +698,7 @@ FS_END:
     ASSERT FW_END - FA_END <= 650           ; P8.1: FILES, DELETE, COPY, RAMDISK (banks/ln_words.inc; measured 586, the note's budget 700; P8.2 and P8.3 renew it; P9.2: 650, +17: COPY refuses n: (23), the NETID entry)
     ASSERT FWP_END - FW_END <= 1060         ; P8.2: the picture files (banks/ln_pic.inc; measured 1,058; the note's estimate was 800: the block framing and the two directions are separate paths)
     ASSERT FWH_END - FWP_END <= 492          ; P8.3: the user handles (banks/ln_hand.inc; the note's estimate 800 B for all of P8.3's bank 6 work; P9.2: 492, +13: no read-ahead of a net handle's FLINE$)
-    ASSERT FA_END - FP_END <= 826          ; P6.6b: FA_IMG, FA_HEAD and FA_BODY are entries of their own (the session file uses them); P5.3: SAVE / LOAD ... ARRAY (measured 803; over the note's 700, docs/parts/P5.3.md 14)
+    ASSERT FA_END - FP_END <= 839          ; night fix E: +18, a keyword is refused as an array name (bank 6 has 1,063 B free; was 826); P6.6b: FA_IMG, FA_HEAD and FA_BODY are entries of their own (the session file uses them); P5.3: SAVE / LOAD ... ARRAY (measured 803; over the note's 700, docs/parts/P5.3.md 14)
     ASSERT FN_END - FWH_END <= 938           ; review fix pass 2: 938 (measured; +28 over 910: FN_ABORTU, the S2 ABORT in FN_CLOSEU; the I1/S1 change itself costs 0, the stale ld b,4 removed -2); P9.2: 910 with the link (202 B from FN_LINK on, +116 in the P9.1 routines); P9.1: the network part, web side (banks/ln_net.inc; measured 592, the note's estimate 700 B for all P9.1 bank 6 work: this plus the prologues and direct-caller branches in the driver, ln_hand.inc, ln_files.inc and ln_words.inc)
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000
