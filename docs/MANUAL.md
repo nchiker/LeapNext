@@ -514,9 +514,13 @@ There are two pictures, 0 and 1.
 - The old Leap cell sprites are gone. An old `MOVE slot,row,col` or `HIDE slot` now means something else.
 - `MOVE s(,)` only moves: set each sprite up with `SPRITE` first. A hidden sprite stays hidden.
 
+Black (colour 0) is see-through in a sprite. A shape drawn in the default black ink is invisible, so choose another `INK`
+before you draw what you will `GRAB`.
+
 Eight bouncing squares (BREAK stops it):
 ```
 DIM s(8, 4)
+INK 2
 BLOCK 0, 0, 15, 15 : GRAB 0, 0, 0 : CLS
 FOR i = 0 TO 7
   s(i, 0) = i * 24 : s(i, 1) = i * 16 : s(i, 2) = 2 : s(i, 3) = 1
@@ -526,6 +530,7 @@ again: MOVE s(,) : PAUSE 1 : GOTO again
 ```
 
 ```
+INK 2
 BLOCK 0, 0, 15, 15
 GRAB 0, 0, 0
 CLS

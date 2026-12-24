@@ -106,6 +106,7 @@ picture, heard a sound, or used a PC keyboard or the lab's Reset button. Items o
   ```
   new
   DIM s(8,4)
+  INK 2
   BLOCK 0,0,15,15 : GRAB 0,0,0 : CLS
   FOR i=0 TO 7
   s(i,0)=i*24 : s(i,1)=i*16 : s(i,2)=2 : s(i,3)=1
@@ -124,6 +125,7 @@ picture, heard a sound, or used a PC keyboard or the lab's Reset button. Items o
   new
   MODE 5
   DIM s(2,4)
+  INK 2
   BLOCK 0,0,15,15 : GRAB 0,0,0 : CLS
   s(0,2)=4 : s(0,3)=4 : s(1,0)=400 : s(1,2)=-4 : s(1,3)=3
   SPRITE 0,0,0,0 : SPRITE 1,400,0,0
@@ -138,6 +140,7 @@ picture, heard a sound, or used a PC keyboard or the lab's Reset button. Items o
   ```
   new
   DIM s(3,2)
+  INK 2
   BLOCK 0,0,15,15 : GRAB 0,0,0 : CLS
   FOR i=0 TO 2 : s(i,0)=40+i*60 : s(i,1)=80 : SPRITE i,0,0,0 : NEXT i
   MOVE s(,)
@@ -430,6 +433,7 @@ picture, heard a sound, or used a PC keyboard or the lab's Reset button. Items o
 
   ```
   new
+  INK 2
   PRINT "##"
   GRAB 0,0,0
   CLS
@@ -450,6 +454,7 @@ picture, heard a sound, or used a PC keyboard or the lab's Reset button. Items o
 
   ```
   new
+  INK 2
   PRINT "##"
   GRAB 0,0,0
   CLS
