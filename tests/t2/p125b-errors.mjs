@@ -45,8 +45,9 @@ add('38 DIM of a parameter that has a DIM', ['DIM a(3)', 'PROC p(a()):', 'DIM a(
 add('38 DIM, then a head with other dimensions', ['DIM a(2, 2)', ...proc('a()')], 38, 2);
 add('38 a head, then a DIM with other dimensions', [...proc('a()'), 'DIM a(2, 2)'], 38, 3);
 add('38 two heads differ', [...proc('a()'), 'PROC q(a(,)):', 'ENDP'], 38, 3);
-add('38 two DIMs of a head name', [...proc('a()'), 'DIM a(3)', 'DIM a(3)'], 38, 4);
-add('38 a string head, two DIMs', [...proc('w$()'), 'DIM w$(3)', 'DIM w$(3)'], 38, 4);
+// night fix A: a second DIM of one dimension count is allowed (t2:fix-redim); another count is still 38
+add('38 two DIMs of a head name, other dimensions', [...proc('a()'), 'DIM a(3)', 'DIM a(3, 3)'], 38, 4);
+add('38 a string head, then a DIM of a numeric name with other dimensions', [...proc('w$()'), 'DIM w$(3)', 'DIM b(3)', 'DIM b(3, 3)'], 38, 5);
 add('41 fewer commas', ['DIM s(2, 2)', 'CALL p(s())', ...proc('a()')], 41, 2);
 add('41 more commas', ['DIM s(2)', 'CALL p(s(,))', ...proc('a(,)')], 41, 2);
 add('41 a string array', ['DIM w$(2)', 'CALL p(w$(,))'], 41, 2);

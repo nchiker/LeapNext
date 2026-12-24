@@ -103,7 +103,9 @@ const FROZEN = {
   "home.lst|VM_FOR_PAST.dir|VM_FOR_FRM": 1,
   "home.lst|VM_FOR_POP5_AT|VM_FOR_DST": 2,
   "home.lst|VM_FOR_POP5_AT.float|VM_FOR_DST": 1,
-  "home.lst|OP_FOR_POP|VM_CSP": 2,
+  "home.lst|FOR_POP_TOP|RT_BOT": 1,
+  "home.lst|FOR_POP_TOP|VM_CSP": 1,
+  "home.lst|OP_FOR_POP|VM_CSP": 1,
   "home.lst|OP_FOR_POP|T_FOR": 1,
   "home.lst|OP_FOR_POP|VM_FOR_FRAME_LEN": 1,
   "home.lst|V2_SESSION_UNDO|RT_BOT": 1,
@@ -151,6 +153,8 @@ const FROZEN = {
   "banks/2/bank.lst|SV_SAVE.stored|RT_LIMIT": 1,
 };
 
+// Night fix C: OP_FOR_POP's read of VM_CSP moved into FOR_POP_TOP, which also reads RT_BOT (an empty stack is the underflow). HL is used at once by OP_FOR_POP, nothing moves the stack in between. With a spill the cut
+// frame, a T_CALL, stays in RAM (banks/ln_spill.inc), so an empty RAM stack at a FOR_POP is a real underflow.
 export default async function run(ctx) {
   const bad = [], got = {};
   for (const f of LISTINGS) { for (const [k, n] of scan(Buffer.from(ctx.file(f)).toString('latin1'))) got[`${f.replace('out/build/', '')}|${k}`] = n; }

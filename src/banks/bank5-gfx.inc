@@ -1104,8 +1104,8 @@ B5_CLAMPH:
 ; ---- COPY ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 ; COPY x0,y0,x1,y1 TO tx,ty: the chip's command 5. The source corners are ordered and each moved to the nearest edge (as the PLOT family); w = x1 - x0 + 1, h = y1 - y0 + 1; the destination is signed 16-bit and
 ; the chip cuts what falls outside. Modes 1-2: when the copy is a whole-cell one (everything a multiple of 8) the chip moves the cell records too, so every destination cell's shadow is read back (I1).
-; Night fix H: B5_COPYX (the entry) answers carry = the picture number of COPY's seventh value is not 0 or 1 (nothing drawn). Chip parameter 14: bit 7 = take the source from picture bit 0 (HW core scld2.js copy), 0 = the drawn one.
-B5_COPYX:
+; Night fix H: B5_COPY answers carry = the picture number of COPY's seventh value is not 0 or 1 (nothing drawn). Chip parameter 14: bit 7 = take the source from picture bit 0 (HW core scld2.js copy), 0 = the drawn one.
+B5_COPY:
     ld hl,(VM_IP)
     dec hl
     ld a,(hl)
@@ -1121,13 +1121,15 @@ B5_COPYX:
     ld a,l
     or $80
     ld c,a
+    jr .from
+.ok:                                        ; every return of the copy below comes here: carry clear
+    or a
+    ret
 .from:
     ld a,c
     ld (S5_FL),a                            ; (a box statement's scratch: free here)
-    call B5_COPY
-    or a
-    ret
-B5_COPY:
+    ld hl,.ok
+    push hl
     call PX_LIMITS
     ld hl,(S5_A0)
     ld de,(S5_A0+4)
