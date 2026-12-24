@@ -469,7 +469,7 @@ Budgets are [G]. "Tests" are acceptance tests; "T3c, T3r" means both tiers pass 
 | **P12.5a** several numeric parameters and locals of `PROC`/`DEF FN` | F | `docs/parts/P12.5.md`; re-pin the Spill depth N_CAP (`t2:p64-depth`, `t2:p42-depth`) and re-check the 16-bank cap | 0.3K | per note | frame layout (keeps at least 739 for a one-parameter `PROC`) / unwind |
 | **P12.5b** strings by value and arrays by reference, locals of both, `FN f$` results (built; opcode 125) | F | own design note, Opus plan and code review; begins with an Opus size review of bank 3 | as built: bank 3 588 B, bank 0 648 B [M `P12.5b.md` As built] | per note | signature and kind bits / unwind |
 | **P12.6** `INPUT "prompt"; v` (**nothing to build**: Leap has it and LeapNext kept it, found 2026-12-16; section 2) | - | - | none | `corpus:input.prompt`, `input.prompt_comma` (T3r) | - |
-| **P12.7** User windows (option) | F | done only if room is left; own design note | 0.5K | per note | room left and window model / clipping and scroll per window |
+| **P12.7** User windows (option) | F | built on branch `windows`, 2026-12-24 (`parts/P12.7.md` section 12: HOME 100 B, bank 5 1,132 B, bank 3 97 B); code review, full run and T5 not done | 0.5K | per note | room left and window model / clipping and scroll per window |
 | **P12.8** Speed check and T6 | L | T5 against Final, after the P12 items; owner's T6 | none | within 6.1 Final | - / numbers |
 
 **Why this order:**

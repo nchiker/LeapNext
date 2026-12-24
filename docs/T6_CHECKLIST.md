@@ -723,6 +723,22 @@ These are from the phase 6 typed-test list in `STATUS_HISTORY.md`. `STATUS.md` d
 
   See: A filled disc, and `10` (inside is set, outside is not). Filling can take several seconds.
 
+- [ ] **Windows**
+
+  ```
+  new
+  WINDOW 1, 2, 2, 20, 6 : WINDOW 1 : PAPER 1 : INK 7 : CLS
+  FOR i = 1 TO 10 : PRINT "window line "; i : NEXT i
+  WINDOW 0 : PAPER 7 : INK 0 : AT 0, 0
+  FOR i = 1 TO 30 : PRINT "main "; i : NEXT i
+  INPUT a$
+  WINDOW 1 : WINDOW SCROLL -2 : WINDOW PAN 3
+  INPUT a$
+  run
+  ```
+
+  See: A blue box holding `window line 5` to `window line 10` stays in place while `main 1` to `main 30` scroll past it. Above the box only `ma` is left of the lines that went under it. Press ENTER: the box shows `window line 7` to `10`, three cells further right, with two empty rows below.
+
 ## Result
 
 Date: ______  Build: ______  Passed / failed items: ______
