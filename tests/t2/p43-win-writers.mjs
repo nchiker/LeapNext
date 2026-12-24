@@ -24,7 +24,7 @@ export default async function run(ctx) {
   const lo = S('MAP_S2'), hi = S('MAP_P2'), sLo = S('SHIM_START'), sHi = S('SHIM_END');
   const inMap = (pc) => pc >= lo && pc <= hi, inShim = (pc) => pc >= sLo && pc <= sHi + 1;
   const outside = [...W.out, ...W3.out].filter((e) => !inMap(e.pc) && !inShim(e.pc));
-  if (W.out.length === 0) bad.push('no slot-register write at all was seen (FILL maps slots 2 and 3): the trace is vacuous');
+  if (W.out.length === 0) bad.push('no slot-register write at all was seen: the trace is vacuous');
   if (outside.length) bad.push(`${outside.length} slot writes from outside MAP_Sn: first sel $${outside[0].sel.toString(16)} value $${outside[0].v.toString(16)} pc $${outside[0].pc.toString(16)}`);
   // the control: slot 3 written by hand from stock RAM
   const n0 = W.out.length;

@@ -1,10 +1,10 @@
 // P3.5 t1:p35-entries: bank 5's graphics entries and the rules they keep. (1) The entry table: `JP` at $2016 CIRCLE, $2019 FILL, $201C BLOCK, $201F FRAME, $2022 INVERT, $2025 CPLOT, $2028 COPY goes to B5_CIRCLE ...
 // B5_COPY, the addresses equal the B5_E_* constants of src/include/ln_text.inc, B5_PALETTE and B5_PRINT are still at $2010/$2013, and the code starts at $2040. (2) R8 over programs that run every word (modes 2 and 5, with
 // FILL's snapshot, sweep and write-back and the wide boxes): from the register traffic, a status poll comes before every register write after a command. (3) After the run: the bank shown is the one before (GATE_SHOWN),
-// $45 = 0, slots 2 and 3 back as before (FILL's scratch). (4) FILL's scratch-bank guard (P5.1): the wrapper in bank 0 returns the claim's refusal (carry) without calling bank 5, and B5_FILL refuses when no statement claim is held; checked in the listings (t2:p35-fill-edges and
-// t2:p51-fill-claim run both). The R3 rule (constants only on the select port) is T0's.
+// $45 = 0, slots 2 and 3 back as before (FILL's scratch). (4) FILL takes no banks from the memory manager (P13.D): MGR_FREE_CNT and MGR_BITMAP are at B5_FILL and at
+// B5_FILL.done what they were at OP_FILL, in the runs of (2). The R3 rule (constants only on the select port) is T0's.
 import { pathToFileURL } from 'node:url';
-import { LINK_NORMAL, shadowWatch, textKit, chipState, peek, typeKeys, runUntil, portTrace, pollCheck, slotState } from '../../tools/machine.mjs';
+import { LINK_NORMAL, shadowWatch, textKit, chipState, peek, typeKeys, runUntil, portTrace, pollCheck, slotState, watchFetches, atHome, doorCounts } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -33,15 +33,14 @@ export default async function run(ctx) {
     if (b0[0x1FFF] !== 0xFF) bad.push('bank 0: the byte after the entry block is not $FF');
     notes.push('bank 0 entry block: JP SPILL_OUT / SPILL_IN / SPILL_FREE at $3FF6 / $3FF9 / $3FFC, equal to HOME\'s SPILL_E_*');
   }
-  const lst = Buffer.from(ctx.file('out/build/banks/5/bank.lst')).toString('utf8'), i = lst.indexOf('B5_FILL:'), seg = lst.slice(i, i + 3000);
-  if (!/ld\s+a,\(MGR_STMT_N\)[\s\S]{0,200}or\s+a[\s\S]{0,200}scf[\s\S]{0,200}ret\s+z/.test(seg)) bad.push('B5_FILL does not refuse (no statement claim / scf / ret) when the scratch banks are missing');
-  const lst0 = Buffer.from(ctx.file('out/build/banks/0/bank.lst')).toString('utf8'), j = lst0.search(/[^_A-Za-z0-9]MGR_FILL:/) + 1;   // P6.3: the label's own line, not E_MGR_FILL: (two more entry slots moved the label past the 3000-char window)
-  if (!/call\s+MGR_CLAIM_STMT[\s\S]{0,120}jr\s+c,\.refused[\s\S]{0,300}B5_E_FILL[\s\S]{0,300}call\s+MGR_RELEASE/.test(lst0.slice(j, j + 3000))) bad.push('MGR_FILL does not claim, refuse on carry, call B5_E_FILL and release');
   const m = ctx.machine('full', { images: 'build' }), K = textKit(m, S); K.boot();
   const iok = S('IO_READ_KEY'), type = (s) => { typeKeys(m, SY, [...Buffer.from(s, 'latin1'), 13], { maxInstr: 600_000_000 }); if (runUntil(m, [iok], { maxInstr: 900_000_000 }).status !== 'HIT') throw new Error(`no key wait after ${s}`); };
   const fin = () => { for (let i = 0; i < 2; i++) { typeKeys(m, SY, [13], { maxInstr: 300_000_000 }); runUntil(m, [iok], { maxInstr: 300_000_000 }); } };
   const s0 = peek(m, S('GATE_SHOWN'), 1)[0], sl0 = slotState(m).slots.join();
-  let first = true, polls = 0, cmds = 0, regW = 0;
+  let first = true, polls = 0, cmds = 0, regW = 0, held = null;
+  const mgr = () => [peek(m, S('MGR_FREE_CNT'), 1), peek(m, S('MGR_BITMAP'), 28)].map((a) => Array.from(a).join()).join(), seen = { OP_FILL: 0, B5_FILL: 0, 'B5_FILL.done': 0 };
+  watchFetches(m, [S('OP_FILL')], () => { if (atHome(m, S('OP_FILL'))) { seen.OP_FILL++; held = mgr(); } });
+  for (const name of ['B5_FILL', 'B5_FILL.done']) watchFetches(m, [B5.get(name)], () => { if (doorCounts(m).command !== 5) return; seen[name]++; if (mgr() !== held) bad.push(`${name}: the manager's free count or bitmap differs from OP_FILL`); });
   for (const mode of [2, 5]) {
     const lines = [`MODE ${mode}`, 'INK 5', 'CIRCLE 100,90,40', 'BLOCK 10,10,40,30', 'FRAME 5,5,60,50', 'INVERT 20,20,70,40', 'CPLOT 12,12', 'COPY 0,0,60,60 TO 120,80', 'FILL 100,90', 'OVER 1', 'BLOCK 30,30,60,60', 'OVER 0', ...(mode === 2 ? ['INK 200', 'BLOCK 80,80,120,110', 'FILL 100,90'] : [])];
     if (!first) fin();
@@ -55,7 +54,8 @@ export default async function run(ctx) {
     if (peek(m, S('GATE_SHOWN'), 1)[0] !== s0) bad.push(`mode ${mode}: the bank shown is ${peek(m, S('GATE_SHOWN'), 1)[0]}, was ${s0}`);
     if (slotState(m).slots.join() !== sl0) bad.push(`mode ${mode}: slot registers ${slotState(m).slots.join()} after the run, were ${sl0}`);
   }
-  notes.push(`R8 over two programs that run all seven words (${cmds} commands, ${polls} polls, ${regW} register writes): no write after a command without a poll; the bank shown, $45 = 0 and the slot registers are as before; the FILL guard (claim refused / no claim: carry) is in the code`);
+  if (!seen.OP_FILL || seen.B5_FILL !== seen.OP_FILL || seen['B5_FILL.done'] !== seen.OP_FILL) bad.push(`FILL points reached: ${JSON.stringify(seen)}`);
+  notes.push(`R8 over two programs that run all seven words (${cmds} commands, ${polls} polls, ${regW} register writes): no write after a command without a poll; the bank shown, $45 = 0 and the slot registers are as before; ${seen.OP_FILL} FILLs took no bank from the manager`);
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

@@ -55,6 +55,7 @@ export default async function run(ctx) {
   pressKeys(m, [[0, 0], [7, 0]], true); runFrames(m, 5);
   const r = runUntil(m, [S('IO_READ_KEY')], { maxInstr: 100_000_000 }); pressKeys(m, [[0, 0], [7, 0]], false);
   if (r.status !== 'HIT') bad.push('BREAK did not stop the loop');
+  rest('BREAK, before dismissing');
   F.dismiss(); rest('BREAK');
   F.type('LIST'); rest('LIST after BREAK');
   if (!F.rows().some((x) => x.includes('NEXT i'))) bad.push('LIST after BREAK lost the program');

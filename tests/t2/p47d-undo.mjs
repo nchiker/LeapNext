@@ -1,6 +1,6 @@
 // P4.7d t2:p47d-undo (docs/parts/P4.7d.md 3, 7): Shift+EDIT puts the last deleted line back; one level; gone after a command.
 import { pathToFileURL } from 'node:url';
-import { fileKit, typeKeys, editorText, peek } from '../../tools/machine.mjs';
+import { fileKit, typeKeys, editorText, peek, poke, watchFetches, doorCounts } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
 export default async function run(ctx) {
@@ -28,10 +28,16 @@ export default async function run(ctx) {
   // Backspace to empty, then DELETE: the stored record comes back
   fresh(['q = 9', 'r = 8']); key(S('KEY_END')); for (let i = 0; i < 5; i++) key(DEL); want('the buffer emptied', ['q = 9', 'r = 8']);
   key(DEL); want('then DELETE', ['r = 8']); undo(); want('its record is back', ['q = 9', 'r = 8']);
-  // a line in the middle, after a FILL has written the bytes the copy uses
+  // a line in the middle, after a FILL
   const filled = ['a = 1', 'FILL 10,10', 'b = 2', 'c = 3'];
-  fresh(filled); key(S('KEY_PAGE_DOWN')); key(S('KEY_F1')); key(32);
-  if (peek(m, S('UNDO_OK'), 140).every((v) => v === 0)) bad.push('FILL did not write the shared bytes');
+  fresh(filled);
+  // P13.D: FILL has no use of these bytes any more, and leaves them as they are
+  const at = S('UNDO_INDEX'), len = S('F5_TCH') + 384 - at, B5 = ctx.syms('file:out/build/banks/5/bank.sym');
+  let fills = 0; watchFetches(m, [B5.get('B5_FILL')], () => { if (doorCounts(m).command === 5) fills++; });
+  poke(m, at, new Array(len).fill(0x5A));
+  key(S('KEY_PAGE_DOWN')); key(S('KEY_F1')); key(32);
+  if (!peek(m, at, len).every((v) => v === 0x5A)) bad.push('FILL wrote the bytes it used to share with the undo copy');
+  if (!fills) bad.push('FILL was not reached');
   key(S('KEY_PAGE_UP')); key(DOWN); key(DOWN); del(); want('delete in the middle', ['a = 1', 'FILL 10,10', 'c = 3']);
   undo(); want('undo in the middle', filled);
   // a command in between: the copy is gone
