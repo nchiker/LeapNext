@@ -38,14 +38,14 @@ export default async function run(ctx) {
     if (speed === 1) {
       for (const b of ['0-38', '39', '40-255', '256-261']) {
         if (h[b]) continue;
-        let found = null;                                        // a band the start phase misses: scan the other phases (real ROM, first hit wins); every such run must show no early return
-        for (const d of PHASES.slice(1)) {
-          const r = play(ctx, 1, null, d);
-          if (r.log.some((x) => x.early)) { bad.push(`band ${b}: ${r.log.filter((x) => x.early).length} returns before the latch at phase ${d} T`); found = -1; break; }
-          if (bands(r.log)[b]) { found = d; break; }
+        let found = null;                                        // a band this run misses: scan the other pass lengths, then the other phases (real ROM, first hit wins); every such run must show no early return
+        for (const [d, base] of [...BASES.filter((x) => x !== 30).map((x) => [0, x]), ...PHASES.slice(1).map((x) => [x, 30])]) {
+          const r = play(ctx, 1, null, d, base);
+          if (r.log.some((x) => x.early)) { bad.push(`band ${b}: ${r.log.filter((x) => x.early).length} returns before the latch at phase ${d} T, base ${base}`); found = -1; break; }
+          if (bands(r.log)[b]) { found = `phase ${d} T, base ${base}`; break; }
         }
-        if (found === null) bad.push(`no write in band ${b} at any of the ${PHASES.length} start phases`);
-        else if (found > 0) notes.push(`band ${b} reached at phase ${found} T`);
+        if (found === null) bad.push(`no write in band ${b} at any of the ${BASES.length} pass lengths or ${PHASES.length} start phases`);
+        else if (found !== -1) notes.push(`band ${b} reached at ${found}`);
       }
       // one frame a flip: a fast-band flip returns in the frame it wrote in, so it cost no frame beyond the pass
       notes.push(`${log.length} flips, bands ${JSON.stringify(h)}, fast-band returns in the write's frame at line ${Math.max(...log.filter((x) => x.line < 38).map((x) => x.back))} or before`);

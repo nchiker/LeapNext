@@ -1,7 +1,7 @@
 // P7.1 t2:p71-with-flip: CAMERA right after FLIP shows only with the next FLIP's picture (at 1x and top speed); the mutant without the line-40 wait fails; drawn = shown leaves "with flip" alone; PICTURE ends it.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
-import { kit, later, blocks, noLineWait, playSweep, sweepScan, PHASES, fastAlways, noHighCheck } from '../lib/p71.mjs';
+import { kit, later, blocks, noLineWait, playSweep, sweepScan, PHASES, fastAlways, noHighCheck, fastAt40 } from '../lib/p71.mjs';
 
 const PROG = ['FLIP', 'FOR i = 1 TO 12', 'CLS', 'BLOCK i * 8, 0, i * 8 + 3, 3', 'FOR j = 1 TO 150 : NEXT j', 'FLIP : CAMERA i, 0', 'NEXT i', 'INPUT a$'];
 // frames that show block k must have the camera of iteration k-1
@@ -28,8 +28,8 @@ export default async function run(ctx) {
   if (!mutant) bad.push(`the mutant without the line wait passes at all ${PHASES.length} start phases`);
   else if (mphase > 0) { const c = play(kit(ctx), 1, mphase); if (c.n !== 12 || c.wrong.length) bad.push(`the real ROM is wrong at phase ${mphase} T: ${c.n} pictures, ${c.wrong.slice(0, 2).join(', ')}`); }
   // the same with the write placed in each band (faster FLIP wait)
-  const cam = (patch, d) => playSweep(kit(ctx, { patch }), 'CAMERA b, 0', (k) => k.v.offset.x, 1, 30, d);
-  const sc = sweepScan(cam, [['fastAlways', fastAlways], ['noHighCheck', noHighCheck]]);
+  const cam = (patch, d, base) => playSweep(kit(ctx, { patch }), 'CAMERA b, 0', (k) => k.v.offset.x, 1, base, d);
+  const sc = sweepScan(cam, [['fastAlways', fastAlways], ['noHighCheck', noHighCheck], ['fastAt40', fastAt40]]);   // fastAt40 is wrong in line 39 only: its catch, with the real ROM right at the same start, is what proves the line-39 case
   bad.push(...sc.bad);
   // the equal case and PICTURE
   const k = kit(ctx), ctl = () => k.reg(0x64) & 4;

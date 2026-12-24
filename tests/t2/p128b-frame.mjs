@@ -1,4 +1,4 @@
-// P12.8b t2:p128b-frame: "go" is off while the records are written, so all 64 change in one frame; the layer, visibility, "with flip" and CAMERA are left alone; PLAY plays through it. Mutants: "go" left on; \$61 selected before MAP_DATA.
+// P12.8b t2:p128b-frame: "go" is off while the records are written, so all 64 change in one frame; the layer, visibility, "with flip" and CAMERA are left alone; PLAY plays through it. Two arrays a frame run at full rate. Mutants: no join; "go" left on; \$61 selected before MAP_DATA.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { kit, patchBank, runFrames, bankSym } from '../lib/p128.mjs';
@@ -24,14 +24,14 @@ export default async function run(ctx) {
     is('row 63', w.k.rec(63).slice(0, 2), [63, 126]);
     w.k.done();
   }
-  if (!writes(one, patchBank(1, 'B1_SPRS', 320, [0xE6, 0x05], [0xF6, 0x02])).on) bad.push('the mutant that leaves "go" on passes');
+  if (!writes(one, patchBank(1, 'B1_SPRS', 360, [0xE6, 0x05], [0xF6, 0x02])).on) bad.push('the mutant that leaves "go" on passes');
   {
     // a map between selecting $61 and writing: the chip's selected register is another one by then
     const mut = (banks, home, c) => {
       const b1 = 8192, map = bankSym(c, 1, 'SPR_ROWMAP'), out = 0xF56C;   // SPR_OUT = S5_BUF
       let free = b1 + 0x1FFF - 16; const at = free - b1 + 0x2000;
       banks.set([0xCD, map & 255, map >> 8, 0x21, out & 255, out >> 8, 0x06, 0x04, 0xC9], free);
-      patchBank(1, 'B1_SPRS', 320, [0x21, out & 255, out >> 8, 0x06, 0x04], [0xCD, at & 255, at >> 8, 0, 0])(banks, home, c);
+      patchBank(1, 'B1_SPRS', 360, [0x21, out & 255, out >> 8, 0x06, 0x04], [0xCD, at & 255, at >> 8, 0, 0])(banks, home, c);
     };
     const w = writes(one, mut);
     if (w.data === 256 && w.k.rec(63).slice(0, 2).join() === '63,126') bad.push('the mutant that maps after selecting $61 passes');
@@ -67,7 +67,7 @@ export default async function run(ctx) {
     };
     const n = seen(null);
     if (n < 50) bad.push(`PAUSE 1 loop: only ${n} places shown in 200 frames`);
-    const m = seen(patchBank(1, 'B1_SPRS', 320, [0xE6, 0x06, 0xFE, 0x02], [0xE6, 0x06, 0xFE, 0xFF]));
+    const m = seen(patchBank(1, 'B1_SPRS', 360, [0xE6, 0x06, 0xFE, 0x02], [0xE6, 0x06, 0xFE, 0xFF]));
     if (m >= 50) bad.push(`the mutant that does not wait passes (${m} places)`);
   }
   {
@@ -75,7 +75,7 @@ export default async function run(ctx) {
     const rate = (patch) => { const k = kit(ctx, { patch }), r = k.run(['DIM s(8, 4)', 'MOVE s(,)', 't = FRAMES()', 'FOR j = 1 TO 100 : MOVE s(,) : NEXT j', 'PRINT FRAMES() - t']); k.done(); return Number(r.rows[0]); };
     const n = rate(null);
     if (!(n <= 130)) bad.push(`100 MOVE s(,) of 8 rows took ${n} frames`);
-    if (rate(patchBank(1, 'B1_SPRS', 320, [0x79, 0xD3, 0x2F], [0, 0, 0])) <= 130) bad.push('the mutant without the $62 write passes');
+    if (rate(patchBank(1, 'B1_SPRS', 360, [0x79, 0xD3, 0x2F], [0, 0, 0])) <= 130) bad.push('the mutant without the $62 write passes');
   }
   {
     // FLIP's "with flip" (bit 2) set: no wait (the update is for the next FLIP), so the program ends
@@ -83,6 +83,16 @@ export default async function run(ctx) {
     is('three MOVE s(,) before one FLIP', [r.ce, r.ve, k.rec(0).slice(0, 2)], [0, 0, [7, 8]]);
     k.done();
   }
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : '"go" off during the writes, all 64 change in one frame, hidden, shown, CAMERA and PLAY unaffected, a PAUSE 1 loop shows every update; a tight loop runs once a frame; four mutants seen' };
+  {
+    // two arrays in one frame: the second MOVE s(,) joins the first's waiting update, so the loop still runs once a frame
+    const two = ['DIM a(4, 4) : DIM b(4, 4)', 'FOR i = 0 TO 3 : a(i, 1) = 20 * i : a(i, 2) = 1 : b(i, 1) = 20 * i + 80 : b(i, 2) = 1 : NEXT i', 'MOVE a(,) : MOVE b(,), 8', 't = FRAMES()', 'FOR j = 1 TO 100 : MOVE a(,) : MOVE b(,), 8 : PAUSE 1 : NEXT j', 'PRINT FRAMES() - t'];
+    const go = (patch) => { const k = kit(ctx, { patch }), r = k.run(two), x = [k.rec(0)[0], k.rec(8)[0]]; k.done(); return { frames: Number(r.rows[0]), x }; };
+    const n = go(null);
+    if (!(n.frames <= 130)) bad.push(`100 passes over two arrays took ${n.frames} frames`);
+    is('both arrays moved', n.x, [101, 101]);
+    const m = go(patchBank(1, 'B1_SPRS', 360, [0xBE, 0x30, null], [0xBE, 0x00, 0x00]));
+    if (m.frames <= 130) bad.push(`the mutant that never joins passes (${m.frames} frames)`);
+  }
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : '"go" off during the writes, all 64 change in one frame, hidden, shown, CAMERA and PLAY unaffected, a PAUSE 1 loop shows every update; a tight loop runs once a frame, also with two arrays; five mutants seen' };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p128b-frame');

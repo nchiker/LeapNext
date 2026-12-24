@@ -318,6 +318,7 @@ UW_OPENW:
     or a
     ret
 
+    DS 7, $FF                               ; P12.7 (code review M2): no instruction starts at a fetch-watched address (t1:p33-banks-watched)
 ; C = a window 1-6: closed; the current one selects the screen. Carry clear. Destroys AF, B, DE.
 UW_CLOSE1:
     call UW_ISOPEN

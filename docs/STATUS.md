@@ -6,26 +6,24 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 ## Now
 | Item | Value |
 |---|---|
-| Last closed step | **Step 11b** (session file, `SAVE`/`LOAD "x" ALL`), closed 2026-12-24: `0306b73`..`6a1f950`, build `788668f8dc1e` (banks `b423cd3f71b8`), `ref-p66b`. Before it 11a (warm start) `65f2fcf`..`ee6bb7b` |
-| In progress | Night 2026-12-23/24: small fixes (rows 2, 2b) with their Opus code review's fix pass (M1, M2, Low items, `9452697`), size pick 6 (`4315f2c`) and P12.8b sprites `MOVE s(,)` (bank 3 644, bank 0 1,542, bank 1 4,760, HOME 812 free): **full run pending** (RUNBOOK 12.1), Opus code review of pick 6 and sprites next. **Left failing:** `t2:p71-with-flip` (passes on `ce702a7`, fails from `33d5e81` on; one of the night's small fixes; Opus is tracing it) |
-| Pushed | All of `main`, step 11b included |
-| Last full run | On `788668f8dc1e`: 0 fail, in three parts (the last `--all`: 26 pass, 0 fail, 2,371 skip, units already passed on this build). `t1:p62-isr` is now four units of about 5 min each. T5 `--part P6.6b --column Final`: 13/13, boot 84.26 frames (`docs/SPEED.md`) |
-| Size \(free\) | On `788668f8dc1e`: HOME below the shim 840 (floor 704), bank 0 1,573 (floor 1,500), bank 1 5,423, bank 2 3,077, bank 3 250, bank 4 647, bank 5 1,467, bank 6 1,081. Boot with no program 84-86 frames (limit 90); with a kept program 100 at 1,000 lines, 143 at 10,000 (measured at 11a) |
+| Last closed step | **Night 2026-12-23/24, rows 2 and 2b**, closed 2026-12-24: small fixes (`9452697`), size pick 6 (`4315f2c`), P12.8b `MOVE s(,)` (`fd3881c`) and its Opus code review's fixes (`feaff05`, `1aad9e0`), build `a834f5413db2`, `ref-p128b`. Before it step 11b (`0306b73`..`6a1f950`) |
+| In progress | Step 12 (P12.7 windows), built in a separate worktree on branch `windows` |
+| Full run | The night fixes' full run is **no longer pending**. On `a834f5413db2`: `--all` 492 pass, 2 fail (`t2:p32-row23`, `t2:p52-dims`: old expectations of the second `DIM`, renewed), then `--all` 30 pass, 0 fail, 2,382 skip. t3c + t3r 1,906 pass. T5 `--part P12.8b --column Final` 13/13, boot 84.26 frames |
+| Size \(free\) | On `a834f5413db2`: HOME below the shim 812 (floor 704), bank 0 1,542 (floor 1,500), bank 1 4,735, bank 2 2,584, bank 3 644 (floor 150), bank 4 643, bank 5 1,388, bank 6 1,063. Boot with a kept program 100 at 1,000 lines, 143 at 10,000 (measured at 11a) |
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 or later has been tried on a Pi 400 |
 
 ## Start here (next session)
-Step 12 (P12.7, user windows, only if there is room), PLAN 5.3. Never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Name the model on every subagent call.
+Step 12 (P12.7, user windows), PLAN 5.3. Never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Name the model on every subagent call.
 
 ## Next
 1. Step 12 (P12.7), then step 13 (final speed check, Pi 400 run, typed test, release).
-- Lead from the FPGA 8x session (not reproduced, cause unknown): one `N` press held 120 ms after ENTER was lost on the board back in the editor. Check whether the editor can miss a press that starts and ends during a redraw.
-2. Owner's typed test (T6) owed for steps 2-10, P12.9, 11a and 11b (`docs/T6_CHECKLIST.md`; the 11a and 11b lines are in `docs/MANUAL_NOTES.md` and need build `788668f8dc1e`; the FPGA session reported the lab holds `529648463a2b`). PC Shift+6 gets `^` in the lab's next change (Hardware-IDE). Does not block the next step.
+- Lead from the FPGA 8x session: one `N` press held 120 ms after ENTER was lost on the board. A rare way to lose a press was found and fixed (night fix G); it does not explain that report well.
+2. Owner's typed test (T6) owed for steps 2-10, P12.9, 11a and 11b (`docs/T6_CHECKLIST.md`; the 11a and 11b lines are in `docs/MANUAL_NOTES.md` and need build `788668f8dc1e` or later, the sprite lines `a834f5413db2`; the FPGA session reported the lab holds `529648463a2b`). PC Shift+6 gets `^` in the lab's next change (Hardware-IDE). Does not block the next step.
 3. FPGA: separate sessions, with meeting points after W1 (LeapNext on the board at 4x), at the storage brief (LeapNext checks it) and after W3 (8x). Source: Hardware-IDE `docs/HANDOFF_FPGA_RUN.md` (read only).
 4. Manual sentences are in `docs/MANUAL_NOTES.md` for step 13.
-5. Owner may pick: the HW-ROM cross-check, `FILES` with a string expression (L6), the rest of `docs/IMPROVEMENTS.md`.
+5. Owner may pick: the HW-ROM cross-check, the rest of `docs/IMPROVEMENTS.md`.
 
 ## Known faults (not fixed)
-- After `BREAK` in a `PROC` whose array has a stored array's name, the next typed statement binds the name to the store again, but `PRINT a(1)` still shows the `PROC`'s value (P6.6b review L3; older than 11b; likely the descriptor cache, read in source, not proven).
 - Array elements past subscript 32,767 cannot be reached (error 11), though `DIM` accepts sizes up to 65,535 (older than 11b).
 
 ## Blockers
@@ -39,6 +37,7 @@ Step 12 (P12.7, user windows, only if there is room), PLAN 5.3. Never touch `~/2
 - 2026-12-23: step 11 variables also load after a ROM update (`P6.6.md`).
 
 ## For the owner to know
+- **Night 2026-12-24**: `MOVE s(,) [, n]` moves many sprites from one array. The review also found an older fault, now fixed: a `PAUSE 1` loop of `MOVE n`, `SPRITE`, `SHOW` or `HIDE` could lose every update. `$62` is now read and written by LeapNext (the FPGA session has been told). Not tried on a Pi 400 or the board.
 - **Step 11b**: `SAVE "x" ALL` keeps the program, variables and arrays in `x.LNS`; `LOAD "x" ALL` brings them back; after a ROM update the variables still load. A variable made by a typed statement and not used in the program is not brought back. After an edit the file holds the program and `LOAD ... ARRAY` arrays only (`SAVED, NO VARIABLES`). With 1,000 variables `SAVE` takes about 3 s and `LOAD` 10 s at 1x. Opus design and code review, fixed. Not tried on a Pi 400 or the board.
 - **Step 11a**: after Reset the program comes back with `PROGRAM KEPT`; variables and the screen do not; `NEW` removes it; hold N until the picture appears to start empty; a Reset at the exact moment a line is stored or deleted, or during `LOAD`, gives an empty program. Reset also closes files and links. `LOAD` of 3,000 lines is about 2% slower. Boot 84.26 frames (82.26 before). Not tried on a Pi 400 or the board.
 - **P12.9**: built-in function names before `(` show in dark green capitals (finished lines and `LIST`). `SOUND` follows `PLAY`'s stop rules on both chips: BREAK, errors, `RUN` and `NEW` silence it; at program end a dying sound finishes and a steady one stops; typed `SOUND` keeps playing. Opus reviews done and fixed. Not looked at, not heard, not tried on a Pi 400.
