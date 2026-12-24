@@ -335,12 +335,18 @@ B5_MOTION:
     ret
 ; After a question: not busy, then the answer pointer at 0 and the answer data selected.
 .answers:
-    IDLE
+    IDLE                                    ; A = the last status, turned left once: the refused bit (0) is now bit 1
+    and 2
+    jr nz,.refused                          ; night fix J: a chip without sprites refuses $83 / $84 and leaves the old answers
     SELR CR_AIDX
     xor a
     out (CH_DAT),a
     SELR CR_ADAT
     ret
+.refused:                                   ; the answer is 0: the caller (.touch or HIT) is left
+    pop hl
+    ld l,0
+    ret                                     ; carry clear (and)
 ; $64 &= 3. Destroys AF.
 .ctlplain:
     push de

@@ -125,3 +125,4 @@ Supersedes "numbers only in 9a" above.
 - `EXIT FOR` reached without its `FOR` (by `GOTO` into the loop) is `RUNTIME ERROR 7` in every case; before, a program whose first variable held a decimal ran on with a damaged stack.
 - `LOAD "x" ARRAY print` (a keyword as the array name) is `SYNTAX ERROR`, as is `SAVE`. A string array may still be called `print$`.
 - After a program stops inside a `PROC` whose own array has a stored array's name, typed statements read the stored array (they showed the PROC's elements).
+- On a board without sprites `TOUCH(n)` and `HIT(n,m)` are 0 (the chip refuses the question). The FPGA board itself was not tried.
