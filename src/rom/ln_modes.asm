@@ -262,7 +262,7 @@ OP_COPY_BOX:
         DW B5_E_COPY            ; carry = a picture number that is not 0 or 1 (only after OP_COPY_PIC): error 14, nothing copied
         jp c,VM_ERR_RANGE14
         jp (iy)
-; B = the count (1-6): pops B values into S5_A0 (the first) ... in order. Out: A = the print attribute, B = CURRENT_OVER. Destroys the other registers.
+; B = the count (1-7; a seventh lies in S5_X0, behind S5_A0's 12 bytes): pops B values into S5_A0 (the first) ... in order. Out: A = the print attribute, B = CURRENT_OVER. Destroys the other registers.
 GFX5_ARGS:
         ld a,b
         add a,a

@@ -140,7 +140,7 @@ These are typed commands. A loaded array is kept in the array store until `NEW`.
 | `COPY "a.txt" TO "b.txt"` | copies a file (give extensions) |
 | `RAMDISK 256` | makes `m:` of 256K (up to 1024). `RAMDISK 0` removes it |
 
-The first argument of `FILES` and `COPY` must be a text in quotes or a string variable, not a longer expression.
+The first argument of `FILES` and `COPY` may be any string expression.
 
 ### File handles
 ```
@@ -214,7 +214,7 @@ a(3) = 2.5
 - Sizes may be calculated: any whole number from 1 to 65,535 is accepted as a size (each dimension up to 32,767 [CHECK: which of the two limits applies]). A fraction is error 11, zero or less error 10, 65,536 or more error 64.
 - String arrays have one dimension. The second number is the width, 2-255, default 16. An element holds width - 1 characters (at most 254).
 - `DIMN(a)` gives the first dimension of a numeric array.
-- One array name has one number of dimensions in the whole program. A second `DIM` with another shape is error 38.
+- One array name has one number of dimensions in the whole program. A second `DIM` with another number of dimensions is error 38 (`DIM a(3)` then `DIM a(3, 3)`); with the same number it makes a new, empty array. A stored string array (`LOAD ... ARRAY`) keeps its width: another width is error 65.
 
 ### Flow
 **IF.** Block form:
@@ -564,7 +564,7 @@ Messages with words: `STACK OVERFLOW`, `OUT OF MEMORY`, `ARRAY SIZE MISMATCH`, `
 | 66 | `BREAK` |
 | 67 | result too big |
 
-`NOT YET` (code 72) marks a form that is reserved but not built, for example a seventh value in box `COPY`.
+`NOT YET` (code 72) marks a form that is reserved but not built.
 
 ## 13. Limits
 | What | Limit |

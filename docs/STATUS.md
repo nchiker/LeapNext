@@ -7,7 +7,7 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 | Item | Value |
 |---|---|
 | Last closed step | **Step 11b** (session file, `SAVE`/`LOAD "x" ALL`), closed 2026-12-24: `0306b73`..`6a1f950`, build `788668f8dc1e` (banks `b423cd3f71b8`), `ref-p66b`. Before it 11a (warm start) `65f2fcf`..`ee6bb7b` |
-| In progress | Nothing |
+| In progress | Night 2026-12-23/24: small fixes (rows 2, 2b) with their Opus code review's fix pass (M1, M2, Low items): **full run pending** (RUNBOOK 12.1). Then size pick 6 and P12.8b sprites |
 | Pushed | All of `main`, step 11b included |
 | Last full run | On `788668f8dc1e`: 0 fail, in three parts (the last `--all`: 26 pass, 0 fail, 2,371 skip, units already passed on this build). `t1:p62-isr` is now four units of about 5 min each. T5 `--part P6.6b --column Final`: 13/13, boot 84.26 frames (`docs/SPEED.md`) |
 | Size \(free\) | On `788668f8dc1e`: HOME below the shim 840 (floor 704), bank 0 1,573 (floor 1,500), bank 1 5,423, bank 2 3,077, bank 3 250, bank 4 647, bank 5 1,467, bank 6 1,081. Boot with no program 84-86 frames (limit 90); with a kept program 100 at 1,000 lines, 143 at 10,000 (measured at 11a) |

@@ -1,8 +1,8 @@
 ; LeapNext P4.7b (docs/parts/P4.7b.md): the editor's new keys, the key ring and the command history, in bank 4 (included by bank4-text.asm after the editor).
 
-; ---- the key ring (section 3.1): foreground only, so no di. ----
-; B4_KEYPOLL: the interrupt's latched key, if any, into the ring. Keeps AF, BC, DE, HL. A full ring leaves the latch alone. The latch is read, then cleared (the other order would
-; duplicate one key and lose the other). Only an auto-repeat is collapsed: a code below $20 (ENTER included) that equals the newest queued one and has KBD_REPEAT <= KBD_REPPER.
+; ---- the key ring (section 3.1): foreground only; the ring needs no di, the latch is taken with interrupts off (night fixes code review M2). ----
+; B4_KEYPOLL: the interrupt's latched key, if any, into the ring. Keeps AF, BC, DE, HL. A full ring leaves the latch alone. The latch is read and cleared in one step (di ... ei):
+; a key the interrupt accepts meanwhile is never cleared unread. Callers run with interrupts on (editor and shell). Only an auto-repeat is collapsed: a code below $20 (ENTER included) that equals the newest queued one and has KBD_REPEAT <= KBD_REPPER.
 B4_KEYPOLL:
     push af
     ld   a, (KBD_KEYHIT)
@@ -10,15 +10,20 @@ B4_KEYPOLL:
     jr   z, .none
     push bc
     push hl
-    ld   a, (KBD_LASTK)
-    ld   c, a
     ld   a, (KQ_R)
     ld   b, a
     ld   a, (KQ_W)
     sub  b                           ; A = the keys queued
     cp   KQ_LEN
     jr   nc, .full
-    or   a
+    ld   b, a                        ; B = the keys queued
+    di
+    ld   a, (KBD_LASTK)
+    ld   c, a
+    xor  a
+    ld   (KBD_KEYHIT), a
+    ei
+    or   b
     jr   z, .put
     ld   a, c
     cp   $20
@@ -31,16 +36,13 @@ B4_KEYPOLL:
     call B4_KQ_SLOT
     ld   a, (hl)
     cp   c
-    jr   z, .taken                   ; a repeat of the newest queued key: dropped
+    jr   z, .full                    ; a repeat of the newest queued key: dropped
 .put:
     ld   a, (KQ_W)
     call B4_KQ_SLOT
     ld   (hl), c
     ld   hl, KQ_W
     inc  (hl)
-.taken:
-    xor  a
-    ld   (KBD_KEYHIT), a
 .full:
     pop  hl
     pop  bc

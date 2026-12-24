@@ -72,3 +72,9 @@ From the FPGA session's answers (Hardware-IDE), checked against the source and r
 
 **`SOUND` follows `PLAY`'s stop rules (owner, 2026-12-23; built in P12.9):** BREAK, errors, `RUN` and `NEW` silence it. At program end a sound that dies away by itself finishes and a steady one stops. A typed `SOUND` keeps playing.
 | 2026-12-23 | From the FPGA session: at 1x, where a write to `$50` follows, the poll of `$52` before it can go, because that write waits by itself. The poll must stay where FILL may be running. Only once the hardware's faster scroll path exists | less waiting on the board | not estimated | only with the faster scroll path | offered |
+
+## From the night fixes code review (2026-12-24, docs/parts/NIGHT_FIXES_code_review.md)
+- **L1.** `LOAD "G" ARRAY abs` (also `len`, `int`, `key`, `pi`, `dimn`) is accepted, but no program can use the array (error 68, or 47). In `FA_QUAL` also ask `NAME_FN_ADDR` and refuse numeric-result names; string functions stay allowed. Offered.
+- **L5.** With no `DIM w$` in the program, only `PROC p(w$())`, a typed `:DIM w$(2, 12)` against a stored width 8 refuses the later typed statements until a typed `DIM` of the right width, or `RUN`. Older form of M1. Offered.
+- **M2, the same gap elsewhere.** `IO_LATCH_AND_CLEAR` (`src/kernel/io/io.asm`) reads and then clears the latch too, a few instructions apart. Not changed: whether that file's size is pinned was not checked. Offered.
+- **Lost key, the other ways** (read in source): a key pressed and released while ENTER is still held is never seen (the interrupt follows one key); two presses between two polls keep one. By design today.

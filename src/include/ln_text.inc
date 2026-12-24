@@ -118,7 +118,7 @@ PX_XMAX     EQU $F54F        ; 2: the mode's largest x (255 or 511)
 PX_YMAX     EQU $F551        ; 2: the mode's largest y (191 or 383)
 PX_BOX      EQU $F553        ; 4: the line's cell box: column low, column high, row low, row high
 ; P3.5: the statement cells (the spare run $F557-$F7FF, after the pixel cells), and FILL's state. Scratch: set before each use; nothing keeps them between statements.
-S5_A0       EQU $F557        ; 12: the statement's values (6 words), the first in S5_A0
+S5_A0       EQU $F557        ; 12: the statement's values (6 words), the first in S5_A0 (COPY ... ,picture: a 7th word lies in S5_X0, read before S5_X0 is written)
 S5_X0       EQU $F563        ; 2: the box after clipping (signed 16-bit, ordered): x0 y0 x1 y1
 S5_Y0       EQU $F565        ; 2
 S5_X1       EQU $F567        ; 2

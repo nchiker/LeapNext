@@ -1993,6 +1993,7 @@ B4_REF_CHAR:
     pop  hl
     pop  bc
     ret
+    DS 1,$FF                               ; night fixes M2: keeps the text's listing line off the fetch-watched $3D00 (B4_KEYPOLL grew by 3 B; t1:p33-banks-watched)
 B4_REF_TEXT:
     DB "LeapNext needs 512K of RAM.", 0
     DB "This machine has ", 0

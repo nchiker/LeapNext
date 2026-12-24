@@ -7,7 +7,7 @@ LeapNext has no manual yet. These are the sentences owed to it, collected where 
 2. **CBEEP** [R ln_hw.inc:145-218]. A negative duration is refused, so a duration is at most 32,767 ms; the cycle count is refused above 65,535, which limits only notes above about 2 kHz. **Any** long CBEEP holds interrupts off (no clock, no keys, no BREAK) for up to about 33 s; BREAK acts at the next statement after it.
 3. **MEMCOPY** [R ln_hw.inc place-2 path; vendor/hw-core/core/scld2.js:59-60]. A copy into video memory (banks 256-319) moves bytes only; the chip's cell records (ink, paper, flags used for FLASH and by LeapNext's colour logic) are not updated, so colours or FLASH may not match the copied pixels. [U] whether a place-0 copy into `$4000-$5AFF` is drawn by the watch link.
 4. **Function names and arrays (class G).** A numeric-result function's name is no array name: `DIM key(3)` (and `DIM abs(3)`, `DIM speed...` is a keyword, error 32) is compile error 68 since step 7, because `key(1)` always reads the function. The string-result names (`MID`, `LEFT`, ...) stay free as array names. `key`, `speed` and `maxspeed` are functions (`PRINT key` is error 29: a function needs its bracket); `speed` is also the statement. `DIMN` is not covered.
-5. **FILES / COPY first argument** is a literal or a variable only (P8 review L6, accepted); the form of `COPY` is chosen by its first token.
+5. **FILES / COPY first argument** is any string expression (`COPY a$ + "B.BAS" TO "CD.BAS"`, `FILES "c" + ":"`); the form of `COPY` is chosen by its first token.
 6. **Error 6 example** [D STATUS_HISTORY.md:37 item 11]: carried from step 4; check the wording when the manual quotes error 6.
 7. **Words that are no longer free names:** `save`, `load` (statements since P8.2), the sprite words `SPRITE MOVE SHOW HIDE GRAB` and the functions `TOUCH`, `HIT` (class G, P7.2), `REPEAT`, `SELECT` (step 7) and every other keyword of PLAN 2.
 
@@ -121,7 +121,8 @@ Supersedes "numbers only in 9a" above.
 - **T6 lines:** make numbers, strings and arrays, `SAVE "a" ALL`, Reset with `N` held, `LOAD "a" ALL`, `:PRINT` them.
 
 ## Small fixes (2026-12-24)
-- `DIM` may be used again for a name with the same number of dimensions, for example after `CLEAR`. The array is new and empty. Without `CLEAR`, a `DIM` larger than the old one takes new memory and the old is only given back by `CLEAR` or `RUN`. A stored array (`LOAD ... ARRAY`) keeps its elements when the new `DIM` has its shape, and is error 65 otherwise.
+- `DIM` may be used again for a name with the same number of dimensions, for example after `CLEAR`. The array is new and empty. Without `CLEAR`, a `DIM` larger than the old one takes new memory and the old is only given back by `CLEAR` or `RUN`. A stored array (`LOAD ... ARRAY`) keeps its elements when the new `DIM` has its shape, and is error 65 otherwise. A stored string array also keeps its width: a `DIM` with another width is error 65.
+- Error 38 is now: another number of dimensions (`DIM a(3)` then `DIM a(3, 3)`), or a `DIM` of an array parameter in its own `PROC`. Two `DIM`s of one shape are no error.
 - `EXIT FOR` reached without its `FOR` (by `GOTO` into the loop) is `RUNTIME ERROR 7` in every case; before, a program whose first variable held a decimal ran on with a damaged stack.
 - `LOAD "x" ARRAY print` (a keyword as the array name) is `SYNTAX ERROR`, as is `SAVE`. A string array may still be called `print$`.
 - After a program stops inside a `PROC` whose own array has a stored array's name, typed statements read the stored array (they showed the PROC's elements).
