@@ -35,6 +35,14 @@ export default async function run(ctx) {
     k.done();
   }
   {
+    // the current window opened again with another size: the print size follows
+    const prog = ['WINDOW 2, 0, 5, 8, 3 : WINDOW 2', 'WINDOW 2, 0, 5, 12, 5'];
+    const size = (patch) => { const kk = kit(ctx, { patch }); kk.run(prog); const pr = kk.state().pr; kk.done(); return pr; };
+    is('reopened with another size', size(null), [12, 5]);
+    const m = size((banks, home, c, S) => patchBank(5, 'UW_OPENW', 200, [0x32, S('PR_ROWS') & 255, S('PR_ROWS') >> 8], [0, 0, 0])(banks, home, c));
+    if (JSON.stringify(m) === JSON.stringify([12, 5])) bad.push('the mutant that keeps the old row count passes');
+  }
+  {
     // overlap: the latest writing wins
     k.run(['WINDOW 1, 0, 2, 6, 2 : WINDOW 2, 3, 2, 6, 2', 'WINDOW 1 : PRINT "aaaaaa";', 'WINDOW 2 : PRINT "bbb";']);
     is('overlap', k.screen()[2], 'aaabbb');
@@ -51,6 +59,6 @@ export default async function run(ctx) {
     k2.done();
   }
 
-  return result("rectangles and paper in modes 2, 4, 6, limits, closing, reopening, overlap, the drawn picture only");
+  return result("rectangles and paper in modes 2, 4, 6, limits, closing, reopening, overlap, the drawn picture only; mutant seen");
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p127-open');

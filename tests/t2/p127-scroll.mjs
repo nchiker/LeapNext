@@ -43,6 +43,14 @@ export default async function run(ctx) {
     }
   }
 
-  return result("SCROLL and PAN both ways, past the size, by 0, the current paper, on the screen with windows kept; mutant seen");
+  {
+    // mode 2: after WINDOW SCROLL on the screen the attribute copy is stale, so graphics must take the chip's colours (MOT_WIDE)
+    const prog = ['PAPER 2 : AT 5, 5 : PRINT "abc"; : PAPER 7', 'WINDOW SCROLL 3', 'INVERT 48, 64, 55, 71 : BLOCK 56, 64, 59, 67'];
+    const look = (patch) => { const k = kit(ctx, { patch }); const r = k.run(prog); const o = [r.ve, k.cell(8, 6).paper, k.cell(8, 7).paper]; k.done(); return o; };
+    is('graphics on moved cells keep their paper', look(null), [0, 2, 2]);
+    const m = look((banks, home, c, S) => patchBank(5, 'UW_SCROLL', 256, [0x32, S('MOT_WIDE') & 255, S('MOT_WIDE') >> 8, 0xCD], [0, 0, 0, null])(banks, home, c));
+    if (JSON.stringify(m) === JSON.stringify([0, 2, 2])) bad.push('the mutant without MOT_WIDE in WINDOW SCROLL passes');
+  }
+  return result("SCROLL and PAN both ways, past the size, by 0, the current paper, on the screen with windows kept; graphics after a screen scroll; mutants seen");
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p127-scroll');

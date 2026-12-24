@@ -26,6 +26,12 @@ export default async function run(ctx) {
     k.end();
   }
   {
+    // the last window number is closed too
+    const open6 = (patch) => { const k = ended([WIN, 'WINDOW 6, 20, 10, 4, 2'], patch); const o = [k.state().open, k.rec(6)[2]]; k.end(); return o; };
+    is('window 6 closed at the end', open6(null), [0, 0]);
+    if (JSON.stringify(open6(patchBank(5, 'UW_CLOSEALL', 8, [0x0E, 0x06], [null, 0x05]))) === JSON.stringify([0, 0])) bad.push('the mutant that skips window 6 passes');
+  }
+  {
     // a trapped error keeps the windows and the current one
     const k = ended([WIN, 'WHEN ERROR', 'a = 1 / 0', 'END WHEN', 'PRINT "after"', 'INPUT q$']);
     is('trapped', [k.state().cur, k.state().open, k.sel(), k.box(0, 1, 8, 3)], [1, 1, 0, ['in win', 'after', '']]);
@@ -70,6 +76,6 @@ export default async function run(ctx) {
     if (k.state().open === 0) bad.push('the mutant without the close at exit passes');
   }
 
-  return result("closed at end, STOP, error, BREAK, typed line, NEW, MODE and before LIST from modes 4 and 6; kept by a trap; mutant seen");
+  return result("closed at end, STOP, error, BREAK, typed line, NEW, MODE and before LIST from modes 4 and 6; kept by a trap; window 6 too; mutants seen");
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p127-exit');

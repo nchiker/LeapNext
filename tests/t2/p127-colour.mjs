@@ -33,6 +33,13 @@ export default async function run(ctx) {
     k.done();
   }
   {
+    // OVER is kept per window and for the screen
+    const prog = ['WINDOW 1, 0, 5, 8, 3 : WINDOW 1 : OVER 1', 'WINDOW 0', 'WINDOW 1'];
+    const over = (patch) => { const kk = kit(ctx, { patch }); kk.run(prog.slice(0, 2)); const screen = kk.byte('CURRENT_OVER'); kk.done(); kk.run(prog); const win = kk.byte('CURRENT_OVER'); kk.done(); return [screen, win]; };
+    is('OVER for the screen and the window', over(null), [0, 1]);
+    if (JSON.stringify(over(patchBank(5, 'UW_KEEP', 16, [0x06, 0x06], [null, 0x05]))) === JSON.stringify([0, 1])) bad.push('the mutant that does not save OVER passes');
+  }
+  {
     // modes 1 and 2: after the window is closed its cells behave as cells the screen printed (both on the wide path): PLOT, BLOCK and INVERT follow the chip's colour rule, not the old attribute copy
     const draw = 'PLOT 17, 17 : BLOCK 32, 16, 39, 23 : INVERT 48, 16, 55, 23';
     const prog = ['PAPER 2 : WINDOW 1, 2, 2, 6, 3 : PAPER 7', 'WINDOW 1 : PRINT "hello " : WINDOW 0', 'WINDOW', draw];
@@ -55,6 +62,6 @@ export default async function run(ctx) {
     k.done();
   }
 
-  return result("colours and position kept per window and for the screen, mode 2 graphics after close, PLOT after a scroll; MOT_WIDE mutant seen");
+  return result("colours and position kept per window and for the screen, mode 2 graphics after close, PLOT after a scroll; OVER kept; mutants seen");
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p127-colour');

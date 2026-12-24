@@ -2,6 +2,7 @@
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { kit, checker, patchBank, patchHome, runFrames, bankSym, diskHost } from '../lib/p127.mjs';
+import { typeKeys, poke } from '../../tools/machine.mjs';
 
 export default async function run(ctx) {
   const { bad, is, result } = checker();
@@ -63,6 +64,27 @@ export default async function run(ctx) {
     is('CLS', [o.w, o.top, o.pos], [['z', '', ''], 'top', [0, 1]]);
     is('without the window AT wraps at 32 as before', (() => { const t = run(['AT 3, 33 : PRINT "s";']); const s = t.k.screen()[3]; t.k.done(); return s; })(), ' s');
   }
+  {
+    // AT past the window's last row stops there: the text stays
+    const lines = ['PRINT "a" : PRINT "b"', 'AT 9, 1 : PRINT "x";'];
+    o = view(lines);
+    is('AT past the last row with text', o.w, ['a', 'b', ' x']);
+    const m = view(lines, (banks, home, c, S) => patchHome('VM_AT_ROW', 8, [0x21, S('PR_ROWS') & 255, S('PR_ROWS') >> 8], [null, S('TXT_ROWS') & 255, S('TXT_ROWS') >> 8])(banks, home, c, S));
+    if (JSON.stringify(m.w) === JSON.stringify(['a', 'b', ' x'])) bad.push('the mutant that clamps AT to the screen rows passes');
+  }
+  {
+    // CLS and a line end in a full window leave $53 at 0: the program then loops, so nothing later writes it
+    const held = (last, patch) => {
+      const k = kit(ctx, { patch }); k.prog(['WINDOW 1, 2, 2, 6, 3 : WINDOW 1', last, 'again: GOTO again']);
+      typeKeys(k.m, k.SY, [82, 85, 78]); poke(k.m, k.S('KBD_LASTK'), [13]); poke(k.m, k.S('KBD_KEYHIT'), [1]);
+      runFrames(k.m, 30);
+      return [k.byte('UW_CUR'), k.sel()];
+    };
+    for (const [what, last, label, len] of [['CLS', 'CLS', 'UW_CLS', 14], ['a line end while full', 'PRINT "a" : PRINT "b" : PRINT "c" : PRINT', 'UW_LSCROLL', 22]]) {
+      is(`${what} leaves the screen selected`, held(last), [1, 0]);
+      if (held(last, patchBank(5, label, len, [0xAF, 0xC3], [0x00, null]))[1] === 0) bad.push(`the mutant that leaves $53 set after ${what} passes`);
+    }
+  }
   const nothing = (k) => k;
   {
     const m = view(['PRINT "a" : PRINT "b" : PRINT "c"'], patchHome('VM_SCROLL_NL', 48, [0xF1, 0x28, null], [null, 0, 0]));
@@ -75,6 +97,6 @@ export default async function run(ctx) {
     if (s.sel === 0) bad.push('the mutant that leaves $53 set passes');
   }
 
-  return result("wrap, delayed scroll, long strings, blank lines, 1 x 1, 64 x 48, INVERSE and OVER, four mutants seen");
+  return result("wrap, delayed scroll, long strings, blank lines, 1 x 1, 64 x 48, INVERSE and OVER, AT past the last row, $53 after CLS and a line end; mutants seen");
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p127-print');

@@ -1,4 +1,4 @@
-// P12.7 t2:p127-clip: the screen's text and graphics keep out of open windows; after main-screen scrolls (from a PRINT's line end and from inside one string) no old text is left above a window (two overlapping windows); FILL runs through a window; a sprite program with no window scrolls without the box call (N2). Mutants: no boxes after a main scroll.
+// P12.7 t2:p127-clip: the screen's text and graphics keep out of open windows; after main-screen scrolls (from a PRINT's line end and from inside one string) no old text is left above a window (two overlapping windows); FILL runs through a window; a sprite program with no window scrolls without the box call (N2). Mutants: no boxes after a main scroll; no box call after a scroll inside a string.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { watchOuts } from '../../tools/machine.mjs';
@@ -34,6 +34,16 @@ export default async function run(ctx) {
     if (got.every((t, r) => [...t].every((c, i) => c === ' ' || c === plain[r][i]))) bad.push('the mutant without boxes passes');
   }
   {
+    // scrolls inside one string alone: 23 rows filled (no scroll yet), so the cells that a missing box would keep still hold letters
+    const lines = ['FOR i = 0 TO 22 : c$ = CHR$(65 + i) : FOR j = 1 TO 31 : PRINT c$; : NEXT j : PRINT : NEXT i', long];
+    const want = outside(expectRows(lines));
+    const stale = (w) => { const got = outside(w.rows), out = []; for (let r = 0; r < 24; r++) for (let c = 0; c < 32; c++) if (got[r][c] !== want[r][c] && got[r][c] !== ' ') out.push(`${r},${c} '${got[r][c]}' for '${want[r][c]}'`); return out.slice(0, 3); };
+    const w = check(lines);
+    is('scrolls inside one string from an unscrolled screen: no old text', [w.ve, stale(w)], [0, []]);
+    const m = check(lines, patchBank(5, 'B5_PRINT.scroll', 16, [0x11, 0xFF, 0x00, 0xCD, null, null], [null, null, null, 0, 0, 0]));
+    if (!stale(m).length) bad.push('the mutant without the box call in B5_PRINT.scroll passes');
+  }
+  {
     // graphics are cut out of an open window; PLOT beside it draws
     const k = kit(ctx); const r = k.run(['WINDOW 1, 4, 4, 4, 4', 'BLOCK 0, 0, 255, 191 : CIRCLE 48, 48, 20']);
     is('BLOCK', [r.ve, k.pix(8, 8) !== k.pix(40, 40), k.pix(8, 8) === k.pix(70, 70), k.cell(5, 5).bytes.join()], [0, true, true, '0,0,0,0,0,0,0,0']);
@@ -50,6 +60,6 @@ export default async function run(ctx) {
     is('a sprite program without a window: no $53 write', count(['SPRITE 0, 1, 1, 0 : CAMERA 1, 1', fill]), [0, 0]);
     if (!count(['WINDOW 1, 0, 0, 2, 2', fill])[1]) bad.push('control: a program with a window writes no $53');
   }
-  return result("screen text and graphics kept out, no old text after main scrolls, FILL runs through, no box call without a window; the mutant seen");
+  return result("screen text and graphics kept out, no old text after main scrolls, FILL runs through, no box call without a window; both mutants seen");
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p127-clip');
