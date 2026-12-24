@@ -3962,7 +3962,7 @@ OP_PRINT_COMMA:
         ld a,(VM_OUTPUT_COL)
         or 15
         inc a
-        ld hl,TXT_COLS           ; P3.3: the zones run to the last column of the mode
+        ld hl,PR_COLS            ; P3.3: the zones run to the last column of the mode; P12.7: of the current window
         cp (hl)
         jr nc,.next_line
         ld (VM_OUTPUT_COL),a

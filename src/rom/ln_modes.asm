@@ -347,16 +347,18 @@ VM_PRINT_WIDE:
         DW B5_E_PRINT
         ret
 
-; AT and TAB: the column wraps at TXT_COLS and the row clamps to TXT_ROWS-1 (OP_AT, OP_TAB jump here for the pinned bytes they cannot grow). A = the value's low byte. Destroys HL, C.
+; AT and TAB: the column wraps at PR_COLS and the row clamps to PR_ROWS-1 (P12.7: the current window's size; any width, so a subtract loop) (OP_AT, OP_TAB jump here for the pinned bytes they cannot grow). A = the value's low byte. Destroys HL, C.
 VM_AT_COL:
-        ld hl,TXT_COLS
+        ld hl,PR_COLS
         ld c,(hl)
-        dec c
-        and c
-        ld (VM_OUTPUT_COL),a
+.mod:   cp c
+        jr c,.set
+        sub c
+        jr .mod
+.set:   ld (VM_OUTPUT_COL),a
         ret
 VM_AT_ROW:
-        ld hl,TXT_ROWS
+        ld hl,PR_ROWS
         ld c,(hl)
         cp c
         ret c

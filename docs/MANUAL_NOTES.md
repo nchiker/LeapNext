@@ -166,3 +166,5 @@ again: MOVE s(,) : PAUSE 1 : GOTO again
 - In modes 1 and 2, from the first `WINDOW` to the next `MODE` or program end, text prints about 2.4 times slower and graphics follow the chip's colour rule, as after `FLIP`.
 - `window` is a reserved word: a program that used it as a name stops with a compile error at that line. `scroll` and `pan` stay free.
 - Not tried on a Pi 400 or an FPGA board.
+- Each window keeps its own print position, `INK`, `PAPER`, `BRIGHT`, `FLASH`, `INVERSE` and `OVER`. A new window takes the ones in force; `WINDOW 0` brings the screen's back.
+- In a window `AT` and `TAB` count from the window's corner: the column wraps at the width and the row stops at the last row. Comma zones are 16 columns, cut at the width. `INPUT` types in the window; `DELETE` cannot go back over a wrapped line (narrow windows meet this often).

@@ -105,9 +105,47 @@ UW_PAINT:
     out (CH_DAT),a
     ret
 
-; The selected window takes the print position and the colours in force. Destroys AF, C, DE.
+; The cells a window keeps besides its place (record bytes 9-14): INK, PAPER, BRIGHT, FLASH, INVERSE, OVER.
+UW_CELLS:       DW TXT_INK8, TXT_PAPER8, CURRENT_BRIGHT, CURRENT_FLASH, LN_INVERSE, CURRENT_OVER
+; Write them to the selected window. Destroys AF, B, DE, HL.
+UW_KEEP:
+    ld a,9
+    call UW_IDX
+    ld hl,UW_CELLS
+    ld b,6
+.l: ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    ld a,(de)
+    out (CH_DAT),a
+    djnz .l
+    ret
+; Read them from the selected window, CURRENT_INK and CURRENT_PAPER with them. Destroys AF, B, DE, HL.
+UW_TAKE:
+    ld a,9
+    call UW_IDX
+    ld hl,UW_CELLS
+    ld b,6
+.l: ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    in a,(CH_DAT)
+    ld (de),a
+    djnz .l
+    ld a,(TXT_INK8)
+    and 7
+    ld (CURRENT_INK),a
+    ld a,(TXT_PAPER8)
+    and 7
+    ld (CURRENT_PAPER),a
+    ret
+
+; The selected window takes the print position and the colours in force. Destroys AF, BC, DE, HL.
 UW_SAVE:
     call UW_PAINT
+    call UW_KEEP
     ld a,4
     call UW_IDX
     ld a,(VM_OUTPUT_ROW+1)                  ; the column
@@ -116,9 +154,12 @@ UW_SAVE:
     out (CH_DAT),a
     ret
 
-; The selected window is window A: its print position and size become the print path's. Destroys AF, C, DE.
+; The selected window is window A: its print position, colours and size become the print path's. Destroys AF, BC, DE, HL.
 UW_LOAD:
     ld c,a
+    push bc
+    call UW_TAKE
+    pop bc
     ld a,4
     call UW_IDX
     in a,(CH_DAT)
@@ -249,6 +290,7 @@ UW_OPENW:
     djnz .rect
     push bc
     call UW_PAINT                           ; the current colours; command 1 clears with them and homes the cursor
+    call UW_KEEP
     pop bc
     ld a,1
     call UW_CMD

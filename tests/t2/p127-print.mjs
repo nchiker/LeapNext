@@ -42,6 +42,27 @@ export default async function run(ctx) {
       k.done();
     }
   }
+  {
+    // AT and TAB count from the window's corner: the column wraps at the width, the row stops at the last row
+    o = view(['AT 1, 2 : PRINT "x";']);
+    is('AT', [o.w, o.pos], [['', '  x', ''], [1, 3]]);
+    o = view(['AT 9, 9 : PRINT "x";']);
+    is('AT past the window', [o.w, o.pos], [['', '', '   x'], [2, 4]]);
+    o = view(['TAB 8 : PRINT "t";']);
+    is('TAB', o.w, ['  t', '', '']);
+    o = view(['PRINT "a" : PRINT "b" : PRINT "c"', 'AT 0, 0 : PRINT "q";']);
+    is('AT ends full', [o.w, o.pos], [['q', 'b', 'c'], [0, 1]]);
+    o = view(['PRINT "a" : PRINT "b" : PRINT "c"', 'TAB 2 : PRINT "q";']);
+    is('TAB keeps full', [o.w, o.pos], [['b', 'c', '  q'], [2, 3]]);
+    o = view(['PRINT "a", "b"']);
+    is('a comma zone past the width is the next line', o.w, ['a', 'b', '']);
+    const c = run(['WINDOW 1, 2, 2, 20, 3 : WINDOW 1', 'PRINT "a", "b"']);
+    is('a comma zone inside the window', c.k.box(2, 2, 20, 1), ['a               b']);
+    c.k.done();
+    o = view(['PRINT "abc"', 'CLS', 'PRINT "z";']);
+    is('CLS', [o.w, o.top, o.pos], [['z', '', ''], 'top', [0, 1]]);
+    is('without the window AT wraps at 32 as before', (() => { const t = run(['AT 3, 33 : PRINT "s";']); const s = t.k.screen()[3]; t.k.done(); return s; })(), ' s');
+  }
   const nothing = (k) => k;
   {
     const m = view(['PRINT "a" : PRINT "b" : PRINT "c"'], patchHome('VM_SCROLL_NL', 48, [0xF1, 0x28, null], [null, 0, 0]));
