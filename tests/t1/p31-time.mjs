@@ -1,4 +1,4 @@
-// P3.1 t1:p31-time (P3.2 code review H1: every timed call starts at frame phase 0, in the uncontended top border, so the cost cannot depend on how long the boot ran): bus-tick checks: the 1-, 5-, 8- and 31-character PRINT_STRING_ATTR and PUTCHAR/_BOLD cost at most Leap's measured figures (8 bus ticks to the T-state).
+// P3.1 t1:p31-time (P3.2 code review H1: every timed call starts at frame phase 0, in the uncontended top border, so the cost cannot depend on how long the boot ran): bus-tick checks: the 1-, 5-, 8- and 31-character PRINT_STRING_ATTR cost at most Leap's measured figures (8 bus ticks to the T-state).
 import { pathToFileURL } from 'node:url';
 import { textKit, chipText, chipPicture, chipState, chipRecord, chipPort, peek, poke, ticks } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -21,15 +21,11 @@ export default async function run(ctx) {
   // H1 (code review): digits, space and punctuation through the inline LOW_FONT path; Leap's figures are measured on HEAD's own routines (scratch build 40f8d0332652)
   const LEAPS = { '5': 1064, '.': 1062, ' ': 1062, '10': 1554, '123': 2046, '-1.5': 2538 }, gs = {};
   for (const [s, lim] of Object.entries(LEAPS)) { gs[s] = T(K.put(s, 5, 0, 0x38)); if (gs[s] > lim) bad.push(`PRINT "${s}" ${gs[s]} T, Leap ${lim}`); K.call('GFX_CLS'); }
-  const pc = T(K.call('GFX_PUTCHAR', { a: 65, b: 5, c: 5 })), pb = T(K.call('GFX_PUTCHAR_BOLD', { a: 65, b: 5, c: 6 }));
-  const pd = T(K.call('GFX_PUTCHAR', { a: 48, b: 5, c: 7 })), pbd = T(K.call('GFX_PUTCHAR_BOLD', { a: 53, b: 5, c: 8 }));
-  const pg = T(K.call('GFX_PUTCHAR', { a: 129, b: 5, c: 9 })), pu = T(K.call('GFX_PUTCHAR', { a: 150, b: 5, c: 10 }));
-  if (pc > 807) bad.push(`PUTCHAR ${pc} T, Leap 807`); if (pb > 892) bad.push(`PUTCHAR_BOLD ${pb} T, Leap 892`);
-  if (pd > 784) bad.push(`PUTCHAR '0' ${pd} T, Leap 784`); if (pbd > 893) bad.push(`PUTCHAR_BOLD '5' ${pbd} T, Leap 893`);
-  // block graphics and UDGs go through the old table routine; they are +28 T over Leap (+2.4%, +3.3%): an owner item, bounded here so it cannot grow
-  if (pg > 1183 + 28) bad.push(`PUTCHAR 129 ${pg} T, Leap 1183 (+28 allowed)`); if (pu > 857 + 28) bad.push(`PUTCHAR 150 ${pu} T, Leap 857 (+28 allowed)`);
+  // P13.D 2a: GFX_PUTCHAR and _BOLD are removed with their figures. The block graphic and the UDG (the old table routine) as one-character strings:
+  const pg = T(K.put('\x81', 5, 0, 0x38)), pu = T(K.put('\x96', 5, 0, 0x38));
+  if (pg > 1565) bad.push(`PRINT CHR$ 129 ${pg} T, at most 1565`); if (pu > 1239) bad.push(`PRINT CHR$ 150 ${pu} T, at most 1239`);   // pinned at the figures measured on build 447fa5bcdd77
   if (Math.max(...phases) > 8 * 16) bad.push(`a timed call started ${Math.max(...phases) / 8} T into the frame (the sync did not hold)`);
-  notes.push(`T-states (interrupts off, every call at frame phase 0-${Math.round(Math.max(...phases) / 8)} T): 1 char ${got[1]} (Leap 1076), 5 ${got[5]} (3096), 8 ${got[8]} (4602), 31 ${got[31]} (16198); "5" ${gs['5']} (1064), "." ${gs['.']} (1062), " " ${gs[' ']} (1062), "10" ${gs['10']} (1554), "123" ${gs['123']} (2046), "-1.5" ${gs['-1.5']} (2538); PUTCHAR ${pc} (807), '0' ${pd} (784), BOLD ${pb} (892), '5' ${pbd} (893); block 129 ${pg} (Leap 1183) and UDG 150 ${pu} (Leap 857) are +28 T over, bounded`);
+  notes.push(`T-states (interrupts off, every call at frame phase 0-${Math.round(Math.max(...phases) / 8)} T): 1 char ${got[1]} (Leap 1076), 5 ${got[5]} (3096), 8 ${got[8]} (4602), 31 ${got[31]} (16198); "5" ${gs['5']} (1064), "." ${gs['.']} (1062), " " ${gs[' ']} (1062), "10" ${gs['10']} (1554), "123" ${gs['123']} (2046), "-1.5" ${gs['-1.5']} (2538); one-character strings of block 129 ${pg} and UDG 150 ${pu}, bounded`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

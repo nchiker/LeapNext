@@ -1044,21 +1044,11 @@ B4_MSG_CHR:
     push bc
     call TXT_GLYPH
     pop bc
-    ld a,(TXT_MODE)
-    cp 3
-    jr nc,.wide
-    ld b,23
-    push bc
-    xor a                     ; plain
-    call TXT_CELL_B           ; the attribute is the bar's, already in the shadow
-    pop bc
-    inc c
-    ret
-.wide:
-    ld a,(TXT_ROWS)
+    ld a,(TXT_ROWS)           ; P13.D 2a: one branch for every mode, the bar's colours by B4_STCOL
     dec a
     ld b,a
     call B4_STCOL
     call B4_WCELL
     inc c
     ret
+    DS 17,$FF                  ; P13.D 2a: what follows keeps its place (t1:p33-banks-watched)

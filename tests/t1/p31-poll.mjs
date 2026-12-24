@@ -14,7 +14,7 @@ export default async function run(ctx) {
   const s0 = chipState(m).seen, tr = portTrace(m);
   K.put('A LONG STRING OF TEXT HERE', 4, 3, 0x16); K.put('1234567890ABCDEFGHIJKLMNOPQRSTUV', 21, 0); K.put('x', 3, 3, 0x38, 1);
   K.call('GFX_SCROLL_OUTPUT_UP'); K.call('GFX_CLS'); K.call('GFX_CLEAR_ROW', { b: 9 }); K.call('GFX_CLS_ATTR', { a: 0x2D });
-  K.call('GFX_PUTCHAR', { a: 65, b: 1, c: 1 }); K.call('GFX_PUTCHAR', { a: 66, b: 1, c: 2 }); K.call('GFX_PUTCHAR_BOLD', { a: 53, b: 2, c: 2 });
+  K.put('A', 1, 1); K.put('B', 1, 2); const g = K.call('TXT_GLYPH', { a: 53 }); K.call('TXT_CELL_B', { h: g.h, l: g.l, b: 2, c: 2, f: 0 }); K.call('TXT_CELL_B', { h: g.h, l: g.l, b: 2, c: 3, f: 0x40 });   // P13.D 2a: GFX_PUTCHAR removed; TXT_CELL_B bold and plain
   K.call('GFX_INVERT_ATTR', { b: 1, c: 1 }); K.call('GFX_CELL_DEFAULT', { b: 1, c: 1 });
   poke(m, K.STR, [...Buffer.from('STATUS'), 0]); K.call('GFX_STATUS_BAR', { h: K.STR >> 8, l: K.STR & 255 });
   K.call('GFX_SCROLL_OUTPUT_UP'); K.call('CHIP_ERR_RESET');
@@ -26,7 +26,7 @@ export default async function run(ctx) {
   const s1 = chipState(m).seen;
   if (s1.waits !== s0.waits) bad.push(`the processor waited ${s1.waits - s0.waits} times (${s1.waitTicks - s0.waitTicks} ticks) for the engine: a write went out without a not-busy poll`);
   if (s1.letters - s0.letters < 40) bad.push(`only ${s1.letters - s0.letters} letters drawn`);
-  notes.push(`${pc.commands} commands and ${pc.writes} register writes (strings, scroll, CLS, row clear, PUTCHAR, bold, INVERT, cell default, status bar, CHIP_ERR_RESET): each write after a command was preceded by a status poll of $52 (${pc.polls} polls), and the simulator counted 0 processor waits. Planted: deleting the TXT_RUN poll, the bank-4 IDLE polls or every poll fails this unit (cr31mut M1a-M1c, rerun in the fix pass)`);
+  notes.push(`${pc.commands} commands and ${pc.writes} register writes (strings, scroll, CLS, row clear, single letters, the cell drawer plain and bold, INVERT, cell default, status bar, CHIP_ERR_RESET): each write after a command was preceded by a status poll of $52 (${pc.polls} polls), and the simulator counted 0 processor waits. Planted: deleting the TXT_RUN poll, the bank-4 IDLE polls or every poll fails this unit (cr31mut M1a-M1c, rerun in the fix pass)`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

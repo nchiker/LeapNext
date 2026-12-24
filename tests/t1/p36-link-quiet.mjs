@@ -13,13 +13,13 @@ export default async function run(ctx) {
   const seen = new Set(), sa = stockAccess(m);
   const each = () => { seen.add(chipState(m).link); };
   const end = () => { if (chipState(m).link !== LINK_NORMAL) bad.push(`link ${chipState(m).link} at a driver exit`); };
-  for (const [name, regs] of [['GFX_CLS', {}], ['GFX_PUTCHAR', { a: 65, b: 3, c: 3 }], ['GFX_PUTCHAR_BOLD', { a: 66, b: 3, c: 4 }], ['GFX_SCROLL_OUTPUT_UP', {}], ['GFX_INVERT_ATTR', { b: 4, c: 4 }], ['GFX_CLEAR_ROW', { b: 5 }], ['GFX_CELL_DEFAULT', { b: 6, c: 6 }]]) { K.call(name, regs, { each }); end(); }
-  K.put('HELLO WORLD', 7, 20, 0x38, 0, { each }); end();
+  for (const [name, regs] of [['GFX_CLS', {}], ['GFX_SCROLL_OUTPUT_UP', {}], ['GFX_INVERT_ATTR', { b: 4, c: 4 }], ['GFX_CLEAR_ROW', { b: 5 }], ['GFX_CELL_DEFAULT', { b: 6, c: 6 }]]) { K.call(name, regs, { each }); end(); }
+  K.put('A', 3, 3, 0x38, 0, { each }); end(); K.put('HELLO WORLD', 7, 20, 0x38, 0, { each }); end();   // P13.D 2a: GFX_PUTCHAR and _BOLD removed
   poke(m, K.STR, [...Buffer.from('STATUS'), 0]); K.call('GFX_STATUS_BAR', { h: K.STR >> 8, l: K.STR & 255 }, { each }); end();
   sa.stop();
   if ([...seen].some((l) => l !== LINK_NORMAL)) bad.push(`$45 was ${[...seen].join(',')} during a driver call (it must stay 0: no hold, no watch)`);
   const sb = stockAccessBad(sa); if (sb) bad.push(sb);
-  notes.push(`$45 = 0 at every instruction of CLS, PUTCHAR, BOLD, scroll, INVERT, CLEAR_ROW, CELL_DEFAULT, string and status bar; ${sa.link.length} write(s) to $45, all 0; 0 stock-screen accesses by the driver`);
+  notes.push(`$45 = 0 at every instruction of CLS, one letter, scroll, INVERT, CLEAR_ROW, CELL_DEFAULT, string and status bar; ${sa.link.length} write(s) to $45, all 0; 0 stock-screen accesses by the driver`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

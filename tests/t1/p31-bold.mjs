@@ -12,7 +12,8 @@ export default async function run(ctx) {
   K.call('GFX_CLS');
   const widen = (v) => (v | (v >> 1) | ((v & 1) << 7)) & 255;   // Leap's rrca / or c: bit 0 wraps into bit 7 (harmless for the font, whose bit 0 is 0)
   const codes = [65, 87, 109, 48, 59, 33, 126, 32, 129, 143];
-  codes.forEach((c, i) => { K.call('GFX_PUTCHAR', { a: c, b: 4, c: i }); K.call('GFX_PUTCHAR_BOLD', { a: c, b: 5, c: i }); });
+  // P13.D 2a: GFX_PUTCHAR and GFX_PUTCHAR_BOLD are removed. Plain glyphs by GFX_PRINT_STRING_ATTR; bold by the slot-0 cell drawer TXT_CELL_B with NZ (F = 0), its only bold path.
+  codes.forEach((c, i) => { K.put(String.fromCharCode(c), 4, i, 0x38); const g = K.call('TXT_GLYPH', { a: c }); K.call('TXT_CELL_B', { h: g.h, l: g.l, b: 5, c: i, f: 0 }); });
   const img = chipPicture(m);
   codes.forEach((c, i) => { const p = cellOf(img, 4, i), q = cellOf(img, 5, i); p.forEach((v, k) => { if (q[k] !== widen(v)) bad.push(`code ${c} line ${k}: bold $${q[k].toString(16)}, want $${widen(v).toString(16)}`); }); });
   if (K.i1()) bad.push(`I1 ${K.i1()}`);

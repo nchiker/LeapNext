@@ -398,7 +398,8 @@ B4_SCROLL:
     ldir
     ret
 
-; INVERT (the editor's cursor): B row, C col. The cell's ink and paper swap, FLASH on; out of range does nothing.
+; INVERT (the editor's cursor): B row, C col. The cell's ink and paper swap, FLASH on, BRIGHT kept; out of range does nothing.
+; P13.D 2a: the colours are asked of the chip (question $81, its cell record), not read from the attribute copy.
 B4_INVERT:
     ld a,(TXT_MODE)
     cp 3
@@ -409,33 +410,25 @@ B4_INVERT:
     ld a,c
     cp 32
     ret nc
-    call PXL_CELLADDR
-    ld a,(de)
-    ld l,a
-    and 7
-    add a,a
-    add a,a
-    add a,a
-    ld h,a
-    ld a,l
-    rrca
-    rrca
-    rrca
-    and 7
-    or h
-    ld h,a
-    ld a,l
-    and $40
-    or h
-    or $80
-    jr PXL_CELL
+    call B4_ASK_CELL                        ; the pattern in TXT_BUF, the answer index at byte 8
+    in a,(CH_DAT)
+    ld d,a                                  ; the old ink is the new paper
+    in a,(CH_DAT)
+    ld e,a                                  ; the old paper is the new ink
+    in a,(CH_DAT)
+    and 4
+    or 8                                    ; flags: BRIGHT kept, FLASH on
+    push af
+    ld hl,TXT_BUF
+    call B4_WCELLP
+    pop af
+    jp B4_WCELLT
 
-; CELL_DEFAULT (the editor's cursor clear): B row, C col: the cell in ATTR_DEFAULT again, its character kept.
+; CELL_DEFAULT (the editor's cursor clear): B row, C col: the cell black on white again, its character kept (B4_CELLDEF_W is right in every mode; a column past the edge is ignored by the chip).
 B4_CELLDEF:
-    ld a,(TXT_MODE)
-    cp 3
-    jp nc,B4_CELLDEF_W                      ; P4.7a
-    ld a,TXT_ATTR_DEFAULT
+    jp B4_CELLDEF_W
+    DS 8,$FF                                ; P13.D 2a: what follows keeps its place (t1:p33-banks-watched)
+
 ; B row, C col, A = the new attribute: ask the cell's pattern ($81), set the shadow (the attribute copy), draw the pattern again in that attribute. Out of range does nothing.
 PXL_CELL:
     ld (TXT_ATTR),a
@@ -552,20 +545,18 @@ B4_STATUS:
     ld b,23
     ld a,TXT_ATTR_BAR
     call B4_ROWFILL
-    ld hl,ATTR_ADDR+23*32+29
+    ld hl,ATTR_ADDR+23*32+29                 ; the attribute copy keeps the swatches too (I1; no reader after P13.D 2b)
     ld (hl),TXT_ATTR_RED
     inc hl
     ld (hl),TXT_ATTR_GREEN
     inc hl
     ld (hl),TXT_ATTR_BLUE
-    ld b,23
+    ld b,23                                 ; P13.D 2a: swatches and text by command 10 with explicit colours (B4_STCOL), no read of the attribute copy
     ld c,29
 .swatch:
-    push bc
+    call B4_STCOL
     ld hl,LN_FONT_TABLE
-    xor a
-    call TXT_CELL_B                         ; a space in the cell's swatch attribute
-    pop bc
+    call B4_WCELL                           ; a space in the swatch colours
     inc c
     ld a,c
     cp 32
@@ -584,10 +575,8 @@ B4_STATUS:
     ld a,(hl)
     call TXT_GLYPH
     pop bc
-    push bc
-    xor a
-    call TXT_CELL_B
-    pop bc
+    call B4_STCOL
+    call B4_WCELL
     pop hl
     inc hl
     inc c
@@ -1851,6 +1840,18 @@ B4_CUR_W:
     cp   64
     jr   nc, .out
     push de
+    call B4_ASK_CELL
+    pop  de
+    ld   hl, TXT_BUF
+    call B4_WCELLP
+    pop  af
+    jp   B4_WCELLT
+.out:
+    pop  af
+    ret
+
+; B row, C col: ask the cell (question $81). Out: its pattern in TXT_BUF (8 bytes), the answer data register selected at byte 8 (ink, paper, flags). Keeps BC. Destroys AF, DE, HL.
+B4_ASK_CELL:
     push bc
     IDLE
     SELR CR_PIDX
@@ -1877,13 +1878,6 @@ B4_CUR_W:
     ld   bc, $0800+CH_DAT
     inir
     pop  bc
-    pop  de
-    ld   hl, TXT_BUF
-    call B4_WCELLP
-    pop  af
-    jp   B4_WCELLT
-.out:
-    pop  af
     ret
 
 ; P4.7a: CLEAR_ROW in 64 columns. B row (< 24).
@@ -1911,6 +1905,7 @@ B4_ED_LEAVE:
     xor  a
     out  (CH_DAT), a
     ret
+    DS 12,$FF                                ; P13.D 2a: keeps the refusal screen's calls off the fetch-watched $3D06 (t1:p33-banks-watched)
 ; P4.5: the 512K refusal screen (PLAN 1.9; docs/parts/P4.5.md 1.3). In: A = banks fitted (below 64). The chip is still in mode 0 from reset: this draws on the stock display with the slot-0 font, and returns (WIN_HALT halts).
 B4_REFUSE:
     push af

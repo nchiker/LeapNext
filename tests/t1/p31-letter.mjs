@@ -1,4 +1,4 @@
-// P3.1 t1:p31-letter: PUTCHAR over codes 0-255 against the font (read back by the chip picture), block graphics and the spaces; the cell record keeps its attribute.
+// P3.1 t1:p31-letter: GFX_PRINT_STRING_ATTR over codes 0-255 against the font (read back by the chip picture), block graphics and the spaces; the cell record keeps its attribute.
 import { pathToFileURL } from 'node:url';
 import { textKit, chipText, chipPicture, chipState, chipRecord, chipPort, peek, poke, ticks } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -9,20 +9,20 @@ const cellOf = (img, row, col) => Array.from({ length: 8 }, (_, k) => { const y 
 export default async function run(ctx) {
   const bad = [], notes = [];
   const { S, m, K } = SETUP(ctx);
-  // codes 0-255, one PUTCHAR each, 32 to a row on rows 0-7, default attribute
+  // codes 0-255, one GFX_PRINT_STRING_ATTR each (P13.D 2a: GFX_PUTCHAR is removed; code 0 ends the string and draws nothing), 32 to a row on rows 0-7, default attribute
   K.call('GFX_CLS');
-  for (let c = 0; c < 256; c++) K.call('GFX_PUTCHAR', { a: c, b: c >> 5, c: c & 31 });
+  for (let c = 0; c < 256; c++) K.put(String.fromCharCode(c), c >> 5, c & 31, 0x38);
   const rows = chipText(m), img = chipPicture(m);
   for (let c = 32; c < 127; c++) if (rows[c >> 5][c & 31] !== String.fromCharCode(c) && !(c === 32)) bad.push(`code ${c} reads "${rows[c >> 5][c & 31]}"`);
   for (const c of [...Array(32).keys(), 127, ...Array.from({ length: 91 }, (_, i) => 165 + i)]) if (cellOf(img, c >> 5, c & 31).some((b) => b)) bad.push(`code ${c} is not a space`);
   let blocks = 0; for (let c = 129; c < 144; c++) if (cellOf(img, c >> 5, c & 31).some((b) => b)) blocks++;
   if (blocks !== 15) bad.push(`block graphics 129-143: ${blocks} of 15 drawn`);
   for (let c = 0; c < 256; c++) { const r = chipRecord(m, c >> 5, c & 31); if (r.ink !== 0 || r.paper !== 7 || r.flags !== 0) bad.push(`code ${c}: record ${JSON.stringify(r)}`); }
-  // UDGs 144-164 (code review finding 8): a pattern poked into UDG_TABLE comes back through PUTCHAR; 165 is a space
+  // UDGs 144-164 (code review finding 8): a pattern poked into UDG_TABLE comes back through the string entry; 165 is a space
   const U = S('UDG_TABLE'); K.call('GFX_CLS');
   const pat = (u) => Array.from({ length: 8 }, (_, k) => (u * 29 + k * 37 + 1) & 255);
   for (let u = 0; u < 21; u++) poke(m, U + u * 8, pat(u));
-  for (let u = 0; u < 21; u++) K.call('GFX_PUTCHAR', { a: 144 + u, b: 10 + (u >> 5), c: u & 31 });
+  for (let u = 0; u < 21; u++) K.put(String.fromCharCode(144 + u), 10 + (u >> 5), u & 31, 0x38);
   const img2 = chipPicture(m); let udg = 0;
   for (let u = 0; u < 21; u++) if (cellOf(img2, 10, u).join() === pat(u).join()) udg++; else bad.push(`UDG ${144 + u}: reads ${cellOf(img2, 10, u).join(' ')}, want ${pat(u).join(' ')}`);
   // LOW_FONT (the inline 32-64 path) against Leap's LOW_CHAR_TABLE: every entry FONT_TABLE + 8 * index

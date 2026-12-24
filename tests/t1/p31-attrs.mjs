@@ -19,7 +19,7 @@ export default async function run(ctx) {
   });
   if (K.i1()) bad.push(`I1: ${K.i1()} cells`);
   // INVERT of a cell: ink and paper swapped, FLASH on (the editor's cursor)
-  K.call('GFX_PUTCHAR', { a: 65, b: 20, c: 9 }); K.call('GFX_INVERT_ATTR', { b: 20, c: 9 });
+  K.put('A', 20, 9, 0x38); K.call('GFX_INVERT_ATTR', { b: 20, c: 9 });
   const inv = chipRecord(m, 20, 9); if ((inv.ink & 7) !== 7 || (inv.paper & 7) !== 0 || !(inv.flags & 8)) bad.push(`INVERT: ${JSON.stringify(inv)}`);
   // INVERT keeps BRIGHT and FLASH (code review M4c: the BRIGHT bit was lost and no test saw it): a BRIGHT cell, a FLASH cell and both, ink and paper both swapped, flash forced on
   [[0x78, 4], [0xB8, 0], [0xFA, 4], [0x6B, 4]].forEach(([a, br], i) => {
@@ -27,8 +27,8 @@ export default async function run(ctx) {
     const r = chipRecord(m, row, 9), want = { ink: (a >> 3) & 7, paper: a & 7, flags: br | 8 };
     if ((r.ink & 7) !== want.ink || (r.paper & 7) !== want.paper || r.flags !== want.flags) bad.push(`INVERT of $${a.toString(16)}: record ${JSON.stringify(r)}, want ${JSON.stringify(want)}`);
   });
-  if (K.i1()) bad.push(`I1 after INVERT: ${K.i1()} cells`);
-  notes.push(`${cases.length} attribute bytes (INK, PAPER, BRIGHT and FLASH one at a time and together) read back from the records; BRIGHT is flags 4 and FLASH 8; INVERT swaps and flashes; I1 holds`);
+  // P13.D 2a: no I1 check after INVERT: the cursor is drawn from the chip's own cell record and the attribute copy is not written; the records are checked above against plain values.
+  notes.push(`${cases.length} attribute bytes (INK, PAPER, BRIGHT and FLASH one at a time and together) read back from the records; BRIGHT is flags 4 and FLASH 8; INVERT swaps and flashes; I1 holds before INVERT`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

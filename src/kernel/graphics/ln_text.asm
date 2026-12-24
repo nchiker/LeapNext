@@ -48,54 +48,7 @@ GFX_PRINT_STRING_ATTR:
     jr   c, .top
     jr   .wrap
 
-; ---- GFX_PUTCHAR_BOLD / GFX_PUTCHAR: A code, B row, C col; the cell keeps its attribute (read from the shadow) ----
-GFX_PUTCHAR_BOLD:
-    push bc
-    ld   d, a
-    ld   a, b
-    cp   24
-    jr   nc, .out
-    ld   a, c
-    cp   32
-    jr   nc, .out
-    ld   a, d
-    call TXT_GLYPH
-    pop  bc
-    ld   a, 1
-    or   a                          ; NZ: bold
-    jr   TXT_CELL_B
-.out:
-    pop  bc
-    ret
-
-GFX_PUTCHAR:
-    ld   d, a
-    ld   a, b
-    cp   24
-    ret  nc
-    ld   a, c
-    cp   32
-    ret  nc
-    ld   a, d
-    push bc
-    call TXT_GLYPH
-    pop  bc
-    xor  a                          ; Z: plain
-    jr   TXT_CELL_B
-
-; ---- GFX_PRINT_STRING: HL string, B row, C col; each cell keeps its attribute ----
-GFX_PRINT_STRING:
-.l: ld   a, (hl)
-    or   a
-    ret  z
-    push hl
-    push bc
-    call GFX_PUTCHAR
-    pop  bc
-    pop  hl
-    inc  hl
-    inc  c
-    jr   .l
+    DS   2, $FF                     ; P13.D 2a: keeps the cp $27 of a number routine below off the fetch-watched $1A45 (t1:p33-banks-watched)
 
 ; ---- TXT_CELL_B: Z = plain, NZ = bold (the same glyph, widened on the way to the port) ----
 ; ---- TXT_CELL: HL glyph (8 bytes), B row (<24), C col (<32): drawn in the cell's own attribute, read from the shadow. Destroys AF, BC, DE, HL, AF' ----
