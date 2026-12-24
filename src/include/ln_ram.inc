@@ -70,10 +70,12 @@ MOT_USED            EQU RAM_MOT          ; 1: a motion word ran since the last m
 MOT_WIDE            EQU RAM_MOT + 1      ; 1: the drawn picture has changed in modes 1-2: TXT_X stays set (the attribute copy describes one picture)
 MOT_TOUCH           EQU RAM_MOT + 2      ; 16: the touch bits not yet told (TOUCH), 8 "a sprite" then 8 "the picture"
     ASSERT RAM_VM2 + RAM_VM2_SIZE <= RAM_MOT && RAM_MOT + RAM_MOT_SIZE <= RAM_VM
-; P10.1 (docs/parts/P10.1.md 7): the hardware words' cells. CB_SAVED = the speed ($08) CBEEP took away, to be put back at a VM exit ($FF = nothing to put back; set by HW_RESET at cold start and NEW). 2 B: one spare.
+; P10.1 (docs/parts/P10.1.md 7): the hardware words' cells. CB_SAVED = the speed ($08) CBEEP took away, to be put back at a VM exit ($FF = nothing to put back; set by HW_RESET at cold start and NEW). 3 B: CB_SAVED, WH_LIVE, MOT_SPRTOP.
 RAM_HW              EQU $EBE2
-RAM_HW_SIZE         EQU 2
+RAM_HW_SIZE         EQU 3
 CB_SAVED            EQU RAM_HW
+; P12.8b: the last MOVE s(,)'s n + rows. No clearing needed: with no update waiting it is set afresh.
+MOT_SPRTOP          EQU RAM_HW + 2
 ; P12.3 (docs/parts/P12.3.md 7): WHEN ERROR. WH_LIVE: 1 = a WHEN_ON ran in this program run, the error trap searches the control stack. Cleared by VM_INIT_REGS, every VM exit and HW_RESET.
 WH_LIVE             EQU RAM_HW + 1
     ASSERT RAM_MOT + RAM_MOT_SIZE <= RAM_HW && RAM_HW + RAM_HW_SIZE <= RAM_VM

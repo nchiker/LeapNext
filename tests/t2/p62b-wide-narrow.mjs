@@ -21,7 +21,9 @@ const LIFTED_J = ['corpus:if.single_line', 'corpus:lex.ident.underscore', 'corpu
 const LIFTED_T = ['corpus:fn.def_two_args', 'corpus:proc.no_params', 'corpus:proc.two_params'];
 // P12.5b (class U): a DEF FN string function stopped at compile error 50 in the stage-0 build and compiles now
 const LIFTED_U = ['corpus:fn.def_string'];
-const LIFTED = [...LIFTED_W, ...LIFTED_X, ...LIFTED_G, ...LIFTED_P, ...LIFTED_J, ...LIFTED_T, ...LIFTED_U];
+// night fix A (class M): a second DIM of one shape compiles.
+const LIFTED_M = ['corpus:arr.redim', 'corpus:clear.arrays', 'manual:app.cerr.ce38'];
+const LIFTED = [...LIFTED_W, ...LIFTED_X, ...LIFTED_G, ...LIFTED_P, ...LIFTED_J, ...LIFTED_T, ...LIFTED_U, ...LIFTED_M];
 // P12.5 (note section 9 item 2): a DEF FN with a parameter copies its result (PUSH_I8 0, ADD) before the unbind. These cases' code differs from the list by that alone: compiled by a ROM whose EMIT_FLOAT_COPY returns at
 // once, each gives the recorded code. The list itself is not renewed.
 const DEFFN_COPY = ['corpus:proc.fn_arg', 'corpus:proc.deffn_inside', 'corpus:fn.def_basic', 'corpus:fn.def_float', 'corpus:fn.def_nested_call', 'corpus:fn.def_recursive', 'corpus:fn.def_param_restore', 'corpus:fn.def_global', 'corpus:fn.def_in_expr', 'corpus:fn.def_arg_fn', 'corpus:fn.def_mod_param', 'corpus:fn.def_array_param_collision', 'corpus:arr.in_fn', 'manual:guide.proc.3', 'manual:kw.deffn.1', 'manual:kw.deffn.2'];

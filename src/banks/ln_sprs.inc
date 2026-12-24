@@ -130,6 +130,7 @@ B1_SPRS:
     ld (MOT_USED),a
 ; an update the chip has not copied yet is waited for (at most one frame): turning "go" off would cancel it, and a loop paced to the frames (PAUSE 1) could then cancel every one
 ; (the records copy at line 39). Not with "with flip" (bit 2): that one waits for a FLIP.
+; A statement that starts at or after the sprite where the last MOVE s(,) ended (MOT_SPRTOP = its n + rows) does not wait: it changes other sprites and shows with them.
 .taken:
     SPSEL CR_SPRSEE             ; $62 written with what it holds: nothing changes on a chip, and the simulator (and so the Pi 400) makes a copy due since line 39
     in a,(CH_DAT)               ; on a write, not on the read of $64 below (else the wait would last to the frame's end and halve a loop's rate)
@@ -142,7 +143,19 @@ B1_SPRS:
     ld c,a
     and 6
     cp 2
-    jr z,.taken
+    jr nz,.free                 ; nothing waiting (or it waits for a FLIP)
+    ld a,(SPR_FIRST)
+    ld hl,MOT_SPRTOP
+    cp (hl)
+    jr nc,.free                 ; sprites past the last ones: join the update that waits
+    ld a,(VM_HALTED)
+    or a
+    jr z,.taken                 ; BREAK leaves the wait
+.free:
+    ld a,(SPR_FIRST)
+    ld hl,SPR_ROWS
+    add a,(hl)
+    ld (MOT_SPRTOP),a           ; it only rises while statements join, so a loop always comes to one that waits
     ld a,c
     ld (SPR_CTL),a
     and 5

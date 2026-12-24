@@ -135,7 +135,8 @@ Supersedes "numbers only in 9a" above.
 - With 4 or more columns (x, y, dx, dy) x and y move by dx and dy, and the sprite bounces at the edges of the screen. All four numbers are written back, so calling it again moves the sprites on. Columns after the fourth are yours.
 - x and y are as in `SPRITE`: from the top left, y downwards. A sprite bounces so that it stays on the screen whole.
 - All the sprites of one `MOVE s(,)` change in the same frame.
-- `MOVE s(,)` waits, at most one frame, until its last change has been shown. So a loop of `MOVE s(,)` runs no faster than 60 times a second and needs no `PAUSE`. After `FLIP`, the change shows with the next `FLIP`.
+- `MOVE s(,)` waits, at most one frame, until any sprite change not yet shown has been shown (also one made by `SPRITE` or `MOVE n`). So a loop of `MOVE s(,)` runs no faster than 60 times a second and needs no `PAUSE`. After `FLIP`, the change shows with the next `FLIP`.
+- Several `MOVE s(,)` in one frame: put them in rising order of n; they then show together.
 - It only moves: set each sprite up with `SPRITE` first. A hidden sprite stays hidden, and shapes and mirroring stay.
 - Numbers are rounded to whole numbers (halves go up) and written back whole. Speeds are whole numbers (0.5 becomes 1, -0.5 becomes 0): for slower movement, move every second frame. `n` is cut, as in `MOVE n, x, y`.
 - `DIM` the array earlier in the program text than the `MOVE s(,)` (else error 42).
