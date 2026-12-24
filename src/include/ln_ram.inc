@@ -281,6 +281,8 @@ WHEN_E_FORPOP       EQU $3FE1             ; FOR_POP with T_WHEN frames on top
 WHEN_E_CLEAR        EQU $3FDE             ; CLEAR's removal of the FOR frames
 WHEN_E_TRAP         EQU $3FDB             ; the error trap: carry = no handler; else HL = its address, A = its bank
 WHEN_E_BASE         EQU WHEN_E_TRAP
+MGR_E_CSW_FIRST     EQU $3FD2             ; P6.6b: CSW_FIRST / CSW_NEXT (banks/ln_arr.inc) for bank 2's session file
+MGR_E_CSW_NEXT      EQU $3FD5
 MGR_E_SRC_TAKE      EQU $3FD8             ; P6.6: A = a free bank holding a recovered source block: taken and counted (bank 2's SRC_X_RECOVER)
 H_MIN               EQU 1100              ; P6.2b (plan review D4): the carve refuses (error 64) when RT_BOT - RT_LIMIT would be below it, so every runnable program keeps 755 levels or more
 W_ID                EQU $EBA2             ; 2: the wide id16 of the opcode in hand [lo][h] (RAM_FOR's spare tail: nothing at run time reads it)

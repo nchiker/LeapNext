@@ -56,6 +56,8 @@ FS_TAB_RESET: JP FS_RESET                    ; $2025
 FS_TAB_FILE: JP FS_FILE                      ; $202E  P2.5: SAVE / LOAD / VERIFY
 FS_TAB_PARSE: JP FS_PARSE                    ; $2031  P2.5: the name rules, no file access
 FS_TAB_WORD: JP FS_WORD                      ; $2034  P8.1: the file words (DELETE, COPY, RAMDISK, FILES), A = the operation
+FS_TAB_SF:  JP SF_OPS                        ; $2037  P6.6b: the session file's services for bank 2 (A = which)
+    ASSERT FS_TAB_SF == FS_E_SF
     ASSERT FS_TAB_UNWIND == FS_E_UNWIND
     ASSERT FS_TAB_RESET == FS_E_RESET
     ASSERT FS_TAB_FILE == FS_E_FILE

@@ -8,8 +8,11 @@ MGR_SRC_TAKE:
     call MGR_TAKE                   ; (keeps C)
     ld a,c
     jp MGR_CLAIM_SRC.count
-    ASSERT $ <= MGR_E_SRC_TAKE
-    DS MGR_E_SRC_TAKE - $, $FF
+    ASSERT $ <= MGR_E_CSW_FIRST
+    DS MGR_E_CSW_FIRST - $, $FF
+E_CSW_FIRST:  JP CSW_FIRST          ; $3FD2 (P6.6b: bank 2's session file walks the symbol records)
+E_CSW_NEXT:   JP CSW_NEXT           ; $3FD5
+    ASSERT E_CSW_NEXT == MGR_E_CSW_NEXT && $ == MGR_E_SRC_TAKE
 E_SRC_TAKE:   JP MGR_SRC_TAKE       ; $3FD8 (P6.6: warm start takes a recovered source block)
     ASSERT E_SRC_TAKE == MGR_E_SRC_TAKE && $ == WHEN_E_BASE
 E_WHEN_TRAP:  JP W_TRAP             ; $3FDB (P12.3)

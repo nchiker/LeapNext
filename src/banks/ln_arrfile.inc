@@ -111,7 +111,12 @@ FA_SAVE:
         ld d,2
         call FP_OPEN
         ret c
-        ld hl,FA_MAGIC
+        call FA_IMG
+        ret c
+        ld c,FH
+        jp FS_CLOSE
+; FA_IMG (P6.6b: also the session file's): ARR_DESC and ARR_STRIDE = the array; "LNA1", the header and the records to the file. Out: carry = status; ARR_MA = the end of the data.
+FA_IMG: ld hl,FA_MAGIC
         ld de,FA_CB
         ld bc,4
         ldir
@@ -175,8 +180,8 @@ FA_SAVE:
         call FA_PUT
         ret c
         jr .chunk
-.done:  ld c,FH
-        jp FS_CLOSE
+.done:  or a
+        ret
 FA_PUT: ex de,hl                             ; DE = the buffer's end
         ld de,FA_CB
         or a

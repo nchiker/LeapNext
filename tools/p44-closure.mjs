@@ -134,9 +134,12 @@ export function checkEditorFence(b) {
 
 // P6.1 (bank-2 ruling): bank 2 (the names bank) now holds the line store, routine code. The editor fence's method on bank 2, with no HOME gate targets: it leaves itself only by slot 0 and by CALL FARCALL / DB 0 to
 // the manager's two source entries; no operand or DW word reaches another bank's address; its slot-0 closure reaches no HOME chunk 1 and no EXROM range.
-export const NAMES_BANK = 2, NAMES_MGR_TARGETS = ['MGR_E_CLAIM_SRC', 'MGR_E_RELEASE_ONE', 'MGR_E_CLAIM_CODE', 'MGR_E_RELEASE_CODE', 'MGR_E_RELEASE', 'MGR_E_SRC_TAKE'];   // P12.5b pick 3: the code banks' claim; pick 4: their release and the compile banks'; P6.6 2.2: warm start takes a recovered source block
+export const NAMES_BANK = 2, NAMES_MGR_TARGETS = ['MGR_E_CLAIM_SRC', 'MGR_E_RELEASE_ONE', 'MGR_E_CLAIM_CODE', 'MGR_E_RELEASE_CODE', 'MGR_E_RELEASE', 'MGR_E_SRC_TAKE', 'MGR_E_CSW_FIRST', 'MGR_E_CSW_NEXT'];
+// P6.6b: the session file's per-variable code (banks/ln_sess.inc) reads and writes its file and uses bank 6's .ARR code: bank 6, these entries only
+export const NAMES_STORE_TARGETS = { FS_E_WRITE: 0x201C, FS_E_SF: 0x2037 };   // P12.5b pick 3: the code banks' claim; pick 4: their release and the compile banks'; P6.6 2.2: warm start takes a recovered source block
 export function checkNamesBankFence(b) {
-  const bad = [], MGR = { MGR_E_CLAIM_SRC: 0x20C4, MGR_E_RELEASE_ONE: 0x20C7, MGR_E_CLAIM_CODE: 0x20CA, MGR_E_RELEASE_CODE: 0x20CD, MGR_E_RELEASE: 0x208B, MGR_E_SRC_TAKE: 0x3FD8 };
+  const bad = [], MGR = { MGR_E_CLAIM_SRC: 0x20C4, MGR_E_RELEASE_ONE: 0x20C7, MGR_E_CLAIM_CODE: 0x20CA, MGR_E_RELEASE_CODE: 0x20CD, MGR_E_RELEASE: 0x208B, MGR_E_SRC_TAKE: 0x3FD8, MGR_E_CSW_FIRST: 0x3FD2, MGR_E_CSW_NEXT: 0x3FD5 };
+  const GATE = { 0: Object.values(MGR), 6: Object.values(NAMES_STORE_TARGETS) };
   const bankLines = parseListing(b.bankLsts?.[NAMES_BANK] ?? ''), homeLines = parseListing(b.homeLst ?? ''), homeSym = symMap(b.homeSym ?? '');
   const here = new Set(bankLines.filter((l) => l.bytes.length && !l.constant).map((l) => l.addr)), roots = new Set();
   let calls = 0, words = false;
@@ -155,7 +158,7 @@ export function checkNamesBankFence(b) {
     if (l.mnemonic === 'CALL' && l.operand.trim() === 'FARCALL') {
       const db = bankLines.slice(i + 1).filter((x) => x.bytes.length);
       calls++;
-      if (db[0]?.bytes[0] !== 0 || !Object.values(MGR).includes(word(db[1], 0))) bad.push(`bank 2 line ${l.line}: a gate call into bank ${db[0]?.bytes[0]} at ${hex(word(db[1], 0))}, not one of ${NAMES_MGR_TARGETS.join(', ')} (bank 0)`);
+      if (!GATE[db[0]?.bytes[0]]?.includes(word(db[1], 0))) bad.push(`bank 2 line ${l.line}: a gate call into bank ${db[0]?.bytes[0]} at ${hex(word(db[1], 0))}, not one of ${NAMES_MGR_TARGETS.join(', ')} (bank 0) or ${Object.keys(NAMES_STORE_TARGETS).join(', ')} (bank 6)`);
       i += 2; continue;
     }
     const at1 = operandAt(l.bytes);
@@ -165,7 +168,7 @@ export function checkNamesBankFence(b) {
     if ((o === 0xCD || o === 0xC3 || (o & 0xC7) === 0xC2 || (o & 0xC7) === 0xC4) && nn < 0x2000) roots.add(nn);
   }
   const n = slot0Closure(homeLines, homeSym, roots, 'bank 2', () => false, bad);
-  return result('names bank fence', bad, `bank 2 leaves itself only by slot 0 (${n} instructions walked) and ${calls} gate calls to the manager (bank 0); its slot-0 closure reaches no HOME chunk 1`);
+  return result('names bank fence', bad, `bank 2 leaves itself only by slot 0 (${n} instructions walked) and ${calls} gate calls to the manager (bank 0) and the file code (bank 6); its slot-0 closure reaches no HOME chunk 1`);
 }
 
 // The closure of `roots` through slot 0: it must reach neither HOME chunk 1 (except where `entry` says) nor the old EXROM range. -> the number of addresses walked.

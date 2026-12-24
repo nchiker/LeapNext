@@ -39,8 +39,11 @@ E_ERRLINE: JP B3_ERRLINE_X                              ; P6.5 e: bank 3's B3_ER
     DS 1, $FF                                            ; P6.6: keeps compcold off the watched $2AAD / $2AB0
     INCLUDE "banks/ln_compcold.inc"                      ; P12.5b: the compiler's cold routines
     INCLUDE "banks/ln_fmsg.inc"                          ; P6.6b S0: the file commands' messages
-    ASSERT $ <= FMSG_ADDR
-    DS FMSG_ADDR - $, $FF                                ; the free room is $FF
+    INCLUDE "banks/ln_sess.inc"                          ; P6.6b: the session file's variables
+    ASSERT $ <= SV_E_ADDR
+    DS SV_E_ADDR - $, $FF                                ; the free room is $FF
+E_SV:   JP SV_X                                          ; P6.6b
+    ASSERT $ == FMSG_ADDR
 E_FMSG: JP FMSG_X                                        ; P6.6b S0
     ASSERT $ == SRC_E_LOADED
 E_SRC_LOADED: JP SRC_X_LOADED                            ; P6.6

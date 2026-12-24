@@ -157,16 +157,27 @@ SF_TEXT_OUT:
         ld c,FH
         jp FS_WRITE
 
-; SF_REST_OUT (S1: no store entries, no variables). A = the message.
+; SF_REST_OUT: the Array Store's entries and the variables (bank 2). A = the message.
 SF_REST_OUT:
-        ld hl,SF_NOREST
-        ld de,2
-        ld c,FH
-        call FS_WRITE
-        ret c
-        ld a,3                          ; SAVED, NO VARIABLES
+        ld a,SV_SAVE_OP
+        call FARCALL
+        DB BANK_SRC
+        DW SV_E_ADDR
         ret
-SF_NOREST: DB $FF,0
+
+; SF_OPS: bank 6's services for bank 2 (SF_OP_*), the file on handle FH. Out: carry clear, or carry set and A = the status.
+SF_OPS: or a
+        jp nz,FA_IMG                    ; SF_OP_IMAGE
+        ; SF_OP_READ: HL = where, DE = how many, all of them
+        ld c,FH
+        call FS_READ
+        ret c
+        ld a,d
+        or e
+        ret z
+        ld a,S_BADFILE
+        scf
+        ret
 
 ; ---- LOAD ----
 SF_LOAD:
