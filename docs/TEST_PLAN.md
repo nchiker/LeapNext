@@ -48,7 +48,7 @@ cases of section 7.
 
 | Item | Where | How it is pinned |
 |---|---|---|
-| HW core copy | `vendor/hw-core` (`core/`, `roms/`, `tests/lib.mjs`) | `git archive 51796b6` (P0.1); re-pinned only on purpose, as a recorded step that reruns everything |
+| HW core copy | `vendor/hw-core` (`core/`, `roms/`, `tests/lib.mjs`) | `git archive 3a7dc82` (P0.1 took `51796b6`; re-pinned 2026-12-24 for the drawing commands); re-pinned only on purpose, as a recorded step that reruns everything |
 | Leap copy and its build | `vendor/leap` | `git archive 29356c7`, then `make build v2-packages` in the copy. The images must equal HW `roms/leap-0/1.rom` |
 | Oracle machine | `plainMachine`: `stock-48k`, `scld`, no command ROM | no new parts, so no doors |
 | Cases | `out/baseline/cases.json` (exported), `excluded.json` | the corpus: **673** cases at the pin, 671 of them in `enhanced` (Leap's "667" is stale); the manual's 282 `run` examples. Excluded: 2 baseline-only corpus cases; the manual's 19 `keys` and 8 `session` examples (T2 units in P3.2) and its 20 `tape` examples (dropped). The 20 corpus `post` checks are exported with `post_lost` and come back as T2 units in P4.2, P5.2, P5.3 and P5.4 |

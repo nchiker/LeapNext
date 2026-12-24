@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const LN = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HW = '/home/charlie.day/Projects/2068-Hardware-IDE';
 const LP = '/home/charlie.day/2068-Leap';
-const HW_COMMIT = '51796b6b888a65daea8bb76ee159a8d761de6c2c';
+const HW_COMMIT = '3a7dc82f1d292659560e25913303ee4ee03e8558';
 const LP_COMMIT = '29356c7144b38ad30769f8840b957fa1d976049a';
 const VENDOR = join(LN, 'vendor');
 const HWC = join(VENDOR, 'hw-core');
