@@ -67,7 +67,7 @@ Supersedes "numbers only in 9a" above.
 - A string local starts empty. A local array starts not DIM'd; the body DIMs it.
 - **DIM a local array once in a call.** A second DIM of another size keeps memory until `RUN` or `CLEAR`.
 - **Do not use `CLEAR` in a PROC that has local arrays.** With an array loaded by `LOAD ... ARRAY` under a local's name, the local can get the stored array and write into it.
-- **One array name has one number of dimensions in the whole program,** for global arrays, parameters and locals alike (`sort(a())` and `det(a(,))` cannot both be used). Breaking this is error 38, which also means "DIM'd twice"; rename one array.
+- **One array name has one number of dimensions in the whole program,** for global arrays, parameters and locals alike (`sort(a())` and `det(a(,))` cannot both be used). Breaking this is error 38, which also means a `DIM` of an array parameter in its own PROC; rename one array.
 - After `CLEAR` inside a PROC, the callers' strings are empty and their arrays not DIM'd; numbers keep their old values.
 - A stop inside a PROC leaves the parameter naming the caller's array until `RUN`.
 - A `DIM a(...)` run while `a` is a parameter acts on the caller's array (the name is the global one, as for numbers).
@@ -119,3 +119,6 @@ Supersedes "numbers only in 9a" above.
 - After BREAK inside a `PROC`, an array parameter that stood for an array loaded with `LOAD ... ARRAY` is not kept. The array under its own name is.
 - After BREAK inside a `PROC`, the `PROC`'s own array is not kept by `SAVE ALL` if it has a stored array's name; the stored one is.
 - **T6 lines:** make numbers, strings and arrays, `SAVE "a" ALL`, Reset with `N` held, `LOAD "a" ALL`, `:PRINT` them.
+
+## Small fixes (2026-12-24)
+- `DIM` may be used again for a name with the same number of dimensions, for example after `CLEAR`. The array is new and empty. Without `CLEAR`, a `DIM` larger than the old one takes new memory and the old is only given back by `CLEAR` or `RUN`. A stored array (`LOAD ... ARRAY`) keeps its elements when the new `DIM` has its shape, and is error 65 otherwise.

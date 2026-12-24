@@ -5304,7 +5304,7 @@ CALL_COMMON:
         jp LABEL_ARITY
 
 ; DIM_SYM -- P12.5b: C = the array kind, E = the dimensions, the stashed name (the safe copy, see COMPILE_DIM.name_ok): the symbol of this DIM, marked "has a DIM in the text" (extra byte 1, bit 0),
-; which lets a stored array bind to it. A name a head made (bit clear) takes the DIM. A second DIM, another number of dimensions, or a parameter of the PROC being compiled: error 38.
+; which lets a stored array bind to it. A name a head made (bit clear) takes the DIM, and so does a second DIM. Another number of dimensions, or a parameter of the PROC being compiled: error 38.
 ; Out: A = the index, D = its h; carry set = an error was raised.
 DIM_SYM:
         ld d,c
@@ -5338,11 +5338,7 @@ DIM_SYM:
         jr z,.e38               ; a parameter of this PROC
         cp 2
         jr z,.done              ; its local: the run time DIMs it, the symbol stays as it is
-        inc hl
-        bit 0,(hl)
-        dec hl
-        jr nz,.e38              ; declared twice
-.write:
+.write:                         ; a second DIM of this many dimensions DIMs it again (CLEAR then DIM, night fix A)
         ld (hl),c
         inc hl
         set 0,(hl)
