@@ -144,6 +144,10 @@ export function lnEnv(ctx, opts = {}) {
   const glyphFile = glyphPath(JSON.parse(Buffer.from(ctx.file('out/baseline/meta.json')).toString('utf8')).images.key);
   return makeEnv({ read: (p) => ctx.file(p), newMachine: opts.newMachine ?? (() => ctx.machine('full', { images: 'build' })), glyphFile, symbols: { sym, msgNames: new Map() } });
 }
+// Version 3.0.0: the oracle (Leap V2.1.2) shows its own version string. Where a record's row 23 is that string, LeapNext must show its own, with the oracle's
+// attributes and this pixel hash (renew both at each release).
+export const ownVersion = (r) => r.rows?.[23] === '2068 LEAP V2.1.2'
+  ? { ...r, rows: r.rows.map((t, i) => (i === 23 ? '2068 LEAP V3.0.0' : t)), pixels23: '26faa43d901e2c40392daf376fad60f05b67c79016aac5ca19d9e705981d7af5' } : r;
 // out/baseline/examples.json through ctx (a footprint input), and the checks that it is the locked file: its SHA-256 equals examples.lock.json's, and the case file is the one it was made from.
 export function recordedExamples(ctx) {
   const bytes = ctx.file('out/baseline/examples.json'), lock = JSON.parse(Buffer.from(ctx.file('examples.lock.json')).toString('utf8'));
@@ -152,6 +156,7 @@ export function recordedExamples(ctx) {
   const file = JSON.parse(Buffer.from(bytes).toString('utf8'));
   const caseSha = createHash('sha256').update(ctx.file('tools/p32-cases.json')).digest('hex');
   if (caseSha !== file.cases_sha256) throw new Error('tools/p32-cases.json changed after examples.json was recorded');
+  for (const set of [file.examples, file.cases]) for (const [id, v] of Object.entries(set)) set[id] = v.kind === 'session' ? { ...v, steps: v.steps.map(ownVersion) } : ownVersion(v);
   return file;
 }
 export const exampleIds = () => ['guide.boot', 'guide.first.1', 'guide.first.2', 'guide.first.3', 'guide.first.5', 'guide.first.6', 'guide.fix.1', 'guide.fix.2', 'guide.fix.3', 'guide.sess.1', 'kw.list.1', 'kw.new.1', 'kw.run.1', 'kw.run.2',

@@ -16,7 +16,7 @@ export default async function run(ctx) {
     const sw = [61, 62, 63].map((c) => w.cell(23, c).paper).join(); if (sw !== '2,4,1') bad.push(`${what}: swatch papers ${sw}`);
     const cols = peek(m, S('TXT_COLS'), 1)[0]; if (cols !== 64) bad.push(`${what}: TXT_COLS ${cols}`);
   };
-  row('boot', '2068 LEAP V2.1.2');
+  row('boot', '2068 LEAP V3.0.0');
   type('a = 1'); row('after the first Enter', 'LINE 2/1'.padEnd(53) + 'COL 1');
   type('b = 2'); row('after the second Enter', 'LINE 3/2'.padEnd(53) + 'COL 1');
   if (editorText(m).slice(0, 2).join('|') !== 'a = 1|b = 2') bad.push(`rows 0, 1: ${JSON.stringify(editorText(m).slice(0, 2))}`);

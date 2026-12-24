@@ -1,40 +1,51 @@
-# LeapNext user manual (full draft, build `e041676ca8f1`, 2026-12-24)
+# LeapNext 3.0.0 user manual
 
 LeapNext is a BASIC ROM for the Hardware-IDE "full machine": SCLD 2 video, banked memory (512K or more), and storage on `c:`.
 It grew from 2068 Leap V2. There is no tape, no printer, no packages and no ULAplus. All statements are built in.
 
-This draft covers everything up to and including user windows. It describes the simulator: the facts come from the source,
-the design notes, and programs run on the ROM in the simulator's core. Nobody has read the whole draft against a screen.
+This manual describes what the ROM does in the simulator. It has not been checked line by line on real hardware
+(see "Not tried on real hardware").
 
-## A first program
-```
-new
+## Contents
+
+1. A first program
+2. Starting, Reset and real hardware
+3. The editor and the typed commands
+4. Saving, loading and files
+5. The language: basics
+6. Reference: program flow
+7. Reference: variables, arrays, procedures and errors
+8. Reference: numbers and strings
+9. Reference: screen, text and colour
+10. Reference: drawing
+11. Reference: pictures and sprites
+12. Reference: sound
+13. Reference: keys, input, time and speed
+14. Reference: files and network
+15. Reference: low level
+16. Messages and error codes
+17. Limits
+18. Coming from Leap or Sinclair BASIC
+19. Index of all words
+
+## 1. A first program
+
+Type these lines, pressing ENTER after each, then type `run`.
+
+```basic
 INPUT "Name? "; name$
 FOR i = 1 TO 3
   PRINT "Hello, "; name$
 NEXT i
 ```
-Then type `run`. Each line you type is stored; `run` starts it.
 
-## Not tried on real hardware
-- Nothing built after stage P5 (arrays, strings, numbers) has been tried on a Pi 400: pictures, sprites, file words, network, `SPEED`, keys, `REG`, `MEMCOPY`, `REPEAT`, `SELECT ON`, `WHEN ERROR`, `PLAY`, string and array parameters, the program coming back after Reset, `SAVE ... ALL`, windows. The owner typed on a P5 build (2026-12-15).
+Type `new` first if a program is already there.
 
-### The FPGA board
-Reported by the Hardware-IDE project (its notes of 2026-12-23 and 24), not checked by us:
-- LeapNext has run on the board at 1x, 2x, 4x and 8x, in picture modes 1 to 4, with no tearing and the same sound.
-- Not built on the board yet: storage (`c:` and `m:`, so no `SAVE`, `LOAD` or file words), the second sound chip
-  (`PLAY` and `SOUND 2` are silent), the extra PC keys, sprites, modes 5 and 6, the network, and copying to video memory
-  (`MEMCOPY` to banks 256-319 is error 15).
-- Without sprites `TOUCH(n)` and `HIT(n, m)` are 0.
-- Windows: an open window is not protected on the board yet; text on the main screen draws over it.
-- `COPY` from another picture may not work yet: not tried there.
+## 2. Starting, Reset and real hardware
 
-## 1. Starting
 The machine starts in the editor: 64 columns, an empty program, a status line at the bottom. A machine with less than 512K shows `LeapNext needs 512K of RAM.` and stops.
 
-A program is a list of lines. There are no line numbers. Type a line and press ENTER. Then type `RUN`.
-A line that starts with `:` is not stored: it runs at once. `RUN`, `LIST`, `NEW`, `SAVE`, `LOAD` and `VERIFY` are
-commands and are typed without the colon. Any other statement typed without a colon is stored as a program line.
+A program is a list of lines. There are no line numbers.
 
 ### Reset
 - After Reset your program comes back, and row 23 says `PROGRAM KEPT`. Variables and the screen do not come back. `NEW` removes the program.
@@ -44,7 +55,12 @@ commands and are typed without the colon. Any other statement typed without a co
 - A long press or power off may lose the program. Save your work.
 - Reset closes open files and network links.
 
-## 2. The editor
+### Not tried on real hardware
+
+- Arrays, strings and numbers have been tried on a Pi 400. Nothing added after them has: pictures, sprites, file words, network, `SPEED`, keys, `REG`, `MEMCOPY`, `REPEAT`, `SELECT ON`, `WHEN ERROR`, `PLAY`, string and array parameters, the program coming back after Reset, `SAVE ... ALL`, windows.
+- On the FPGA board (reported by the hardware project, not checked for this manual): LeapNext has run at 1x, 2x, 4x and 8x in picture modes 1 to 4. Not built on the board yet: storage (so no `SAVE`, `LOAD` or file words), the second sound chip (`PLAY` and `SOUND 2` are silent), the extra PC keys, sprites, modes 5 and 6, the network, and copying to video memory (`MEMCOPY` to banks 256-319 is error 15). Without sprites `TOUCH(n)` and `HIT(n, m)` are 0. An open window is not protected on the board yet. `COPY` from another picture may not work there.
+
+## 3. The editor and the typed commands
 
 ### Keys
 | Key | Does |
@@ -80,46 +96,75 @@ The F keys, EDIT and the Shift combinations on arrows and Backspace need the new
 A key pressed while a program runs is remembered. If the program does not read it (`INKEY$`, `INPUT`, `PAUSE 0`), it
 dismisses the program's last screen as soon as the program ends.
 
-### Commands you type
-| Command | Does |
-|---|---|
-| `RUN` | compiles the whole program, then runs it with fresh variables |
-| `LIST` | lists the program, a page at a time. A key goes on; BREAK stops |
-| `NEW` | erases the program, variables and stored arrays. No question asked |
-| `: statement` | runs a statement at once, for example `: PRINT x` |
-| `SAVE`, `LOAD`, `VERIFY` | files (section 3) |
+### Lines, stored and immediate
 
-After a program stops, its variables stay. `: PRINT x` and `: GOTO label` use them. Any change to the program ends this. A statement typed with `:` may not define a label, `PROC` or `DEF FN` (error 71). The other file words are typed with a colon: `:FILES`, `:COPY`, `:DELETE "x"`, `:RAMDISK 64`.
+- A typed line is stored as a program line.
+- A line that starts with `:` is not stored: it runs at once. `:PRINT x` is an example.
+- `RUN`, `LIST`, `NEW`, `SAVE`, `LOAD` and `VERIFY` are commands and are typed without the colon. Any other statement typed without a colon is stored in the program.
+- After a program stops, its variables stay. `:PRINT x` and `:GOTO label` use them. Any change to the program ends this.
+- A statement typed with `:` may not define a label, `PROC` or `DEF FN` (error 71).
+- After a compile error the editor shows the bad line, with `LINE n`. A run-time error message ends with `LINE n`, for example `RUNTIME ERROR 5 LINE 3`.
 
-After a compile error the editor shows the bad line at once, with `LINE n`. After a run-time error the message ends with `LINE n`, for example `RUNTIME ERROR 5 LINE 3`.
+### `RUN`
 
-## 3. Saving and loading
+```text
+RUN
+```
+
+Compiles the whole program, then runs it with fresh variables. If something in the program cannot be compiled, nothing runs and you get a `SYNTAX ERROR n` or a message in words (section 16). Stored arrays loaded with `LOAD ... ARRAY` stay.
+
+### `LIST`
+
+```text
+LIST
+```
+
+Lists the program, a page at a time. A key goes on; BREAK stops. `LIST` takes no line number.
+
+### `NEW`
+
+```text
+NEW
+```
+
+Erases the program, the variables and the stored arrays. It asks no question. It also closes files and windows, silences sound and restores the palette.
+
+## 4. Saving, loading and files
 
 ### Names and drives
-- `c:` is the SD card (the default). `m:` is a RAM disk. `w:` is the web (read only). `n:` is another machine.
-- Names are 8.3: 1-8 characters, then optionally a dot and 1-3. Allowed: letters, digits, `_`, `-`. Case does not matter.
-- A program gets `.BAS` if you type no extension. `CODE` and pictures get `.TAP`, arrays get `.ARR`, a program saved with its variables gets `.LNS`.
 
-### Programs
+- `c:` is the SD card (the default). `m:` is a RAM disk. `w:` is the web (read only). `n:` is another machine.
+- Names are 8.3: 1 to 8 characters, then optionally a dot and 1 to 3. Allowed: letters, digits, `_`, `-`. Case does not matter. Any other name, or an unknown drive, is error 23.
+- A program gets `.BAS` if you type no extension. `CODE` and pictures get `.TAP`, arrays get `.ARR`, a program saved with its variables gets `.LNS`.
+- `OPEN`, `DELETE` and `COPY` use the name as you give it: add the extension yourself.
+
+### `SAVE`, `LOAD`, `VERIFY` (programs)
+
+```text
+SAVE "name"
+LOAD "name"
+VERIFY "name"
 ```
+
+Typed commands, without a colon. A `.BAS` file is plain text, one line per program line, so you can write one on a PC. `LOAD` accepts CR, LF or CRLF line ends and skips empty lines. `VERIFY` compares exact bytes, so a PC file with LF ends fails it.
+
+Replies: `SAVED`, `LOADED`, `VERIFIED`, `VERIFY FAILED`, `BAD FILE`, `SYNTAX ERROR`, `PROGRAM FULL`, `RUNTIME ERROR n` (22 means file not found).
+
+```text
 SAVE "game"
 LOAD "game"
 VERIFY "game"
 LOAD "m:test"
 ```
-A `.BAS` file is plain text, one line per program line. You can write one on a PC and load it. `LOAD` accepts CR, LF or CRLF and skips empty lines. `VERIFY` compares exact bytes, so a PC file with LF ends fails it.
 
-Replies: `SAVED`, `LOADED`, `VERIFIED`, `VERIFY FAILED`, `BAD FILE`, `SYNTAX ERROR`, `PROGRAM FULL`, `RUNTIME ERROR n`.
+### `SAVE ... ALL`, `LOAD ... ALL` (program and variables)
 
-`SAVE`, `LOAD` and `VERIFY` are typed without a colon. To keep the variables too, see below.
-
-### Program and variables
-```
+```text
 SAVE "game" ALL
 LOAD "game" ALL
 ```
-These are typed commands. The file gets `.LNS` if you type no extension. A plain `LOAD "game.lns"` of such a file says
-`BAD FILE` (and `LOAD "game"` looks for `game.BAS`). There is no `VERIFY ... ALL`.
+
+The file gets `.LNS` if you type no extension. A plain `LOAD "game.lns"` of such a file says `BAD FILE` (and `LOAD "game"` looks for `game.BAS`). There is no `VERIFY ... ALL`.
 
 - `SAVE "x" ALL` keeps the program, its variables and its arrays. `LOAD "x" ALL` brings them back.
 - A variable made by a typed statement, and not used in the program, is not brought back.
@@ -134,125 +179,157 @@ These are typed commands. The file gets `.LNS` if you type no extension. A plain
 - After BREAK inside a `PROC`, an array parameter that stood for an array loaded with `LOAD ... ARRAY` is not kept. The array under its own name is.
 - After BREAK inside a `PROC`, the `PROC`'s own array is not kept by `SAVE ALL` if it has a stored array's name; the stored one is.
 
-### Memory blocks
+
+### `SAVE ... CODE`, `LOAD ... CODE`, `VERIFY ... CODE` (memory blocks)
+
+```text
+SAVE "name" CODE start, length
+LOAD "name" CODE [start]
+VERIFY "name" CODE
 ```
+
+Both `start` and `length` are needed for `SAVE`. `LOAD ... CODE` without a start puts the bytes where they came from. Addresses 40960-57343 and the system areas 57344-61823 and 61992-65279 are refused. Start at 16384 or above.
+
+```text
 SAVE "pic" CODE 30720,256
 LOAD "pic" CODE
 LOAD "pic" CODE 30720
 VERIFY "pic" CODE
 ```
-Addresses `$A000-$DFFF` (40960-57343) and the system areas `$E000-$F17F` and `$F228-$FEFF` are refused. Start at 16384 or above.
 
-### Arrays
-```
+### `SAVE ... ARRAY`, `LOAD ... ARRAY` (arrays)
+
+```text
 SAVE "scores" ARRAY a
 LOAD "scores" ARRAY a
 SAVE "names" ARRAY n$
 ```
-These are typed commands, used after the program has run (the array must exist to be saved). A keyword as the array name (`LOAD "x" ARRAY print`) is `SYNTAX ERROR`; a string array may still be called `print$`. A loaded array is kept in the array store until `NEW`. A later `DIM` of the same name must have the same shape, or you get `ARRAY SIZE MISMATCH`. `SAVE` of an array that does not exist says `ARRAY NOT DIMD`.
 
-### Pictures
-`SAVE "shot" PICTURE` and `LOAD "shot" PICTURE` are program statements. They save or load the picture being drawn on, with its colours. Loading a picture from another mode switches the mode. Typed without a colon, the line is stored in the program; `:SAVE "shot" PICTURE` does it at once.
+Typed commands, used after the program has run (the array must exist to be saved, or the reply is `ARRAY NOT DIMD`). A keyword as the array name is `SYNTAX ERROR`; a string array may still be called `print$`. A loaded array is kept in the array store until `NEW`. A later `DIM` of the same name must have the same shape, or you get `ARRAY SIZE MISMATCH`.
 
-### Listing and managing files
-| Statement | Does |
-|---|---|
-| `FILES` or `FILES "m:"` | lists names and sizes, and free bytes |
-| `DELETE "old.bas"` | erases a file (give the extension) |
-| `COPY "a.txt" TO "b.txt"` | copies a file (give extensions) |
-| `RAMDISK 256` | makes `m:` of 256K (up to 1024). `RAMDISK 0` removes it |
+### `SAVE ... PICTURE`, `LOAD ... PICTURE`
 
-The first argument of `FILES` and `COPY` may be any string expression (`COPY a$ + "B.BAS" TO "CD.BAS"`).
-
-### File handles
+```basic
+INK 2 : CIRCLE 128, 96, 50
+SAVE "shot" PICTURE
+CLS
+LOAD "shot" PICTURE
 ```
-h = OPEN("log.txt", "w")
-FPRINT h, "hello"
-CLOSE h
-h = OPEN("log.txt", "r")
-REPEAT rd
-  IF FEOF(h) THEN EXIT rd
-  PRINT FLINE$(h)
-END REPEAT rd
-CLOSE h
-```
-- `OPEN(name$, mode$)`: mode `"r"`, `"w"` or `"a"`. Gives a handle 0-2. Three files at most (a fourth is error 27).
-- `FPRINT h, a$` writes a string and a line end. Strings only: use `STR$` for numbers.
-- `FLINE$(h)` reads a line (up to 255 characters; a longer line comes in pieces).
-- `FEOF(h)` is 1 at the end.
-- Handles are closed by `NEW`, `RUN`, loading a program and a normal end. They stay open after an error or BREAK.
+
+Program statements. They save or load the picture being drawn on, with its colours. Loading a picture from another mode switches the mode. Typed without a colon, the line is stored in the program; `:SAVE "shot" PICTURE` does it at once. A missing file is error 22.
 
 ### Web and network
-```
+
+```text
 LOAD "w:host/path"
-: COPY "w:host/path" TO "c:file.txt"
+:COPY "w:host/path" TO "c:file.txt"
 h = OPEN("w:host/path", "r")
 NETID 2
 SAVE "n:3"
 LOAD "n:2"
 h = OPEN("n:3", "w")
 ```
+
 - `w:` reads only. A file over 1 MB gives error 44.
 - `NETID k` takes number k for this machine. `n:k` (1-64) talks to machine k. `n:0` sends text to all.
-- `SAVE "n:k"` and `LOAD "n:k"` move a program between two LeapNext machines. `LOAD "n:k"` waits, with no time limit, until the program arrives; BREAK ends the wait. They do not work with the stock ROM of Hardware-IDE.
-- On the simulator a web request gives up after 15 seconds of silence or 60 seconds in all (error 45); if the host never
-  answers at all, error 31 after about 60 seconds. BREAK works.
+- `SAVE "n:k"` and `LOAD "n:k"` move a program between two LeapNext machines. `LOAD "n:k"` waits, with no time limit, until the program arrives; BREAK ends the wait. They do not work with the stock Hardware-IDE ROM.
+- On the simulator a web request gives up after 15 seconds of silence or 60 seconds in all (error 45); if the host never answers at all, error 31 after about 60 seconds. BREAK works.
+- Without a network the network words give error 41.
 
-## 4. The language
+The `FILES`, `DELETE`, `COPY`, `RAMDISK`, `OPEN` and `NETID` words are in section 14.
 
-### Lines, names, labels
-- Keywords may be typed in any case. Several statements on a line are separated by `:`.
-- `REM text` is a remark to the end of the line.
-- A name starts with a letter, then letters, digits or `_`. Up to 31 characters. String names end in `$`. Case does not matter.
-- Keywords and function names cannot be variable names. Programs brought from Leap should watch for the newer words:
-  `save`, `load`, `move`, `show`, `hide`, `grab`, `sprite`, `touch`, `hit`, `repeat`, `select`, `key`, `speed`,
-  `play`, `reg`, `copy`, `frames`, `window`. (`scroll` and `pan` are still free.)
-- A numeric function's name is not an array name either (`DIM key(3)` is error 68). The names of string functions
-  (`mid`, `left`, ...) stay free for numeric arrays.
-- A label is a name and a colon: `again:`. `GOTO again` jumps to it.
+## 5. The language: basics
 
-### Numbers and strings
-- Whole numbers and decimal numbers (about 9 digits, up to about 1.7E38). No hex or exponent notation.
-- A number that is whole prints without decimals: `PRINT 65535` shows `65535`. Trailing zeros are dropped.
-- True is 1, false is 0. Any non-zero value counts as true.
-- Strings hold up to 255 characters. A join longer than that is cut.
+### Lines, statements and remarks
 
-### Operators (tightest first)
-| Operator | Notes |
-|---|---|
-| `^` | power. `2^3^2` = 512. `-2^2` = -4. `0^0` = 1 |
-| `-` (sign) | |
-| `*` `/` | |
-| `+` `-` | `+` also joins strings |
-| `=` `<>` `<` `>` `<=` `>=` | numbers and strings |
-| `NOT`, `AND`, `OR` | give 0 or 1; `AND` and `OR` stop early |
+Keywords and function names may be typed in any case. Several statements on one line are separated by `:`. `REM text` makes the rest of the line a remark. A line may hold 255 characters.
 
-Brackets nest to 105 levels. A negative number to a fractional power is error 15. `0^-1` is error 5.
+### Names and labels
 
-### Variables and arrays
-There is no `LET`: `x = 5`, `a$ = "hi"`.
+- A name starts with a letter, then letters, digits or `_`, up to 31 characters (a longer one is `NAME TOO LONG`). String names end in `$`. Case does not matter: `Abc` and `aBC` are one name. `my_var` and `myvar` are two names.
+- Keywords and numeric function names cannot be variable names. The names of string functions (`mid`, `left`, ...) stay free for numeric arrays.
+- A label is a name and a colon at the start of a line, for example `again:`. `GOTO again` jumps to it.
+
+### Types
+
+| Type | Written as | What it holds |
+|---|---|---|
+| Number | `12`, `-3.5` | whole numbers and decimal numbers, up to about 1.7E38, about 9 digits of precision. No hex and no exponent notation |
+| String | `"hello"`, name ends in `$` | up to 255 characters; a join longer than that is cut |
+| Truth value | a number | true is 1, false is 0; any non-zero number counts as true |
+| Number array | `a(10)` | up to 4 dimensions |
+| String array | `w$(5, 20)` | one dimension, fixed width elements |
+
+A number that is whole prints without decimals. Printing shows at most four decimal places, with trailing zeros dropped: `PRINT 1/3` shows `0.3333` and `PRINT 0.00001` shows `0`. The value itself keeps its precision.
+
+Where a statement or function needs a whole number (positions, sizes, colours, counts), a fraction is dropped: `AT 1.7, 0` is row 1. Array subscripts and `DIM` sizes are the exception: they must be whole (error 11).
+
+### Operators
+
+From the tightest binding to the loosest:
+
+| Operator | Operands | Result and notes |
+|---|---|---|
+| `( )` | any | grouping; up to 105 levels |
+| `^` | numbers | power. Groups from the right: `2^3^2` is 512. `0^0` is 1. `0^-1` is error 5. A negative number to a fractional power is error 15. Too large a result is error 67 |
+| `-` (sign) | number | `-2^2` is -4 |
+| `*` `/` | numbers | `7/2` is 3.5. Division by zero is error 5 |
+| `+` `-` | numbers; `+` also joins strings | |
+| `=` `<>` `<` `>` `<=` `>=` | two numbers or two strings | 1 or 0. Strings compare character by character; case matters. They do not chain: `1=1=1` is `UNEXPECTED TOKEN` |
+| `NOT` | number | 1 if the number is 0, else 0 |
+| `AND` | numbers | 1 if both are non-zero. The right side is not worked out if the left is 0 |
+| `OR` | numbers | 1 if either is non-zero. The right side is not worked out if the left is true |
+
+`NOT`, `AND` and `OR` always give 0 or 1; they do not work on bits. Mixing numbers and strings is `SYNTAX ERROR 3`.
+
+```basic
+x = 0
+IF x <> 0 AND 1 / x > 1 THEN PRINT "big"
+PRINT 2 + 3 * 4; " "; -2 ^ 2; " "; "ab" + "cd"
 ```
-DIM a(10)          : REM a(0) to a(9)
-DIM grid(8, 8)     : REM up to 4 dimensions
-DIM w$(5, 20)      : REM 5 strings, 19 characters each
-a(3) = 2.5
-```
-- Numeric arrays hold any number. Indexes start at 0; memory sets the real limit (about 450K on 512K).
-- Sizes may be calculated: a whole number from 1 to 65,535 (`DIM a(FREE() / 16)`). A fraction is error 11, zero or less
-  error 10 (a written `0` is `SYNTAX ERROR 35`), and 65,536 or more error 64.
-- **Use subscripts up to 32,767 only.** A larger array is accepted, but subscripts past 32,767 give error 11, and
-  `DIMN` of a size above 32,767 gives a wrong (negative) number. Both are known faults.
-- String arrays have one dimension. The second number is the width, 2-255, default 16. An element holds width - 1 characters (at most 254).
-- `DIMN(a)` gives the first dimension of a numeric array.
-- An array must be `DIM`'d earlier in the program text than the lines that use it (otherwise a `SYNTAX ERROR`: 42 for
-  an assignment, `INPUT` or `MOVE`; in an expression `UNEXPECTED TOKEN`).
-- One array name has one number of dimensions in the whole program. A second `DIM` with another number of dimensions is error 38 (`DIM a(3)` then `DIM a(3, 3)`); with the same number it makes a new, empty array, for example after `CLEAR`. Without `CLEAR`, a larger `DIM` takes new memory and the old is given back only by `CLEAR` or `RUN`. A `DIM` of an array parameter in its own `PROC` is also error 38. A stored array (`LOAD ... ARRAY`) keeps its elements when the new `DIM` has its shape, and is error 65 otherwise; a stored string array also keeps its width.
-- After a program stops inside a `PROC` whose own array has a stored array's name, typed statements read the stored array,
-  provided the program also `DIM`s that name outside the `PROC`; if not, they show the `PROC`'s array until the next `RUN`.
 
-### Flow
-**IF.** Block form:
+## Reading the reference
+
+Each entry gives the form, what it takes, what it does, the errors and an example. In the forms, `[ ]` marks an optional part and `...` a repeat. "Compile" errors (`SYNTAX ERROR n`) stop the program before anything runs; "run" errors (`RUNTIME ERROR n`) stop it at that line. Two compile errors apply almost everywhere and are not repeated in each entry: 3 (a number where a string is needed, or the reverse) and 22 or 28 (a missing comma). Blocks marked `basic` are complete programs.
+
+### `AND`, `OR`, `NOT`
+
+```text
+NOT a     a AND b     a OR b
 ```
+
+The truth operators, on numbers. They give 1 or 0 and stop as early as they can (see the table above).
+
+```basic
+x = 5
+IF x > 0 AND NOT x > 10 THEN PRINT "in range"
+PRINT 2 AND 3; " "; 0 OR 0; " "; NOT 0
+```
+
+## 6. Reference: program flow
+
+### `IF`, `THEN`, `ELSEIF`, `ELSE`, `ENDIF`
+
+```text
+IF condition THEN
+  statements
+[ELSEIF condition THEN
+  statements]
+[ELSE
+  statements]
+ENDIF
+
+IF condition THEN statements [ELSE statements]
+```
+
+Runs the statements of the first true condition. The condition is a number: any non-zero value is true. A string is error 3.
+
+Block form: `THEN` is last on its line and `ENDIF` closes. One-line form: if something follows `THEN` on the line, the body ends at the end of that line and no `ENDIF` is needed.
+
+Errors (compile): 8 `IF` without `THEN`; 9 a block not closed or wrongly nested, or a block `IF` inside a one-line `IF`; 56 `NEXT` in a one-line `IF`; 64 `ELSE` or `ENDIF` with no `IF`. Block `IF` nests to 317 levels.
+
+```basic
+x = 2
 IF x > 3 THEN
   PRINT "big"
 ELSEIF x > 1 THEN
@@ -260,40 +337,84 @@ ELSEIF x > 1 THEN
 ELSE
   PRINT "small"
 ENDIF
+IF x = 0 THEN PRINT "zero" ELSE PRINT "not zero"
 ```
-One-line form: if something follows `THEN` on the line, the body runs to the end of that line. No `ENDIF` is needed.
-```
-IF x THEN PRINT 1 ELSE PRINT 2
-IF x = 0 THEN GOTO done
-done: PRINT "next"
-```
-`NEXT` cannot be in a one-line IF (error 56). A block IF cannot be inside a one-line IF (error 9). The one-line body
-ends where its line ends, also after `REM` or a trailing `:`. `ELSEIF` and `ENDIF` may close it on the same line.
 
-**FOR.**
+### `FOR`, `TO`, `STEP`, `NEXT`
+
+```text
+FOR v = start TO end [STEP step]
+  statements
+NEXT [v]
 ```
-FOR i = 1 TO 10 STEP 2
-  IF i = 7 THEN EXIT FOR
-  PRINT i
+
+Counts the number variable `v` from `start` to `end`. `step` is 1 if left out, may be negative or a decimal. If `start` is already past `end` the body is skipped. After `FOR i = 1 TO 3` ends, `i` is past the end value.
+
+Errors: compile 10 `FOR` without a number variable; 11 without `TO`; 56 `NEXT` with the wrong name or no `FOR`; 65 `FOR` without `NEXT`; 62 more than 819 nested loops. Run 7 if you jump into a loop with `GOTO` and reach its `NEXT`; 6 if loops go too deep.
+
+```basic
+FOR i = 3 TO 1 STEP -1
+  PRINT i;
 NEXT i
+PRINT " "; i
 ```
-`STEP` and the name after `NEXT` are optional. `EXIT FOR` reached without its `FOR` (by `GOTO` into the loop) is error 7.
 
-**REPEAT.** The name is required.
+### `REPEAT`, `END REPEAT`
+
+```text
+REPEAT name
+  statements
+END REPEAT name
 ```
+
+Repeats until `EXIT name` (or an error, BREAK or `STOP`). The name is required at both ends.
+
+Errors (compile): 58 a missing name; 59 the block not closed by `END REPEAT` with its own name. `REPEAT` nests to 317 levels and shares the loop space with `FOR`.
+
+```basic
 n = 0
 REPEAT loop
   n = n + 1
   IF n > 5 THEN EXIT loop
 END REPEAT loop
+PRINT n
 ```
-`EXIT name` leaves that loop, from any depth; inner `FOR` loops are left cleanly. `NEXT`, `EXIT FOR` and `EXIT name`
-do not reach out of a `PROC`. A `REPEAT` must be closed by `END REPEAT` with its own name (error 59); `EXIT` with neither
-`FOR` nor a name is error 58.
 
-**SELECT ON.** Numbers only (a string is error 3). The first matching arm runs; there is no fall-through. Statements may
-follow `:` on the arm's line or stand on the next lines. `END` or `STOP` in an arm still stops the program.
+### `EXIT`, `EXIT FOR`
+
+```text
+EXIT name
+EXIT FOR
 ```
+
+`EXIT name` leaves the open `REPEAT` of that name from any depth; inner `FOR` loops are left cleanly. `EXIT FOR` leaves the innermost `FOR`. Neither reaches out of a `PROC`.
+
+Errors: compile 58 `EXIT` with neither; 59 no such `REPEAT`; 63 `EXIT FOR` outside a loop. Run 7 if `EXIT FOR` is reached without its `FOR`.
+
+```basic
+FOR i = 1 TO 10
+  IF i = 4 THEN EXIT FOR
+  PRINT i
+NEXT i
+```
+
+### `SELECT ON`, `END SELECT`
+
+```text
+SELECT ON number
+  = value [, value TO value ...]
+    statements
+  [ELSE
+    statements]
+END SELECT
+```
+
+Runs the statements of the first arm that matches; there is no fall-through. Statements may follow `:` on the arm's line or stand on the next lines. Numbers only (a string is error 3).
+
+Errors (compile): 58 `SELECT` without `ON`; 69 expected `=`, `ELSE` or `END SELECT`.
+
+```basic
+n = 3
 SELECT ON n
   = 1 : PRINT "one"
   = 2, 3 TO 5
@@ -303,78 +424,357 @@ SELECT ON n
 END SELECT
 ```
 
-**GOTO, END, STOP.** `GOTO label`. `END` and `STOP` stop the program.
+### `GOTO`
 
-### Procedures and functions
+```text
+GOTO label
 ```
+
+Jumps to the line that starts `label:`. There are no line numbers.
+
+Errors (compile): 12 no label name (`GOTO 10`); 7 no such label; 57 a label defined twice. Do not jump into or out of a `PROC`, or into a loop or a `WHEN` block.
+
+```basic
+n = 0
+again: n = n + 1
+IF n < 3 THEN GOTO again
+PRINT n
+```
+
+### `END`, `STOP`
+
+```text
+END
+STOP
+```
+
+Both end the program. A `PROC` is usually placed after an `END`, although falling into a `PROC` line also skips it.
+
+```basic
+PRINT "a"
+STOP
+PRINT "b"
+```
+
+### `REM`
+
+```text
+REM any text
+```
+
+A remark. Everything to the end of the line is ignored, including any `:`.
+
+```basic
+REM this line does nothing : PRINT "no"
+PRINT "yes"
+```
+
+## 7. Reference: variables, arrays, procedures and errors
+
+### Assignment
+
+```text
+name = number
+name$ = string
+array(index) = value
+```
+
+There is no `LET` (`LET x = 1` is `SYNTAX ERROR 2`). A number variable that has not been set is 0.
+
+```basic
+x = 5
+x = x + 1
+a$ = "hi"
+PRINT x; " "; a$
+```
+
+### `DIM`
+
+```text
+DIM a(size [, size [, size [, size]]])
+DIM w$(count [, width])
+```
+
+Makes an array. Subscripts run from 0 to size - 1: `DIM a(10)` is `a(0)` to `a(9)`. A number array has 1 to 4 dimensions and holds any number. A string array has one dimension; `width` is 2 to 255 (default 16), and an element holds `width - 1` characters; longer text is cut.
+
+A size is a whole number from 1 to 65,535 and may be calculated (`DIM a(FREE() / 16)`). Use subscripts up to 32,767 only (see Limits).
+
+Rules: `DIM` must appear earlier in the program text than the lines that use the array. A name has one number of dimensions in the whole program. A second `DIM` with the same number of dimensions makes a new, empty array; a larger one takes new memory, and the old is given back only by `CLEAR` or `RUN`.
+
+Errors: compile 32-37 `DIM` written wrongly (34: width outside 2-255; 35: a written size of 0; 37: too many dimensions); 38 another number of dimensions; 68 the name of a function (`DIM key(3)`); 41 wrong number of subscripts. Run 10 size 0 or less, or subscript out of range; 11 a fraction; 64 `OUT OF MEMORY`; 65 `ARRAY SIZE MISMATCH` against a stored array.
+
+```basic
+DIM a(10)
+DIM grid(8, 8)
+DIM w$(5, 20)
+a(3) = 2.5
+grid(7, 7) = 1
+w$(0) = "hello"
+PRINT a(3); " "; grid(7, 7); " "; w$(0)
+```
+
+### `DIMN`
+
+```text
+DIMN(a)
+```
+
+Gives the first dimension of a number array. `a` must be a number array `DIM`'d earlier in the program text (compile error 47).
+
+```basic
+DIM a(12, 3)
+PRINT DIMN(a)
+```
+
+### `CLEAR`
+
+```text
+CLEAR
+```
+
+Sets number variables to 0, empties strings and removes arrays (not those loaded with `LOAD ... ARRAY`). Inside `FOR` loops it removes the open loops (their `NEXT` is then error 7). Do not use it in a `PROC` that has local arrays.
+
+```basic
+x = 5
+CLEAR
+PRINT x
+```
+
+### `PROC`, `ENDP`, `CALL`
+
+```text
+CALL name([arguments])
+PROC name([parameters] [; locals])
+  statements
+ENDP
+```
+
+`CALL` runs a procedure and comes back after `ENDP`. The brackets are required in both places, even when empty. Up to 8 parameters and up to 8 locals.
+
+- Numbers and strings are copied. Arrays are shared: write `a()` for one dimension, `a(,)` for two, `w$()` for a string array, in both the head and the call. The procedure changes your array.
+- Number locals start at 0, string locals empty, local arrays not yet `DIM`'d; the body `DIM`s them, once in each call.
+- Scope is dynamic: a called procedure sees the caller's locals.
+- Recursion is allowed: over 10,000 levels of a one-parameter procedure in a small program (see Limits). Runaway recursion ends with `STACK OVERFLOW` after about 13 seconds; BREAK stops it at once.
+- After an error, BREAK or `END` inside a procedure, its parameters and locals stay bound until `RUN`.
+
+Errors (compile): 13-20 `CALL` or `PROC` written wrongly (14: no such procedure or missing brackets; 16: no `ENDP`; 18: `PROC` without brackets); 26 wrong number or type of arguments; 27 a ninth parameter or local, or a name twice; 38 `DIM` of an array parameter in its own `PROC`. Run 2 or 6 `STACK OVERFLOW`; 10 an array argument not `DIM`'d; 65 an array argument with other dimensions.
+
+Do not use `GOTO` into, out of, or between procedures. A head name `a()` or `w$()` makes that name an array in the whole program. Three string arguments of any form work; a fourth with something joined to it, or a fifth plain string variable, can give error 2.
+
+```basic
 CALL box(3, 4)
+DIM v(3)
+CALL setv(v())
+PRINT v(2)
 END
 PROC box(w, h; area)
   area = w * h
   PRINT area
 ENDP
+PROC setv(a())
+  a(2) = 7
+ENDP
 ```
+
+### `DEF FN`, `FN`
+
+```text
+DEF FN name([parameters]) = expression
+DEF FN name$([parameters]) = string expression
+FN name([arguments])
 ```
+
+`DEF` and `FN` define and call your own function: one expression, up to 8 parameters (numbers, strings, arrays), no locals. `f` and `f$` are two functions; a string function's name is up to 30 characters before the `$`.
+
+Errors (compile): 46, 48-54 `DEF FN` written wrongly; 7 `FN` with no such definition; 26 wrong number or type of arguments.
+
+```basic
 DEF FN sq(x) = x * x
 DEF FN twice$(s$) = s$ + s$
-PRINT FN sq(5); FN twice$("ab")
+PRINT FN sq(5); " "; FN twice$("ab")
 ```
-- Up to 8 parameters; a `PROC` also up to 8 locals after `;`. `PROC p()` and `CALL p()` are allowed. A call with the wrong number or type of arguments is error 26.
-- Numbers and strings are copied. Arrays are shared: `a()` for one dimension, `a(,)` for two, `w$()` for strings. The procedure changes your array.
-- Numeric locals start at 0, string locals empty, local arrays not yet DIM'd.
-- Scope is dynamic: a called procedure sees the caller's locals.
-- A string local starts empty. A local array starts not `DIM`'d; the body `DIM`s it, once in each call.
-- `DEF FN` takes number, string and array parameters, no locals. `f` and `f$` are two functions; a string function's
-  name is up to 30 characters before the `$`.
-- A `DIM a(...)` run while `a` is a parameter acts on the caller's array.
-- After an error, BREAK or `END` inside a procedure, its parameters and locals stay bound until `RUN`.
-- Recursion is allowed: over 10,000 levels of a one-parameter procedure in an empty program (see the table). Runaway
-  recursion ends with `STACK OVERFLOW` after about 13 seconds; BREAK stops it at once.
-- Do not: use `GOTO` into or out of a `PROC`; use `CLEAR` in a `PROC` with local arrays; DIM a local array twice in one call.
-- After `CLEAR` inside a `PROC`, callers' strings are empty and their arrays gone.
-- Do not `GOTO` from one `PROC` into another. A `GOTO` out of a `PROC` uses up one level each time.
-- Three string arguments of any form work. A fourth with something joined to it can give error 2, and a fifth plain
-  string variable does.
-- A head name `a()` or `w$()` makes `a(` or `w$(` an array in the whole program; a plain string `w$` can then not be read.
-  Numbers are not affected (`a` and `a()` work together).
-- At most 8 decimal numbers may wait at once in one expression (4 with 252 or more number names); more is error 2.
 
-**Depth.** A level costs more when a procedure saves more values (parameters and locals):
+### `WHEN ERROR`, `END WHEN`
 
-| Values saved | Levels in the smallest program |
-|---|---|
-| 1 | 10,585 |
-| 2 | 6,247 |
-| 4 | 3,438 |
-| 8 | 1,800 |
-| 16 | 918 |
-
-### Errors in a program: WHEN ERROR
+```text
+WHEN ERROR [c [, n]]
+  statements
+[ELSE
+  handler]
+END WHEN
 ```
+
+Catches run-time errors in the block, including those in procedures it calls. `c` gets the error code (0 if none) and `n` the line number (0 if the failing code has no stored line). Both are number variables and both are optional. Without `ELSE` the program goes on after `END WHEN`.
+
+BREAK and compile errors are not caught. There is no resume: to retry, put the block in a loop. An error inside the handler goes to the next outer block, or stops the program. Text already printed stays, open files stay open and sound keeps playing. Do not jump into the block with `GOTO` (it then does not guard).
+
+Errors (compile): 58 missing `ERROR`, or a comma with no name; 59 the block not closed; 9 the whole block with an `IF` on one line.
+
+```basic
 WHEN ERROR c, n
   x = 1 / 0
 ELSE
   PRINT "error "; c; " line "; n
 END WHEN
 ```
-- `c` gets the error code (0 if none), `n` the line. Both are optional. Without `ELSE` the program goes on after `END WHEN`.
-- Run-time errors are caught, also from procedures called inside. BREAK and compile errors are not.
-- `c` and `n` are number variables; a head that leaves them out adds one hidden variable. `n` is 0 if the failing
-  code has no stored line.
-- There is no resume. To retry, put the block in a loop.
-- An error inside the handler goes to the next outer block, or stops the program. Parameters get their old values back.
-- Text already printed on the row stays: `PRINT "ab"; 1/0` then `PRINT "h"` in the handler shows `abh`. Open files stay
-  open. A caught error leaves sound playing.
-- Do not jump into the block with `GOTO`; it then does not guard. A block left by `GOTO` (or `EXIT FOR`) still catches,
-  until the `NEXT` of a loop outside it.
-- `CLEAR` inside a block keeps the block and removes the open `FOR` loops.
-- `WHEN ERROR c : IF x THEN ... : END WHEN` on one line is error 9. A missing `ERROR`, or a comma with no name, is
-  error 58; a block not closed is error 59.
 
-## 5. Screen, text and colour
+## 8. Reference: numbers and strings
 
-### Modes
-`MODE n` clears the screen. A program starts in mode 2. The editor uses mode 4.
+### `ABS`, `SGN`, `INT`
+
+```text
+ABS(n)   SGN(n)   INT(n)
+```
+
+`ABS` is the size without the sign. `SGN` is -1, 0 or 1. `INT` rounds **down**: `INT(3.9)` is 3, `INT(-3.5)` is -4.
+
+```basic
+PRINT ABS(-2.5); " "; SGN(-7); " "; INT(-3.5)
+```
+
+### `DIV`, `MOD`
+
+```text
+DIV(a, b)   MOD(a, b)
+```
+
+Quotient and remainder, both cut toward zero: `DIV(-7, 2)` is -3 and `MOD(-7, 2)` is -1. `b` = 0 is error 5.
+
+```basic
+PRINT DIV(17, 5); " "; MOD(17, 5)
+```
+
+### `SQR`, `EXP`, `LN`
+
+```text
+SQR(n)   EXP(x)   LN(x)
+```
+
+Square root, e to the power x, natural logarithm. Run errors: 15 for `SQR` of a negative number or `LN` of 0 or less; 67 when `EXP` is too large.
+
+```basic
+PRINT SQR(2); " "; EXP(1); " "; LN(10)
+```
+
+### `SIN`, `COS`, `TAN`, `ASN`, `ACS`, `ATN`
+
+```text
+SIN(d)  COS(d)  TAN(d)  ASN(x)  ACS(x)  ATN(x)
+```
+
+Angles are in **degrees**. `ASN`, `ACS` and `ATN` give degrees. `ASN` and `ACS` outside -1 to 1 are error 15; `TAN(90)` is error 5.
+
+```basic
+PRINT SIN(30); " "; COS(60); " "; ATN(1)
+```
+
+### `PI`, `RAD`, `DEG`
+
+```text
+PI()   RAD(degrees)   DEG(radians)
+```
+
+`PI()` needs its brackets. `RAD` turns degrees into radians and `DEG` the reverse.
+
+```basic
+PRINT PI(); " "; RAD(180); " "; DEG(PI())
+```
+
+### `RND`, `RANDOMISE`
+
+```text
+RND(n)
+RANDOMISE seed
+```
+
+`RND(n)` is a random whole number from 0 to `n - 1`, for `n` from 1 to 65,535. `RND(0)` and a negative `n` give 0. Larger values are not useful. `RANDOMISE seed` starts the sequence at a given point, so the same seed gives the same numbers. `RANDOMISE` needs a number (`RANDOMISE` alone is error 3). The spelling `RANDOMIZE` is not known.
+
+```basic
+RANDOMISE 5
+PRINT RND(6) + 1; " "; RND(6) + 1
+```
+
+### `LEN`, `CODE`, `CHR$`
+
+```text
+LEN(a$)   CODE(a$)   CHR$(n)
+```
+
+`LEN` is the length. `CODE` is the code of the first character (0 for an empty string). `CHR$` is the character with code 0 to 255 (else error 15). Codes 128-143 are block graphics and 144-164 are your own characters.
+
+```basic
+PRINT LEN("abc"); " "; CODE("A"); " "; CHR$(65)
+```
+
+### `STR$`, `VAL`
+
+```text
+STR$(n)   VAL(a$)
+```
+
+`STR$` turns a number into text, as `PRINT` shows it. `VAL` reads the number at the start of a string and ignores the rest: `VAL("1.5abc")` is 1.5, `VAL("3+4")` is 3, `VAL("abc")` is 0. It does not work out expressions.
+
+```basic
+PRINT STR$(-1.5) + "!"; " "; VAL("2.5") * 2
+```
+
+### `LEFT$`, `RIGHT$`, `MID$`
+
+```text
+LEFT$(a$, n)   RIGHT$(a$, n)   MID$(a$, start, length)
+```
+
+Parts of a string. `MID$` counts the first character as 1; a start of 0 or less is taken as 1, and a start past the end gives an empty string. A length past the end gives what there is.
+
+```basic
+PRINT LEFT$("hello", 2); " "; RIGHT$("hello", 2); " "; MID$("hello", 2, 3)
+```
+
+### `INSTR`
+
+```text
+INSTR(a$, b$)
+```
+
+The position of `b$` in `a$` (first character 1), or 0 if it is not there. Case matters. An empty `b$` gives 1.
+
+```basic
+PRINT INSTR("banana", "na")
+```
+
+### `UPPER$`, `LOWER$`
+
+```text
+UPPER$(a$)   LOWER$(a$)
+```
+
+The string in capitals or small letters.
+
+```basic
+PRINT UPPER$("Leap"); " "; LOWER$("Leap")
+```
+
+### `FREE`, `BANKS`
+
+```text
+FREE()   FREE(1)   BANKS()
+```
+
+`FREE` is the number of free bytes (the two forms give the same). `BANKS` is the number of 8K memory banks fitted (64 with 512K).
+
+```basic
+PRINT FREE(); " "; BANKS()
+```
+
+## 9. Reference: screen, text and colour
+
+### `MODE`
+
+```text
+MODE n
+```
+
+Selects the picture mode and clears the screen. A program starts in mode 2; the editor uses mode 4.
 
 | n | Pixels | Colours | Text |
 |---|---|---|---|
@@ -385,140 +785,408 @@ END WHEN
 | 5 | 512 x 384 | 16 | 64 x 48 |
 | 6 | 512 x 384 | 256 | 64 x 48 |
 
-Another value is error 12.
+Error: run 12 for any other value. `MODE` also closes windows, hides sprites and resets the camera.
 
-### Printing
-| Statement | Does |
-|---|---|
-| `PRINT a; b, c` | `;` joins, `,` goes to the next zone, a trailing one keeps the line. Zones are 16 columns wide in every mode |
-| `AT row, col` | sets the print position. Rows and columns from 0. A row past the bottom goes to the last row (23, or 47 in modes 5-6). Printing below it scrolls |
-| `TAB col` | sets the column (taken modulo the screen width) |
-| `CLS` | clears the screen with the current paper |
-| `INPUT v`, `INPUT "Name? "; a$` | reads a number or string; `;` or `,` after the prompt. DELETE works |
-| `INPUT a(i)` | reads into an element of a numeric array. Not into string arrays |
-
-`AT` and `TAB` are statements of their own (`AT 5, 0 : PRINT "x"`), not items inside `PRINT`. If typed text in `INPUT` has
-wrapped to a new line, DELETE removes the character but not from the line above.
-
-### Colours
-| Statement | Does |
-|---|---|
-| `INK n`, `PAPER n` | 0-255 (only the low 8 bits count). 0-7 are black, blue, red, magenta, green, cyan, yellow, white |
-| `BORDER n` | 0-7 |
-| `BRIGHT n`, `FLASH n`, `INVERSE n`, `OVER n` | 0 or 1. `OVER 1` draws exclusive-or |
-| `PALETTE c, r, g, b` | sets colour c (0-255) to red, green, blue (each 0-255). Out of range is error 14. `NEW` and the return to the editor restore the palette |
-| `ATTR(row, col)` | colour byte of a text cell: ink + 8 x paper + 64 bright + 128 flash, low colours only |
-
-In the 16-colour modes (1, 3, 5) only the low 4 bits of a colour count: `INK 18` draws as colour 2.
-
-### Windows
-Up to six rectangles of the screen with their own print position and colours. Sizes are in cells: 32 x 24 (modes 1, 2), 64 x 24 (3, 4), 64 x 48 (5, 6).
-
-| Statement | Does |
-|---|---|
-| `WINDOW n, left, top, width, height` | opens window n (1-6), clears it to the current paper and homes its cursor; does not select it. Width or height 0 closes it. A window already open is moved, cleared and homed |
-| `WINDOW n` | `PRINT`, `INPUT`, `AT`, `TAB`, `CLS`, `WINDOW SCROLL` and `PAN` work in window n; `WINDOW 0` is the screen |
-| `WINDOW` | closes all windows |
-| `WINDOW SCROLL rows`, `WINDOW PAN columns` | move the current window's contents down or right (negative: up or left) by whole cells; the current paper fills in; the print position stays |
-
-A number out of range, a rectangle off the screen or selecting a closed window is error 14.
-
+```basic
+MODE 4
+PRINT "64 columns"
 ```
+
+### `PRINT`
+
+```text
+PRINT [item] [; item | , item ...] [; | ,]
+```
+
+Prints numbers and strings. `;` joins, `,` moves to the next zone (16 columns in every mode), and a trailing `;` or `,` keeps the line. `PRINT` alone prints an empty line. `AT` and `TAB` cannot be used inside `PRINT`; they are statements of their own.
+
+```basic
+PRINT "a", "b", "c"
+PRINT 1; 2; 3
+PRINT "x";
+PRINT "y"
+```
+
+### `LPRINT`
+
+A reserved word with no use: there is no printer. A line with it does not compile (`SYNTAX ERROR 32`).
+
+### `AT`, `TAB`
+
+```text
+AT row, column
+TAB column
+```
+
+`AT` sets the print position, counting from 0. A row outside the screen goes to the bottom row (23, or 47 in modes 5 and 6); printing below it scrolls. `TAB` sets the column only. A column past the width wraps around (in 32 columns `TAB 40` is column 8).
+
+```basic
+CLS
+AT 5, 10 : PRINT "here"
+TAB 20 : PRINT "there"
+```
+
+### `CLS`
+
+```text
+CLS
+```
+
+Clears the screen (or the current window) with the current paper. It takes nothing (`CLS 1` is `UNEXPECTED TOKEN`).
+
+```basic
+PAPER 1 : INK 7 : CLS
+PRINT "clean"
+```
+
+### `INK`, `PAPER`
+
+```text
+INK n
+PAPER n
+```
+
+Sets the text and drawing colour, and the background colour. 0 to 255; only the low 8 bits count, and in the 16-colour modes (1, 3, 5) only the low 4 bits, so `INK 18` there draws as colour 2. Colours 0 to 7 are black, blue, red, magenta, green, cyan, yellow, white. A program starts with black ink on white paper.
+
+```basic
+PAPER 6 : INK 1 : CLS
+PRINT "blue on yellow"
+```
+
+### `BORDER`
+
+```text
+BORDER n
+```
+
+Sets the border colour, 0 to 7. Other values are not reported as errors.
+
+```basic
+BORDER 2
+PRINT "red border"
+```
+
+### `BRIGHT`, `FLASH`, `INVERSE`, `OVER`
+
+```text
+BRIGHT n   FLASH n   INVERSE n   OVER n
+```
+
+Turn an effect on (1) or off (0) for what is printed or drawn afterwards. `OVER 1` draws exclusive-or, so drawing the same thing twice removes it.
+
+```basic
+BRIGHT 1 : PRINT "bright"
+FLASH 1 : PRINT "flashing" : FLASH 0
+INVERSE 1 : PRINT "inverse" : INVERSE 0
+```
+
+### `PALETTE`
+
+```text
+PALETTE colour, red, green, blue
+```
+
+Redefines colour 0 to 255; red, green and blue are 0 to 255. `NEW` and the return to the editor restore the palette.
+
+Errors: compile 22 fewer than four values; run 14 a value out of range.
+
+```basic
+PALETTE 2, 255, 128, 0
+INK 2 : PRINT "orange now"
+PAUSE 120
+```
+
+### `ATTR`
+
+```text
+ATTR(row, column)
+```
+
+The colour byte of a text cell: ink + 8 x paper + 64 (bright) + 128 (flash), using colours 0-7. A position off the screen gives 0.
+
+```basic
+CLS
+INK 2 : PRINT "x"
+PRINT ATTR(0, 0)
+```
+
+### `WINDOW`, `SCROLL`, `PAN`
+
+```text
+WINDOW n, left, top, width, height
+WINDOW n
+WINDOW
+WINDOW SCROLL rows
+WINDOW PAN columns
+```
+
+Up to six rectangles of the screen, each with its own print position and colours. Sizes are in text cells: 32 x 24 (modes 1, 2), 64 x 24 (3, 4), 64 x 48 (5, 6).
+
+| Form | Does |
+|---|---|
+| `WINDOW n, left, top, width, height` | opens window n (1-6), clears it to the current paper and homes its cursor; does not select it. Width or height 0 closes it. An open window is moved, cleared and homed |
+| `WINDOW n` | `PRINT`, `INPUT`, `AT`, `TAB`, `CLS`, `SCROLL` and `PAN` work in window n; `WINDOW 0` is the whole screen |
+| `WINDOW` | closes all windows |
+| `WINDOW SCROLL rows`, `WINDOW PAN columns` | move the current window's contents down or right (negative: up or left) by whole cells, filling with the paper. A count past the size clears it |
+
+Errors: compile 28 a missing comma; run 14 a number out of range, a rectangle off the screen, or selecting a closed window.
+
+- Text wraps at the right edge, and a full window scrolls. `AT` and `TAB` count from the window's corner.
+- Each window keeps its own `INK`, `PAPER`, `BRIGHT`, `FLASH`, `INVERSE` and `OVER`.
+- While a window is open, the screen's text and graphics draw nothing inside it, and graphics cannot draw into it. `POINT`, `PIXEL` and `ATTR` use screen positions. Sprites lie over windows.
+- When the screen scrolls, rows under a window are lost.
+- Windows close when the program stops (the pixels stay), at `MODE` and at `NEW`.
+- In modes 1 and 2, after the first `WINDOW` text prints about 2.4 times slower, until the next `MODE` or the end.
+- `scroll` and `pan` are still free variable names, but `WINDOW SCROLL` and `WINDOW PAN` always mean these forms (for a variable write `WINDOW (scroll)`).
+
+```basic
 WINDOW 1, 2, 2, 20, 6 : WINDOW 1 : PAPER 1 : INK 7 : CLS
 FOR i = 1 TO 10 : PRINT "line "; i : NEXT i
+WINDOW SCROLL 1
 WINDOW 0
+PAUSE 0
 ```
 
-- Text wraps at the window's right edge. A full window scrolls when the next letter arrives.
-- `AT` and `TAB` count from the window's corner: the column wraps at the width and the row stops at the last row. Comma zones are 16 columns, cut at the width. `DELETE` in `INPUT` cannot go back over a wrapped line.
-- Each window keeps its own `INK`, `PAPER`, `BRIGHT`, `FLASH`, `INVERSE` and `OVER`. A new window takes the ones in force; `WINDOW 0` brings the screen's back.
-- While a window is open the screen's text and graphics draw nothing inside it, and graphics cannot draw into it. `FILL` does not treat it as a wall. `POINT`, `PIXEL` and `ATTR` use screen positions. Sprites lie over windows. `COPY` leaves a cell unchanged when its source is inside a window.
-- When the screen scrolls, what was on rows under a window is lost. Give text that scrolls a window of its own.
-- `WINDOW SCROLL` and `PAN` on the screen leave the open windows where they are; what comes out from under one is blank.
-- `CAMERA` moves only the top 176 lines (368 in modes 5, 6): a window over the bottom rows is cut in two.
-- With two pictures, `WINDOW` and `CLS` clear the window on the drawn picture only.
-- Windows close when the program stops (the pixels stay), at `MODE` and at `NEW`. A trapped error keeps them. A typed line's windows last for that line.
-- In modes 1 and 2, from the first `WINDOW` to the next `MODE` or program end, text prints about 2.4 times slower and graphics follow the chip's colour rule, as after `FLIP`.
-- `WINDOW SCROLL` and `WINDOW PAN` always mean these; for a variable named `scroll` write `WINDOW (scroll)`. A count
-  past the window's size clears it. A graphics-only program uses them the same way.
-- Not tried on a Pi 400.
+### User characters and block graphics
 
-### User characters and graphics characters
-Codes 128-143 are block graphics. Codes 144-164 are your own characters, printed with `CHR$`. Define one by `POKE`
-of 8 bytes to 61824 + 8 x (code - 144): the first byte is the top row, and its highest bit the left dot.
-```
+Codes 128-143 are block graphics. Codes 144-164 are your own characters, printed with `CHR$`. Define one by `POKE`ing 8 bytes to 61824 + 8 x (code - 144): the first byte is the top row, its highest bit the left dot.
+
+```basic
 FOR i = 0 TO 7
   POKE 61824 + i, 2 ^ i
 NEXT i
-PRINT CHR$(144)
+PRINT CHR$(144); CHR$(137)
 ```
 
-## 6. Drawing
-x counts from the left, y **from the top**. The screen size depends on the mode. Points off screen move to the nearest edge for `PLOT` and `LINE`.
+## 10. Reference: drawing
 
-| Statement | Does |
-|---|---|
-| `PLOT x, y` | one pixel |
-| `LINE x0, y0 TO x1, y1` | a line |
-| `CIRCLE x, y, r` | a circle outline |
-| `FILL x, y` | fills outward until set pixels. Stops on BREAK with the part done |
-| `BLOCK x0, y0, x1, y1` | filled box |
-| `FRAME x0, y0, x1, y1` | box outline |
-| `INVERT x0, y0, x1, y1` | flips the pixels of a box |
-| `CPLOT x, y` | a big 4 x 4 pixel on a 64 x 48 grid |
-| `COPY x0, y0, x1, y1 TO tx, ty [, p]` | copies a box of pixels to the drawn picture, taken from picture p (0 or 1; left out: the drawn one). Another p is error 14 |
-| `POINT(x, y)` | 1 if the pixel is set |
-| `PIXEL(x, y)` | the colour number of the pixel |
+x counts from the left and y **from the top**, from 0. The screen size depends on the mode. Keep coordinates on the screen: `PLOT` and `LINE` move a point that is off the screen to the nearest edge, but in the 256-wide modes `CIRCLE`, `FILL`, `BLOCK` and `FRAME` keep only the low 8 bits of x and the radius, so x = 300 draws at x = 44.
 
-Colours follow the 8 x 8 cell rule in modes 1-2 with colours 0-7. With colours above 7, and in modes 3-6, drawing uses the chip's colour rule. A pixel drawn with ink equal to the paper may be lost when the cell is recoloured.
+Colours follow the 8 x 8 cell rule in modes 1 and 2 with colours 0-7: each cell has one ink and one paper, so drawing recolours the cell. With colours above 7, and in modes 3-6, each pixel takes its own colour. A pixel drawn in the paper colour may be lost when the cell is recoloured.
 
+### `PLOT`
+
+```text
+PLOT x, y
 ```
-MODE 2 : INK 2
+
+One pixel in the ink colour. Errors: compile 22 missing comma.
+
+```basic
+FOR x = 0 TO 255
+  PLOT x, x / 2
+NEXT x
+```
+
+### `LINE`
+
+```text
+LINE x0, y0 TO x1, y1
+```
+
+A straight line. Errors: compile 23-25 wrong punctuation (the word `TO` is required).
+
+```basic
+LINE 0, 0 TO 255, 191
+LINE 0, 191 TO 255, 0
+```
+
+### `CIRCLE`
+
+```text
+CIRCLE x, y, radius
+```
+
+A circle outline; the part off the screen is not drawn. Radius 0 is one dot; a negative radius draws nothing. Errors: compile 28.
+
+```basic
 CIRCLE 128, 96, 50
-INK 5
-FILL 128, 96
 ```
 
-## 7. Pictures and sprites
-There are two pictures, 0 and 1.
+### `FILL`
 
-| Word | Does |
-|---|---|
-| `PICTURE d, s` | draw on picture d, show picture s |
-| `FLIP` | shows the drawn picture and draws on the other |
-| `CAMERA x, y` | picture point shown at the top left; wraps |
-| `GRAB s, x, y` | shape s (0-255) from the 16 x 16 pixels at x, y |
-| `SPRITE n, x, y, s [, f]` | sprite n (0-63) with shape s at x, y. f: 0 as is, 1 mirrored, 2 upside down, 3 both |
-| `MOVE n, x, y` | moves sprite n |
-| `MOVE s(,) [, n]` | moves or places sprites n, n+1, ... from the rows of the array s: x, y or x, y, dx, dy (bouncing) |
-| `HIDE n`, `SHOW n` | hides, shows |
-| `TOUCH(n)` | 0 none, 1 touched a sprite, 2 the picture, 3 both, since last asked |
-| `HIT(n, m)` | 1 if the two shown sprites overlap now |
-| `FRAMES()` | frame counter 0-65535 (60 a second) |
+```text
+FILL x, y
+```
 
-**Many sprites at once.** `MOVE s(,) [, n]` takes a number array with two dimensions: row `i` is sprite `n + i` (n is 0 if left out).
-- 2 columns (x, y) place each sprite; the array is not changed.
-- 4 or more columns (x, y, dx, dy) move x and y by dx and dy and bounce at the screen edges; all four are written back. Later columns are yours.
-- Set each sprite up with `SPRITE` first. Shapes, mirroring and hidden sprites stay as they are.
-- Numbers are rounded to whole numbers (halves go up). dx and dy run from -255 to 255.
-- All sprites of one `MOVE s(,)` change in the same frame. It waits, at most one frame, until any sprite change not yet shown has been shown, so a loop of it needs no `PAUSE`. After `FLIP` the change shows with the next `FLIP`.
-- Several `MOVE s(,)` in one frame: put them in rising order of n; they then show together.
-- `DIM` the array earlier in the program text (else error 42). Error 10: not yet `DIM`'d. Error 14: 1 or 3 columns, more than 64 rows, rows past sprite 63, or a number out of range; then nothing is changed.
-- From the classic `*sprites MOVE`: y counts from the top here. Use `H - 16 - y` and `-dy`, where H is 176, or 368 in modes 5 and 6.
+Fills from that point outward until it meets set pixels. BREAK stops it, leaving the part done.
 
-- A value out of range is error 14.
-- The bottom 16 lines (last two text rows) do not move with `CAMERA` and show no sprites.
-- At most 16 sprites on one line; lower numbers are on top.
-- On a board without sprites `TOUCH(n)` and `HIT(n, m)` are 0.
-- `MODE` and `RUN` hide sprites and reset the camera. Shapes stay until power off. The ROM clears all 256 shapes at power-on.
-- The old Leap cell sprites are gone. An old `MOVE slot,row,col` or `HIDE slot` now means something else.
-- `MOVE s(,)` only moves: set each sprite up with `SPRITE` first. A hidden sprite stays hidden.
+```basic
+INK 2 : CIRCLE 128, 96, 50
+INK 5 : FILL 128, 96
+```
 
-Black (colour 0) is see-through in a sprite. A shape drawn in the default black ink is invisible, so choose another `INK`
-before you draw what you will `GRAB`.
+### `BLOCK`, `FRAME`, `INVERT`
+
+```text
+BLOCK x0, y0, x1, y1
+FRAME x0, y0, x1, y1
+INVERT x0, y0, x1, y1
+```
+
+A filled box, a box outline, and flipping the pixels of a box. The corners may be in either order.
+
+```basic
+INK 1 : BLOCK 20, 20, 100, 80
+INK 2 : FRAME 110, 20, 200, 80
+INVERT 40, 40, 160, 60
+```
+
+### `CPLOT`
+
+```text
+CPLOT x, y
+```
+
+A big 4 x 4 pixel on a 64 x 48 grid (x 0-63, y 0-47). A point off that grid draws in an unhelpful place, so stay inside it.
+
+```basic
+FOR x = 0 TO 63
+  CPLOT x, 24
+NEXT x
+```
+
+### `COPY` (screen boxes)
+
+```text
+COPY x0, y0, x1, y1 TO tx, ty [, picture]
+```
+
+Copies a box of pixels to the drawn picture at tx, ty. `picture` (0 or 1) is where the box is taken from; left out, the drawn picture. The same word copies files (section 14); what follows it decides.
+
+Errors: compile 24 no `TO`; run 14 another picture number.
+
+```basic
+INK 2 : CIRCLE 30, 30, 20
+COPY 0, 0, 60, 60 TO 100, 80
+```
+
+### `POINT`, `PIXEL`
+
+```text
+POINT(x, y)   PIXEL(x, y)
+```
+
+`POINT` is 1 if the pixel is set (not the paper colour), else 0. `PIXEL` is the colour number of the pixel. Off the screen neither reports an error.
+
+```basic
+INK 2 : PLOT 100, 100
+a = POINT(100, 100)
+b = PIXEL(100, 100)
+PRINT a; " "; b
+```
+
+## 11. Reference: pictures and sprites
+
+There are two pictures, 0 and 1. Sprites are 16 x 16 shapes (0-255) shown as sprites 0-63 over the picture. **Black (colour 0) is see-through in a sprite**, so a shape drawn in the default black ink is invisible: choose another `INK` before you draw what you will `GRAB`.
+
+Rules common to sprites: at most 16 show on one line, lower numbers on top; the bottom 16 lines of the screen show none; `MODE` and `RUN` hide them; shapes stay until power off.
+
+### `PICTURE`
+
+```text
+PICTURE draw, show
+```
+
+Draws on picture `draw` and shows picture `show` (each 0 or 1). Errors: compile 28; run 14. `PICTURE` also appears in `SAVE ... PICTURE` (section 4).
+
+```basic
+PICTURE 1, 0
+INK 2 : BLOCK 50, 50, 200, 100
+PICTURE 1, 1
+PAUSE 60
+```
+
+### `FLIP`
+
+```text
+FLIP
+```
+
+Shows the picture being drawn on and draws on the other, so animation does not flicker.
+
+```basic
+INK 2
+FOR x = 0 TO 100 STEP 4
+  CLS
+  BLOCK x, 80, x + 20, 100
+  FLIP
+NEXT x
+```
+
+### `CAMERA`
+
+```text
+CAMERA x, y
+```
+
+Shows the picture with point x, y at the top left, wrapping round. Negative values work; very large ones (70,000) are error 15. The bottom 16 lines do not move.
+
+```basic
+INK 2 : BLOCK 0, 0, 40, 40
+FOR x = 0 TO 40
+  CAMERA x, 0
+  PAUSE 1
+NEXT x
+```
+
+### `GRAB`
+
+```text
+GRAB shape, x, y
+```
+
+Stores the 16 x 16 pixels at x, y as shape 0-255. Errors: compile 28; run 14 a shape number out of range.
+
+```basic
+INK 2 : BLOCK 0, 0, 15, 15
+GRAB 0, 0, 0
+CLS
+SPRITE 0, 100, 80, 0
+```
+
+### `SPRITE`
+
+```text
+SPRITE n, x, y, shape [, flip]
+```
+
+Shows sprite n (0-63) with a shape (0-255) at x, y. `flip`: 0 as drawn, 1 mirrored, 2 upside down, 3 both. Positions off the screen are allowed. Errors: compile 28; run 14 a number out of range.
+
+```basic
+INK 2 : BLOCK 0, 0, 7, 15 : GRAB 0, 0, 0 : CLS
+SPRITE 0, 60, 80, 0
+SPRITE 1, 100, 80, 0, 1
+```
+
+### `MOVE`
+
+```text
+MOVE n, x, y
+MOVE array(,) [, first]
+```
+
+The first form moves sprite n. The second moves many sprites at once from a two-dimensional number array: row i is sprite `first + i` (`first` is 0 if left out).
+
+- With 2 columns (x, y) each sprite is placed; the array is not changed.
+- With 4 or more columns (x, y, dx, dy) x and y are moved by dx and dy and bounce at the screen edges, and all four are written back. Further columns are yours. dx and dy run from -255 to 255.
+- Set each sprite up with `SPRITE` first; `MOVE` does not show a hidden sprite.
+- All sprites of one `MOVE` array change in the same frame, and it waits (at most one frame) for the last change to show, so a loop of it needs no `PAUSE`. Values are rounded to whole numbers.
+
+Errors: compile 28 missing comma, 42 array not `DIM`'d earlier; run 10 not yet `DIM`'d; 14 a column count of 1 or 3, more than 64 rows, rows past sprite 63, or a number out of range (nothing is then changed).
+
+```basic
+INK 2 : BLOCK 0, 0, 15, 15 : GRAB 0, 0, 0 : CLS
+SPRITE 0, 10, 80, 0
+FOR x = 10 TO 200
+  MOVE 0, x, 80
+  PAUSE 1
+NEXT x
+```
 
 Eight bouncing squares (BREAK stops it):
-```
+
+```basic
 DIM s(8, 4)
 INK 2
 BLOCK 0, 0, 15, 15 : GRAB 0, 0, 0 : CLS
@@ -529,36 +1197,109 @@ NEXT i
 again: MOVE s(,) : PAUSE 1 : GOTO again
 ```
 
+### `HIDE`, `SHOW`
+
+```text
+HIDE n
+SHOW n
 ```
-INK 2
-BLOCK 0, 0, 15, 15
-GRAB 0, 0, 0
-CLS
+
+Hides or shows sprite n (0-63; else run 14).
+
+```basic
+INK 2 : BLOCK 0, 0, 15, 15 : GRAB 0, 0, 0 : CLS
+SPRITE 0, 100, 80, 0
+PAUSE 30 : HIDE 0
+PAUSE 30 : SHOW 0
+```
+
+### `TOUCH`, `HIT`
+
+```text
+TOUCH(n)   HIT(n, m)
+```
+
+`TOUCH(n)`: what sprite n has touched since it was last asked: 0 nothing, 1 a sprite, 2 the picture, 3 both. `HIT(n, m)`: 1 if the two shown sprites overlap now. Numbers 0-63 (else run 14).
+
+```basic
+INK 2 : BLOCK 0, 0, 15, 15 : GRAB 0, 0, 0 : CLS
 SPRITE 0, 10, 80, 0
-FOR x = 10 TO 200
-  MOVE 0, x, 80
-  PAUSE 1
-NEXT x
+SPRITE 1, 18, 80, 0
+PRINT HIT(0, 1)
+PAUSE 2
+PRINT TOUCH(0)
 ```
 
-## 8. Sound
+### `FRAMES`
 
-| Statement | Does |
-|---|---|
-| `BEEP seconds, semitones` | note from middle C (-60 to 69). The program waits |
-| `SOUND reg, value` | sound chip 1, registers 0-16. 17 or more is error 8 |
-| `SOUND chip, reg, value` | chip 1 or 2, registers 0-15, value 0-255; out of range is error 14 |
-| `CBEEP ms, semitones, border` | loudspeaker note. ms 0-32767, semitones -60 to 69, border colour |
-| `PLAY a$ [, b$ [, c$]]` | plays a tune in the background on chip 2 |
-| `PLAY ""` | stops the tune |
-| `PLAY()` | 1 while a tune plays |
+```text
+FRAMES()
+```
 
-`CBEEP` stops the clock, keys and BREAK while it sounds (up to about 33 seconds). BREAK acts at the next statement.
-A negative duration is refused, so the longest is 32,767 ms; a very long note above about 2 kHz is error 15. When a program ends, a sound that dies away finishes and a steady one stops. An error, BREAK, `RUN` and `NEW` silence all sound. A `SOUND` typed at the prompt keeps playing (BREAK stops it; the BREAK that ends a `LIST` page does not).
-A tune that ends or stops also silences `SOUND 2`.
+A frame counter, 0 to 65535, 60 a second.
 
-### PLAY strings
-| Text | Means |
+```basic
+t = FRAMES()
+PAUSE 60
+PRINT FRAMES() - t
+```
+
+## 12. Reference: sound
+
+When a program ends, a sound that dies away finishes and a steady one stops. An error, BREAK, `RUN` and `NEW` silence all sound. A `SOUND` typed at the prompt keeps playing until BREAK.
+
+### `BEEP`
+
+```text
+BEEP seconds, semitones
+```
+
+A note; `semitones` is from middle C, -60 to 69. The program waits for it. Errors: run 15 a negative duration or a pitch out of range.
+
+```basic
+BEEP 0.2, 0 : BEEP 0.2, 4 : BEEP 0.4, 7
+```
+
+### `CBEEP`
+
+```text
+CBEEP milliseconds, semitones, border
+```
+
+A loudspeaker note with a border colour. Duration 0 to 32,767; semitones -60 to 69. While it sounds the clock, keys and BREAK are stopped (up to about 33 seconds). Errors: compile 28; run 15 a bad duration or pitch, or a very long note above about 2 kHz.
+
+```basic
+CBEEP 200, 0, 2
+```
+
+### `SOUND`
+
+```text
+SOUND register, value
+SOUND chip, register, value
+```
+
+Writes a sound chip register. The two-value form writes chip 1, registers 0 to 16 (higher is run 8). The three-value form takes chip 1 or 2, register 0 to 15, value 0 to 255 (else run 14).
+
+```basic
+SOUND 7, 62
+SOUND 8, 15
+SOUND 0, 200
+PAUSE 30
+SOUND 8, 0
+```
+
+### `PLAY`
+
+```text
+PLAY a$ [, b$ [, c$]]
+PLAY ""
+PLAY()
+```
+
+Plays up to three voices on the second sound chip while the program goes on. `PLAY ""` stops the tune. `PLAY()` is 1 while a tune plays.
+
+| In the string | Means |
 |---|---|
 | `c d e f g a b` | notes; capitals are an octave higher |
 | `#` `$` before a note | sharp, flat |
@@ -570,94 +1311,305 @@ A tune that ends or stops also silences `SOUND 2`.
 | `N` | separates two numbers |
 | `))` at the end | repeat this voice for ever |
 
-- Command letters are capitals. Spaces are ignored.
-- A `T` anywhere in the first string sets the speed, also after its last note.
-- A very complicated third string can give error 2. `CBEEP` holds the music while it sounds.
-- Give all voices the same length if they repeat.
-- A tune without `))` plays to its end after the program ends. If any voice repeats, the program's end stops the whole tune.
-- A new `PLAY`, `RUN`, `NEW`, BREAK or an error stops the tune. A bad string is error 15.
-- An unused voice is free for `SOUND 2`. `SOUND` chip 1 and `BEEP` work during a tune.
-- Not yet: ties, dotted notes, triplets, brackets, envelope, noise.
+Command letters are capitals and spaces are ignored. A `T` anywhere in the first string sets the speed. Give voices that repeat the same length. A tune without `))` plays to its end after the program ends; if any voice repeats, the program's end stops the whole tune. A new `PLAY`, `RUN`, `NEW`, BREAK or an error stops it. A tune that ends or stops also silences `SOUND 2`. Ties, dotted notes, triplets, envelope and noise are not available.
 
-```
+Errors: run 15 a bad string (the old tune stops too); run 2 a very complicated third string. More than three strings is `UNEXPECTED TOKEN`.
+
+```basic
 PLAY "T150 O5 cdefgabC", "O4 9c9g"
+PRINT PLAY()
+PAUSE 120
+PLAY ""
 ```
 
-## 9. Input, keys, time, speed
-| Word | Does |
-|---|---|
-| `INKEY$()` | the last key pressed and not yet read (even if already released), or `""`. A held key repeats |
-| `KEY(n)` | 1 while new key n (0-30) is held; 0 without the key hardware. Out of range: error 14 |
-| `STICK(n)` | joystick 1 or 2: bits 0-3 directions, plus 16 for fire. Another n is error 15 |
-| `PAUSE n` | waits n frames (1/60 s). `PAUSE 0` waits for a key |
-| `SPEED n` | 1, 2, 4 or 8 times speed (other values error 14; above the machine's top gives the top) |
-| `STOP`, `END` | end the program |
-| `SPEED()`, `MAXSPEED()` | current and highest speed |
+## 13. Reference: keys, input, time and speed
 
-`KEY` numbers: 0 Left, 1 Right, 2 Up, 3 Down, 4-8 F1-F5, 9 EDIT, 10 DELETE, 11 CAPS LOCK, 12 TRUE VIDEO, 13 INV VIDEO, 14 GRAPH, 15 EXTEND left, 16 EXTEND right, 17 SYMBOL SHIFT right, 18 `-`, 19 `=`, 20 `[`, 21 `]`, 22 `\`, 23 `;`, 24 `"`, 25 `,`, 26 `.`, 27 `/`, 28-30 spare.
+### `INPUT`
 
-`INKEY$` codes for new keys (use `CODE`): F1-F5 17-21, EDIT 22, Shift+arrows 23-26 (left, right, up, down), Shift+Backspace 27, Shift+EDIT 28, Shift+F1 29. Arrows are 1 left, 2 down, 3 up, 4 right.
+```text
+INPUT variable
+INPUT "prompt"; variable
+INPUT "prompt", variable
+```
 
-## 10. Functions
-| Function | Gives | Example |
-|---|---|---|
-| `ABS(n)` | size without sign | `ABS(-3)` is 3 |
-| `SGN(n)` | -1, 0, 1 | |
-| `INT(n)` | rounds **down** | `INT(-3.5)` is -4 |
-| `DIV(a,b)`, `MOD(a,b)` | quotient, remainder, toward zero | `MOD(7,3)` is 1 |
-| `SQR(n)` | square root | |
-| `EXP(x)`, `LN(x)` | e to the x, natural log | `LN(EXP(1))` |
-| `SIN COS TAN` | of an angle in **degrees** | `SIN(30)` is 0.5 |
-| `ASN ACS ATN` | angle in degrees | `ATN(1)` is 45 |
-| `PI()`, `RAD(d)`, `DEG(r)` | conversions | |
-| `RND(n)` | random whole number 0 to n-1 | `RND(6)+1` |
-| `LEN(a$)` | length | |
-| `CODE(a$)`, `CHR$(n)` | character code and back | `CODE("A")` is 65 |
-| `STR$(n)`, `VAL(a$)` | number to text and back | `VAL("2.5")` |
-| `LEFT$(a$,n)`, `RIGHT$(a$,n)` | ends of a string | |
-| `MID$(a$,start,len)` | a part; first character is 1 | `MID$("hello",2,3)` is `ell` |
-| `INSTR(a$,b$)` | position of b$ in a$, 0 if absent, 1 if b$ is empty; case matters | `INSTR("abc","b")` is 2 |
-| `UPPER$(a$)`, `LOWER$(a$)` | change case | |
-| `FREE()` | free bytes (`FREE(1)` gives the same) | |
-| `BANKS()` | 8K memory banks fitted | |
-| `DIMN(a)` | array size | |
-| `PEEK(a)`, `IN(port)`, `USR(a)` | see section 11 | |
+Reads a number or string, ended by ENTER; `variable` may be a number, a string or an element of a number array (not of a string array). One variable per `INPUT`. A number entry takes only the characters of a number (letters are ignored); an empty entry gives 0 or an empty string. DELETE removes the last character.
 
-Others: `POINT PIXEL ATTR` (sections 5, 6), `TOUCH HIT FRAMES` (7), `PLAY` (8), `INKEY$ KEY STICK SPEED MAXSPEED` (9), `OPEN FLINE$ FEOF` (3).
+Errors: compile 43 no variable; 22 no `;` or `,` after the prompt; 42 array not `DIM`'d; `UNEXPECTED TOKEN` for two variables or a string array element.
 
-`RANDOMISE n` sets the start of the `RND` sequence.
-`CLEAR` zeroes variables and removes arrays (not the loaded array store).
+```basic
+INPUT "Name? "; n$
+INPUT "Age? "; age
+PRINT n$; " "; age + 1
+```
 
-## 11. Low level
-These can crash the machine.
+### `INKEY$`
 
-| Word | Does |
-|---|---|
-| `PEEK(a)`, `POKE a, v` | read, write a byte (a 0-65535) |
-| `USR(a)` | calls machine code; result is a number |
-| `IN(port)`, `OUT port, v` | ports. `OUT` to `$27`/`$2F` (low byte) is error 15 |
-| `REG r, v` | writes a hardware register (0-255, 0-255) |
-| `MEMCOPY sb, sa, tb, ta, n` | fast copy (source bank and address, target bank and address, length) |
+```text
+INKEY$()
+```
 
-- `PEEK`, `POKE` and `USR` at 16384-40959 reach stock RAM, **not** the screen. Poking 16384 shows nothing. 30720 (2K to 32767) is kept free for your machine code.
-- ROM cannot be written. The fixed area from 40960 up belongs to the system, except the user characters at 61824 (and 65280 up).
-- `USR` code must leave the system's banks, ports and stack alone.
-- Writing to video memory with `POKE` is not possible; use `MEMCOPY` or the drawing statements.
-- `REG 65, n` sets a mode without clearing video memory.
-- `REG` refuses registers `$10-$1F`, `$30-$3F`, `$4A` and `$F0-$FF` (error 15). REG writes the hardware directly; outside the registers this manual documents, a write can leave the screen, keyboard, files or network in a state LeapNext does not expect, until NEW or a reset.
-- `MEMCOPY` banks: 255 = own RAM (addresses 16384-40959), 256-319 = video memory (8K each), 254 = fill (source only; the address is the byte). n 0-65535. Added memory banks are refused. Bad number: error 14; bad place: error 15.
-- A copy into video memory moves bytes only. Cell colour records are not updated, so colours or FLASH may not match.
-- Video memory outside the current mode's pictures is not cleared.
+The last key pressed and not yet read, or `""`. A held key repeats. Arrow keys give codes 1 left, 2 down, 3 up, 4 right. On a PC or Pi keyboard F1-F5 give 17-21, EDIT 22, Shift+arrows 23-26 (left, right, up, down), Shift+Backspace 27, Shift+EDIT 28, Shift+F1 29 (read them with `CODE`).
 
-## 12. Messages and error codes
-Messages with words: `STACK OVERFLOW`, `OUT OF MEMORY`, `ARRAY SIZE MISMATCH`, `BREAK`, `PROGRAM FULL`, `NAME TOO LONG`, `NESTING TOO DEEP`, `TOO MANY VARIABLES`, `UNEXPECTED TOKEN`. Others are `SYNTAX ERROR n` (nothing ran) or `RUNTIME ERROR n`. `SAVE` and `LOAD` have their own replies (section 3).
+```basic
+PRINT "press a key"
+REPEAT w
+  k$ = INKEY$()
+  IF k$ <> "" THEN EXIT w
+END REPEAT w
+PRINT "you pressed "; k$
+```
+
+### `KEY`
+
+```text
+KEY(n)
+```
+
+1 while extra key n (0-30) is held, else 0; always 0 without that key hardware. Other numbers are run 14.
+
+| n | Key | n | Key | n | Key |
+|---|---|---|---|---|---|
+| 0-3 | Left, Right, Up, Down | 4-8 | F1-F5 | 9 | EDIT |
+| 10 | DELETE | 11 | CAPS LOCK | 12 | TRUE VIDEO |
+| 13 | INV VIDEO | 14 | GRAPH | 15, 16 | EXTEND left, right |
+| 17 | SYMBOL SHIFT right | 18-19 | `-` `=` | 20-22 | `[` `]` `\` |
+| 23-24 | `;` `"` | 25-27 | `,` `.` `/` | 28-30 | spare |
+
+```basic
+IF KEY(0) THEN PRINT "left is held" ELSE PRINT "left is up"
+```
+
+### `STICK`
+
+```text
+STICK(n)
+```
+
+Joystick 1 or 2: bits 0-3 are the directions, plus 16 for fire; 0 when nothing is pressed. Another number is run 15.
+
+```basic
+PRINT STICK(1)
+```
+
+### `PAUSE`
+
+```text
+PAUSE n
+```
+
+Waits `n` frames (1/60 second), `n` from 1 to 65,535. `PAUSE 0` waits for a key. Do not use negative numbers, fractions below 1 or larger numbers.
+
+```basic
+PRINT "one"
+PAUSE 60
+PRINT "two"
+```
+
+### `SPEED`, `MAXSPEED`
+
+```text
+SPEED n
+SPEED()
+MAXSPEED()
+```
+
+`SPEED` runs the machine at 1, 2, 4 or 8 times speed; a value above the machine's top gives the top; other values are run 14. `SPEED()` is the current speed and `MAXSPEED()` the highest available.
+
+```basic
+SPEED 8
+PRINT SPEED(); " of "; MAXSPEED()
+```
+
+## 14. Reference: files and network
+
+`SAVE`, `LOAD` and `VERIFY` are in section 4. Without storage these words give error 21; without a network, error 41.
+
+### `FILES`
+
+```text
+FILES ["drive:"]
+```
+
+Lists file names, sizes and free bytes, on `c:` unless you give a drive. The argument may be any string expression.
+
+```basic
+FILES
+```
+
+### `DELETE`
+
+```text
+DELETE name$
+```
+
+Erases a file; give the extension. Run 22 if it is not there.
+
+```basic
+h = OPEN("old.txt", "w") : CLOSE h
+DELETE "old.txt"
+FILES
+```
+
+### `COPY` (files)
+
+```text
+COPY from$ TO to$
+```
+
+Copies a file; give the extensions. Run 22 source not found; 30 copy onto itself. Compile 24 no `TO`.
+
+```basic
+h = OPEN("a.txt", "w") : FPRINT h, "hi" : CLOSE h
+COPY "a.txt" TO "b.txt"
+FILES
+```
+
+### `RAMDISK`
+
+```text
+RAMDISK kilobytes
+```
+
+Makes the RAM disk `m:` (up to 1024). `RAMDISK 0` removes it, with its files. A size that is too large is run 24; using `m:` without a RAM disk is run 21.
+
+```basic
+RAMDISK 64
+FILES "m:"
+RAMDISK 0
+```
+
+### `OPEN`, `CLOSE`, `FPRINT`, `FLINE$`, `FEOF`
+
+```text
+OPEN(name$, mode$)
+CLOSE handle
+FPRINT handle, string
+FLINE$(handle)
+FEOF(handle)
+```
+
+`OPEN` is a function giving a handle 0 to 2; `mode$` is `"r"` read, `"w"` write (new file) or `"a"` append. At most three files are open at once. `FPRINT` writes a string and a line end (strings only: use `STR$` for numbers). `FLINE$` reads one line, up to 255 characters (a longer line comes in pieces). `FEOF` is 1 at the end of the file.
+
+Handles are closed by `NEW`, `RUN`, loading a program and a normal end. They stay open after an error or BREAK.
+
+Errors: run 14 a bad mode; 22 file not found; 23 bad name or drive; 27 no free handle or a bad handle number; 30 the handle is not open, or is open the other way. Compile: 28 `FPRINT` without a comma; 3 `FPRINT` of a number.
+
+```basic
+h = OPEN("log.txt", "w")
+FPRINT h, "hello"
+FPRINT h, STR$(42)
+CLOSE h
+h = OPEN("log.txt", "r")
+REPEAT rd
+  IF FEOF(h) THEN EXIT rd
+  PRINT FLINE$(h)
+END REPEAT rd
+CLOSE h
+```
+
+### `NETID`
+
+```text
+NETID number
+```
+
+Takes a number (1 to 64) for this machine on the network. See "Web and network" in section 4. Without a network it is run 41.
+
+```text
+NETID 2
+h = OPEN("n:3", "w")
+FPRINT h, "hello machine 3"
+CLOSE h
+```
+
+## 15. Reference: low level
+
+These can crash the machine or upset it until a reset.
+
+- `PEEK`, `POKE` and `USR` at 16384-40959 reach the ordinary memory, **not** the screen: poking 16384 shows nothing. 30720 to 32767 is kept free for your machine code.
+- ROM cannot be written. The area from 40960 up belongs to the system, except the user characters at 61824 and at 65280 up.
+- Video memory is not reachable with `POKE`; use `MEMCOPY` or the drawing statements.
+
+### `PEEK`, `POKE`
+
+```text
+PEEK(address)
+POKE address, value
+```
+
+Read and write a byte. Addresses 0 to 65,535 (larger is run 15). Only the low 8 bits of the value are stored.
+
+```basic
+POKE 30720, 42
+PRINT PEEK(30720)
+```
+
+### `USR`
+
+```text
+USR(address)
+```
+
+Calls machine code and gives its result as a number. The code must leave the system's banks, ports and stack alone.
+
+```basic
+POKE 30720, 201
+x = USR(30720)
+PRINT "back"
+```
+
+### `IN`, `OUT`
+
+```text
+IN(port)
+OUT port, value
+```
+
+Read and write a hardware port, 0 to 65,535 (else run 15). `OUT` to a port whose low byte is $27 or $2F is refused (run 15).
+
+```basic
+OUT 254, 2
+PRINT IN(254)
+```
+
+### `REG`
+
+```text
+REG register, value
+```
+
+Writes a hardware register; both 0 to 255 (else run 14). Registers $10-$1F, $30-$3F, $4A and $F0-$FF are refused (run 15). Other writes go straight to the hardware and can leave the screen, keyboard, files or network in a state the ROM does not expect, until `NEW` or a reset. `REG 65, n` sets a mode without clearing video memory.
+
+```basic
+REG 0, 0
+PRINT "done"
+```
+
+### `MEMCOPY`
+
+```text
+MEMCOPY source_bank, source_address, target_bank, target_address, length
+```
+
+A fast copy. Bank 255 is ordinary memory (addresses 16384-40959), 256-319 are video memory (8K each), and 254, as a source only, fills with the byte given as the address. Length 0 to 65,535. Added memory banks are refused. A copy into video memory moves bytes only, so colours or FLASH may not match.
+
+Errors: compile 28; run 14 a bad bank number; 15 a bad address or length.
+
+```basic
+MEMCOPY 254, 65, 255, 30720, 8
+PRINT CHR$(PEEK(30727))
+```
+
+## 16. Messages and error codes
+
+Some messages are words: `STACK OVERFLOW`, `OUT OF MEMORY`, `ARRAY SIZE MISMATCH`, `BREAK`, `PROGRAM FULL`, `NAME TOO LONG`, `NESTING TOO DEEP`, `TOO MANY VARIABLES`, `UNEXPECTED TOKEN`. The rest are `SYNTAX ERROR n` (nothing ran) or `RUNTIME ERROR n`. `SAVE` and `LOAD` have their own replies (section 4).
 
 ### Compile errors
 | Code | Cause |
 |---|---|
 | 1, 39 | too many names |
 | 2 | unknown word or bad statement |
-| 3 | an expression expected; a string where a number is needed |
+| 3 | an expression expected; a number where a string is needed, or the reverse |
 | 5, 6, 45, 55, 62 | out of compile memory (`OUT OF MEMORY`); 62 also for more than 819 nested `FOR` loops |
 | 7 | `GOTO` to a missing label |
 | 8, 9 | `IF` without `THEN`; `IF` not closed or wrongly nested |
@@ -696,7 +1648,7 @@ Messages with words: `STACK OVERFLOW`, `OUT OF MEMORY`, `ARRAY SIZE MISMATCH`, `
 | 10, 11 | index or size out of range; fraction where a whole number is needed |
 | 12 | bad `MODE` |
 | 14 | value out of range (windows, sprites, `SPEED`, `KEY`, `REG`, `MEMCOPY`, `SOUND` chip, file mode) |
-| 15 | bad argument (`SQR(-1)`, `LN(0)`, `CHR$(256)`, `BEEP`, `CBEEP`, `PLAY` string, refused register or port) |
+| 15 | bad argument (`SQR(-1)`, `LN(0)`, `CHR$(256)`, `PEEK` or `OUT` address, `STICK`, `CAMERA`, `BEEP`, `CBEEP`, `PLAY` string, refused register or port) |
 | 21, 22, 23 | no media; file not found; bad name or drive |
 | 24, 25, 26 | disk full; read only; read or write failed, or bad picture file |
 | 27 | no free handle, or bad handle number |
@@ -710,28 +1662,188 @@ Messages with words: `STACK OVERFLOW`, `OUT OF MEMORY`, `ARRAY SIZE MISMATCH`, `
 | 66 | `BREAK` |
 | 67 | result too big |
 
-`NOT YET` (code 72) marks a form that is reserved but not built.
+## 17. Limits
 
-## 13. Limits
 | What | Limit |
 |---|---|
 | program | memory; up to 65,535 lines |
 | line | 255 characters |
 | name | 31 characters |
-| string | 255 characters; string-array element 254 |
-| different number names, string names | 4,032 each; arrays 4,095. But the run area (about 14K) is shared with recursion: a program with a few thousand names may compile and then fail with `OUT OF MEMORY` at `RUN` |
-| array | 4 dimensions; subscripts up to 32,767 |
-| free memory | about 450K on 512K (`FREE()`) |
+| string | 255 characters; a string-array element 254 |
+| different number names, string names | 4,032 each; arrays 4,095. The run area (about 14K) is shared with recursion: a program with a few thousand names may compile and then fail with `OUT OF MEMORY` at `RUN` |
+| array | 4 dimensions (string arrays 1); sizes to 65,535 |
+| free memory | about 450K with 512K fitted (`FREE()`) |
 | nesting | brackets 105, block `IF` 317, `REPEAT` 317, `FOR` 819 (`FOR` and `REPEAT` share the 819) |
-| float values waiting in one expression | 8 (4 with 252 or more number names) |
+| decimal values waiting in one expression | 8 (4 with 252 or more number names) |
 | parameters, locals | 8 and 8 |
 | open files | 3 |
+| windows | 6 |
+| sprites, shapes | 64 and 256 |
 | RAM disk | 1024K |
 
-## 14. Coming from Leap or Sinclair BASIC
+Recursion depth depends on how many values a procedure saves (parameters and locals), in a small program:
+
+| Values saved | Levels |
+|---|---|
+| 1 | 10,585 |
+| 2 | 6,247 |
+| 4 | 3,438 |
+| 8 | 1,800 |
+| 16 | 918 |
+
+Known faults:
+
+- **Array subscripts past 32,767 cannot be reached** (error 11), although `DIM` accepts sizes up to 65,535, and `DIMN` of such an array gives a wrong, negative number.
+- After BREAK in a `PROC` whose local array has the name of an array loaded with `LOAD ... ARRAY`, typed statements may show the local one if the program never `DIM`s that name outside the `PROC`.
+- Do not use `CLEAR` in a `PROC` with local arrays: a local with the name of a loaded array can then write into the loaded one.
+- A key pressed during a run and not read dismisses the program's last screen as soon as the program ends.
+- In the 256-wide modes `CIRCLE`, `FILL`, `BLOCK` and `FRAME` wrap x and the radius at 256 instead of stopping at the edge.
+
+## 18. Coming from Leap or Sinclair BASIC
 - Not there: line numbers, `LET`, `GOSUB`, `RETURN`, `READ`, `DATA`, `DRAW`, `MERGE`, `CONTINUE`, string slicing (use `MID$`), `LPRINT`, `LLIST`, tape, packages (`LOAD ... EXT`), `ULAPLUS`.
 - `INT` rounds down (Leap cut toward zero). `DIV` and `MOD` still cut toward zero.
 - `IF c THEN PRINT 1` now ends at the end of its line. An old program with more lines and `ENDIF` below it must put `THEN` last on its line.
 - `PLOT` counts y from the top.
 - The stock screen at 16384 is not the picture.
 - System variables moved; do not rely on old addresses.
+
+## 19. Index of all words
+
+| Word | Kind | Entry |
+|---|---|---|
+| `ABS` | function | ABS, SGN, INT (section 8) |
+| `ACS` | function | SIN, COS, TAN, ASN, ACS, ATN (section 8) |
+| `ALL` | sub-word | SAVE ... ALL, LOAD ... ALL (program and variables) (section 4) |
+| `AND` | keyword | AND, OR, NOT (section Reading the reference) |
+| `ARRAY` | sub-word | SAVE ... ARRAY, LOAD ... ARRAY (arrays) (section 4) |
+| `ASN` | function | SIN, COS, TAN, ASN, ACS, ATN (section 8) |
+| `AT` | keyword | AT, TAB (section 9) |
+| `ATN` | function | SIN, COS, TAN, ASN, ACS, ATN (section 8) |
+| `ATTR` | function | ATTR (section 9) |
+| `BANKS` | function | FREE, BANKS (section 8) |
+| `BEEP` | keyword | BEEP (section 12) |
+| `BLOCK` | keyword | BLOCK, FRAME, INVERT (section 10) |
+| `BORDER` | keyword | BORDER (section 9) |
+| `BRIGHT` | keyword | BRIGHT, FLASH, INVERSE, OVER (section 9) |
+| `CALL` | keyword | PROC, ENDP, CALL (section 7) |
+| `CAMERA` | keyword | CAMERA (section 11) |
+| `CBEEP` | keyword | CBEEP (section 12) |
+| `CHR$` | function | LEN, CODE, CHR$ (section 8) |
+| `CIRCLE` | keyword | CIRCLE (section 10) |
+| `CLEAR` | keyword | CLEAR (section 7) |
+| `CLOSE` | keyword | OPEN, CLOSE, FPRINT, FLINE$, FEOF (section 14) |
+| `CLS` | keyword | CLS (section 9) |
+| `CODE` | function, sub-word | SAVE ... CODE, LOAD ... CODE, VERIFY ... CODE (memory blocks) (section 4); LEN, CODE, CHR$ (section 8) |
+| `COPY` | keyword | COPY (screen boxes) (section 10); COPY (files) (section 14) |
+| `COS` | function | SIN, COS, TAN, ASN, ACS, ATN (section 8) |
+| `CPLOT` | keyword | CPLOT (section 10) |
+| `DEF` | keyword | DEF FN, FN (section 7) |
+| `DEG` | function | PI, RAD, DEG (section 8) |
+| `DELETE` | keyword | DELETE (section 14) |
+| `DIM` | keyword | DIM (section 7) |
+| `DIV` | function | DIV, MOD (section 8) |
+| `ELSE` | keyword | IF, THEN, ELSEIF, ELSE, ENDIF (section 6) |
+| `ELSEIF` | keyword | IF, THEN, ELSEIF, ELSE, ENDIF (section 6) |
+| `END` | keyword | REPEAT, END REPEAT (section 6); SELECT ON, END SELECT (section 6); END, STOP (section 6); WHEN ERROR, END WHEN (section 7) |
+| `ENDIF` | keyword | IF, THEN, ELSEIF, ELSE, ENDIF (section 6) |
+| `ENDP` | keyword | PROC, ENDP, CALL (section 7) |
+| `ERROR` | sub-word | WHEN ERROR, END WHEN (section 7) |
+| `EXIT` | keyword | EXIT, EXIT FOR (section 6) |
+| `EXP` | function | SQR, EXP, LN (section 8) |
+| `FEOF` | function | OPEN, CLOSE, FPRINT, FLINE$, FEOF (section 14) |
+| `FILES` | keyword | FILES (section 14) |
+| `FILL` | keyword | FILL (section 10) |
+| `FLASH` | keyword | BRIGHT, FLASH, INVERSE, OVER (section 9) |
+| `FLINE$` | function | OPEN, CLOSE, FPRINT, FLINE$, FEOF (section 14) |
+| `FLIP` | keyword | FLIP (section 11) |
+| `FN` | keyword | DEF FN, FN (section 7) |
+| `FOR` | keyword | FOR, TO, STEP, NEXT (section 6); EXIT, EXIT FOR (section 6) |
+| `FPRINT` | keyword | OPEN, CLOSE, FPRINT, FLINE$, FEOF (section 14) |
+| `FRAME` | keyword | BLOCK, FRAME, INVERT (section 10) |
+| `FRAMES` | function | FRAMES (section 11) |
+| `FREE` | function | FREE, BANKS (section 8) |
+| `GOTO` | keyword | GOTO (section 6) |
+| `GRAB` | keyword | GRAB (section 11) |
+| `HIDE` | keyword | HIDE, SHOW (section 11) |
+| `HIT` | function | TOUCH, HIT (section 11) |
+| `IF` | keyword | IF, THEN, ELSEIF, ELSE, ENDIF (section 6) |
+| `IN` | function | IN, OUT (section 15) |
+| `INK` | keyword | INK, PAPER (section 9) |
+| `INKEY$` | function | INKEY$ (section 13) |
+| `INPUT` | keyword | INPUT (section 13) |
+| `INSTR` | function | INSTR (section 8) |
+| `INT` | function | ABS, SGN, INT (section 8) |
+| `INVERSE` | keyword | BRIGHT, FLASH, INVERSE, OVER (section 9) |
+| `INVERT` | keyword | BLOCK, FRAME, INVERT (section 10) |
+| `KEY` | function | KEY (section 13) |
+| `LEFT$` | function | LEFT$, RIGHT$, MID$ (section 8) |
+| `LEN` | function | LEN, CODE, CHR$ (section 8) |
+| `LINE` | keyword | LINE (section 10) |
+| `LIST` | command | LIST (section 3) |
+| `LN` | function | SQR, EXP, LN (section 8) |
+| `LOAD` | keyword | SAVE, LOAD, VERIFY (programs) (section 4); SAVE ... ALL, LOAD ... ALL (program and variables) (section 4); SAVE ... CODE, LOAD ... CODE, VERIFY ... CODE (memory blocks) (section 4); SAVE ... ARRAY, LOAD ... ARRAY (arrays) (section 4); SAVE ... PICTURE, LOAD ... PICTURE (section 4) |
+| `LOWER$` | function | UPPER$, LOWER$ (section 8) |
+| `LPRINT` | keyword | LPRINT (section 9) |
+| `MAXSPEED` | function | SPEED, MAXSPEED (section 13) |
+| `MEMCOPY` | keyword | MEMCOPY (section 15) |
+| `MID$` | function | LEFT$, RIGHT$, MID$ (section 8) |
+| `MOD` | function | DIV, MOD (section 8) |
+| `MODE` | keyword | MODE (section 9) |
+| `MOVE` | keyword | MOVE (section 11) |
+| `NETID` | keyword | NETID (section 14) |
+| `NEW` | command | NEW (section 3) |
+| `NEXT` | keyword | FOR, TO, STEP, NEXT (section 6) |
+| `NOT` | keyword | AND, OR, NOT (section Reading the reference) |
+| `ON` | sub-word | SELECT ON, END SELECT (section 6) |
+| `OPEN` | function | OPEN, CLOSE, FPRINT, FLINE$, FEOF (section 14) |
+| `OR` | keyword | AND, OR, NOT (section Reading the reference) |
+| `OUT` | keyword | IN, OUT (section 15) |
+| `OVER` | keyword | BRIGHT, FLASH, INVERSE, OVER (section 9) |
+| `PALETTE` | keyword | PALETTE (section 9) |
+| `PAN` | sub-word | WINDOW, SCROLL, PAN (section 9) |
+| `PAPER` | keyword | INK, PAPER (section 9) |
+| `PAUSE` | keyword | PAUSE (section 13) |
+| `PEEK` | function | PEEK, POKE (section 15) |
+| `PI` | function | PI, RAD, DEG (section 8) |
+| `PICTURE` | keyword, sub-word | SAVE ... PICTURE, LOAD ... PICTURE (section 4); PICTURE (section 11) |
+| `PIXEL` | function | POINT, PIXEL (section 10) |
+| `PLAY` | function, keyword | PLAY (section 12) |
+| `PLOT` | keyword | PLOT (section 10) |
+| `POINT` | function | POINT, PIXEL (section 10) |
+| `POKE` | keyword | PEEK, POKE (section 15) |
+| `PRINT` | keyword | PRINT (section 9) |
+| `PROC` | keyword | PROC, ENDP, CALL (section 7) |
+| `RAD` | function | PI, RAD, DEG (section 8) |
+| `RAMDISK` | keyword | RAMDISK (section 14) |
+| `RANDOMISE` | keyword | RND, RANDOMISE (section 8) |
+| `REG` | keyword | REG (section 15) |
+| `REM` | keyword | REM (section 6) |
+| `REPEAT` | keyword | REPEAT, END REPEAT (section 6) |
+| `RIGHT$` | function | LEFT$, RIGHT$, MID$ (section 8) |
+| `RND` | function | RND, RANDOMISE (section 8) |
+| `RUN` | command | RUN (section 3) |
+| `SAVE` | keyword | SAVE, LOAD, VERIFY (programs) (section 4); SAVE ... ALL, LOAD ... ALL (program and variables) (section 4); SAVE ... CODE, LOAD ... CODE, VERIFY ... CODE (memory blocks) (section 4); SAVE ... ARRAY, LOAD ... ARRAY (arrays) (section 4); SAVE ... PICTURE, LOAD ... PICTURE (section 4) |
+| `SCROLL` | sub-word | WINDOW, SCROLL, PAN (section 9) |
+| `SELECT` | keyword | SELECT ON, END SELECT (section 6) |
+| `SGN` | function | ABS, SGN, INT (section 8) |
+| `SHOW` | keyword | HIDE, SHOW (section 11) |
+| `SIN` | function | SIN, COS, TAN, ASN, ACS, ATN (section 8) |
+| `SOUND` | keyword | SOUND (section 12) |
+| `SPEED` | function, keyword | SPEED, MAXSPEED (section 13) |
+| `SPRITE` | keyword | SPRITE (section 11) |
+| `SQR` | function | SQR, EXP, LN (section 8) |
+| `STEP` | keyword | FOR, TO, STEP, NEXT (section 6) |
+| `STICK` | function | STICK (section 13) |
+| `STOP` | keyword | END, STOP (section 6) |
+| `STR$` | function | STR$, VAL (section 8) |
+| `TAB` | keyword | AT, TAB (section 9) |
+| `TAN` | function | SIN, COS, TAN, ASN, ACS, ATN (section 8) |
+| `THEN` | keyword | IF, THEN, ELSEIF, ELSE, ENDIF (section 6) |
+| `TO` | keyword | FOR, TO, STEP, NEXT (section 6) |
+| `TOUCH` | function | TOUCH, HIT (section 11) |
+| `UPPER$` | function | UPPER$, LOWER$ (section 8) |
+| `USR` | function | USR (section 15) |
+| `VAL` | function | STR$, VAL (section 8) |
+| `VERIFY` | command | SAVE, LOAD, VERIFY (programs) (section 4); SAVE ... CODE, LOAD ... CODE, VERIFY ... CODE (memory blocks) (section 4) |
+| `WHEN` | keyword | WHEN ERROR, END WHEN (section 7) |
+| `WINDOW` | keyword | WINDOW, SCROLL, PAN (section 9) |

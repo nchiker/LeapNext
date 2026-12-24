@@ -4,7 +4,7 @@
 // (c) the banner, `LINE n/m` and message-then-cursor cases are among (a) (guide.boot, edit-linenm, edit-error-message).
 // Row 23 is compared EXACTLY: the classes of tests/lib/classes.mjs reach rows 0-22 only (attrs23 and pixels23 are not in them), so nothing here can be excused.
 import { pathToFileURL } from 'node:url';
-import { recordedExamples, runExample, lnEnv } from '../lib/manual-ex.mjs';
+import { recordedExamples, ownVersion, runExample, lnEnv } from '../lib/manual-ex.mjs';
 import { ctxEnv, runCase } from '../lib/t3.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
@@ -27,7 +27,7 @@ export default async function run(ctx) {
   const t3r = JSON.parse(Buffer.from(ctx.file('out/baseline/t3r.json')).toString('utf8')), env = ctxEnv(ctx);
   const ids = Object.keys(t3r).sort().filter((id) => t3r[id].status !== 'HUNG' && t3r[id].pixels23 !== undefined);
   const bannerOf = (r) => r.ce !== 0 && r.rows[23].startsWith('2068 LEAP');
-  const banner = ids.map((id) => t3r[id]).find(bannerOf), bannerTriple = banner ? f23(banner) : null;
+  const banner = ids.map((id) => t3r[id]).find(bannerOf), bannerTriple = banner ? f23(ownVersion(banner)) : null;
   if (!banner) bad.push('(b) the oracle has no compile-error banner case');
   const pins = ids.filter((id) => ctx.expected(`t3r:${id}`).some((e) => e.field === 'ce'));            // LeapNext stops these with another compile error (P2.1, P2.3)
   const reps = new Map();                                                                               // one unpinned case for each distinct oracle triple (the first by id)
@@ -46,7 +46,7 @@ export default async function run(ctx) {
     if (pins.includes(id)) continue;
     if (ctx.expected(`t3r:${id}`).some((e) => e.class === 'E')) { wideEnd.push(id); continue; }   // P3.3 L2: a program ending in MODE 3-6 has no stock row 23 (its end screen is marked wide and is class E)
     const got = gotOf(id); if (!got) { skipped++; continue; }
-    plain++; const want = f23(t3r[id]);
+    plain++; const want = f23(ownVersion(t3r[id]));
     if (f23(got) !== want) bad.push(`(b) ${id}: row 23 ${f23(got).slice(0, 100)} wanted ${want.slice(0, 100)}`);
   }
   // code review L6: the skipped set is exactly the class-B cases (word now built): an expected ce entry whose case now compiles must be a class-B entry, so an unexpected compile is not hidden
