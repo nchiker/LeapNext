@@ -73,30 +73,35 @@ export function playSweep(k, verb, value, speed = 1, base = 30, delay = 0) {
 }
 // Start phases (T of delay before RUN): 36 steps of 4 T, 0-140 T, two periods of the clusters measured for p71-flip-rate (docs/parts/P9.1_stop_ruling.md).
 export const PHASES = Array.from({ length: 36 }, (_, i) => i * 4);
+// Pass lengths (the base of sweep()'s FOR j loop). FLIP's wait locks every pass to the raster again, so a start phase moves a $46 write by the wait's own poll step only, and 36 phases are nearly one sample; where the writes land
+// follows from the length of the pass, which any change in the VM's loop code moves (night fix C: FOR_POP + 78 T; docs/parts/NIGHT_FIXES_code_review.md). Another base is a new set of lines.
+export const BASES = Array.from({ length: 40 }, (_, i) => 21 + i);
 const BANDS = ['0-38', '39', '40-255', '256-261'];
-// The phase scan of the sweep units. run(patch, delay) is a playSweep. The real ROM must be right at phase 0 (flips, 12 pictures, nothing wrong); a band phase 0 misses is looked for at the other phases (the real ROM must be right at each,
-// first hit wins); each mutant must be caught (a frame wrong) at some phase, and where that is not phase 0 the real ROM is run at that phase as a control. No assertion about the real ROM is weakened.
-export function sweepScan(run, mutants) {
+// The phase scan of the sweep units. run(patch, delay, base) is a playSweep; base is the unit's own pass length. The real ROM must be right at phase 0 (flips, 12 pictures, nothing wrong); a band that run misses is looked for at the other pass lengths, then at the other phases (the real ROM must be right at each,
+// first hit wins); each mutant must be caught (a frame wrong) at some start, and where that is not the first one the real ROM is run at that start as a control. No assertion about the real ROM is weakened.
+export function sweepScan(run, mutants, base = 30) {
+  const STARTS = [[0, base], ...BASES.filter((b) => b !== base).map((b) => [0, b]), ...PHASES.slice(1).map((d) => [d, base])];
+  const at = ([d, b]) => `phase ${d} T${b === base ? '' : `, base ${b}`}`, all = `any of the ${BASES.length} pass lengths or ${PHASES.length} start phases`;
   const bad = [], notes = [], good = (r) => r.flips >= 290 && r.pictures === 12 && !r.wrong.length;
-  const s = run(null, 0), h = bands(s.log);
+  const s = run(null, 0, base), h = bands(s.log);
   if (!good(s)) bad.push(`sweep: ${s.flips} flips, ${s.pictures} pictures, ${s.wrong.slice(0, 2).join(', ')}`);
   for (const b of BANDS) {
     if (h[b]) continue;
     let found = null;
-    for (const d of PHASES.slice(1)) {
-      const r = run(null, d);
-      if (!good(r)) { bad.push(`sweep at phase ${d} T: ${r.flips} flips, ${r.pictures} pictures, ${r.wrong.slice(0, 2).join(', ')}`); found = -1; break; }
-      if (bands(r.log)[b]) { found = d; break; }
+    for (const st of STARTS.slice(1)) {
+      const r = run(null, ...st);
+      if (!good(r)) { bad.push(`sweep at ${at(st)}: ${r.flips} flips, ${r.pictures} pictures, ${r.wrong.slice(0, 2).join(', ')}`); found = -1; break; }
+      if (bands(r.log)[b]) { found = st; break; }
     }
-    if (found === null) bad.push(`no write in band ${b} at any of the ${PHASES.length} start phases`);
-    else if (found > 0) notes.push(`band ${b} reached at phase ${found} T`);
+    if (found === null) bad.push(`no write in band ${b} at ${all}`);
+    else if (found !== -1) notes.push(`band ${b} reached at ${at(found)}`);
   }
   for (const [name, patch] of mutants) {
     let caught = null;
-    for (const d of PHASES) { const r = run(patch, d); if (r.wrong.length) { caught = { d, n: r.wrong.length }; break; } }
-    if (!caught) { bad.push(`the mutant ${name} passes at all ${PHASES.length} start phases (0-140 T)`); continue; }
-    if (caught.d > 0 && !good(run(null, caught.d))) bad.push(`the real ROM is wrong at phase ${caught.d} T (the mutant ${name} was caught there)`);
-    notes.push(`${name}: ${caught.n} frames wrong at phase ${caught.d} T`);
+    for (const st of STARTS) { const r = run(patch, ...st); if (r.wrong.length) { caught = { st, n: r.wrong.length }; break; } }
+    if (!caught) { bad.push(`the mutant ${name} is not caught at ${all}`); continue; }
+    if (caught.st !== STARTS[0] && !good(run(null, ...caught.st))) bad.push(`the real ROM is wrong at ${at(caught.st)} (the mutant ${name} was caught there)`);
+    notes.push(`${name}: ${caught.n} frames wrong at ${at(caught.st)}`);
   }
   return { bad, notes, s };
 }

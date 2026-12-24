@@ -10,6 +10,7 @@ export default async function run(ctx) {
     const k = kit(ctx, { patch });
     k.program(['SPRITE 0, 0, 0, 1', 'FOR i = 1 TO 4000', 'MOVE 0, i, i : SPRITE 1, i, i, 1', 'NEXT i', 'INPUT a$']); k.go();
     const seen = k.frames(300, () => [0, 1].map((n) => { const r = k.v.sprite(n, true); return [r[0] | (r[1] << 8), r[2] | (r[3] << 8)]; }));
+    k.m.setSpeed(8); k.wait();   // to the INPUT: a unit may not end inside a far call (the end-of-unit invariant), and about 1 frame end in 5 of this loop is in bank 5
     return { values: new Set(seen.map((s) => s[0][0])).size, torn: seen.flat().filter(([x, y]) => x !== y).length };
   };
   const real = torn(null), mutant = torn(noGoOff);
@@ -25,8 +26,8 @@ export default async function run(ctx) {
     if (new Set(seen.map(([b]) => b[0])).size !== 12 || wrong.length) bad.push(`${speed}x: ${wrong.length} frames with the wrong place (${wrong.slice(0, 2).map(([b, x]) => `picture ${b[0]} x ${x}`).join()})`);
   }
   // FLIP : MOVE with the write placed in each band (faster FLIP wait)
-  const move = (patch, d) => { const k = kit(ctx, { patch }); return playSweep(k, 'MOVE 0, b, 0', () => k.v.sprite(0, true)[0], 1, 29, d); };   // base 29: this verb's passes then also land at line 39 (at some start phase; the scan below covers the others)
-  const sc = sweepScan(move, [['fastAlways', fastAlways]]);
+  const move = (patch, d, base) => { const k = kit(ctx, { patch }); return playSweep(k, 'MOVE 0, b, 0', () => k.v.sprite(0, true)[0], 1, base, d); };
+  const sc = sweepScan(move, [['fastAlways', fastAlways]], 29);
   bad.push(...sc.bad);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join('; ') : `no half record in 300 frames (${real.values} positions; the mutant has ${mutant.torn}); FLIP : MOVE shows with the next FLIP at 1x and 8x; a sweep over every band right (${sc.notes.join('; ')})` };
 }

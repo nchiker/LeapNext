@@ -138,3 +138,52 @@ Other ways a press is lost, all [R]:
 - With its fix taken out (scratch copy), each of `fix-forpop`, `fix-bindcache`, `fix-arrkw`, `fix-nosprite` and `fix-copypic` fails [P].
 - The renewed pins (`p21-layout`, `p64-pointer-list`, `p35-copy`, `p44-closure`) add only the new names and counts.
 - Through `tests/run.mjs`, by name, 3 jobs: 57 units passed, 0 failed; 10 more were skipped as unchanged since their last pass on this build. They are the size, layout, entry, gate and watched-address units, the six new units and their neighbours. `p21-layout`, `p64-pointer-list` and `p125b-errors` had no saved pass before this and pass now.
+
+## Addendum: stop ruling on `t2:p71-with-flip` (Opus, 2026-12-24)
+An existing unit failed twice (RUNBOOK section 7). Traced in clones outside the repo; nothing in the main tree was changed except this file. Marks as above.
+
+**Ruling: the ROM is right, the unit's way of looking for line 39 is wrong. Keep fix C. Apply patch 1 below; patches 2 and 3 are recommended.**
+
+### Which commit
+`fa98f4a` (fix C, `FOR_POP` on an empty stack) [P].
+
+| Commit | Build | `p71-with-flip` |
+|---|---|---|
+| `ce702a7` | `788668f8dc1e` | passes |
+| `88b2127` (fix A) | `788668f8dc1e` | passes |
+| `fa98f4a` (fix C) | `3a46d53a8752` | "no write in band 39 at any of the 36 start phases" |
+| `2672264` (fix E) | `3a46d53a8752` | the same |
+
+The commits after `2672264` were not run one by one. The ROM of `33d5e81` (`a834f5413db2`) also has no write in line 39 at the unit's own pass length.
+
+### Why
+- Fix C makes `OP_FOR_POP` call `FOR_POP_TOP`: 78 T more each time a `FOR` loop ends [R]. The unit's sweep ends two inner loops in every pass, so a pass is 156 T longer. A raster line is 224 T.
+- Of the 300 FLIPs in the sweep, two wrote `$46` in line 39 before, 202 T and 131 T into the line. After fix C the same two come at 368 T and 322 T, past its end, and no other write takes their place [P].
+- FLIP's own code (bank 5, `.wait`) did not change, and no pad or interrupt change is involved. All pictures and camera values stay right in every run.
+- The unit's wrong assumption: that 36 start phases (0-140 T) are 36 different samples. FLIP's wait locks each pass to the raster again, so in the phases measured (0, 20, 40, 60 T) a write near line 39 moved by about 130 T at most. **The length of the pass decides which lines are hit.** `p71-flip-rate` met this in P12.1 and got a second lever (`BASES`); the shared `sweepScan` did not. My P9.1 ruling (phases only) was not enough here.
+
+### Patch 1, required: `p71-band-scan.patch`
+- `tests/lib/p71.mjs`: `sweepScan` looks for a missing band, and for a mutant not yet caught, at pass lengths 21-60 first and then at the 36 phases. The real ROM must still be right in every run, and is run as a control wherever a mutant is caught away from the first start.
+- `p71-with-flip` and `p72-latch` pass their own length (30 and 29) and take the scanned one.
+- Nothing is removed or loosened. The band must still be reached, and 10 of the first 16 lengths (21-36) reach line 39 [P].
+
+### Patch 2, recommended: `p71-band-scan-2-optional.patch` (on top of 1)
+- **`p71-with-flip` also gets the mutant `fastAt40`,** which is wrong in line 39 only. The band check alone does not prove that line: at length 21 the write lands so late that `fastAt40` looks right too. The old passing run at `ce702a7` had the same gap [P]. With the patch it is caught at length 25, with the real ROM right there.
+- **`p71-flip-rate`'s band check gets the same second lever.** At `33d5e81` it passed only through start phase 60 T.
+- Cost: `p71-with-flip` goes from about 70 s to 180 s on the loaded machine.
+
+### Patch 3, recommended: `p72-latch-end.patch` (separate fault, found on the way)
+- `p72-latch` **fails at `4315f2c`**, with and without patch 1: "a command bank (5) is shown over slot 1". It passes at `33d5e81` and `fd3881c` [P].
+- Cause: the unit stops its first machine in mid-program after 300 frames. About 1 frame end in 5 of that loop is inside bank 5 (60 of 340), and the end-of-unit check then reports it. This is chance, not a ROM fault.
+- The patch lets the program run on to its `INPUT` before the unit ends. The samples and the check stay as they are.
+
+### Verified [P]
+- Patches 1 + 2 + 3 on `fd3881c`, through `tests/run.mjs`: `p71-with-flip`, `p71-flip-rate`, `p72-latch` pass.
+- Patch 1 alone: `p71-with-flip` at `33d5e81` and `4315f2c`, `p72-latch` at `33d5e81` and `fd3881c` pass.
+- Patch 3 with patch 1 at `4315f2c`, where `p72-latch` failed: passes.
+- `fix-forpop` and `p71-camera` pass at `4315f2c` with patch 1. No full run, no T5. Not tried on a Pi 400.
+
+### Rule for later
+If a sweep unit misses a band after a change outside FLIP, look at the pass length, not the start phase. Do not tune the ROM to the unit.
+
+Patches (session scratch directory, apply with `git apply` in the order 1, 2, 3): `/tmp/claude-1000/s/668423465741/scratchpad/p71trace/`. That directory does not survive a reboot.
