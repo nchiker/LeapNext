@@ -16,7 +16,7 @@ fallback and no run-time check of `$40`.
 1. `docs/SCLD2_DRAWING_BRIEF.md`: sections 3 to 8 (rules), 13 (what LeapNext takes out), 14 (to check), 15 (owner's
    answers, all yes, 2026-12-23), 16 (build order).
 2. `docs/LEAPNEXT_CHANGES.md` rows 11 to 14, and `docs/SCLD2_REGISTERS.md`.
-3. `docs/FPGA_DRAWING_BRIEF_CHECK.md`: LeapNext's answers of 2026-12-22 (find it in Hardware-IDE or this repo).
+3. This repo's `docs/FPGA_DRAWING_BRIEF_CHECK.md`: LeapNext's answers of 2026-12-22.
 
 ## Scope and expected gain (brief section 13; estimates, not measured here)
 | Replace | Removes | Note |
