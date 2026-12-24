@@ -1,6 +1,6 @@
 // P6.6b t2:p66-session (docs/parts/P6.6.md 3, 6): SAVE "x" ALL and LOAD "x" ALL: the file's layout, the text part with its padding, the program brought back, and what a plain LOAD makes of a session file.
 import { pathToFileURL } from 'node:url';
-import { ticks } from '../../tools/machine.mjs';
+import { ticks, pressKeys, runFrames, runUntil, typeKeys } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
 import { kit, lns, parse, text, latin, int, arr, num, sval, entry, TICKS_PER_FRAME } from '../lib/p66.mjs';
 
@@ -120,19 +120,27 @@ export default async function run(ctx) {
     const after = out(); if (after !== before) bad.push(`wide: ${after.slice(-60)}, wanted ${before.slice(-60)}`);
     notes.push('300 numbers and 300 strings (ids over 252): all back');
   }
-  // ---- after STOP inside a PROC: parameters, locals and array parameters as PRINT shows them (3.1, L7) ----
+  // ---- after BREAK inside a PROC: parameters, locals and array parameters as PRINT shows them (3.1, L7) ----
   {
     const k = kit(ctx, bad);
-    k.F.setProgram(['x = 7', 's$ = "out"', 'DIM m(3)', 'DIM w$(2,4)', 'CALL f(1, "in", m(), w$())', 'END', 'PROC f(x, s$, q(), r$(); y)', 'y = 9', 'q(1) = 5', 'r$(1) = "ab"', 'STOP', 'ENDP']);
-    k.F.type('RUN'); k.F.dismiss();
-    const ask = ':PRINT x; " "; s$; " "; y; " "; m(1); " "; w$(1)';
+    k.F.setProgram(['x = 7', 's$ = "out"', 'DIM m(3)', 'DIM w$(2,4)', 'CALL f(1, "in", m(), w$())', 'END', 'PROC f(x, s$, q(), r$(); y)', 'y = 9', 'q(1) = 5', 'r$(1) = "ab"', 'PRINT "go"', 'FOR i = 1 TO 30000', 'NEXT i', 'ENDP']);
+    // RUN, then BREAK while the PROC's loop runs
+    typeKeys(k.m, k.SY, [...latin('RUN'), 13], { maxInstr: 300_000_000 });
+    for (let i = 0; i < 100 && !k.F.rows().slice(0, 23).includes('go'); i++) runFrames(k.m, 5);
+    if (!k.F.rows().slice(0, 23).includes('go')) bad.push(`PROC: the loop never started: ${k.F.rows().filter((x) => x).join('|').slice(-120)}`);
+    pressKeys(k.m, [[0, 0], [7, 0]], true); runFrames(k.m, 5);
+    if (runUntil(k.m, [k.S('IO_READ_KEY')], { maxInstr: 300_000_000 }).status !== 'HIT') bad.push('PROC: BREAK did not stop the loop');
+    pressKeys(k.m, [[0, 0], [7, 0]], false);
+    if (!k.F.row23().startsWith('BREAK')) bad.push(`PROC: "${k.F.row23()}", wanted BREAK; ${k.F.rows().filter((x) => x).join('|')}`);
+    k.F.dismiss();
+    const ask = ':PRINT x; " "; s$; " "; y; " "; m(1); " "; w$(1); " "; q(1); " "; r$(1)';
     const out = () => { k.F.type(ask); const r = k.F.rows().slice(0, 23).filter((x) => x).join(''); k.F.dismiss(); return r; };
     const before = out();
-    if (!before.includes('1 in 9 5 ab')) bad.push(`PROC set-up: ${before.slice(-60)}`);
+    if (!before.includes('1 in 9 5 ab 5 ab')) bad.push(`PROC set-up: ${before.slice(-60)}`);
     k.chk('SAVE "proc" ALL', 'SAVED');
     k.F.type('NEW'); k.chk('LOAD "proc" ALL', 'LOADED');
     const after = out(); if (after !== before) bad.push(`PROC: ${after.slice(-60)}, wanted ${before.slice(-60)}`);
-    notes.push('after STOP in a PROC with a number, a string, two array parameters and a local: as PRINT showed them');
+    notes.push('after BREAK in a PROC with a number, a string, two array parameters and a local: as PRINT showed them');
   }
   // ---- time: 1,000 variables, and a large program with large arrays (frames at 1x, less what the typing alone takes) ----
   {
