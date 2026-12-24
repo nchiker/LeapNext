@@ -112,15 +112,21 @@ VM_FOR_POP_OTHER:
     DW WHEN_E_FORPOP
     jp (iy)
 
-; VM_OP_EXT_W2's tail (A = opcode - 120, not 2): 3 = WHEN_ON, 4 = WHEN_OFF [handler lo][hi][bank], 5 = opcode 125 (P12.5b); all else is illegal.
+; VM_OP_EXT_W2's tail (A = opcode - 120, not 2): 3 = WHEN_ON, 4 = WHEN_OFF [handler lo][hi][bank], 5 = opcode 125 (P12.5b), 6 = PLAY, 7 = COPY from a picture; all else is illegal.
 VM_OP_EXT_W3:
     cp 6
     jp z,OP_PLAY                        ; P12.4: 126, before the bank-0 call
-    jp nc,VM_ERR_ILLEGAL_OPCODE
+    jp nc,OP_COPY_PIC                   ; night fix H
     rst $30
     DB 0
     DW WHEN_E_OP
     jp (iy)
+; COPY x0,y0,x1,y1 TO tx,ty,picture (opcode 127): the seventh value lies in S5_A0 + 12; bank 5 reads it when the opcode behind VM_IP is this one.
+OP_COPY_PIC:
+    cp 7
+    jp nz,VM_ERR_ILLEGAL_OPCODE
+    ld b,7
+    jp OP_COPY_BOX.go
 
 ; VM_PARAM_SAVE_PUSH's end: DE = the frame's end. A saved record that is not FLOAT has dead float bytes: the variable's id (lo, h = 0) goes into the first two, for the trap's unwind.
 VM_PARAM_ID:

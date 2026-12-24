@@ -1104,6 +1104,29 @@ B5_CLAMPH:
 ; ---- COPY ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 ; COPY x0,y0,x1,y1 TO tx,ty: the chip's command 5. The source corners are ordered and each moved to the nearest edge (as the PLOT family); w = x1 - x0 + 1, h = y1 - y0 + 1; the destination is signed 16-bit and
 ; the chip cuts what falls outside. Modes 1-2: when the copy is a whole-cell one (everything a multiple of 8) the chip moves the cell records too, so every destination cell's shadow is read back (I1).
+; Night fix H: B5_COPYX (the entry) answers carry = the picture number of COPY's seventh value is not 0 or 1 (nothing drawn). Chip parameter 14: bit 7 = take the source from picture bit 0 (HW core scld2.js copy), 0 = the drawn one.
+B5_COPYX:
+    ld hl,(VM_IP)
+    dec hl
+    ld a,(hl)
+    cp 127                                  ; OPC_COPY_PIC (the compiler)
+    ld c,0
+    jr nz,.from
+    ld hl,(S5_A0+12)                        ; the picture (read before S5_X0, the same cell, is written)
+    ld a,l
+    and $FE
+    or h
+    scf
+    ret nz
+    ld a,l
+    or $80
+    ld c,a
+.from:
+    ld a,c
+    ld (S5_FL),a                            ; (a box statement's scratch: free here)
+    call B5_COPY
+    or a
+    ret
 B5_COPY:
     call PX_LIMITS
     ld hl,(S5_A0)
@@ -1156,8 +1179,9 @@ B5_COPY:
     ld a,(S5_A0+11)
     out (CH_DAT),a
     xor a
-    out (CH_DAT),a                          ; 12-14: no key colour, the drawn picture
+    out (CH_DAT),a                          ; 12-13: no key colour; 14: the source picture
     out (CH_DAT),a
+    ld a,(S5_FL)
     out (CH_DAT),a
     SELR CR_CMD
     ld a,5

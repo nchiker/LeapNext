@@ -31,7 +31,7 @@ B5_TAB_BLOCK:    JP B5_BLOCK                 ; $201C
 B5_TAB_FRAME:    JP B5_FRAME                 ; $201F
 B5_TAB_INVERT:   JP B5_INVERT                ; $2022
 B5_TAB_CPLOT:    JP B5_CPLOT                 ; $2025
-B5_TAB_COPY:     JP B5_COPY                  ; $2028
+B5_TAB_COPY:     JP B5_COPYX                 ; $2028
 B5_TAB_MOTION:   JP B5_MOTION                ; $202B (P7.1)
 B5_TAB_HW:       JP B5_HW                    ; $202E (P10.1)
     ASSERT B5_TAB_PALETTE == B5_E_PALETTE && B5_TAB_PRINT == B5_E_PRINT

@@ -3235,14 +3235,17 @@ COMPILE_COPY:
         call COMPILE_ARGS
         call CHK_ERR
         ld a,(TOK_TYPE)
-        cp TOK_COMMA            ; a 7th value (the picture number): not built
-        jr z,.not_yet
+        cp TOK_COMMA            ; a 7th value: the picture the box is taken from (night fix H)
+        jr z,.pic
         ld a,OPC_COPY_BOX
-        rst $20
+.emit:  rst $20
         ret
-.not_yet:
-        ld a,NOT_YET_CODE
-        jp COMPILE_RAISE_ERROR
+.pic:   rst $08                 ; consume ','
+        call COMPILE_EXPR
+        call CHK_ERR
+        ld a,OPC_COPY_PIC
+        jr .emit
+OPC_COPY_PIC    EQU 127         ; outside the registry's table, as 120-126 (rom/ln_when.asm)
 
 ; P8.1: FILES ["volume"]: the opcode takes one string; a bare FILES pushes "" (OPC 17 = push string literal, length 0). DELETE s$.
 COMPILE_FILES:

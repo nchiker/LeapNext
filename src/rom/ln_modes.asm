@@ -256,10 +256,11 @@ OP_CPLOT:
         jp (iy)
 OP_COPY_BOX:
         ld b,6
-        call GFX5_ARGS
+.go:    call GFX5_ARGS
         rst $30
         DB 5
-        DW B5_E_COPY
+        DW B5_E_COPY            ; carry = a picture number that is not 0 or 1 (only after OP_COPY_PIC): error 14, nothing copied
+        jp c,VM_ERR_RANGE14
         jp (iy)
 ; B = the count (1-6): pops B values into S5_A0 (the first) ... in order. Out: A = the print attribute, B = CURRENT_OVER. Destroys the other registers.
 GFX5_ARGS:
