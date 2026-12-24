@@ -18,12 +18,14 @@ Step 13 (final speed check, Pi 400 run, typed test, release), PLAN 5.3. Never to
 ## Next
 1. Step 13 (final speed check, Pi 400 run, typed test, release). For the typed test the owner first approves copying the three ROM files into Hardware-IDE `roms/`.
 - Lead from the FPGA 8x session: one `N` press held 120 ms after ENTER was lost on the board. A rare way to lose a press was found and fixed (night fix G); it does not explain that report well.
-2. Owner's typed test (T6) owed for steps 2-10, P12.9, 11a, 11b, 12 and the night additions: all in `docs/T6_CHECKLIST.md` (build `e041676ca8f1`). The lab still holds `529648463a2b` (read 2026-12-24); PC Shift+6 types `^` there now. Does not block the next step.
+2. Owner's typed test (T6) owed for steps 2-10, P12.9, 11a, 11b, 12 and the night additions: all in `docs/T6_CHECKLIST.md` (build `e041676ca8f1`). The lab has this build (Hardware-IDE `070eb0d`, not pushed); PC Shift+6 types `^` there now. Does not block the next step.
 3. FPGA: separate sessions, with meeting points after W1 (LeapNext on the board at 4x), at the storage brief (LeapNext checks it) and after W3 (8x). Source: Hardware-IDE `docs/HANDOFF_FPGA_RUN.md` (read only).
 4. The manual is `docs/MANUAL.md`; `MANUAL_NOTES.md` is its source notes (newer facts go to the manual).
 5. Owner may pick: the HW-ROM cross-check, the rest of `docs/IMPROVEMENTS.md`.
 
 ## Known faults (not fixed)
+- `DIMN` is wrong for a size over 32,767 (`DIM a(40000)` gives -25536). Seen at night row 4, in the simulator.
+- After BREAK in a `PROC` with a local array of a stored array's name, typed statements show the local one if no `DIM` of that name is outside the `PROC` (night fix F covers only the other case). Seen at night row 4.
 - Array elements past subscript 32,767 cannot be reached (error 11), though `DIM` accepts sizes up to 65,535 (older than 11b). `DIMN` of such an array is wrong (`DIM a(40000)` gives -25536).
 - Found writing the manual (2026-12-24, simulator; not judged): a key pressed during a run and not read dismisses the last screen at once; after BREAK in a `PROC` whose local array has a stored array's name, typed statements show the local if no `DIM` of that name is outside the `PROC` (night fix F covers the case with one).
 

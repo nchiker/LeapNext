@@ -2,10 +2,8 @@
 
 **ROM build:** `e041676ca8f1` (`out/build/`, 2026-12-24). The id is the start of the SHA-256 of `leapnext-0.rom`.
 
-**Before you start: the lab does not have this build.** Hardware-IDE `roms/leapnext-0.rom` is still `529648463a2b` (checked
-2026-12-24, read only). The new ROM is three files, `leapnext-0.rom`, `leapnext-1.rom` and `leapnext-banks.bin`, from
-`~/Projects/LeapNext/out/build/` into Hardware-IDE `roms/`. That is a write to Hardware-IDE and **needs your approval**.
-The lab's "your ROM" files cannot be used instead: they leave out the bank file. On the old ROM, sessions 1 to 3 will not work.
+**Before you start:** reload the lab page and choose LeapNext. The lab has this build (Hardware-IDE `070eb0d`,
+2026-12-24; file hashes checked, the lab not started).
 
 Type on the browser simulator (the lab) with a PC keyboard. Sessions are about 10 minutes (times are estimates). The
 newest and least tried come first. Not tried on a Pi 400.
