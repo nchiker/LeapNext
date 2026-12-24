@@ -288,7 +288,7 @@ IF x <> 0 AND 1 / x > 1 THEN PRINT "big"
 PRINT 2 + 3 * 4; " "; -2 ^ 2; " "; "ab" + "cd"
 ```
 
-## Reading the reference
+### Reading the reference
 
 Each entry gives the form, what it takes, what it does, the errors and an example. In the forms, `[ ]` marks an optional part and `...` a repeat. "Compile" errors (`SYNTAX ERROR n`) stop the program before anything runs; "run" errors (`RUNTIME ERROR n`) stop it at that line. Two compile errors apply almost everywhere and are not repeated in each entry: 3 (a number where a string is needed, or the reverse) and 22 or 28 (a missing comma). Blocks marked `basic` are complete programs.
 
@@ -1714,7 +1714,7 @@ Known faults:
 | `ABS` | function | ABS, SGN, INT (section 8) |
 | `ACS` | function | SIN, COS, TAN, ASN, ACS, ATN (section 8) |
 | `ALL` | sub-word | SAVE ... ALL, LOAD ... ALL (program and variables) (section 4) |
-| `AND` | keyword | AND, OR, NOT (section Reading the reference) |
+| `AND` | keyword | AND, OR, NOT (section 5) |
 | `ARRAY` | sub-word | SAVE ... ARRAY, LOAD ... ARRAY (arrays) (section 4) |
 | `ASN` | function | SIN, COS, TAN, ASN, ACS, ATN (section 8) |
 | `AT` | keyword | AT, TAB (section 9) |
@@ -1793,10 +1793,10 @@ Known faults:
 | `NETID` | keyword | NETID (section 14) |
 | `NEW` | command | NEW (section 3) |
 | `NEXT` | keyword | FOR, TO, STEP, NEXT (section 6) |
-| `NOT` | keyword | AND, OR, NOT (section Reading the reference) |
+| `NOT` | keyword | AND, OR, NOT (section 5) |
 | `ON` | sub-word | SELECT ON, END SELECT (section 6) |
 | `OPEN` | function | OPEN, CLOSE, FPRINT, FLINE$, FEOF (section 14) |
-| `OR` | keyword | AND, OR, NOT (section Reading the reference) |
+| `OR` | keyword | AND, OR, NOT (section 5) |
 | `OUT` | keyword | IN, OUT (section 15) |
 | `OVER` | keyword | BRIGHT, FLASH, INVERSE, OVER (section 9) |
 | `PALETTE` | keyword | PALETTE (section 9) |
