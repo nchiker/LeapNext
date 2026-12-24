@@ -37,6 +37,7 @@ Step 13 (final speed check, Pi 400 run, release), PLAN 5.3. Never touch `~/2068-
 1. Offered improvements not yet picked: `docs/IMPROVEMENTS.md`.
 
 ## Owner decisions taken, not yet built
+- 2026-12-24: drawing moves to the video chip's commands and the old routines go, with no fallback (`docs/HANDOFF_DRAWING.md`).
 - 2026-12-22: `FILL` in modes 3-6 will spread only over the seed's colour. Recommended: switch when the chip command arrives (the timing is still open).
 - 2026-12-23: step 11 variables also load after a ROM update (`P6.6.md`).
 
