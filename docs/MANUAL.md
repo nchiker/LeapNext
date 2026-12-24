@@ -65,7 +65,7 @@ A program is a list of lines. There are no line numbers.
 ### Keys
 | Key | Does |
 |---|---|
-| ENTER | stores the line, goes to the next |
+| ENTER | stores the line, goes to the next (`FILES` on the empty last line runs at once: see below) |
 | Left, Right (CAPS SHIFT + 5, 8) | move the cursor |
 | Up, Down (CAPS SHIFT + 7, 6) | previous or next line |
 | DELETE (CAPS SHIFT + 0) | deletes the character before the cursor |
@@ -98,7 +98,8 @@ dismisses the program's last screen as soon as the program ends.
 
 ### Lines, stored and immediate
 
-- A typed line is stored as a program line.
+- A typed line is stored as a program line, with one exception: `FILES`.
+- On the empty line after the last one, ENTER on a line whose first word is `FILES` runs it at once, as `:FILES` does, with or without a drive (`FILES`, `FILES "m:"`). The word may be in either case and have spaces before it; after it comes the end of the line, a space or a `"`. On a line that is already in the program, or on an inserted line, ENTER stores it. To put `FILES` into a program, see `FILES` in section 14.
 - A line that starts with `:` is not stored: it runs at once. `:PRINT x` is an example.
 - `RUN`, `LIST`, `NEW`, `SAVE`, `LOAD` and `VERIFY` are commands and are typed without the colon. Any other statement typed without a colon is stored in the program.
 - After a program stops, its variables stay. `:PRINT x` and `:GOTO label` use them. Any change to the program ends this.
@@ -1436,6 +1437,13 @@ Lists file names, sizes and free bytes, on `c:` unless you give a drive. The arg
 FILES
 ```
 
+Typed on the empty line after the last one, this runs at once. To put `FILES` into a program, either:
+
+- type it and press Up (not ENTER) at its end: the line is stored (Down twice goes back to the empty last line); or
+- go to the line it should come before, press CAPS SHIFT + ENTER to insert a blank line, type it there and press ENTER.
+
+In an empty program Up does nothing, and there is no line to insert before: type the line that will follow `FILES` first, then use the second way.
+
 ### `DELETE`
 
 ```text
@@ -1447,8 +1455,9 @@ Erases a file; give the extension. Run 22 if it is not there.
 ```basic
 h = OPEN("old.txt", "w") : CLOSE h
 DELETE "old.txt"
-FILES
 ```
+
+`RUN` it, then type `FILES`: `old.txt` is not listed.
 
 ### `COPY` (files)
 
@@ -1461,8 +1470,9 @@ Copies a file; give the extensions. Run 22 source not found; 30 copy onto itself
 ```basic
 h = OPEN("a.txt", "w") : FPRINT h, "hi" : CLOSE h
 COPY "a.txt" TO "b.txt"
-FILES
 ```
+
+`RUN` it, then type `FILES`: both files are listed.
 
 ### `RAMDISK`
 
@@ -1474,9 +1484,9 @@ Makes the RAM disk `m:` (up to 1024). `RAMDISK 0` removes it, with its files. A 
 
 ```basic
 RAMDISK 64
-FILES "m:"
-RAMDISK 0
 ```
+
+`RUN` it, then type `FILES "m:"`: the RAM disk is empty, so only the free bytes show. `:RAMDISK 0` removes it.
 
 ### `OPEN`, `CLOSE`, `FPRINT`, `FLINE$`, `FEOF`
 
