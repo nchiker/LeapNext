@@ -51,6 +51,21 @@ export default async function run(ctx) {
     k.key(13); k.end();
   }
   {
+    // LOAD ... PICTURE: the same mode keeps the windows open and overwrites what they show; another mode closes them
+    const lines = ['PRINT "picture"', 'SAVE "P2" PICTURE', 'CLS', WIN, 'LOAD "P2" PICTURE', 'INPUT a$', 'MODE 4 : SAVE "P4" PICTURE : MODE 2', WIN, 'LOAD "P4" PICTURE', 'INPUT b$'];
+    const k = kit(ctx, { disk: diskHost() }); k.prog(lines); k.go();
+    is('LOAD PICTURE, same mode', [k.ve(), k.state().cur, k.state().open, k.sel(), k.screen().slice(0, 2)], [0, 1, 1, 0, ['picture', '']]);
+    k.key(13);
+    is('LOAD PICTURE, another mode', [k.ve(), closed(k)], [0, [0, 0, 0, [64, 24]]]);
+    k.key(13); k.end();
+  }
+  {
+    // Reset in a waiting program with a window open: the warm start closes them
+    const k = ended([WIN, 'INPUT q$']);
+    k.m.reset(); runFrames(k.m, 200);
+    is('Reset', [closed(k), k.rec(1)[2]], [[0, 0, 0, [64, 24]], 0]);
+  }
+  {
     const k = ended([WIN], patchBank(5, 'B5_MOTION.exit', 8, [0xB7, 0x28], [null, 0x18]));
     if (k.state().open === 0) bad.push('the mutant without the close at exit passes');
   }
