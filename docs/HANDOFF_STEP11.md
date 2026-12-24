@@ -28,7 +28,7 @@ it is built**. Owner decision: variables also load after a ROM update.
 ## 3. Lessons from this session
 - A change to where the ROM waits or ends a run can break the test harness's end detection (`tests/lib/t3.mjs`
   `atEndWait`). Run a few t3r units after touching it; the builder's sound units did not catch 968 failures.
-- `t1:p62-isr` takes about 15 minutes alone and can hit the runner's 20-minute limit under load.
+- `t1:p62-isr` hit the runner's 20-minute limit under load (13 to 29 minutes as one unit). Since 11b it is four units, `t1:p62-isr-1` to `-4`, about 5 minutes each (`docs/parts/P6.6b_code_review.md`, ruling).
 - Compiler and bank-3 size estimates have run well under; measure.
 - In auto mode, `Agent` and `SendMessage` need every value written out in a script with nothing but tool calls.
 

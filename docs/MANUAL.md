@@ -6,7 +6,7 @@ It grew from 2068 Leap V2. There is no tape, no printer, no packages and no ULAp
 Marks: **[CHECK]** means the point has not been confirmed well enough; test it before you rely on it.
 
 ## Not tried on real hardware
-- Nothing built after stage P5 (arrays, strings, numbers) has been tried on a Pi 400: pictures, sprites, file words, network, `SPEED`, keys, `REG`, `MEMCOPY`, `REPEAT`, `SELECT ON`, `WHEN ERROR`, `PLAY`, string and array parameters, the program coming back after Reset. The owner typed on a P5 build (2026-12-15).
+- Nothing built after stage P5 (arrays, strings, numbers) has been tried on a Pi 400: pictures, sprites, file words, network, `SPEED`, keys, `REG`, `MEMCOPY`, `REPEAT`, `SELECT ON`, `WHEN ERROR`, `PLAY`, string and array parameters, the program coming back after Reset, `SAVE ... ALL`. The owner typed on a P5 build (2026-12-15).
 - The behaviour described here is from the source, the design notes and the simulator.
 - On the FPGA board today:
   - `PLAY` and `SOUND 2` are silent (no second sound chip yet).
@@ -79,7 +79,7 @@ After a compile error the editor shows the bad line at once, with `LINE n`. Afte
 ### Names and drives
 - `c:` is the SD card (the default). `m:` is a RAM disk. `w:` is the web (read only). `n:` is another machine.
 - Names are 8.3: 1-8 characters, then optionally a dot and 1-3. Allowed: letters, digits, `_`, `-`. Case does not matter.
-- A program gets `.BAS` if you type no extension. `CODE` and pictures get `.TAP`, arrays get `.ARR`.
+- A program gets `.BAS` if you type no extension. `CODE` and pictures get `.TAP`, arrays get `.ARR`, a program saved with its variables gets `.LNS`.
 
 ### Programs
 ```
@@ -92,7 +92,25 @@ A `.BAS` file is plain text, one line per program line. You can write one on a P
 
 Replies: `SAVED`, `LOADED`, `VERIFIED`, `VERIFY FAILED`, `BAD FILE`, `SYNTAX ERROR`, `PROGRAM FULL`, `RUNTIME ERROR n`.
 
-`SAVE ... ALL` (save with variables) is not built. It gives `SYNTAX ERROR`.
+To keep the variables too, see below.
+
+### Program and variables
+```
+SAVE "game" ALL
+LOAD "game" ALL
+```
+These are typed commands. The file gets `.LNS` if you type no extension. A plain `LOAD` of such a file says `BAD FILE`, and there is no `VERIFY ... ALL`.
+
+- `SAVE "x" ALL` keeps the program, its variables and its arrays. `LOAD "x" ALL` brings them back.
+- A variable made by a typed statement, and not used in the program, is not brought back.
+- `RUN` starts with fresh variables, as always. Use the loaded ones from typed statements (`:PRINT x`).
+- After an edit of the program, `SAVE "x" ALL` keeps the program and the arrays loaded with `LOAD ... ARRAY` only, and says `SAVED, NO VARIABLES`.
+- If only the variables cannot be loaded, the program stays and the message is `NO VARIABLES`.
+- `LOAD "x" ALL` replaces the arrays loaded earlier with `LOAD ... ARRAY`.
+- A session file does not keep the screen, sound or open files.
+- After a ROM update variables still load.
+- After BREAK inside a `PROC`, an array parameter that stood for an array loaded with `LOAD ... ARRAY` is not kept. The array under its own name is.
+- After BREAK inside a `PROC`, the `PROC`'s own array is not kept by `SAVE ALL` if it has a stored array's name; the stored one is.
 
 ### Memory blocks
 ```

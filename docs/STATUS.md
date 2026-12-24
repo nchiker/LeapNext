@@ -1,4 +1,4 @@
-# LeapNext status (2026-12-23)
+# LeapNext status (2026-12-24)
 
 Keep this file to one page (OD20). At each close, replace what changed; do not add blocks. Everything older is in
 `docs/STATUS_HISTORY.md`, which also takes the part-log lines.
@@ -6,21 +6,20 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 ## Now
 | Item | Value |
 |---|---|
-| Last closed step | **Step 11a** (warm start), closed 2026-12-23: `65f2fcf`..`ee6bb7b`, build `fb8da0f175a4`, `ref-p66`. Before it P12.9 `256d408`..`8b494dd` |
-| In progress | **11b, stopped before T5** (2026-12-24). Built, code review fixed, two test faults fixed (`9d55dbc`, local). `--all` on it: 24 pass, **1 fail**, 2,369 skip. The fail is `t1:p62-isr`, killed at the runner's 20-minute limit twice (full CPU the second time, machine load 7-8); it has not passed on an 11b build. An existing unit failing twice goes to Opus (RUNBOOK 7). T5 and the close are not done |
-| Pushed | All of `main`, step 11a included |
-| Last full run | On `fb8da0f175a4`: 0 fail, in three parts (t3c + t3r at the fix commit; an `--all` stopped by a time limit at 23:50 UTC, no failure; an `--all` that finished, 366 pass, 0 fail, 2,026 skip). `t1:p62-isr` takes about 15 min alone and nearly hits the runner's 20-minute limit under load. T5 `--part P6.6 --column Final`: 13/13, boot 84.26 frames (`docs/SPEED.md`) |
-| Size \(free\) | On `ee6bb7b`: HOME below the shim 732 (floor 704), bank 0 1,579 (floor 1,500), bank 2 4,431, bank 3 250, bank 4 647, bank 6 1,676; bank 1 and 5 unchanged. Boot with no program 84-86 frames (limit 90); with a kept program 100 at 1,000 lines, 143 at 10,000 |
+| Last closed step | **Step 11b** (session file, `SAVE`/`LOAD "x" ALL`), closed 2026-12-24: `0306b73`..`6a1f950`, build `788668f8dc1e` (banks `b423cd3f71b8`), `ref-p66b`. Before it 11a (warm start) `65f2fcf`..`ee6bb7b` |
+| In progress | Nothing |
+| Pushed | All of `main`, step 11b included |
+| Last full run | On `788668f8dc1e`: 0 fail, in three parts (the last `--all`: 26 pass, 0 fail, 2,371 skip, units already passed on this build). `t1:p62-isr` is now four units of about 5 min each. T5 `--part P6.6b --column Final`: 13/13, boot 84.26 frames (`docs/SPEED.md`) |
+| Size \(free\) | On `788668f8dc1e`: HOME below the shim 840 (floor 704), bank 0 1,573 (floor 1,500), bank 1 5,423, bank 2 3,077, bank 3 250, bank 4 647, bank 5 1,467, bank 6 1,081. Boot with no program 84-86 frames (limit 90); with a kept program 100 at 1,000 lines, 143 at 10,000 (measured at 11a) |
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 or later has been tried on a Pi 400 |
 
 ## Start here (next session)
-First finish 11b: settle `t1:p62-isr` (Opus; slow or a hang is not known), rerun `--all`, then T5 and the close. The text below is from before 11b was built.
-11b: first a short Opus check of `P6.6.md` section 3 (RUNBOOK 12). **HOME floor:** 732 B free below the shim, floor 704, so 28 B are usable and 11b plans at least 110: its note must find the room or ask the owner before it is built. 11b's T5: `ref-p66` exists, so `--make-ref P6.6` refuses without `--force --reason`; settle the name first. Never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Name the model on every subagent call.
+Step 12 (P12.7, user windows, only if there is room), PLAN 5.3. Never touch `~/2068-Leap` or Hardware-IDE; `examples/` stays untracked. Name the model on every subagent call.
 
 ## Next
-1. 11b (session file).
+1. Step 12 (P12.7), then step 13 (final speed check, Pi 400 run, typed test, release).
 - Lead from the FPGA 8x session (not reproduced, cause unknown): one `N` press held 120 ms after ENTER was lost on the board back in the editor. Check whether the editor can miss a press that starts and ends during a redraw.
-2. Owner's typed test (T6) owed for steps 2-10, P12.9 and 11a (`docs/T6_CHECKLIST.md`; the 11a lines are in `docs/MANUAL_NOTES.md` and need build `fb8da0f175a4`; the FPGA session reports the lab holds `529648463a2b`). PC Shift+6 gets `^` in the lab's next change (Hardware-IDE). Does not block the next step.
+2. Owner's typed test (T6) owed for steps 2-10, P12.9, 11a and 11b (`docs/T6_CHECKLIST.md`; the 11a and 11b lines are in `docs/MANUAL_NOTES.md` and need build `788668f8dc1e`; the FPGA session reported the lab holds `529648463a2b`). PC Shift+6 gets `^` in the lab's next change (Hardware-IDE). Does not block the next step.
 3. FPGA: separate sessions, with meeting points after W1 (LeapNext on the board at 4x), at the storage brief (LeapNext checks it) and after W3 (8x). Source: Hardware-IDE `docs/HANDOFF_FPGA_RUN.md` (read only).
 4. Manual sentences are in `docs/MANUAL_NOTES.md` for step 13.
 5. Owner may pick: the HW-ROM cross-check, `FILES` with a string expression (L6), the rest of `docs/IMPROVEMENTS.md`.
@@ -40,6 +39,7 @@ First finish 11b: settle `t1:p62-isr` (Opus; slow or a hang is not known), rerun
 - 2026-12-23: step 11 variables also load after a ROM update (`P6.6.md`).
 
 ## For the owner to know
+- **Step 11b**: `SAVE "x" ALL` keeps the program, variables and arrays in `x.LNS`; `LOAD "x" ALL` brings them back; after a ROM update the variables still load. A variable made by a typed statement and not used in the program is not brought back. After an edit the file holds the program and `LOAD ... ARRAY` arrays only (`SAVED, NO VARIABLES`). With 1,000 variables `SAVE` takes about 3 s and `LOAD` 10 s at 1x. Opus design and code review, fixed. Not tried on a Pi 400 or the board.
 - **Step 11a**: after Reset the program comes back with `PROGRAM KEPT`; variables and the screen do not; `NEW` removes it; hold N until the picture appears to start empty; a Reset at the exact moment a line is stored or deleted, or during `LOAD`, gives an empty program. Reset also closes files and links. `LOAD` of 3,000 lines is about 2% slower. Boot 84.26 frames (82.26 before). Not tried on a Pi 400 or the board.
 - **P12.9**: built-in function names before `(` show in dark green capitals (finished lines and `LIST`). `SOUND` follows `PLAY`'s stop rules on both chips: BREAK, errors, `RUN` and `NEW` silence it; at program end a dying sound finishes and a steady one stops; typed `SOUND` keeps playing. Opus reviews done and fixed. Not looked at, not heard, not tried on a Pi 400.
 - **Step 10**: `PLAY a$[, b$[, c$]]` plays in the background on the second sound chip; `PLAY ""` stops, `PLAY()` is 1 while playing. At program end a tune without `))` finishes and a looped one stops; errors and BREAK stop all. The deepest recursion is now 10,043. `^` is SYMBOL SHIFT + H. Silent on the FPGA board (no second chip). Opus code review done and fixed. Not heard, not tried on a Pi 400.

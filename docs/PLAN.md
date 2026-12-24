@@ -357,7 +357,7 @@ Limit tests name their machine: 512K by default; 1,792K for maximums (Rev1-L8). 
 | `CODE` | **stock `.TAP` `CODE` block**: a 17-byte header of type 3 (21 bytes on file with the 2-byte length and parity), then the data, as stock `SAVE "c:x" CODE` writes it [R STORAGE.md:183-185; COMMANDS.md:60-63]. `.TAP` is the default extension for `CODE`, `.BAS` for programs; the command, not the extension, decides the format [D P2.5_note_check.md:11] | P2.5 |
 | `ARRAY` | `NAME.ARR`: `"LNA1"`, kind, number of dims, the dims, width, then the elements in P5's format | P5.3, after the element format is final |
 | `PICTURE` | HW's picture file format [R SCLD2_REGISTERS.md:451-455] | P8.2 |
-| `SAVE ... ALL` | `NAME.LNS`: program text plus a session image (run tables, data-space contents, Array Store), with a layout id | P6.6, after every memory format is final |
+| `SAVE ... ALL` | `NAME.LNS`: `$00 "LNS" 1`, the program text padded with `$00`, the Array Store entries, then the variables by name and value; no memory image and no layout id (`parts/P6.6.md` 3.2) | P6.6, built in step 11b |
 | Leap V2 tapes | not read | never |
 
 P2.1 removes Leap's tape `SAVE ... ALL`, so P2-P6 have no session file. This gap exists during development only.
