@@ -162,3 +162,5 @@ Also: `font` in the reserved-word table; 15's list in the error table gains "`FO
 - `B5_E_HW` function 10 is reached through `B5_HW_UP` (`banks/ln_font.inc`), so no bank-5 code moved.
 - Watched-address pads: bank 2's pads 4 -> 0 and 4 -> 2 B, bank 3's `PADV_12` 0 -> 1.
 - `LOAD ... CODE` is typed only (section 3.4, corrected).
+
+Measured (simulator, T-states a letter, 32-letter strings; not tried on a Pi 400 or the board): mode 2 486 without a font, 926 with one (1.9 times); mode 4 917 before this change, 952 now with the ROM font, 924 with a user font; a mode-2 window 694 before, 729 now, 701 with a font. T5 not run.

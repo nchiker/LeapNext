@@ -982,7 +982,7 @@ LOAD "thin" CODE 30000
 - The font stays until `FONT 0`, `NEW` or Reset (`NEW` keeps your own characters, but turns the font off). It is not saved with a program.
 - `FILES` listings use the font too. If the bytes at the address were not a font and the text cannot be read, type `:FONT 0`.
 - Keep the space (the first 8 bytes) blank: `DELETE` in `INPUT` prints it.
-- In modes 1 and 2 text prints more slowly while a font is set.
+- In modes 1 and 2 text prints about half as fast while a font is set.
 - `font` is a reserved word: a program that used it as a name no longer compiles.
 
 ## 10. Reference: drawing
