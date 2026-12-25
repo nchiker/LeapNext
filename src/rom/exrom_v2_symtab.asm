@@ -75,7 +75,7 @@ CSTK_LIMIT:     equ $6000               ; the compile stack's lowest byte (D3: t
     DEFINE PADV_11 0
     ENDIF
     IFNDEF PADV_12
-    DEFINE PADV_12 0
+    DEFINE PADV_12 1          ; FONT: its STMT_TABLE word moved the code by 2 B (was 0)
     ENDIF
 CS_PAD: equ PADV_1
 CS_PAD2: equ PADV_3

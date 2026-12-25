@@ -244,7 +244,7 @@ SRC_COPY:
     pop af
     or a
     ret
-    DS 4, $FF                               ; P12.7: no instruction starts at a fetch-watched address (t1:p33-banks-watched)
+    DS 2, $FF                               ; P12.7: no instruction starts at a fetch-watched address (t1:p33-banks-watched); FONT: 4 -> 2 B (the name row)
 SRC_NONE:
     xor a
     ld (hl),a

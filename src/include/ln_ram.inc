@@ -189,7 +189,7 @@ STR_EMPTY           EQU RAM_HEAP + 18     ; 1: always 0
 ; +19..+24: bank 0's scratch (HEAP_BLK, HEAP_PTR, HEAP_CLS: banks/ln_heap.inc)
     ASSERT RAM_HEAP == RAM_MGR + RAM_MGR_SIZE && RAM_HEAP + RAM_HEAP_SIZE <= RAM_WIN && RAM_STRTMP + RAM_STRTMP_SIZE == RAM_FONT
 ; FONT: the user font's copy, codes 32-127 in that order, 8 B each (the old attribute copy, free since P13.D 6a). B5_GLYPH builds an address as ($1D00 + code - 32) * 8.
-RAM_FONT            EQU $E800
+RAM_FONT            EQU $E800             ; 768: codes 32-127
 RAM_FONT_SIZE       EQU 768
     ASSERT RAM_FONT + RAM_FONT_SIZE <= RAM_ACACHE && RAM_FONT + RAM_FONT_SIZE == $EB00 && RAM_FONT == $1D00 * 8
 ; ---- P5.2 (docs/parts/P5.2.md 1.2-1.4): arrays in the data space. A locator is the 24-bit data address of an array's descriptor (0 = not DIM'd); L = address >> 13.

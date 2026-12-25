@@ -33,7 +33,7 @@ E_ERRLINE: JP B3_ERRLINE_X                              ; P6.5 e: bank 3's B3_ER
     DS $2030 - $, $FF
     INCLUDE "banks/ln_names_code.inc"
     INCLUDE "banks/ln_names_rows.inc"
-    DS 4, $FF                                            ; P12.4: the PLAY() row moved the code: no instruction at $263E, $2AAD or $2AB0 (watched fetch addresses; t2:p23-registry (5))
+    ; (FONT: the 4 B pad that stood here, for the PLAY() row, is gone: its name row moved the code by 6 B; 2 B more came off the second pad in ln_src.inc; t1:p33-banks-watched)
     INCLUDE "banks/ln_src.inc"
     INCLUDE "banks/ln_warm.inc"                          ; P6.6: warm start
     INCLUDE "banks/ln_errline.inc"                       ; P6.5 e

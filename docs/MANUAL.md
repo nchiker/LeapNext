@@ -967,17 +967,19 @@ FONT address
 
 `FONT address` makes `PRINT` and `INPUT` use your own letters. The address holds 768 bytes: 8 for each code from 32 (space) to 127, top row first, the same layout as a ZX Spectrum or TS2068 font. `FONT 0` returns to the built-in font.
 
-The address is 0 or 16384 to 40192, else error 15, and the font in use stays as it was. The bytes are not checked. LeapNext takes a copy, so you may reuse the memory afterwards; after changing the bytes, use `FONT` again. `LOAD "name" CODE address` reads a font from a file:
+The address is 0 or 16384 to 40192, else error 15, and the font in use stays as it was. The bytes are not checked. LeapNext takes a copy, so you may reuse the memory afterwards; after changing the bytes, use `FONT` again. A typed `LOAD "name" CODE address` reads a font from a file:
 
 ```text
 LOAD "thin" CODE 30000
-FONT 30000
-PRINT "Hello"
-FONT 0
+:FONT 30000
+:PRINT "Hello"
+:FONT 0
 ```
 
+`LOAD ... CODE` is a typed command: in a program it is error 24. Load the font before `RUN`; the program then says `FONT 30000`.
+
 - The editor and the bottom row always use the built-in font. Block graphics and your own characters do not change. Letters already on the screen stay as they are.
-- The font stays until `FONT 0`, `NEW` or Reset (`NEW` keeps your own characters, but turns the font off). It is not saved with a program: load it at the start of the program.
+- The font stays until `FONT 0`, `NEW` or Reset (`NEW` keeps your own characters, but turns the font off). It is not saved with a program.
 - `FILES` listings use the font too. If the bytes at the address were not a font and the text cannot be read, type `:FONT 0`.
 - Keep the space (the first 8 bytes) blank: `DELETE` in `INPUT` prints it.
 - In modes 1 and 2 text prints more slowly while a font is set.

@@ -75,7 +75,7 @@ Codes under a user font: 32-127 from the user (so 96 and 127 are the font's own,
 | `MODE`, `CLS`, windows, editor and back | kept |
 | `LOAD` of a program, `LOAD ... ALL`, `LOAD ... PICTURE` | kept |
 
-The font is not saved by `SAVE` or `SAVE ... ALL`, and does not come back after Reset with the kept program. A program that needs one says `LOAD "thin" CODE 30000 : FONT 30000`.
+The font is not saved by `SAVE` or `SAVE ... ALL`, and does not come back after Reset with the kept program. A program that needs one says `FONT 30000`, after a typed `LOAD "thin" CODE 30000` before `RUN`: `LOAD ... CODE` is a typed command only (error 24 in a program; found at build, the first draft said otherwise).
 This differs from `INK`, `PAPER` and `MODE`, which reset at each return to the editor [S `V2_RESET_DISPLAY`]; resetting the font there would make a typed `FONT` useless. It behaves like the user characters (Q1).
 
 ### 3.5 Address and errors
@@ -156,3 +156,9 @@ Also: `font` in the reserved-word table; 15's list in the error table gains "`FO
 - Is `B4_CELLS` plus `VM_SETX` enough to keep `TXT_PVEC` right on every way into a run or a typed statement?
 - Does the wide path in modes 1-2 give the same picture as the narrow one in every colour state (test 2 is the check)? Today it runs there only with a window open or high colours.
 - P13.D's stage 5 (text by the chip) was dropped. If it is ever revived, its video-memory font would need the user font too.
+
+## 12. As built (2026-12-24)
+- The review's change 8 for bank 4 (`B4_PVEC`) could not be built: T0's editor fence refuses a HOME address (`VM_PRINT_WIDE`) in bank 4. Instead the shell calls `VM_SETX` right after `B4_E_ED_LEAVE` (RUN and typed statements both pass there): 3 B of HOME, bank 4 unchanged. `B4_CELLS` is as before.
+- `B5_E_HW` function 10 is reached through `B5_HW_UP` (`banks/ln_font.inc`), so no bank-5 code moved.
+- Watched-address pads: bank 2's pads 4 -> 0 and 4 -> 2 B, bank 3's `PADV_12` 0 -> 1.
+- `LOAD ... CODE` is typed only (section 3.4, corrected).

@@ -53,7 +53,7 @@ export default async function run(ctx) {
   {
     typed(':FONT 30000'); is('on again', on(), 1);
     reset(m, k.S); k.F.wait();
-    is('Reset', [on(), [...peek(m, k.S('RAM_FONT'), 768)].some((b) => b !== 0)], [0, false]);
+    is('Reset', [on(), Array.from(peek(m, k.S('RAM_FONT'), 768)).some((b) => b !== 0)], [0, false]);
   }
   {
     // control: the run's start does not set the vector

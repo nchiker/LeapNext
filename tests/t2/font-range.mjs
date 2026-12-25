@@ -11,7 +11,7 @@ const FONT = Uint8Array.from({ length: 768 }, (_, i) => glyph(32 + (i >> 3))[i &
 export default async function run(ctx) {
   const { bad, is, result } = checker();
   const k = kit(ctx), m = k.m, R = k.S('RAM_FONT');
-  const buf = () => [...peek(m, R, 768)], on = () => k.byte('TXT_FONT');
+  const buf = () => Array.from(peek(m, R, 768)), on = () => k.byte('TXT_FONT');
   const shadows = () => { const sl = slotState(m).slots; return [0, 1, 2].map((i) => [m.memory.ram[k.S('WIN_SH') + i], sl[2 + i]]); };
   for (const a of [16384, 40192]) {
     stockPoke(m, a, FONT);
