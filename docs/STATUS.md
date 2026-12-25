@@ -16,6 +16,7 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 or later has been tried on a Pi 400 |
 
 ## Start here (next session)
+Read `docs/HANDOFF_BOARD_TEST.md`.
 Step 13 (final speed check, Pi 400 run, release), PLAN 5.3. Never touch `~/2068-Leap`; `examples/` stays untracked. Name the model on every subagent call.
 Owner's approval (2026-12-24): once the storage wait fix, `FONT` or drawing passes its tests and is ready to be tested, merge it to `main`, copy the new ROM into Hardware-IDE, and commit and push only those ROM files there. Nothing else in Hardware-IDE. Tell the FPGA session before touching it; if a merge is in progress there, wait and ask.
 
