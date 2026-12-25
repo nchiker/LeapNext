@@ -4,6 +4,8 @@ approved:** nothing is built until the owner picks it.
 
 | Date | Idea | Helps | Cost (estimate) | Fits | State |
 |---|---|---|---|---|---|
+| 2026-12-24 | Pause `FILES` at a full screen (a key goes on, BREAK stops, as `LIST` does) | a long directory can be read, now that `FILES` is typed like a command | bank 3 or HOME code in `OP_FILES`; not estimated | - | offered |
+| 2026-12-24 | Up on the empty last line of an empty program stores the typed line, as it does when the program has lines (`V2_NAV` returns early at line 0) | one rule for putting `FILES` (or any line) into a program | a few bytes in the editor's Up path; not estimated | - | offered |
 | 2026-12-12 | `[ ] \` on a bare 2068 keyboard (SYMBOL SHIFT+Y/U/D) | typing without the new keys | 0 B ROM | P4.7b | approved, in PLAN |
 | 2026-12-12 | Go to the definition of the `PROC` under the cursor | finding code | about 120 B | P4.7c | approved, in PLAN |
 | 2026-12-12 | Static check: no pointer to chunk-1 ROM data is passed into a bank call (the P4.4-2 status-message bug) | catches G2b bugs without a test reaching them | tool only, about half a day | P4.6 | offered |

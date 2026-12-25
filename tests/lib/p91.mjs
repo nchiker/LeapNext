@@ -19,6 +19,14 @@ export function kit(ctx, { disk = diskHost(), net = createPretendWeb({}), maxIns
   const wait = () => { if (runUntil(m, [iok], { maxInstr }).status !== 'HIT') throw new Error('no key wait'); };
   const key = (codes) => typeKeys(m, SY, codes, { maxInstr });
   const type = (s) => { key([...Buffer.from(s, 'latin1'), 13]); wait(); };
+  // files-now: ENTER on the append line runs a FILES line at once. A program line FILES therefore ends with Up (stores it), then Down (back to the append line). Up does nothing in an empty program,
+  // so a first line FILES goes in above a placeholder: CAPS SHIFT+ENTER inserts a line, ENTER stores it, and the placeholder is deleted.
+  const press = (...names) => { for (const n of names) { key([S(n)]); wait(); } };
+  const line = (s) => {
+    if (!/^ *files($|[ "])/i.test(s)) { type(s); return; }
+    if (peek(m, S('SRC_LINES'), 2).join() === '0,0') { type('REM'); press('KEY_CURSOR_UP', 'KEY_INSERT_LINE'); type(s); press('KEY_DELETE_LINE'); return; }
+    key([...Buffer.from(s, 'latin1'), S('KEY_CURSOR_UP')]); wait(); press('KEY_CURSOR_DOWN');
+  };
   const k = {
     m, S, SY, disk, net, type, key, wait,
     // a space dismisses the finished run's screen (or the error message); an error leaves the cursor on the failing line, so PAGE DOWN walks it to the append line before NEW
@@ -30,7 +38,7 @@ export function kit(ctx, { disk = diskHost(), net = createPretendWeb({}), maxIns
     },
     program: (lines) => {
       if (k.ran) k.clear();
-      type('NEW'); lines.forEach(type);
+      type('NEW'); lines.forEach(line);
     },
     run: () => { key([...Buffer.from('RUN', 'latin1'), 13]); wait(); runFrames(m, 2); k.ran = true; },
     go: () => key([...Buffer.from('RUN', 'latin1'), 13]),

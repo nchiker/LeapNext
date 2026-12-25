@@ -1297,6 +1297,55 @@ B4_REF_TEXT:
     DB "K of", 0
     DB "added RAM.", 0
     DB "Stopped.", 0
+; files-now (docs/parts/files-now.md): ENTER in the editor. On the append line, a line whose first word is FILES gets a ':' before the F, so the shell runs it as :FILES. Every other line leaves as it is.
+; The ret is EDITOR_EXIT's: EDITOR_LOOP keeps nothing on the stack, and V2_COMMAND_LOOP reads no register or flag from EDITOR_ENTER.
+B4_ED_ENTKEY:
+    call V2_POS_IS_APPEND
+    ret  nz                            ; an existing or inserted line: stored as typed
+    ld   hl, EDIT_LINE_BUF
+    ld   a, ' '
+.lead:
+    cp   (hl)
+    jr   nz, .word
+    inc  hl
+    jr   .lead
+.word:
+    push hl                            ; the first word's place
+    ld   de, B4_KW_FILES
+.match:
+    ld   a, (de)
+    or   a
+    jr   z, .after
+    ld   a, (hl)
+    and  $DF                           ; either case: only the letter and its lower case give the letter
+    ex   de, hl
+    cp   (hl)
+    ex   de, hl
+    jr   nz, .no
+    inc  hl
+    inc  de
+    jr   .match
+.after:
+    ld   a, (hl)                       ; FILES ends the line, or a space or a quote follows
+    or   a
+    jr   z, .yes
+    cp   ' '
+    jr   z, .yes
+    cp   '"'
+    jr   z, .yes
+.no:
+    pop  hl
+    ret
+.yes:
+    pop  hl
+    ld   de, EDIT_LINE_BUF
+    or   a
+    sbc  hl, de
+    ld   (EDIT_BUF_OFFSET), hl
+    ld   a, ':'
+    jp   EDITOR_INSERT_CHAR            ; a full line refuses it (carry, which nothing reads): stored as typed
+B4_KW_FILES:
+    DB "FILES", 0
     ASSERT $ <= B4_E_EDSTAT
     ASSERT $ <= B4_E_SETIDX
     DS B4_E_SETIDX - $, $FF

@@ -130,7 +130,11 @@ EDITOR_LOOP:
     call B4_HIST_STEP             ; P4.7b: any key but EDIT ends the recall cycle (keeps A)
     ENDIF
     cp   KEY_ENTER
+    IFDEF LN_EDITOR_BANK
+    jp   z, B4_ED_ENTKEY           ; files-now: FILES on the append line runs at once (banks/bank4-text.asm)
+    ELSE
     jp   z, EDITOR_EXIT
+    ENDIF
     cp   KEY_CURSOR_LEFT
     jr   z, .move_left
     cp   KEY_CURSOR_RIGHT
