@@ -1,12 +1,12 @@
 // store-wait t2:store-wait (docs/parts/store-wait.md): on the FPGA board a storage command moves only while its registers are looked at, so LeapNext waits for BUSY = 0 before it gives
 // a command up. The lab's part finishes by itself, so the register traffic is checked: from the BREAK (or from the command of a time-out) to the editor's key wait, the last status read
-// shows BUSY = 0, and no handle is selected and no command but ABORT is sent while the last status read showed BUSY. DELETE (BREAK, time-out) and a user CLOSE (BREAK after CLOSE; BREAK in FLUSH).
+// shows BUSY = 0, and no handle is selected and no command but ABORT is sent while the last status read showed BUSY. DELETE (BREAK, time-out) and a user CLOSE (BREAK after CLOSE; BREAK in FLUSH), close-all at the program's end (time-out).
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { kit, diskHost } from '../lib/p81.mjs';
 import { runFrames, poke, part, partHandle, isrTrace } from '../../tools/machine.mjs';
 
-const SLOW = 1500 * 400, C_FLUSH = 5, C_ERASE = 6, C_ABORT = 9;
+const SLOW = 1500 * 400, C_CLOSE = 4, C_FLUSH = 5, C_ERASE = 6, C_ABORT = 9;
 
 export default async function run(ctx) {
   const bad = [], notes = [];
@@ -49,6 +49,8 @@ export default async function run(ctx) {
   k = go('CLOSE, BREAK in FLUSH', d, ['h = OPEN("H.TXT", "w")', `FPRINT h, "${s}"`, `FPRINT h, "${s}"`, 'CLOSE h', 'PRINT 2'],
     (x) => x.user() === 1 && part(x.m, 0xC2) === C_FLUSH && busy(x), { err: 66 });
   if (k.user() !== 1 || partHandle(k.m, 0).state !== 'write') bad.push(`CLOSE, BREAK in FLUSH: FS_USER ${k.user()}, the part ${partHandle(k.m, 0).state} (the handle should stay the user's)`);
+  k = go('close-all, time-out', diskHost({ hangAfter: { method: 'close', after: 0 } }), ['h = OPEN("E.TXT", "w")', 'FPRINT h, "data"'],
+    (x) => part(x.m, 0xC2) === C_CLOSE && busy(x), { brk: false, err: 0 });
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 5).join('; ') : notes.join('; ') };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:store-wait');

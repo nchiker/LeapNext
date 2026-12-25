@@ -77,7 +77,7 @@ FW_CLOSE:
         call FS_UNWIND_ONE
         jr .d
 .brk:   call FS_WAITQ                         ; store-wait: the CLOSE, FLUSH or INFO still runs: wait for its end. The handle is still selected (FS_CLOSE) and A = its status
-        jr c,.d                               ; no end seen: the handle stays the user's
+        call FS_RD_STAT                       ; read again, also when no end was seen: a handle the part closed is not kept
         and $20
         jr nz,.d
         call FS_CLEAR
@@ -294,6 +294,7 @@ FW_CLOSE3:                                   ; E = the net CLOSE's frames (240; 
         cp 3
         jr nz,.l
         ret
-.stop:  pop de
+.stop:  call FS_WAITQ                         ; store-wait: the board's part sees the ABORT only when the running command has finished: wait for that end
+        pop de
         ret
 FWH_END:
