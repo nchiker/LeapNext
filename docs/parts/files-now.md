@@ -28,7 +28,6 @@ is stored. `DELETE`, `COPY`, `RAMDISK` do not change.
 - Not tried on a Pi 400 or on the board.
 
 ## CAT (owner, 2026-12-24)
-On the append line, ENTER on a line whose first word is `CAT` (any case, leading spaces ignored), followed by the end of the line or by optional
-spaces and a `"`, runs it as `:FILES`: `B4_ED_ENTKEY` replaces `CAT` with `:FILES` in `EDIT_LINE_BUF`, so EDIT recalls `:FILES`. Everything else is stored as
-typed. `CAT` is not a reserved word (no token, compiler or names change). A line over 252 characters has no room and is stored. `CAT` followed only by
-spaces is stored (`FILES` with trailing spaces runs). HOME 0 B; bank 4 only. Test: `t2:files-now`.
+On the append line, ENTER on a line whose first word is `CAT` (any case, leading spaces ignored), followed by optional spaces and then
+the end of the line or a `"`, runs it as `:FILES`: `B4_ED_ENTKEY` replaces `CAT` with `:FILES` in `EDIT_LINE_BUF`, so EDIT recalls `:FILES`. Everything else is stored as
+typed. `CAT` is not a reserved word (no token, compiler or names change). A line over 252 characters has no room and is stored. Trailing spaces run, as for `FILES`. HOME 0 B; bank 4 only. Test: `t2:files-now`.

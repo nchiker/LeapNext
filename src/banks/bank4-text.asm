@@ -2066,9 +2066,7 @@ B4_ED_ENTKEY:
     cp   'T'
     ret  nz
     inc  hl
-    ld   a, (hl)                       ; CAT ends the line, or spaces (or none) and a quote follow
-    or   a
-    jr   z, .cat
+    ld   a, (hl)                       ; spaces (or none), then the end of the line or a quote
 .sp:
     cp   ' '
     jr   nz, .quote
@@ -2076,6 +2074,8 @@ B4_ED_ENTKEY:
     ld   a, (hl)
     jr   .sp
 .quote:
+    or   a
+    jr   z, .cat
     cp   '"'
     ret  nz
 .cat:                                  ; CAT becomes :FILES, three characters longer

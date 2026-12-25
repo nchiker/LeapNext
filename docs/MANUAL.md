@@ -100,7 +100,7 @@ dismisses the program's last screen as soon as the program ends.
 
 - A typed line is stored as a program line, with one exception: `FILES`.
 - On the empty line after the last one, ENTER on a line whose first word is `FILES` runs it at once, as `:FILES` does, with or without a drive (`FILES`, `FILES "m:"`). The word may be in either case and have spaces before it; after it comes the end of the line, a space or a `"`. So `FILES : PRINT 1` runs at once, and `FILES:PRINT 1` (no space) is stored. On a line that is already in the program, or on an inserted line, ENTER stores it. To put `FILES` into a program, see `FILES` in section 14.
-- `CAT` typed there is a short way to type `FILES` (`CAT`, `CAT "m:"`): it becomes `:FILES`, so EDIT recalls `:FILES`. Only the end of the line, or spaces and a `"`, may follow it; `CAT` is not a keyword, so `cat = 1` is an ordinary line, and `CAT` does nothing special inside a program or after `:`.
+- `CAT` typed there is a short way to type `FILES` (`CAT`, `CAT "m:"`): it becomes `:FILES`, so EDIT recalls `:FILES`. After it comes the end of the line or a `"`, with or without spaces first; `CAT` is not a keyword, so `cat = 1` is an ordinary line, and `CAT` does nothing special inside a program or after `:`.
 - A line that starts with `:` is not stored: it runs at once. `:PRINT x` is an example.
 - `RUN`, `LIST`, `NEW`, `SAVE`, `LOAD` and `VERIFY` are commands and are typed without the colon. Any other statement typed without a colon is stored in the program.
 - After a program stops, its variables stay. `:PRINT x` and `:GOTO label` use them. Any change to the program ends this.

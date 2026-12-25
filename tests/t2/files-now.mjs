@@ -122,14 +122,14 @@ export default async function run(ctx) {
   // CAT: the typed shortcut. It becomes :FILES on the append line; EDIT recalls :FILES
   e = session();
   e.k.ram(64);
-  const cats = ['cat', '  CAT', 'CaT "m:"', 'CAT"c:"', '  cat    "C:"'];
+  const cats = ['cat', '  CAT', 'CaT "m:"', 'CAT"c:"', '  cat    "C:"', 'cat ', 'CAT    '];
   for (const f of cats) e.now(f);
   e.want('CAT: program stays empty', e.lines(), []);
   e.k.type('cat'); e.dismiss(); e.press('KEY_EDIT'); e.want('EDIT after CAT recalls :FILES', e.buf(), ':FILES'); e.press('KEY_F5');
   e.k.type('for i = 1 to 2'); e.k.type('  print i');
   const catProg = e.lines();
   e.now('CAT'); e.want('after CAT the append line is indented again', e.buf(), '  ');
-  // stored as typed: cat as a variable or a longer word, a second statement, a trailing space with no quote
+  // stored as typed: cat as a variable or a longer word, a second statement
   e = session();
   const kept = [];
   for (const l of ['cat = 1', 'CATX = 2', 'cat : print 1', 'cat(3) = 4']) { kept.push(l); e.stored(l, l, [...kept]); }
@@ -147,7 +147,7 @@ export default async function run(ctx) {
   e.now(`CAT${' '.repeat(245)}"c:"`);
   const longCat = `CAT${' '.repeat(246)}"c:"`;
   e.stored('a 253-character CAT line', longCat, [longCat]);
-  notes.push('CAT runs as :FILES (any case, indent, "m:"); cat = 1, CATX, cat(3), cat : print 1 and an inserted line are stored; a variable cat works; 252 characters run, 253 stored');
+  notes.push('CAT runs as :FILES (any case, indent, "m:", trailing spaces); cat = 1, CATX, cat(3), cat : print 1 and an inserted line are stored; a variable cat works; 252 characters run, 253 stored');
 
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 6).join('; ') + (bad.length > 6 ? ` (+${bad.length - 6})` : '') : notes.join('; ') };
 }
