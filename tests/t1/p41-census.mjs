@@ -1,6 +1,6 @@
 // P4.1 t1:p41-census: the census is complete. `node tools/census.mjs --check` passes (every definition of the 16 includes and of every assembled source is in the output with a class,
 // every RAM cell with a size, no overlap in fixed RAM; the source scan and the assembler's listings and symbol files agree name by name) and `node tools/census.mjs --selftest` passes (each planted
-// failure fails, each control passes; ATTR_ADDR 768 B 1K-aligned and F5_TCH 384 B at $F5C0 are controls). It checks invariants, not today's spare figure (that is in docs/CENSUS.md and changes at P4.2).
+// failure fails, each control passes; RAM_MAP 256 B at $E300 and F5_TCH 384 B at $F5C0 are controls). It checks invariants, not today's spare figure (that is in docs/CENSUS.md and changes at P4.2).
 // Like t0:build-selftest it runs a tool (LINT_EXEMPT in tests/lib/units.mjs) and declares every file the tool reads with ctx.noMachine, so a change to a source, a listing or the tool reruns it [plan review H1].
 // The file list comes from the tool itself (`--inputs`): the sources the listings open, the 16 includes, the listings and symbol files, the tool and its two data files.
 import { spawnSync } from 'node:child_process';

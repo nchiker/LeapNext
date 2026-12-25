@@ -11,7 +11,7 @@ export default async function run(ctx) {
     k.program([`MODE ${mode}`, 'INK 2 : PAPER 7 : CLS', ...lines, ...names.map((n, i) => `q${i} = ${n}`), 'PICTURE 0, 0', 'MODE 2 : PAPER 7 : INK 0 : CLS', ...names.map((n, i) => `PRINT q${i}`), 'INPUT z$']); k.run();
     const got = k.text().map((r) => r.trim()).filter((r) => /^\d+$/.test(r)).slice(0, names.length).join(' ');
     if (got !== want) bad.push(`${tag} (mode ${mode}): ${got || '(none), compile ' + k.cell('COMPILE_ERROR_CODE')[0] + ' error ' + k.cell('VM_ERROR_CODE')[0]} want ${want}`);
-    else if (mode < 3 && k.K.i1() !== 0) bad.push(`${tag}: I1 broken in ${k.K.i1()} cells`);
+    else if (mode < 3 && k.K.attrsOff(0x38)) bad.push(`${tag}: records ${k.K.attrsOff(0x38)}`);   // the screen printed on after MODE 2 : PAPER 7 : INK 0 : CLS
   };
   // picture 1 has a box at 0,0; picture 0 has one at 32,0
   const TWO = ['PICTURE 1, 0 : CLS : BLOCK 0, 0, 7, 7', 'PICTURE 0, 0 : BLOCK 32, 0, 39, 7'];
@@ -29,6 +29,6 @@ export default async function run(ctx) {
     const e = k.cell('VM_ERROR_CODE')[0];
     if (e !== 14) bad.push(`picture ${v}: error ${e}, want 14`);
   }
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : 'COPY ... TO tx,ty,p takes the box from picture p in modes 2 and 5 (whole cells too, I1 kept); without p the drawn picture; 2, -1, 256 and 3 are error 14' };
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : 'COPY ... TO tx,ty,p takes the box from picture p in modes 2 and 5 (whole cells too; the records of the screen printed on are $38); without p the drawn picture; 2, -1, 256 and 3 are error 14' };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:fix-copypic');

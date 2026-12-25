@@ -401,6 +401,12 @@
    ]
   },
   {
+   "reason": "P13.D 6a: the 768 B attribute copy is gone (the chip's cell records are the only one)",
+   "names": [
+    "ATTR_ADDR"
+   ]
+  },
+  {
    "reason": "pixels on the chip (P3.4): the stock-bitmap stepper and the stock attribute address of Leap's PLOT/LINE/ATTR; the three pixel names and GFX_PLOT_CLIPPED stay as far-call stubs to bank 4",
    "names": [
     "GFX_CELL_ATTR_ADDR",

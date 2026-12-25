@@ -22,9 +22,9 @@ export default async function run(ctx) {
   const s = chipState(m);
   if (s.mode !== 4 || chipReg(m, 0x41) !== 4 || cell('TXT_MODE') !== 4 || cell('TXT_COLS') !== 64 || cell('TXT_ROWS') !== 24 || cell('TXT_X') !== 0) bad.push(`after BREAK: $41 ${s.mode}, TXT_MODE ${cell('TXT_MODE')}, cols ${cell('TXT_COLS')}, rows ${cell('TXT_ROWS')}, X ${cell('TXT_X')}`);
   if (s.link !== LINK_NORMAL || s.regset !== 1) bad.push(`after BREAK: $45 ${s.link}, $4A ${s.regset}`);
-  // P4.7a: the next program's screen is mode 2 again, its attribute copy equal to the records (I1)
+  // P4.7a: the next program's screen is mode 2 again, every record the default attribute
   type(':PRINT "x"');
-  if (chipState(m).mode !== 2 || K.i1()) bad.push(`the program after BREAK: mode ${chipState(m).mode}, I1 ${K.i1()}`);
+  if (chipState(m).mode !== 2 || K.attrsOff(0x38)) bad.push(`the program after BREAK: mode ${chipState(m).mode}, records ${chipState(m).mode === 2 ? K.attrsOff(0x38) : '?'}`);
   notes.push(`BREAK in a mode-6 print loop (mode 6 seen before, ${s.seen.letters - before} letters): the editor returns with $41 = TXT_MODE = 4, 64x24, $45 = 0, $4A = 1`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }

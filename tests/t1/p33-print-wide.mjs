@@ -1,6 +1,6 @@
 // P3.3 t1:p33-print-wide: the wide print path (B5_E_PRINT through the gate), called directly.
-//  (a) Differential, mode 2 and mode 1, ink and paper 0-7: for 14 (string, position, flags) cases B5_PRINT and P3.1's GFX_PRINT_STRING_ATTR give the same B/C, the same chip picture, the same cell records and the same
-//      shadow (I1 holds after both), including a string that wraps, a print at the last row (scroll), and positions off the screen.
+//  (a) Differential, mode 2 and mode 1, ink and paper 0-7: for 14 (string, position, flags) cases B5_PRINT and P3.1's GFX_PRINT_STRING_ATTR give the same B/C, the same chip picture and the same cell records,
+//      and those records are what a model of the print rule written here says, including a string that wraps, a print at the last row (scroll), and positions off the screen.
 //  (b) Modes 3-6, the 8-bit colours: a glyph at column 63 and at the last row, the wrap, the scroll through the nested far call (bank 5 -> slot 0 -> bank 4), the cell's ink and paper, INVERSE swapping the 8-bit pair,
 //      BRIGHT before the 16-colour cut; expectations are computed here (glyph bytes from FONT_TABLE, colours from the cells), never from a recorded hash.
 import { pathToFileURL } from 'node:url';
@@ -21,22 +21,34 @@ export default async function run(ctx) {
   // (a)
   const CASES = [['HELLO', 0, 0, 0x38], ['ABCDEFGHIJKLMNOPQRSTUVWXYZ012345', 0, 0, 0x07], ['0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij', 3, 0, 0x2B], ['AB', 0, 31, 0x38], ['AB', 22, 31, 0x16],
     ['XYZ', 23, 30, 0x38], ['LAST', 23, 0, 0x45], ['FLASH', 4, 4, 0x8B], ['OFF', 24, 0, 0x38], ['OFF', 5, 40, 0x38], ['AB', 23, 32, 0x38], ['OV', 9, 9, 0x39], ['a\x90\x80z', 10, 10, 0x38], ['QQ', 0, 0, 0xC6]];
+  // the records a print must leave: the print rule written out here (a row is 32 cells, a full row wraps, past row 23 scrolls, a position off the screen steps the column), over '....' at 9,9
+  const model = (text, row, col, attr) => {
+    const g = new Array(768).fill(0x38); let b = row, c = col, i = 0;
+    const wrap = () => { c = 0; b++; if (b >= 24) { g.splice(0, 32); g.push(...new Array(32).fill(0x38)); b = 23; } };
+    while (i < text.length) {
+      if (b >= 24 || c >= 32) { i++; c++; if (c >= 32) wrap(); continue; }
+      while (i < text.length && c < 32) { g[b * 32 + c] = attr; i++; c++; }
+      if (c >= 32) wrap();
+    }
+    return (at) => g[at];
+  };
   let n = 0;
   for (const md of [2, 1]) {
     for (const [text, row, col, attr] of CASES) {
       const over = /^OV/.test(text) ? 1 : 0;
       setc('TXT_INK8', attr & 7); setc('TXT_PAPER8', (attr >> 3) & 7);
       mode(md); K.put('....', 9, 9, 0x38); const r1 = K.put(text, row, col, attr, over);
-      const A = { b: r1.b, c: r1.c, pic: hex(chipPicture(m)), i1: K.i1() };
+      const A = { b: r1.b, c: r1.c, pic: hex(chipPicture(m)), off: K.attrsOff(model(text, row, col, attr)) };
       mode(md); K.put('....', 9, 9, 0x38); const r2 = wide(text, row, col, attr, over);
-      const B = { b: r2.b, c: r2.c, pic: hex(chipPicture(m)), i1: K.i1() };
+      const B = { b: r2.b, c: r2.c, pic: hex(chipPicture(m)), off: K.attrsOff(model(text, row, col, attr)) };
       n++;
       if (A.b !== B.b || A.c !== B.c) bad.push(`mode ${md} ${JSON.stringify(text)} @${row},${col}: B/C ${B.b},${B.c} want ${A.b},${A.c}`);
-      if (A.pic !== B.pic) bad.push(`mode ${md} ${JSON.stringify(text)} @${row},${col} attr $${attr.toString(16)}: the picture, records or shadow differ from GFX_PRINT_STRING_ATTR`);
-      if (B.i1) bad.push(`mode ${md} ${JSON.stringify(text)} @${row},${col}: I1 fails for ${B.i1} cells after the wide path`);
+      if (A.pic !== B.pic) bad.push(`mode ${md} ${JSON.stringify(text)} @${row},${col} attr $${attr.toString(16)}: the picture or records differ from GFX_PRINT_STRING_ATTR`);
+      if (A.off) bad.push(`mode ${md} ${JSON.stringify(text)} @${row},${col}: records after GFX_PRINT_STRING_ATTR: ${A.off}`);
+      if (B.off) bad.push(`mode ${md} ${JSON.stringify(text)} @${row},${col}: records after the wide path: ${B.off}`);
     }
   }
-  notes.push(`(a) ${n} string/position/mode cases (mode 2 and 1): B5_PRINT = GFX_PRINT_STRING_ATTR in B/C, picture, records, shadow (I1 holds)`);
+  notes.push(`(a) ${n} string/position/mode cases (mode 2 and 1): B5_PRINT = GFX_PRINT_STRING_ATTR in B/C, picture, records, and both leave the attributes the print rule says`);
   // (b)
   setc('TXT_INK8', 200); setc('TXT_PAPER8', 9);
   for (const md of [3, 4, 5, 6]) {

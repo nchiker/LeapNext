@@ -105,9 +105,9 @@
    "why": "a part of the compile zone V2_ZONE_BASE (P4.2: the zone is in fixed RAM now, so the overlap check sees it) [R v2_layout.inc:17-47]",
    "union": "compile-zone"
   },
-  "ATTR_ADDR": {
-   "size": 768,
-   "why": "the attribute copy, 1K-aligned [R hardware.inc:70-71]"
+  "RAM_MAP": {
+   "size": 256,
+   "why": "the logical map [R ln_ram.inc, RAM_MAP_SIZE]"
   },
   "F5_TCH": {
    "size": 384,

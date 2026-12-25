@@ -2,7 +2,7 @@
 ; BANK_NUMBER (the N of the file name, checked against the index) and BUILD_ID_HI / BUILD_ID_LO (the first two bytes of the
 ; build id, the first 12 hex digits of the HOME image's SHA-256).
     DEVICE NOSLOT64K
-    INCLUDE "include/hardware.inc"                       ; ATTR_ADDR (ln_ram.inc checks it)
+    INCLUDE "include/hardware.inc"
     INCLUDE "include/ln_ram.inc"                         ; P5.1: the manager's cells and entry addresses
     DEFINE V2_COMPACT_SYSVARS
     INCLUDE "include/sysvars.inc"                        ; UDG_TABLE (ln_ram.inc checks it)

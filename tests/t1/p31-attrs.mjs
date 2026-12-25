@@ -1,4 +1,4 @@
-// P3.1 t1:p31-attrs: INK, PAPER, BRIGHT and FLASH one bit at a time and combined, read back from the chip records ($81), BRIGHT and FLASH separately; INVERT; I1.
+// P3.1 t1:p31-attrs: INK, PAPER, BRIGHT and FLASH one bit at a time and combined, read back from the chip records ($81), BRIGHT and FLASH separately; INVERT.
 import { pathToFileURL } from 'node:url';
 import { textKit, chipText, chipPicture, chipState, chipRecord, chipPort, peek, poke, ticks } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';
@@ -17,7 +17,7 @@ export default async function run(ctx) {
     if (JSON.stringify(rec) !== JSON.stringify(want)) bad.push(`attribute $${a.toString(16)}: record ${JSON.stringify(rec)}, want ${JSON.stringify(want)}`);
     if (((a & 7) !== ((a >> 3) & 7)) && chipText(m)[row][4] !== 'X') bad.push(`attribute $${a.toString(16)}: the letter is not read back`);
   });
-  if (K.i1()) bad.push(`I1: ${K.i1()} cells`);
+  { const off = K.attrsOff((i) => ((i & 31) === 4 && cases[(i >> 5) - 2] !== undefined ? cases[(i >> 5) - 2] : 0x38)); if (off) bad.push(`records: ${off}`); }   // column 4 of rows 2.. holds its case, every other cell the CLS attribute
   // INVERT of a cell: ink and paper swapped, FLASH on (the editor's cursor)
   K.put('A', 20, 9, 0x38); K.call('GFX_INVERT_ATTR', { b: 20, c: 9 });
   const inv = chipRecord(m, 20, 9); if ((inv.ink & 7) !== 7 || (inv.paper & 7) !== 0 || !(inv.flags & 8)) bad.push(`INVERT: ${JSON.stringify(inv)}`);
@@ -27,8 +27,7 @@ export default async function run(ctx) {
     const r = chipRecord(m, row, 9), want = { ink: (a >> 3) & 7, paper: a & 7, flags: br | 8 };
     if ((r.ink & 7) !== want.ink || (r.paper & 7) !== want.paper || r.flags !== want.flags) bad.push(`INVERT of $${a.toString(16)}: record ${JSON.stringify(r)}, want ${JSON.stringify(want)}`);
   });
-  // P13.D 2a: no I1 check after INVERT: the cursor is drawn from the chip's own cell record and the attribute copy is not written; the records are checked above against plain values.
-  notes.push(`${cases.length} attribute bytes (INK, PAPER, BRIGHT and FLASH one at a time and together) read back from the records; BRIGHT is flags 4 and FLASH 8; INVERT swaps and flashes; I1 holds before INVERT`);
+  notes.push(`${cases.length} attribute bytes (INK, PAPER, BRIGHT and FLASH one at a time and together) read back from the records; BRIGHT is flags 4 and FLASH 8; INVERT swaps and flashes; before INVERT all 768 records are as printed`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

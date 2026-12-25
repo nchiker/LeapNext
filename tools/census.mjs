@@ -509,8 +509,9 @@ export function selftest() {
   t('control: the real build passes --check', ctl.problems.length === 0, ctl.problems.slice(0, 2).join('; '));
   // 1. a definition the source scan cannot read (the assembler still defines it)
   const f = 'src/include/hardware.inc';
-  const p1 = run((i) => { i.files.set(f, i.files.get(f).replace(/^ATTR_ADDR(\s+)EQU/m, 'ATTR_ADDR:;;EQU')); });
-  t('plant: an unparsable definition (ATTR_ADDR) fails', p1.problems.some((x) => /ATTR_ADDR/.test(x) && /scan missed/.test(x)), p1.problems[0]);
+  const fr = 'src/include/ln_ram.inc';
+  const p1 = run((i) => { i.files.set(fr, i.files.get(fr).replace(/^RAM_MAP(\s+)EQU/m, 'RAM_MAP:;;EQU')); });
+  t('plant: an unparsable definition (RAM_MAP) fails', p1.problems.some((x) => /RAM_MAP\b/.test(x) && /scan missed/.test(x)), p1.problems[0]);
   // 2. two cells that overlap in fixed RAM
   const p2 = run(null, { sizes: { ...inp.jsons.sizes, sizes: { ...inp.jsons.sizes.sizes, TXT_BUF: { size: 20, why: 'planted: overlaps NK_NOW' } } } });
   t('plant: an overlapping cell (TXT_BUF 20 B) fails', p2.problems.some((x) => /^overlap/.test(x)), p2.problems[0]);
@@ -522,8 +523,8 @@ export function selftest() {
   });
   t('plant: a cell with no size (PLANTED_CELL, $F7F0) fails', p3.problems.some((x) => /size unknown.*PLANTED_CELL/.test(x)), (p3.problems[0] ?? '').slice(0, 100));
   // 4. a row deleted from the output
-  const p4 = run(null, { md: (md) => md.split('\n').filter((l) => !l.startsWith('| `ATTR_ADDR` |')).join('\n') });
-  t('plant: a deleted row (ATTR_ADDR) fails', p4.problems.some((x) => /ATTR_ADDR.*not in the output/.test(x)), p4.problems[0]);
+  const p4 = run(null, { md: (md) => md.split('\n').filter((l) => !l.startsWith('| `RAM_MAP` |')).join('\n') });
+  t('plant: a deleted row (RAM_MAP) fails', p4.problems.some((x) => /RAM_MAP\b.*not in the output/.test(x)), p4.problems[0]);
   // 5. the assembler's own symbol with no explanation
   const p5 = run((i) => { i.images.find((x) => x.id === 'home').sym += '\nMYSTERY_NAME: EQU 0x0000E123\n'; });
   t('plant: a symbol no definition explains fails', p5.problems.some((x) => /MYSTERY_NAME/.test(x)), p5.problems[0]);
@@ -544,9 +545,9 @@ export function selftest() {
   t('control: HASH_N and ASV_CHECK are sized cells, not aliases', [cstk, asv].every((r) => r?.cls.startsWith('ram') && r.size > 0), `${cstk?.cls} ${cstk?.size}, ${asv?.cls} ${asv?.size}`);
   const alias0 = ctl.model.rows.filter((r) => r.cls === 'alias' && r.value >= 0xC000 && r.value < 0xE000);
   t('control: no $C000-$DFFF EXROM address is listed as a RAM alias', alias0.length === 0, `${alias0.length} found`);
-  // controls of the figures: ATTR_ADDR and F5_TCH, and the residue figures of the plan review (L1)
-  const attr = ctl.model.rows.find((r) => r.name === 'ATTR_ADDR'), tch = ctl.model.rows.find((r) => r.name === 'F5_TCH');
-  t('control: ATTR_ADDR is 768 B at $E800, 1K-aligned', attr?.size === 768 && attr.value === 0xE800 && (attr.value & 0x3FF) === 0, `${attr?.size} B ${attr && hex(attr.value)}`);
+  // controls of the figures: RAM_MAP and F5_TCH, and the residue figures of the plan review (L1)
+  const map = ctl.model.rows.find((r) => r.name === 'RAM_MAP'), tch = ctl.model.rows.find((r) => r.name === 'F5_TCH');
+  t('control: RAM_MAP is 256 B at $E300, on a page', map?.size === 256 && map.value === 0xE300 && (map.value & 0xFF) === 0, `${map?.size} B ${map && hex(map.value)}`);
   t('control: F5_TCH is 384 B at $F5C0', tch?.size === 384 && tch.value === 0xF5C0, `${tch?.size} B ${tch && hex(tch.value)}`);
   t('control: the symbol-only names are KTAB_ macro names or non-RAM constants', ctl.model.macroNames.every((m) => /^(KTAB_|V2_KTAB_)/.test(m.name) || m.value < 0x4000), `${ctl.model.macroNames.length} names`);
   // P13.D: the real build may have no macro-generated name, so one is planted: it must be the one found, and no problem may name it

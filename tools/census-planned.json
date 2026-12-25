@@ -99,10 +99,10 @@
    "fixed": 1024
   },
   {
-   "name": "ATTR_ADDR",
-   "region": "$E800-$EAFF",
+   "name": "RAM_MAP",
+   "region": "$E000-$E3FF",
    "kind": "as built",
-   "row": "ATTR_ADDR"
+   "row": "RAM_MAP"
   },
   {
    "name": "file-system cells (ln_fs_cells.inc)",

@@ -1,6 +1,6 @@
 // P3.4 t1:p34-entries: the pixel entries of bank 4 (P3.6: the four slot-0 stubs GFX_WRITE_PIXEL, GFX_PLOT_CLIPPED, GFX_READ_PIXEL and GFX_LINE are deleted, so the entries are reached through the gate directly, by a far-call stub in test RAM; the contracts are the stubs' old ones). (1) The entry table: `JP` at $202B, $202E, $2031, $2034, $2037, $203A goes to B4_PLOT, B4_PLOTS,
 // B4_LINE, B4_LINES, B4_POINT, B4_ATTR, and the six addresses equal the B4_E_* constants of src/include/ln_text.inc; B4_INIT still starts at $2040. (2) Through the gate: B4_E_PLOT
-// (HL x, DE y signed 16-bit, A attribute, B over: a point outside 0-255 x 0-191 draws nothing, with no chip point and no copy write), B4_E_POINT (HL x, DE y -> A 0 or 1), B4_E_LINE (the byte cells GFX_LINE_X0.., both ends drawn); any nonzero B is OVER. (3) R8 over all of it (a status poll before every register write after a command), the bank comes back (GATE_SHOWN is what it
+// (HL x, DE y signed 16-bit, A attribute, B over: a point outside 0-255 x 0-191 draws nothing, with no chip point and no cell record changed), B4_E_POINT (HL x, DE y -> A 0 or 1), B4_E_LINE (the byte cells GFX_LINE_X0.., both ends drawn); any nonzero B is OVER. (3) R8 over all of it (a status poll before every register write after a command), the bank comes back (GATE_SHOWN is what it
 // was), $45 = 0 on exit, the engine is idle after a poll, the stock bitmap is not written (it is as it was), and the point count is exactly the number of pixels drawn.
 import { pathToFileURL } from 'node:url';
 import { LINK_NORMAL, textKit, chipPicture, chipState, peek, poke, portTrace, pollCheck } from '../../tools/machine.mjs';
@@ -28,7 +28,7 @@ export default async function run(ctx) {
   for (const [n, at] of Object.entries(ST)) poke(m, at, [0xCD, S('FARCALL') & 255, S('FARCALL') >> 8, 4, S(n) & 255, S(n) >> 8, 0xC9]);
   const wp = (x, y, a, d) => K.call(ST.B4_E_PLOT, { h: 0, l: x, d: 0, e: y, a, b: d }), rp = (x, y) => K.call(ST.B4_E_POINT, { h: 0, l: x, d: 0, e: y }), ln = () => K.call(ST.B4_E_LINE);
   const pts = () => chipState(m).seen.points, X0 = S('GFX_LINE_X0'), AT = S('GFX_LINE_ATTR'), OV = S('GFX_LINE_OVER');
-  const stock0 = peek(m, 0x4000, 0x1800), AA = S('ATTR_ADDR');
+  const stock0 = peek(m, 0x4000, 0x1800);
   K.call('GFX_CLS');
   const tr = portTrace(m), s0 = shown(), p0 = pts();
   const px = (x, y) => setPx(chipPicture(m), x, y);
@@ -43,11 +43,11 @@ export default async function run(ctx) {
   wp(10, 10, 0x38 ^ 0x07, 5); wp(10, 10, 0x38 ^ 0x07, 5);
   if (px(10, 10)) bad.push('B4_E_PLOT with D = 5 (OVER) twice leaves the pixel set');
   // B4_E_PLOT: outside draws nothing and makes no chip point
-  const p1 = pts(), sh1 = peek(m, AA, 768);
+  const p1 = pts(), sh1 = K.attrs();
   for (const [h, l, d, e, why] of [[1, 0, 0, 5, 'x = 256'], [0xFF, 0xFF, 0, 5, 'x = -1'], [0, 5, 0, 192, 'y = 192'], [0, 5, 0xFF, 0xFF, 'y = -1'], [0x80, 0, 0, 5, 'x = -32768'], [0, 5, 1, 0, 'y = 256']])
     K.call(ST.B4_E_PLOT, { h, l, d, e, a: 0x16, b: 0 });
   if (pts() !== p1) bad.push(`B4_E_PLOT outside the screen made ${pts() - p1} chip points`);
-  if (peek(m, AA, 768).some((v, i) => v !== sh1[i])) bad.push('B4_E_PLOT outside the screen changed the shadow');
+  if (K.attrs().some((v, i) => v !== sh1[i])) bad.push('B4_E_PLOT outside the screen changed a cell record');
   K.call(ST.B4_E_PLOT, { h: 0, l: 255, d: 0, e: 191, a: 0x16, b: 0 }); K.call(ST.B4_E_PLOT, { h: 0, l: 0, d: 0, e: 0, a: 0x16, b: 0 }); after('PLOT_CLIPPED');
   if (pts() - p1 !== 2 || !px(255, 191) || !px(0, 0)) bad.push('B4_E_PLOT at the corners did not draw both');
   // B4_E_POINT
@@ -72,10 +72,10 @@ export default async function run(ctx) {
   for (const [px, py, x1, y1, cell] of [[20, 0, 20, 0, 2], [0, 20, 0, 20, 64]]) {
     K.call('GFX_CLS'); wp(px, py, 0x3A, 0);
     poke(m, X0, [0, 0, x1, y1]); poke(m, AT, [0x38]); ln(); after('box line');
-    const sh = peek(m, AA + cell, 1)[0];
+    const sh = K.attrs()[cell];
     if (sh !== 0x38) bad.push(`a line to (${x1},${y1}) left its last cell at $${sh.toString(16)}, want $38 (the box filter skipped the last column or row)`);
   }
-  // the chip's own rule (TXT_X set, mode 2, INK 201): the copy takes the ink bits (PX_SHADOWRC), which must end at 1; the colour is 201 and the line is still both ends
+  // the chip's own rule (TXT_X set, mode 2, INK 201): the colour is 201 and the line is still both ends
   poke(m, S('TXT_INK8'), [201]); poke(m, S('TXT_X'), [1]); K.call('GFX_CLS'); const p3 = pts();
   wp(40, 40, 0x07, 0); after('wide WRITE_PIXEL');
   poke(m, X0, [20, 30, 30, 35]); ln(); after('wide LINE');
@@ -86,7 +86,7 @@ export default async function run(ctx) {
   for (const b of pc.bad.slice(0, 2)) bad.push(`R8: ${b}`);
   if (pc.commands < 20) bad.push(`the traffic is too thin: ${pc.commands} commands`);
   if (peek(m, 0x4000, 0x1800).some((b, i) => b !== stock0[i])) bad.push('stock $4000-$57FF changed: something wrote the stock bitmap (P3.6: nothing may)');
-  notes.push(`the 6 entries and constants agree; B4_E_PLOT (outside draws nothing, no copy write), B4_E_POINT and B4_E_LINE through the gate: bank and $45 restored, R8 over ${pc.commands} commands, the stock bitmap as it was`);
+  notes.push(`the 6 entries and constants agree; B4_E_PLOT (outside draws nothing, no record changed), B4_E_POINT and B4_E_LINE through the gate: bank and $45 restored, R8 over ${pc.commands} commands, the stock bitmap as it was`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

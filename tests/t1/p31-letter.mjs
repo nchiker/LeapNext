@@ -29,9 +29,9 @@ export default async function run(ctx) {
   const home = ctx.file('out/build/leapnext-0.rom'), LF = S('LOW_FONT'), LC = S('LOW_CHAR_TABLE'), FT = S('FONT_TABLE');
   let lowBad = 0; for (let i = 0; i < 33; i++) if ((home[LF + 2 * i] | (home[LF + 2 * i + 1] << 8)) !== FT + 8 * home[LC + i]) lowBad++;
   if (lowBad) bad.push(`LOW_FONT differs from LOW_CHAR_TABLE in ${lowBad} entries`);
-  if (K.i1()) bad.push(`I1: ${K.i1()} cells`);
+  { const off = K.attrsOff(0x38); if (off) bad.push(`records after the UDGs: ${off}`); }
   notes.push(`UDGs 144-164: ${udg} of 21 patterns read back; LOW_FONT equals LOW_CHAR_TABLE for codes 32-64`);
-  notes.push('codes 0-255: 32-126 the font, 0-31 127 165-255 spaces, 129-143 block graphics drawn, every record ink 0 paper 7, I1 holds');
+  notes.push('codes 0-255: 32-126 the font, 0-31 127 165-255 spaces, 129-143 block graphics drawn, every record ink 0 paper 7 (all 768 after the UDGs too)');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

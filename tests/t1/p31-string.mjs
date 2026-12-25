@@ -18,9 +18,9 @@ export default async function run(ctx) {
     const ta = K.rows().slice(0, 23).map((r) => r.trimEnd()), tb = KO.rows().slice(0, 23).map((r) => r.trimEnd());
     if (a.b !== b.b || a.c !== b.c) bad.push(`"${txt.slice(0, 8)}" at ${row},${col}: out ${a.b},${a.c}, Leap ${b.b},${b.c}`);
     if (JSON.stringify(ta) !== JSON.stringify(tb)) bad.push(`"${txt.slice(0, 8)}" at ${row},${col}: the screen differs from Leap's`);
+    const off = K.attrsOff(0x38); if (off) bad.push(`"${txt.slice(0, 8)}" at ${row},${col}: records ${off}`);
   }
-  if (K.i1()) bad.push(`I1: ${K.i1()} cells`);
-  notes.push(`${cases.length} cases (1, 5, 8, 31, 40 characters, wrap, scroll past row 23, off-screen, empty) equal Leap's B/C and screen text`);
+  notes.push(`${cases.length} cases (1, 5, 8, 31, 40 characters, wrap, scroll past row 23, off-screen, empty) equal Leap's B/C and screen text, all records $38`);
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

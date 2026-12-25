@@ -17,9 +17,9 @@ export default async function run(ctx) {
   const long = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ01234'; msg(long); t = chipText(m)[23];
   if (t !== long) bad.push(`a 31-character message reads "${t}"`);
   const r = [29, 30, 31].map((c) => chipRecord(m, 23, c).paper & 7); if (r.join() !== '2,4,1') bad.push(`swatch papers ${r}`);
-  if (K.i1()) bad.push(`I1 ${K.i1()}`);
+  { const off = K.attrsOff((i) => (i < 736 ? 0x38 : [0x10, 0x20, 0x08][i - 736 - 29] ?? 0x07)); if (off) bad.push(`records ${off}`); }   // the bar $07, the swatches red, green, blue, the rows above untouched
   msg('SHORT'); if (chipText(m)[23] !== 'SHORT') bad.push('a shorter message leaves old letters');
-  notes.push('GFX_STATUS_BAR: a short and a 31-character message read back on row 23 (the letters keep the swatch cells), bar $07 and swatches red, green, blue, I1 holds');
+  notes.push('GFX_STATUS_BAR: a short and a 31-character message read back on row 23 (the letters keep the swatch cells), bar $07 and swatches red, green, blue, all 768 records as expected');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

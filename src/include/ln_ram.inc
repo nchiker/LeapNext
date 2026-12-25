@@ -188,7 +188,7 @@ HEAP_BUMP           EQU RAM_HEAP          ; 3
 HEAP_FREE           EQU RAM_HEAP + 3      ; 15: class 1 at +0, class 5 at +12
 STR_EMPTY           EQU RAM_HEAP + 18     ; 1: always 0
 ; +19..+24: bank 0's scratch (HEAP_BLK, HEAP_PTR, HEAP_CLS: banks/ln_heap.inc)
-    ASSERT RAM_HEAP == RAM_MGR + RAM_MGR_SIZE && RAM_HEAP + RAM_HEAP_SIZE <= RAM_WIN && RAM_STRTMP + RAM_STRTMP_SIZE == ATTR_ADDR
+    ASSERT RAM_HEAP == RAM_MGR + RAM_MGR_SIZE && RAM_HEAP + RAM_HEAP_SIZE <= RAM_WIN && RAM_STRTMP + RAM_STRTMP_SIZE == $E800   ; P13.D 6a: $E800-$EAFF (the old attribute copy) is free
 ; ---- P5.2 (docs/parts/P5.2.md 1.2-1.4): arrays in the data space. A locator is the 24-bit data address of an array's descriptor (0 = not DIM'd); L = address >> 13.
 ; The descriptor cache: 8 entries of 16 B. +0 id, +1 flags (bits 0-1 kind 2/3, bits 4-5 dimensions-1, bit 7 = data of at most 8,192 B; 0 = empty), +2 dim 0,
 ; +4 L of the data, +5 the data's window address ($4000 + (address & $1FFF); large arrays too), +7 element bytes, +8 dims 1-3.
@@ -261,7 +261,6 @@ WIN_LIVE            EQU 1             ; 0 = P4.3a (dormant: the windows stay sto
     ASSERT RAM_FN >= RAM_ACACHE + RAM_ACACHE_SIZE && (RAM_ACACHE & $FF) == 0   ; the descriptor cache $EB00-$EB7F
     ASSERT ARR_N < RAM_VM + $80 && (ACACHE_ORDER & $FF) + 8 <= $100
     ASSERT $F100 < UDG_TABLE        ; the label table sits below the user characters
-    ASSERT ATTR_ADDR == $E800 && (ATTR_ADDR & $3FF) == 0   ; P3.6: the 768 B attribute copy, 1K-aligned (hardware.inc has the same check)
     ASSERT UDG_RUN_END == UDG_TABLE + UDG_COUNT * 8
 ; ---- P6.4 (docs/parts/P6.4.md; plan review D-N1..D-N8): the control stack spills to claimed banks. Two cells in RAM_VM's free run (+$1D..+$1F; the cold clear covers them: no init). SPILL_NB is the authority (0 = none held).
 SPILL_TOP           EQU RAM_VM + $1D      ; 1: the newest block's bank (read only while SPILL_NB is not 0)

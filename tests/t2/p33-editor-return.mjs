@@ -1,4 +1,4 @@
-// P3.3 t2:p33-editor-return (plan review findings 1, 6, 9, 11): after a program that left a wide mode, changed the palette (entries 5, 16, 200, 255) and set INK 200 / PAPER 150 the editor comes back in mode 4 (P4.7a, 64 x 24; no attribute copy there, so no I1 check):
+// P3.3 t2:p33-editor-return (plan review findings 1, 6, 9, 11): after a program that left a wide mode, changed the palette (entries 5, 16, 200, 255) and set INK 200 / PAPER 150 the editor comes back in mode 4 (P4.7a, 64 x 24):
 //  - $41 = 4, the cells TXT_MODE/COLS/ROWS 4/64/24, TXT_INK8 0, TXT_PAPER8 7, TXT_X 0, the print vector the narrow path, TXT_PALDIRTY 0;
 //  - the whole palette is the reset palette (0-15 stock, 16-255 RRRGGGBB, computed here), also after NEW (PLAN 1.9, "the reset palette");
 //  - the screen shows the editor, not the stale stock view (a PLOT in mode 5 leaves no pixel behind: the return clears when it switched);
@@ -37,7 +37,7 @@ export default async function run(ctx) {
   // 2. the next RUN prints narrow, ink 0
   for (const l of ['PRINT "Z"']) type(l);
   wideFetches = 0; typeKeys(m, SY, [...Buffer.from('RUN', 'latin1'), 13], { maxInstr: 300_000_000 }); go();
-  if (K.i1()) bad.push(`the next RUN: I1 fails for ${K.i1()} cells`);
+  { const off = K.attrsOff(0x38); if (off) bad.push(`the next RUN: records ${off}`); }
   { const c = chipWide(m).cell(0, 0); if (wideFetches !== 0 || c.ink !== 0) bad.push(`the next RUN: wide fetches ${wideFetches}, ink ${c.ink} (INK 200 left over?)`); }
   fin();
   // 3. INK 9 in mode 2 (no wide mode), then the next program

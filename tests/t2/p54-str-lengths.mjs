@@ -1,7 +1,7 @@
 // P5.4 t2:p54-str-lengths (docs/parts/P5.4.md 1.4, 1.5, 8; review L4, M2): strings of 0, 254 and 255 characters through assignment, joins, LEN, CODE, UPPER$, LOWER$, LEFT$, RIGHT$, MID$ (starts 255, 256, 30000),
-// comparison, PRINT of 255 and INPUT of 255 with a 256th key dropped. VAL of 250 digits ends in a defined error (67, risk 3). A join into the fourth temporary leaves $E800-$E8FF alone (review M2).
+// comparison, PRINT of 255 and INPUT of 255 with a 256th key dropped. VAL of 250 digits ends in a defined error (67, risk 3). A join into the fourth temporary leaves $E800-$E8FF alone (review M2: $A5 planted there survives).
 import { pathToFileURL } from 'node:url';
-import { peek } from '../../tools/machine.mjs';
+import { peek, poke } from '../../tools/machine.mjs';
 import { ctxEnv, runCase } from '../lib/t3.mjs';
 import { standalone } from '../lib/standalone.mjs';
 
@@ -28,17 +28,15 @@ export default async function run(ctx) {
   go('val 250', ['a$ = "1"', 'FOR i = 1 TO 250', 'a$ = a$ + "0"', 'NEXT i', 'PRINT VAL(a$)'], { ve: 67 });
     { const q = go('input 255', ['INPUT b$', 'PRINT LEN(b$); " "; CODE(RIGHT$(b$, 1))'], { keys: [...Array(256).fill(120), 13] }); if (q.rows[q.rows.length - 1] !== '255 120') bad.push(`input 255: ${q.rows.slice(-1)}`); }
   // the fourth temporary: "a" + x$ (254) = temporary 1; LEFT$(y$, 254) temporary 0; "b" temporary 2; the join is temporary 3 and holds 255
-  let m = null, before = null;
+  let m = null;
   const lines = [...fill('x', 253), 'y$ = x$ + "p"', 'IF "a" + x$ + "b" = LEFT$(y$, 254) + "b" THEN', 'PRINT "same"', 'ELSE', 'PRINT "diff"', 'ENDIF', 'IF LEFT$("a" + x$, 254) + "b" = "a" + x$ + "b" THEN', 'PRINT "same"', 'ELSE', 'PRINT "diff"', 'ENDIF'];
-  const r = runCase(env, { set: 'p54', id: 'fourth', lines, keys: [], maxi: 900_000_000, packages: [], tags: [] }, 'run', { onRunMachine: (x) => { m = x; } }).t3r;
+  const r = runCase(env, { set: 'p54', id: 'fourth', lines, keys: [], maxi: 900_000_000, packages: [], tags: [] }, 'run', { onRunMachine: (x) => { m = x; poke(x, 0xE800, new Uint8Array(256).fill(0xA5)); } }).t3r;
   const rows = r.rows.map((x) => x.trim()).filter(Boolean);
   if (r.ve !== 0 || rows.join('/') !== 'diff/same') bad.push(`fourth temporary: ${JSON.stringify(rows)} ve ${r.ve}`);
-  // review M2: the join's 255 bytes end at $E7FF; the attribute copy at $E800-$E8FF must equal that of the same program with short strings
+  // review M2: the join's 255 bytes end at $E7FF; what follows ($E800-$E8FF, free since P13.D) keeps the planted $A5
   {
-    const short = runCase(env, { set: 'p54', id: 'fourth-short', lines: [...fill('x', 3), 'y$ = x$ + "p"', 'IF "a" + x$ + "b" = LEFT$(y$, 4) + "b" THEN', 'PRINT "same"', 'ELSE', 'PRINT "diff"', 'ENDIF', 'IF LEFT$("a" + x$, 4) + "b" = "a" + x$ + "b" THEN', 'PRINT "same"', 'ELSE', 'PRINT "diff"', 'ENDIF'], keys: [], maxi: 900_000_000, packages: [], tags: [] }, 'run', { onRunMachine: (x) => { before = x; } }).t3r;
-    void short;
-    const a = Buffer.from(peek(m, 0xE800, 256)), b = Buffer.from(peek(before, 0xE800, 256));
-    if (!a.equals(b)) bad.push(`fourth temporary: $E800-$E8FF differ from the short-string run (first at +${a.findIndex((v, i) => v !== b[i])})`);
+    const a = peek(m, 0xE800, 256), at = a.findIndex((v) => v !== 0xA5);
+    if (at >= 0) bad.push(`fourth temporary: $E800-$E8FF were written (first at +${at}: $${a[at].toString(16)})`);
   }
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : 'lengths 0/254/255 through assign, join, LEN, CODE, case, slices, compare, PRINT, INPUT; VAL of 250 digits is error 67; the fourth temporary holds 255' };
 }

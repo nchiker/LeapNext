@@ -517,7 +517,7 @@ B5_COPY:
 ; ---- FILL ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 ; P13.D stage 1 (docs/parts/P13.D_drawing.md 3): the chip's command 12. Parameters 0-3 the seed, 15: 2 = the colour rule (TXT_X = 0), 32 = by colour number (modes 3-6), 0 = neither (modes 1-2
 ; with the wide look). While the FILL runs (status bit 7) only the command register $52 is touched, and this routine has one exit, after a poll saw bit 7 clear. BREAK: command 0 once (cells already
-; painted stay, in whole cells; before painting nothing changes). Modes 1-2: the attribute copy is then brought up to date over the whole screen (temporary: P13.D stage 2b removes its readers).
+; painted stay, in whole cells; before painting nothing changes). Modes 1-2 and 3-6 alike: the chip's records are the only copy of the colours.
 B5_FILL:
     ld b,0                                  ; FILL ignores OVER
     call B5_IN

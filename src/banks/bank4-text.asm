@@ -1,10 +1,10 @@
 ; LeapNext P3.1: the text driver's cold half, command bank 4 (docs/parts/P3.1.md). Init, CLS, scroll, invert, cell restore, row clear, status bar.
 ; The hot path (letters, strings) is slot 0 (kernel/graphics/ln_text.asm) and takes no far call. Every routine here is entered by far call from a slot-0 stub.
 ; Rules kept: registers are selected by constant only (t1:p31-regs); a not-busy poll precedes every command and parameter write (R8); there is no hold (P3.6: $45 = 0 for the
-; life of the ROM, the watch is off) and no write of the stock screen: the shadow of the cell records is the attribute copy at ATTR_ADDR (fixed RAM).
+; life of the ROM, the watch is off), no write of the stock screen and no copy of the colours in RAM: the chip's cell records are the only ones (P13.D).
     DEVICE NOSLOT64K
     INCLUDE "build/v2_crossbank.inc"        ; TXT_GLYPH, LN_FONT_TABLE
-    INCLUDE "include/hardware.inc"          ; SCREEN_ADDR, ATTR_ADDR
+    INCLUDE "include/hardware.inc"          ; SCREEN_ADDR
     INCLUDE "include/ln_ram.inc"            ; P4.4-2: the editor needs the RAM cell names (sysvars.inc)
     DEFINE V2_COMPACT_SYSVARS
     DEFINE V2_PRODUCTION
@@ -318,22 +318,6 @@ B4_WINCOLX:
     ld d,a
     jr B4_WINCOLW
 
-; DE = the shadow attribute cell of B row (< 24), C col (< 32). Destroys AF.
-PXL_CELLADDR:
-    ld a,b
-    rrca
-    rrca
-    rrca
-    ld d,a
-    and $E0
-    or c
-    ld e,a
-    ld a,d
-    and 3
-    or HIGH ATTR_ADDR
-    ld d,a
-    ret
-
 ; CLS: A = the attribute every cell gets (the editor's CLS: $38; OP_CLS: the print attribute).
 B4_CLS:
     push af
@@ -348,29 +332,9 @@ B4_CLS:
     ld a,1
     out (CH_DAT),a                          ; command 1: clear the window to its paper, every cell's record to its colours
     pop af
-    ld b,a
-    ld a,(TXT_MODE)
-    cp 3
-    ret nc                                  ; P4.7a (L2b): modes 3-6 keep no shadow (as B4_SCROLL)
-    ld a,b
-    ; P4.7a: the shadow (I1), unrolled (about 12.6 T a byte against LDIR's 21): pays for the mode switch at RUN
-    ASSERT (ATTR_ADDR & $FF) == 0
-    ld hl,ATTR_ADDR
-    ld c,3
-.page:
-    ld b,32
-.fill:
-    REPT 8
-    ld (hl),a
-    inc l
-    ENDR
-    djnz .fill
-    inc h
-    dec c
-    jr nz,.page
     ret
 
-; Scroll the 24 rows up one; the new bottom row is ATTR_DEFAULT. The command goes first and the shadow copy runs while the engine works.
+; Scroll the 24 rows up one; the new bottom row is ATTR_DEFAULT (one command: the engine works while the caller goes on).
 B4_SCROLL:
     ld a,TXT_ATTR_DEFAULT
     call B4_WINCOL
@@ -384,18 +348,6 @@ B4_SCROLL:
     SELR CR_CMD
     ld a,2
     out (CH_DAT),a
-    ld a,(TXT_MODE)
-    cp 3
-    ret nc                                  ; P3.3: modes 3-6 keep no shadow and no stock-bitmap scroll
-    ld hl,ATTR_ADDR+32
-    ld de,ATTR_ADDR
-    ld bc,736
-    ldir
-    ld hl,ATTR_ADDR+23*32
-    ld de,ATTR_ADDR+23*32+1
-    ld (hl),TXT_ATTR_DEFAULT
-    ld bc,31
-    ldir
     ret
 
 ; INVERT (the editor's cursor): B row, C col. The cell's ink and paper swap, FLASH on, BRIGHT kept; out of range does nothing.
@@ -437,7 +389,7 @@ B4_CLEARROW:
     cp 3
     jp nc,B4_CLEARROW_W                     ; P4.7a
     ld a,TXT_ATTR_DEFAULT
-; B row (< 24), A = the colours: a box over the row in window 0's colours (command 4), the shadow row = A (the attribute copy); no stock bitmap row is touched (P3.6: TXT_GFX is gone).
+; B row (< 24), A = the colours: a box over the row in window 0's colours (command 4); TXT_ATTR = A.
 B4_ROWFILL:
     push bc
     push af
@@ -481,16 +433,6 @@ B4_ROWFILL:
     pop bc
     pop af
     ld (TXT_ATTR),a
-    push bc
-    ld c,0
-    call PXL_CELLADDR
-    ld a,(TXT_ATTR)
-    ld b,32
-.fill:
-    ld (de),a
-    inc de
-    djnz .fill
-    pop bc
     ret
 
 ; STATUS_BAR: HL text. Row 23 in the bar colours, the last three cells in the swatch colours (the text's letters in them keep those colours), no wrap.
@@ -502,13 +444,7 @@ B4_STATUS:
     ld b,23
     ld a,TXT_ATTR_BAR
     call B4_ROWFILL
-    ld hl,ATTR_ADDR+23*32+29                 ; the attribute copy keeps the swatches too (I1; no reader after P13.D 2b)
-    ld (hl),TXT_ATTR_RED
-    inc hl
-    ld (hl),TXT_ATTR_GREEN
-    inc hl
-    ld (hl),TXT_ATTR_BLUE
-    ld b,23                                 ; P13.D 2a: swatches and text by command 10 with explicit colours (B4_STCOL), no read of the attribute copy
+    ld b,23                                 ; P13.D 2a: swatches and text by command 10 with explicit colours (B4_STCOL)
     ld c,29
 .swatch:
     call B4_STCOL
@@ -540,7 +476,7 @@ B4_STATUS:
     jr .text
 
 ; STATUS_BAR in modes 3-6 (P3.3, plan review finding 8): the last row (TXT_ROWS-1) across TXT_COLS cells, the last three cells in the swatch colours, drawn by command 10 with explicit
-; colours (these modes keep no shadow). HL text. In modes 1-2 B4_STATUS is unchanged.
+; colours. HL text. Modes 1-2: B4_STATUS.
 B4_STATUS_W:
     ld a,(TXT_ROWS)
     dec a
@@ -812,7 +748,7 @@ B4_WCELLP:
 ; Two colour sources: the narrow path (TXT_X = 0: the 3-bit attribute, Leap's attribute clash by the chip's colour rule, parameter 15 = 2) and the chip's point rule (TXT_X set: mode 2 with an
 ; 8-bit INK or PAPER, and every pixel of modes 3-6: TXT_INK8, no recolour of the cell).
 ; ============================================================================
-P36_PAD EQU 10                              ; P13.D 2b: 53 -> 10; P7.2: 57 -> 53 (B4_MOTCLR +4 B); P4.9: 53 -> 57; P4.7c: 7 -> 53; P3.6: pad before the pixel code (retuned so no instruction starts at a fetch-watched address; t1:p33-banks-watched)
+P36_PAD EQU 120                              ; P13.D 2b: 53 -> 10; P7.2: 57 -> 53 (B4_MOTCLR +4 B); P4.9: 53 -> 57; P4.7c: 7 -> 53; P3.6: pad before the pixel code (retuned so no instruction starts at a fetch-watched address; t1:p33-banks-watched)
     IF P36_PAD > 0
     DS P36_PAD, $FF
     ENDIF

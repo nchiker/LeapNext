@@ -45,7 +45,7 @@ export default async function run(ctx) {
     const lines = [`MODE ${mode}`, 'INK 5', 'CIRCLE 100,90,40', 'BLOCK 10,10,40,30', 'FRAME 5,5,60,50', 'INVERT 20,20,70,40', 'CPLOT 12,12', 'COPY 0,0,60,60 TO 120,80', 'FILL 100,90', 'OVER 1', 'BLOCK 30,30,60,60', 'OVER 0', ...(mode === 2 ? ['INK 200', 'BLOCK 80,80,120,110', 'FILL 100,90'] : [])];
     if (!first) fin();
     first = false; type('NEW'); lines.forEach(type); type('INPUT a$');
-    // P3.6: the rule that replaces the hold: NO CPU write to the stock screen $4000-$5AFF while stock is mapped (the attribute copy is at ATTR_ADDR; the watch is off, so nothing else would show a stray write)
+    // P3.6: the rule that replaces the hold: NO CPU write to the stock screen $4000-$5AFF while stock is mapped (the watch is off, so nothing else would show a stray write)
     const sw = shadowWatch(m), tr = portTrace(m); type('RUN'); tr.stop(); const unheld = sw.stop();
     if (unheld) bad.push(`mode ${mode}: ${unheld} CPU write(s) to the stock screen $4000-$5AFF (P3.6: none allowed)`);
     const pc = pollCheck(tr.ev); polls += pc.polls; cmds += pc.commands; regW += pc.writes;

@@ -354,6 +354,8 @@ export function watchOuts(m, fn) { const cb = m.bus.cpuBus, out = cb.out; cb.out
 // P6.6: every data read the CPU makes: fn(address). (Opcode fetches do not come this way.)
 // Returns the function that takes the watch off again.
 export function watchReads(m, fn) { const cb = m.bus.cpuBus, read = cb.read; cb.read = (addr, ...rest) => { fn(addr); return read(addr, ...rest); }; return () => { cb.read = read; }; }
+// P13.D: every data write the CPU makes: fn(address). Returns the function that takes the watch off again.
+export function watchWrites(m, fn) { const cb = m.bus.cpuBus, write = cb.write; cb.write = (addr, ...rest) => { fn(addr); return write(addr, ...rest); }; return () => { cb.write = write; }; }
 export function watchFetches(m, addrs, fn) { m.bus.watchFetches(addrs, fn); }
 // SHA-256 (hex) of all added RAM except bank `bank` (an index from 0): to show that nothing else was written.
 export function addedRamHashExcept(m, bank) {
@@ -598,12 +600,13 @@ export function textKit(m, S) {
   // PRINT_STRING_ATTR of a latin-1 string: row, col, attribute, OVER (0/1)
   const put = (text, row, col, attr = 0x38, over = 0, o = {}) => { poke(m, STR, [...Buffer.from(text, 'latin1'), 0]); return call('GFX_PRINT_STRING_ATTR', { h: STR >> 8, l: STR & 255, b: row, c: col, a: attr, d: over }, o); };
   const rows = () => chipText(m);
-  const shadow = () => peek(m, S('ATTR_ADDR'), 768);
-  // I1: the 768 stock attribute bytes against the chip's records read back; returns the number of cells that differ
-  const i1 = () => { const img = chipPicture(m), sh = shadow(); let bad = 0; for (let i = 0; i < 768; i++) if (img[6144 + i] !== sh[i]) bad++; return bad; };
+  // P13.D 6a: the 768 cell records of a narrow mode read back from the chip, each as an attribute byte (there is no copy in RAM).
+  const attrs = () => chipPicture(m).slice(6144, 6912);
+  // the cells whose record is not the expected attribute (want = one byte for all 768, or (cell) => byte): '' or a short text
+  const attrsOff = (want) => { const a = attrs(), w = typeof want === 'function' ? want : () => want, off = []; for (let i = 0; i < 768; i++) if (a[i] !== w(i)) off.push(`${i >> 5},${i & 31} is $${a[i].toString(16)} want $${w(i).toString(16)}`); return off.length ? `${off.length} cells, first ${off[0]}` : ''; };
   // P4.7a: after boot the chip is in the editor's mode 4. The narrow driver's entries (slot 0) run on the program's screen: this leaves the editor as V2_COMPILE_RUN.go does (B4_E_ED_LEAVE: mode 2, cleared).
   const progScreen = () => { poke(m, 0xF9C0, [0xF7, 4, 0xFC, 0x3F, 0xC9]); call(0xF9C0); return m; };
-  return { boot, call, put, rows, shadow, i1, progScreen, STR, SPIN };
+  return { boot, call, put, rows, attrs, attrsOff, progScreen, STR, SPIN };
 }
 
 // P3.1 code review (finding 3): a log of the register traffic. Wraps the hardware-registers device's portRead/portWrite; each event is
@@ -651,10 +654,10 @@ export function pollCheck(ev, { exempt = [0x45, 0x32] } = {}) {
 // `boot` (bootFill): the one ROM access to the stock screen that is allowed, the cold start's zeroing fill (owner 2026-12-13): MEM_FILL_ZERO as called from WIN_BOOT (its return address on the stack),
 // and only before the first IO_READ_KEY. Counted apart in res.boot; everything else is judged as before.
 export const bootFill = (S) => ({ lo: S('MEM_FILL_ZERO'), hi: S('MEM_SHIFT_UP'), ret: S('WIN_BOOT_FILLED'), until: S('IO_READ_KEY') });
-export function stockAccess(m, { user = [], copy = null, shown = null, boot = null } = {}) {   // shown: the address of GATE_SHOWN: a `user` range in $2000-$3FFF is the user's only while bank H ($FF) is shown there (a command bank's code has the same addresses)   // copy: [lo, hi): also count the CPU writes there (res.copyW), the proof that the driver ran and wrote its attribute copy elsewhere
+export function stockAccess(m, { user = [], shown = null, boot = null } = {}) {   // shown: the address of GATE_SHOWN: a `user` range in $2000-$3FFF is the user's only while bank H ($FF) is shown there (a command bank's code has the same addresses)
   const cb = m.bus.cpuBus, mem = m.added?.memory, hw = hwPorts(m), ring = rings.get(m);
   const r0 = cb.read, w0 = cb.write, f0 = cb.fetch, s0 = m.stepInstruction, pw0 = hw?.portWrite;
-  const res = { rom: { r: 0, w: 0, f: 0, first: [] }, user: { r: 0, w: 0, f: 0 }, boot: { r: 0, w: 0, f: 0 }, link: [], mapped: 0, copyW: 0 };
+  const res = { rom: { r: 0, w: 0, f: 0, first: [] }, user: { r: 0, w: 0, f: 0 }, boot: { r: 0, w: 0, f: 0 }, link: [], mapped: 0 };
   let inCpu = false, keyWaited = false;
   const note = (kind, a) => {
     if (!inCpu) return;
@@ -666,7 +669,7 @@ export function stockAccess(m, { user = [], copy = null, shown = null, boot = nu
     if (res.rom.first.length < 16 && !res.rom.first.some((e) => e.kind === kind && e.pc === pc)) res.rom.first.push({ kind, addr: a, pc });   // the first hit of each (kind, PC)
   };
   cb.read = (a) => { if (a - 0x4000 >>> 0 < 0x1B00) note('r', a); return r0(a); };
-  cb.write = (a, v) => { if (a - 0x4000 >>> 0 < 0x1B00) note('w', a); else if (copy && a >= copy[0] && a < copy[1] && inCpu) res.copyW++; return w0(a, v); };
+  cb.write = (a, v) => { if (a - 0x4000 >>> 0 < 0x1B00) note('w', a); return w0(a, v); };
   if (f0) cb.fetch = (a) => { if (a - 0x4000 >>> 0 < 0x1B00) note('f', a); return f0(a); };
   m.stepInstruction = () => { inCpu = true; s0(); inCpu = false; if (boot && m.cpu.state.pc === boot.until) keyWaited = true; };
   if (hw) hw.portWrite = (port, value, tick) => { if ((port & 0xFF) === 0x2F && hw.portRead(0x27, 0) === 0x45) res.link.push(value); pw0(port, value, tick); };

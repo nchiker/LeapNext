@@ -3,7 +3,7 @@
 ; Rules kept as bank 4: registers selected by constant only (t1:p33-regs); a not-busy poll before every command and parameter write (R8); no hold (P3.6).
     DEVICE NOSLOT64K
     INCLUDE "build/v2_crossbank.inc"        ; TXT_GLYPH, GFX_SCROLL_OUTPUT_UP, LN_INVERSE
-    INCLUDE "include/hardware.inc"          ; ATTR_ADDR
+    INCLUDE "include/hardware.inc"
     INCLUDE "include/ln_text.inc"
     DEFINE V2_COMPACT_SYSVARS
     INCLUDE "include/sysvars.inc"           ; UDG_TABLE (ln_ram.inc checks it)
@@ -119,32 +119,9 @@ B5_PRINT:
     ld c,0
     jr .top
 
-; HL = a glyph (8 bytes), B row, C col: one letter by command 10 in the 8-bit colours (swapped for INVERSE), flags from TXT_ATTR and TXT_OVER. In modes 1-2 the stock attribute
-; shadow gets TXT_ATTR first, in the attribute copy (invariant I1; modes 3-6 keep none), then the letter is drawn (the order of bank 4's B4_CELL).
+; HL = a glyph (8 bytes), B row, C col: one letter by command 10 in the 8-bit colours (swapped for INVERSE), flags from TXT_ATTR and TXT_OVER.
 B5_CELL:
     IDLE
-    ld a,(TXT_MODE)
-    cp 3
-    jr nc,.draw
-    push hl
-    push bc
-    ld a,b
-    rrca
-    rrca
-    rrca
-    ld d,a
-    and $E0
-    or c
-    ld e,a
-    ld a,d
-    and 3
-    or HIGH ATTR_ADDR
-    ld d,a
-    ld a,(TXT_ATTR)
-    ld (de),a
-    pop bc
-    pop hl
-.draw:
     SELR CR_PIDX
     ld a,16
     out (CH_DAT),a
@@ -188,7 +165,7 @@ B5_CELL:
     ld a,10
     out (CH_DAT),a
     ret
-P13D_PAD5 EQU 14
+P13D_PAD5 EQU 44
     IF P13D_PAD5 > 0
     DS P13D_PAD5,$FF                        ; P13.D 2b: keeps instruction starts off the fetch-watched addresses (t1:p33-banks-watched)
     ENDIF

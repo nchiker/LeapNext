@@ -67,8 +67,6 @@ PORT_SCLD           EQU $FF
 
 ; ---- Screen geometry ----
 SCREEN_ADDR         EQU $4000
-ATTR_ADDR           EQU $E800 ; P3.6: the 768 B attribute copy (invariant I1) lives in fixed RAM, not in the user's $5800 (assumed, reversible: one EQU; owner item D1, docs/parts/P3.6.md)
-    ASSERT (ATTR_ADDR & $3FF) == 0  ; the code computes the copy address as `and 3` / `or HIGH ATTR_ADDR` (7 sites): the home must be 1K-aligned (P3.6 review M3)
 SECOND_DISPLAY_ADDR EQU $6000     ; The Second Display File: in High
                                  ; Resolution Graphics mode (MODE 1) 6144
                                  ; colour bytes, one per 8x1 pixels, laid

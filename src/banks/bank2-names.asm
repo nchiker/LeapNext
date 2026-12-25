@@ -5,7 +5,7 @@
 ; The rows are generated (tools/make-names.mjs from tools/names.json). Code starts at $2030, above every watched fetch address.
     DEVICE NOSLOT64K
     INCLUDE "build/v2_crossbank.inc"                    ; P6.1: FARCALL, MAP_S3, MAP_P3, CHIP_IDLE (the line store, banks/ln_src.inc)
-    INCLUDE "include/hardware.inc"                      ; ATTR_ADDR (ln_ram.inc checks it)
+    INCLUDE "include/hardware.inc"
     INCLUDE "include/ln_ram.inc"
     DEFINE V2_COMPACT_SYSVARS
     INCLUDE "include/sysvars.inc"                       ; UDG_TABLE (ln_ram.inc checks it)

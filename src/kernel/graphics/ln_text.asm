@@ -5,7 +5,7 @@
 ; the cold operations (init, CLS, scroll, invert, clear row, cell restore, status bar) are in command bank 4 behind 7-byte far-call stubs.
 ; Chip state ownership: this code owns the ROM's register set ($4A = 1) and window 0's colours (record bytes 6-8, rewritten by bank 4 before every
 ; command 1, 2 and 4). Registers are selected by constant only (t1:p31-regs); R8: a not-busy poll precedes every command write and every parameter write.
-; The attribute copy (P3.6: ATTR_ADDR, fixed RAM; was the stock $5800-$5AFF) equals the chip's cell records at every driver exit (invariant I1); the stock screen is no longer written (the watch is off, $45 = 0).
+; P13.D 6a: the chip's cell records are the only copy of the colours (no attribute copy in RAM); the stock screen is not written (the watch is off, $45 = 0).
 ; In and out as Leap's routines of the same names (kernel_api.inc); the alternate registers and AF' are destroyed by the entries (no caller uses them).
 ; ============================================================================
 ; ---- GFX_PRINT_STRING_ATTR: HL string, B row, C col, A attribute, D OVER -> B/C after the text ----
@@ -48,7 +48,7 @@ GFX_PRINT_STRING_ATTR:
     jr   c, .top
     jr   .wrap
 
-    DS   9, $FF                     ; P13.D: keeps instruction starts of the number routines below off the fetch-watched $1A45 (t1:p33-banks-watched)
+    DS   32, $FF                     ; P13.D: keeps instruction starts of the number routines below off the fetch-watched $1A45 (t1:p33-banks-watched)
 
 ; ---- TXT_GLYPH: A = code -> HL = its 8 bytes (no glyph: the space). Destroys AF, BC. Keeps DE ----
 TXT_GLYPH:
@@ -88,7 +88,7 @@ TXT_GLYPH:
     ret
 
 ; ---- TXT_RUN: HL text, B row (0-23), C col (0-31); (TXT_ATTR), (TXT_OVER). Out: HL text at the stop, B row (kept), C col (32: row full) ----
-; Main set: DE = text, HL = the row's shadow attribute cell, C = the attribute. Alternate set: the chip's (HL glyph, B/C the OUTI count and port, E the column).
+; Main set: DE = text (B, the row, is kept). Alternate set: the chip's (HL glyph, B/C the OUTI count and port, E the column).
 TXT_RUN:
     ld   a, (TXT_ATTR)
     ld   e, a
@@ -125,36 +125,18 @@ TXT_RUN:
     add  a, a
     or   d
     out  (CH_DAT), a                ; 28 flags
-    ld   a, b
-    rrca
-    rrca
-    rrca
-    ld   d, a
-    and  $E0
-    or   c
-    ld   e, a
-    ld   a, d
-    and  3
-    or   HIGH ATTR_ADDR
-    ld   d, a                       ; DE = the row's attribute cell
     ld   a, CR_CMD
     out  (CH_SEL), a                ; $27 = $52 for the polls and the commands
+    ex   de, hl                     ; DE = text
     ld   a, c
-    ex   de, hl                     ; HL = attribute cell, DE = text
     exx                             ; the chip set: E = column
     ld   e, a
-    exx
-    ld   a, (TXT_ATTR)
-    ld   c, a                       ; C = the attribute (B, the row, is kept)
-    exx
 .char:
     exx
     ld   a, (de)
     or   a
     jr   z, .nul
     inc  de
-    ld   (hl), c
-    inc  hl
     exx
     cp   65
     jr   c, .lowc
