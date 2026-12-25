@@ -3,7 +3,7 @@
 ; Rules kept: registers are selected by constant only (t1:p31-regs); a not-busy poll precedes every command and parameter write (R8); there is no hold (P3.6: $45 = 0 for the
 ; life of the ROM, the watch is off) and no write of the stock screen: the shadow of the cell records is the attribute copy at ATTR_ADDR (fixed RAM).
     DEVICE NOSLOT64K
-    INCLUDE "build/v2_crossbank.inc"        ; TXT_CELL_B, TXT_GLYPH, LN_FONT_TABLE
+    INCLUDE "build/v2_crossbank.inc"        ; TXT_GLYPH, LN_FONT_TABLE
     INCLUDE "include/hardware.inc"          ; SCREEN_ADDR, ATTR_ADDR
     INCLUDE "include/ln_ram.inc"            ; P4.4-2: the editor needs the RAM cell names (sysvars.inc)
     DEFINE V2_COMPACT_SYSVARS
@@ -1072,7 +1072,7 @@ B4_ED_ROW:
     jr   nc, .plain
     and  $DF                         ; keyword span: shown in upper case (the stored source keeps the typed case)
     call TXT_GLYPH
-    ld   de, TXT_BUF                 ; bold: the glyph widened, as TXT_CELL_B does
+    ld   de, TXT_BUF                 ; bold: the glyph widened, each line v | (v >> 1)
     ld   b, 8
 .wide:
     ld   a, (hl)

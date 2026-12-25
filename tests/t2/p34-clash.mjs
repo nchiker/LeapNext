@@ -34,13 +34,15 @@ export default async function run(ctx) {
     [['CLS', 'PAPER 0', 'INK 200', 'PLOT 10,10'], false, 'PAPER 0, INK 200 (TXT_X set, ink bits 0 = paper): the wide path has no clash emulation (review L1, mutant m22)'],
     [['CLS', 'PAPER 0', 'INK 0', 'BRIGHT 1', 'PLOT 1,1'], true, 'INK 0 on PAPER 0 with BRIGHT 1: the paper is compared as 3 bits (review L1, mutant m36)'],
     [['CLS', 'PAPER 0', 'INK 0', 'FLASH 1', 'LINE 0,0 TO 20,5'], true, 'INK 0 on PAPER 0 with FLASH 1, LINE (review L1, mutant m36)'],
-    [['CLS', 'INK 7', 'CIRCLE 100,100,20'], true, 'INK 7 on PAPER 7, CIRCLE (bank 5 PX_PLOT, P3.5 review L3)'],
-    [['CLS', 'INK 7', 'BLOCK 10,10,20,20'], true, 'INK 7 on PAPER 7, BLOCK (bank 5 B5_PUT)'],
-    [['CLS', 'INK 7', 'CPLOT 5,5'], true, 'INK 7 on PAPER 7, CPLOT (bank 5 B5_PUT)'],
+    [['CLS', 'INK 7', 'CIRCLE 100,100,20'], true, 'INK 7 on PAPER 7, CIRCLE (bank 5 PX_INK, P3.5 review L3)'],
+    [['CLS', 'INK 7', 'BLOCK 10,10,20,20'], true, 'INK 7 on PAPER 7, BLOCK (bank 5 PX_INK)'],
+    [['CLS', 'INK 7', 'CPLOT 5,5'], true, 'INK 7 on PAPER 7, CPLOT (bank 5 PX_INK)'],
     [['CLS', 'INK 0', 'CIRCLE 100,100,20', 'BLOCK 10,10,20,20'], false, 'INK 0 on PAPER 7, CIRCLE and BLOCK'],
     [['CLS', 'PAPER 0', 'INK 200', 'BLOCK 10,10,20,20'], false, 'INK 200, BLOCK: the wide path'],
+    [['CLS', 'INK 0', 'CIRCLE 100,100,20', 'INK 7', 'FILL 100,100'], true, 'INK 7 on PAPER 7, FILL (bank 5 PX_INK)'],
+    [['CLS', 'INK 0', 'CIRCLE 100,100,20', 'INK 0', 'FILL 100,100'], false, 'INK 0 on PAPER 7, CIRCLE and FILL'],
   ]) { const g = go(lines); if (g.w.clash !== want) bad.push(`witness for ${why}: ${g.w.clash}, want ${want}`); }
-  notes.push('witness (watchClash on the PX_PLOT and B4_LINES of bank 4 and the PX_PLOT and B5_PUT of bank 5, narrow path, INK = PAPER): set for INK 7 / PAPER 7 PLOT and LINE and INK 0 / PAPER 0, clear for INK 0 / PAPER 7, INK 200 and a program with no pixel call');
+  notes.push('witness (watchClash on the PX_PLOT and B4_LINES of bank 4 and the PX_INK of bank 5, which the boxes, CIRCLE and FILL call, narrow path, INK = PAPER): set for INK 7 / PAPER 7 PLOT and LINE and INK 0 / PAPER 0, clear for INK 0 / PAPER 7, INK 200 and a program with no pixel call');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 

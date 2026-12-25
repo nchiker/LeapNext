@@ -548,7 +548,10 @@ export function selftest() {
   const attr = ctl.model.rows.find((r) => r.name === 'ATTR_ADDR'), tch = ctl.model.rows.find((r) => r.name === 'F5_TCH');
   t('control: ATTR_ADDR is 768 B at $E800, 1K-aligned', attr?.size === 768 && attr.value === 0xE800 && (attr.value & 0x3FF) === 0, `${attr?.size} B ${attr && hex(attr.value)}`);
   t('control: F5_TCH is 384 B at $F5C0', tch?.size === 384 && tch.value === 0xF5C0, `${tch?.size} B ${tch && hex(tch.value)}`);
-  t('control: the symbol-only names are KTAB_ macro names or non-RAM constants', ctl.model.macroNames.length > 0 && ctl.model.macroNames.every((m) => /^(KTAB_|V2_KTAB_)/.test(m.name) || m.value < 0x4000), `${ctl.model.macroNames.length} names`);
+  t('control: the symbol-only names are KTAB_ macro names or non-RAM constants', ctl.model.macroNames.every((m) => /^(KTAB_|V2_KTAB_)/.test(m.name) || m.value < 0x4000), `${ctl.model.macroNames.length} names`);
+  // P13.D: the real build may have no macro-generated name, so one is planted: it must be the one found, and no problem may name it
+  const p9 = run((i) => { i.images.find((x) => x.id === 'home').sym += '\nKTAB_PLANTED: EQU 0x00001234\n'; });
+  t('plant: a KTAB_ symbol no definition explains is the one macro name found, and is no problem', p9.model.macroNames.length === 1 && p9.model.macroNames[0].name === 'KTAB_PLANTED' && !p9.problems.some((x) => /KTAB_PLANTED/.test(x)), `${p9.model.macroNames.map((x) => x.name).join(' ')} | ${p9.problems[0] ?? 'no problem'}`);
   const bad = results.filter((x) => !x).length;
   console.log(`census selftest: ${results.length - bad} passed, ${bad} failed`);
   return bad === 0;
