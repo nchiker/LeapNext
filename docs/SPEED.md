@@ -38,6 +38,29 @@ Ticks per frame 469,504. Leap image SHA-256: HOME `5d2aa71d`, EXROM `c52f9669`.
 
 ## Results by part
 <!-- T5:parts:begin -->
+### FONT
+<!-- T5:part:FONT:begin -->
+| part | column | benchmark | class | Leap frames | LN frames | delta | limit | result | delta vs P3.7 (ticks) | delta vs P3.7 (%) | delta vs P3.7 (points of Leap) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| FONT | Final | `int-for.run` | loops | 248.99 | 238.57 | -4.18% | +8.01% | info: PASS | -4225648 | -3.635% | -3.615 |
+| FONT | Final | `int-goto.run` | loops | 262.30 | 252.41 | -3.77% | +8.01% | info: PASS | -4013896 | -3.276% | -3.259 |
+| FONT | Final | `proc-call.run` | loops | 74.64 | 71.04 | -4.82% | +8.01% | info: PASS | -465632 | -1.377% | -1.329 |
+| FONT | Final | `proc-fib.run` | loops | 177.93 | 175.92 | -1.13% | +8.01% | info: PASS | -60760 | -0.074% | -0.073 |
+| FONT | Final | `float-arith.run` | float | 166.15 | 159.09 | -4.25% | +5.01% | info: PASS | -2403504 | -3.117% | -3.081 |
+| FONT | Final | `float-step.run` | float | 214.38 | 203.84 | -4.92% | +5.01% | info: PASS | -4173208 | -4.178% | -4.146 |
+| FONT | Final | `str-concat.run` | strings | 76.08 | 65.36 | -14.09% | +10.01% | info: PASS | -3849176 | -11.145% | -10.776 |
+| FONT | Final | `str-slice.run` | strings | 73.05 | 63.48 | -13.10% | +10.01% | info: PASS | -3315240 | -10.010% | -9.666 |
+| FONT | Final | `arr-num.run` | arrays | 80.45 | 77.38 | -3.82% | +10.01% | info: PASS | -248280 | -0.679% | -0.657 |
+| FONT | Final | `arr-str.run` | arrays | 57.83 | 52.40 | -9.38% | +10.01% | info: PASS | -1271632 | -4.914% | -4.684 |
+| FONT | Final | `print-scroll.run` | print | 507.43 | 71.24 | -85.96% | +0.01% | info: PASS | -10659688 | -24.169% | -4.474 |
+| FONT | Final | `compile-long.compile` | compile | 255.44 | 102.51 | -59.87% | +25.01% | info: PASS | -3378896 | -6.560% | -2.817 |
+| FONT | Final | `compile-sum` | compile | 317.35 | 130.21 | -58.97% | +25.01% | info: PASS | -5760208 | -8.611% | -3.866 |
+
+Information only (FONT has no verdict of its own; the numbers are checked against the `Final` limits for reading).
+
+`delta vs P3.7` is information only, never a pass or a fail: LN ticks minus the P3.7 ticks of `tests/t5/ref-p37.json` (build `96e2d4985e6c`), in ticks, as a percent of the P3.7 ticks, and in points of Leap's ticks (the unit of the +3.01% limit and of the P4 shares in PLAN 6.1). The constant chip `CLS` saving (about 2.96 frames) is in both numbers and cancels.
+<!-- T5:part:FONT:end -->
+
 ### P1.2
 <!-- T5:part:P1.2:begin -->
 | part | column | benchmark | class | Leap frames | LN frames | delta | limit | result |

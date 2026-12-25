@@ -163,4 +163,13 @@ Also: `font` in the reserved-word table; 15's list in the error table gains "`FO
 - Watched-address pads: bank 2's pads 4 -> 0 and 4 -> 2 B, bank 3's `PADV_12` 0 -> 1.
 - `LOAD ... CODE` is typed only; a program can still fill the memory itself (section 3.4, corrected).
 
-Measured (simulator, T-states a letter, 32-letter strings; not tried on a Pi 400 or the board): mode 2 486 without a font, 926 with one (1.9 times); mode 4 917 before this change, 952 now with the ROM font, 924 with a user font; a mode-2 window 694 before, 729 now, 701 with a font. T5 not run.
+Measured (simulator, T-states a letter, 32-letter strings; not tried on a Pi 400 or the board): mode 2 486 without a font, 926 with one (1.9 times); mode 4 917 before this change, 952 now with the ROM font, 924 with a user font; a mode-2 window 694 before, 729 now, 701 with a font.
+
+## 13. Closing checks (2026-12-25)
+- Opus code review: no ROM defect. Its fixes: checklist item F1, the wording about `LOAD ... CODE`, `t2:font-input` (INPUT echo and DELETE, FILES), census rows.
+- `main` `13c0f51` (storage wait fix, `CAT`) merged into `font`.
+- `node tests/run.mjs --all --jobs 3`: 2,425 pass, 0 fail, 13 skip.
+- T5 `--part FONT --column Final`: 13/13 within the limits (information: `FONT` has no share), boot 84.26 frames (`docs/SPEED.md`). Against `P13.D` the run rows move by under 0.001 point and `compile-sum` by +18,152 ticks (0.012 point).
+- Free: HOME below the shim 947, bank 3 544, bank 4 1,749, bank 5 3,658, bank 6 1,064.
+- SHA-256: `leapnext-0.rom` (HOME) `925600560c4b4b763e36178bdf84a6c8ff66b1bf5a476cbf374bd5df7f7331b2`; `leapnext-1.rom` (EXROM) `212cee30de49d6e4971bec68baf5a4cf7d55882e36261a0ee4369301973cc251`; `leapnext-banks.bin` `3fc228cbe2555613e8eb1bae9b55d4b5251469279a4dc8c822fee8cea60e461d`.
+- Not tried on a Pi 400 or the board.
