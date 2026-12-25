@@ -7,22 +7,23 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 | Item | Value |
 |---|---|
 | Last closed step | **Step 12, P12.7 user windows**, closed 2026-12-24: branch `windows` (`880dbc0`..`a6b00b0`), merged with main in `5863c05`, `42c7869` (a census renewal), build `e041676ca8f1`, `ref-p127`. Opus design and code review |
-| In progress | **P13.D drawing by the chip** (branch `drawing`, not merged; pushed to origin): stages 1, 2a, 2b, 3, 4, 6a and 6b built; stage 5 (text string) dropped by its measure (12.0%, bar 15%). Code reviewed (Opus, fixed). `main` (`fbc2583`) merged in. Build `d5b82110375a`: full run and T5 pass. **Waiting:** the merge to `main` and the Hardware-IDE ROM refresh wait for the board to have the drawing commands (the FPGA session is building them) |
+| In progress | Step 13 (final speed check, Pi 400 run, release), not started |
 | Version | **3.0.0** (owner, 2026-12-24). `main` also has `FILES` running at once on the empty last line (`docs/parts/files-now.md`) |
-| Storage wait fix and `CAT` | **Merged to `main`** and pushed 2026-12-25 (`13c0f51`): a `DELETE` or `CLOSE` given up on BREAK or time-out waits for BUSY = 0; `CAT` is a typed shortcut for `FILES`. Full run 2,421 pass, 1 stale banner check (fixed), 1 skip; then impacted 35 pass, 0 fail. Banks SHA-256 `8ff0882d...`, build id unchanged. Hardware-IDE copy **not done**: `roms/README.md` there needs the new hash too, which needs the owner's yes. `drawing` does not have this yet |
-| `FONT` statement | Branch `font` (on top of `drawing`, with `main` `13c0f51` merged in, so it has the storage wait fix and `CAT`; `drawing` itself does not), **built and checked**, not pushed or merged (`docs/parts/font.md`). Opus design and code review, fixed. Build `925600560c4b`: `--all --jobs 3` 2,425 pass, 0 fail, 13 skip; T5 `--part FONT --column Final` 13/13, boot 84.26 frames. Free: HOME below the shim 947, bank 3 544, bank 4 1,749 (largest run 1,601), bank 5 3,658 (3,562), bank 6 1,064. A set font prints at 926 T a letter against 486 in mode 2. `LOAD ... CODE` is typed only; a program can still set up a font with `POKE` or `MEMCOPY`. Merges with drawing, not before |
-| Full run | `drawing` `d5b82110375a` (2026-12-24): `--all --jobs 3` 2,430 pass, 0 fail, 0 skip (`t1:p51-cost` passes now; three sel-isr units sample `CLS` at every boundary, a harness fit). T5 `--part P13.D --column Final` 13/13, all faster than P12.7, boot 84.26 frames as before (`docs/SPEED.md`) |
-| Size \(free\) | Branch `drawing` (`d5b82110375a`): HOME below the shim 978 (floor 704), bank 0 1,639, bank 4 about 1,681 (1,751 less the 70 B of `FILES`, calculated), bank 5 3,647, others as main. On main: HOME below the shim 712, bank 0 1,542 (floor 1,500), bank 1 4,735, bank 2 2,572, bank 3 547 (floor 150), bank 4 509, bank 5 268 (under 200: move window open, select, `SCROLL`, `PAN` to bank 1), bank 6 1,063. Boot with a kept program 100 at 1,000 lines, 143 at 10,000 (measured at 11a) |
+| Storage wait fix and `CAT` | Merged to `main` 2026-12-25 (`13c0f51`): a `DELETE` or `CLOSE` given up on BREAK or time-out waits for BUSY = 0; `CAT` is a typed shortcut for `FILES` |
+| Drawing and `FONT` | **Merged to `main`** 2026-12-25 after the owner's board test (`FONT`, `FILL`, `CIRCLE`, boxes). Build `925600560c4b`, banks SHA-256 `3fc228cb...`: `--all --jobs 3` 2,425 pass, 0 fail, 13 skip; T5 `--part FONT --column Final` 13/13, boot 84.26 frames. Opus design and code reviews (`docs/parts/P13.D_drawing.md`, `docs/parts/font.md`). A set font prints at 926 T a letter against 486 in mode 2. `LOAD ... CODE` is typed only |
+| Licence | MIT (`LICENSE`, owner, 2026-12-25). The GitHub repository is public |
+| Full run | `925600560c4b` (above). T5 of drawing alone: 13/13, all faster than P12.7 (`docs/SPEED.md`) |
+| Size \(free\) | Build `925600560c4b`: HOME below the shim 947 (floor 704), bank 3 544 (floor 150), bank 4 1,749 (largest run 1,601), bank 5 3,658, bank 6 1,064. Bank 0 (floor 1,500), 1 and 2: see the FONT part note and `docs/SPEED.md` |
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 or later has been tried on a Pi 400 |
 
 ## Start here (next session)
-Finish `font` (above), then step 13 (final speed check, Pi 400 run, release), PLAN 5.3. Never touch `~/2068-Leap`; `examples/` stays untracked. Name the model on every subagent call.
-Owner's approval (2026-12-24): once the storage wait fix, `FONT` or drawing passes its tests and is ready to be tested, merge it to `main`, copy the new ROM into Hardware-IDE, and commit and push only those ROM files there. Nothing else in Hardware-IDE. Tell the FPGA session before touching it; if a merge is in progress there, wait and ask.
+Step 13 (final speed check, Pi 400 run, release), PLAN 5.3. Never touch `~/2068-Leap`; `examples/` stays untracked. Name the model on every subagent call.
+Owner's approval (2026-12-24): (used 2026-12-25) once the storage wait fix, `FONT` or drawing passes its tests and is ready to be tested, merge it to `main`, copy the new ROM into Hardware-IDE, and commit and push only those ROM files there. Nothing else in Hardware-IDE. Tell the FPGA session before touching it; if a merge is in progress there, wait and ask.
 
 ## Next
 1. Step 13 (final speed check, Pi 400 run, release).
 - Lead from the FPGA 8x session: one `N` press held 120 ms after ENTER was lost on the board. A rare way to lose a press was found and fixed (night fix G); it does not explain that report well.
-- The FPGA session reports (2026-12-24, not checked here): sprites passed on the real board; storage save, list, load, run and delete passed there under LeapNext; the drawing commands (G1-G4) are being built.
+- The FPGA session reports (2026-12-24, not checked here): sprites passed on the real board; storage save, list, load, run and delete passed there under LeapNext; the drawing commands (G1-G4) are being built (since built; the owner tried them 2026-12-25).
 2. Owner's typed test (T6) **passed** 2026-12-24 on build `e041676ca8f1` (owner's report): old items 1.1 to 2.6, then the short checklist (`docs/T6_CHECKLIST.md`). The optional headless-only section was not run by the owner.
 3. FPGA: separate sessions, with meeting points after W1 (LeapNext on the board at 4x), at the storage brief (LeapNext checks it) and after W3 (8x). Source: Hardware-IDE `docs/HANDOFF_FPGA_RUN.md` (read only).
 4. The manual is `docs/MANUAL.md`; `MANUAL_NOTES.md` is its source notes (newer facts go to the manual).
@@ -42,7 +43,6 @@ Owner's approval (2026-12-24): once the storage wait fix, `FONT` or drawing pass
 1. Offered improvements not yet picked: `docs/IMPROVEMENTS.md`.
 
 ## Owner decisions taken, not yet built
-- 2026-12-24: drawing by the video chip's commands is built on branch `drawing` (above), not merged; the merge waits for the board to have the commands (Q1).
 - 2026-12-23: step 11 variables also load after a ROM update (`P6.6.md`).
 
 ## For the owner to know

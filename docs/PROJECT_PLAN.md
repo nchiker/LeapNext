@@ -58,8 +58,7 @@ exist only because of memory.
   - C = Opus code review only;
   - L = a light check by a fresh Sonnet agent.
 - **Review columns:** `-` = not yet; later `ok`, `fix` or `n/a`.
-- **States (2026-12-25):** phases P0-P3 are done; steps 1-12 of PLAN 5.3 are closed; P13.D (drawing) is on branch
-  `drawing`, not merged; step 13 (final speed check, Pi 400 run, release) is not started. Details: `STATUS.md`,
+- **States (2026-12-25):** phases P0-P3 are done; steps 1-12 of PLAN 5.3 are closed; P13.D (drawing) is on `main`; step 13 (final speed check, Pi 400 run, release) is not started. Details: `STATUS.md`,
   `STATUS_HISTORY.md` and each part note. Review columns showing `-` were not all back-filled; the State column is newer.
 
 | Id | Name | Lvl | Depends on | Budget (ROM / RAM) | Plan rev | Code rev | State |
@@ -141,10 +140,10 @@ exist only because of memory.
 | P12.6 | `INPUT "prompt"; v` | - | - | none | - | - | **nothing to build**: already in Leap and kept (found 2026-12-16; `corpus:input.prompt`) |
 | P12.7 | User windows (option, if room) | C | P12.5 | 0.5K | - | - | done, step 12 (`880dbc0`..`a6b00b0`, merge `5863c05`, `ref-p127`) |
 | P12.8 | Speed check and T6 | L | P12.7 | none | - | - | not started (step 13); the owner's T6 passed 2026-12-24 on build `e041676ca8f1` |
-| P13.D | Drawing by the SCLD 2 chip's commands | - | P12.7 | frees HOME, bank 0, bank 5; 32K more for programs | ok | ok (fixed) | built on branch `drawing` (`0c4d22d`..`827e1a8`, build `d5b82110375a`); **not merged**: waits for the board's drawing commands |
+| P13.D | Drawing by the SCLD 2 chip's commands | - | P12.7 | frees HOME, bank 0, bank 5; 32K more for programs | ok | ok (fixed) | done (`0c4d22d`..`827e1a8`); merged to `main` 2026-12-25 after the owner's board test |
 
-Outside the table: `FILES` runs at once on the append line (`8bce959`, on main, `parts/files-now.md`); branches `store-wait`
-(storage wait fix, `CAT`) and `font` (`FONT`) are in progress (`STATUS.md`, 2026-12-25).
+Outside the table: `FILES` runs at once on the append line (`8bce959`, on main, `parts/files-now.md`); the storage wait fix, `CAT` and
+`FONT` are on `main` (`STATUS.md`, 2026-12-25).
 
 Notes:
 - **"Depends on"** is the single sequential order of PLAN 5.0. Two rules are explicit: P6.2 needs P6.0's "go", and
