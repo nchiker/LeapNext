@@ -589,8 +589,11 @@ FS_ERASE: call FS_SELH
         ld c,C_ERASE
         call FS_WR_CMD
         call FS_DONE
-        jp c,FS_FAIL
-        or a
+        ret nc
+        call FS_FAIL
+        push af
+        call FS_WAITQ                         ; store-wait: the board's part works only while it is looked at: finish the ERASE (BREAK) before the report
+        pop af
         ret
 
 ; FS_UNWIND: DISCARD every owned handle (the error path, PLAN R6 step 8): LOOP L7 (4 handles). Rewrites FS_H.
@@ -682,7 +685,7 @@ FS_TO_BASIC: cp 12
 FS_PRESENT: RDREG R_VER
         or a
         ret
-    DS 12,$FF                                ; P6.6 W3: 12 (the load mark moved the code). P9.1: 15 (was 6; t1:p25-bank6-watched, with the 2 B pad after FP_END). P8.3: moves the code after it so that no instruction starts at $25C8, $25D4, $2AAD or $2AB0 (t1:p25-bank6-watched)
+    DS 7,$FF                                 ; store-wait: 7 (was 12; FS_ERASE is 5 B longer). P6.6 W3: 12 (the load mark moved the code). P9.1: 15 (was 6; t1:p25-bank6-watched, with the 2 B pad after FP_END). P8.3: moves the code after it so that no instruction starts at $25C8, $25D4, $2AAD or $2AB0 (t1:p25-bank6-watched)
 FS_END:
     INCLUDE "banks/ln_files.inc"             ; P2.5: SAVE / LOAD / VERIFY (FP_END)
     INCLUDE "banks/ln_words.inc"             ; P8.1: FS_WORD (FW_END)

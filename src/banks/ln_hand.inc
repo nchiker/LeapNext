@@ -76,10 +76,8 @@ FW_CLOSE:
         jr z,.brk
         call FS_UNWIND_ONE
         jr .d
-.brk:   ld a,(FS_H)
-        ld c,a
-        call FS_SELH
-        call FS_RD_STAT
+.brk:   call FS_WAITQ                         ; store-wait: the CLOSE, FLUSH or INFO still runs: wait for its end. The handle is still selected (FS_CLOSE) and A = its status
+        jr c,.d                               ; no end seen: the handle stays the user's
         and $20
         jr nz,.d
         call FS_CLEAR
