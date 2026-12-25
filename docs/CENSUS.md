@@ -276,6 +276,7 @@ Counts [M, tool]: 985 definitions (file, name) in the 23 files of src/include/ (
 | `UW_OPEN` | include/ln_ram.inc | $EBE6 | alias of RAM_UW | - | - | home bank0 bank1 bank2 bank3 bank4 bank5 |
 | `PR_COLS` | include/ln_ram.inc | $EBE7 | alias of RAM_UW | - | - | home bank0 bank1 bank2 bank3 bank4 bank5 |
 | `PR_ROWS` | include/ln_ram.inc | $EBE8 | alias of RAM_UW | - | - | home bank0 bank1 bank2 bank3 bank4 bank5 |
+| `TXT_FONT` | include/ln_ram.inc | $EBE9 | alias of RAM_UW | - | - | home bank0 bank1 bank2 bank3 bank4 bank5 |
 | `VM_IP` | rom/exrom_v2_vm_core.asm | $EC00 | ram-fixed | 2 | gap (upper bound) | home |
 | `VM_SP` | rom/exrom_v2_vm_core.asm | $EC02 | ram-fixed | 2 | gap (upper bound) | home |
 | `RT_BOT` | include/ln_ram.inc | $EC04 | ram-fixed | 2 | gap (upper bound) | home bank0 bank1 bank2 bank3 bank4 bank5 |
@@ -879,7 +880,7 @@ Counts [M, tool]: 985 definitions (file, name) in the 23 files of src/include/ (
 | `KEY_CURSOR_RIGHT` | include/keys.inc | $0004 | rom-code |  |
 | `NK_REG_PARTS` | include/ln_keys.inc | $0004 | rom-code |  |
 | `PLV_ON` | banks/ln_play.inc | $0004 | rom-code |  |
-| `RAM_UW_SIZE` | include/ln_ram.inc | $0004 | rom-code |  |
+| `RAM_UW_SIZE` | include/ln_ram.inc | $0005 | rom-code |  |
 | `SF_NOVARS` | banks/ln_sfile.inc | $0004 | rom-code |  |
 | `SF_OP_SKIP` | include/ln_srcapi.inc | $0004 | rom-code |  |
 | `STR_FUNC_POOL_SLOTS` | include/sysvars.inc | $0004 | rom-code |  |

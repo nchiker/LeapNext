@@ -123,15 +123,24 @@
 
 - [ ] **F1 Your own letters**
 
+  Three pastes; press Shift+Down before each.
+
   ```
   new
-  10 FOR i = 0 TO 767 : POKE 30000 + i, 85 : NEXT i
-  run
+  :FOR i = 0 TO 767 : POKE 30000 + i, 85 : NEXT i
+  ```
+
+  ```
   :FONT 30000 : PRINT "hello"
+  ```
+
+  See five striped blocks (the bottom row keeps the normal letters).
+
+  ```
   :FONT 0 : PRINT "hello"
   ```
 
-  After the first typed line: five striped blocks, while the editor and the bottom row keep the normal letters. After the second: `hello`.
+  See `hello`. Press Shift+Down: the editor is in the normal letters.
 
 ## Listen (sound on)
 

@@ -976,7 +976,7 @@ LOAD "thin" CODE 30000
 :FONT 0
 ```
 
-`LOAD ... CODE` is a typed command: in a program it is error 24. Load the font before `RUN`; the program then says `FONT 30000`.
+`LOAD ... CODE` is a typed command: in a program it is error 24. Load the font before `RUN` and let the program say `FONT 30000`, or have the program put the bytes there itself: `POKE` them (for example numbers read from a text file with `OPEN` and `FLINE$`), or `MEMCOPY` them to bank 255.
 
 - The editor and the bottom row always use the built-in font. Block graphics and your own characters do not change. Letters already on the screen stay as they are.
 - The font stays until `FONT 0`, `NEW` or Reset (`NEW` keeps your own characters, but turns the font off). It is not saved with a program.
