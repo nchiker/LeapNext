@@ -11,8 +11,8 @@ Ids follow PLAN 0.1: H1-H4 = Hardware-IDE changes only; Rev1-xx = review finding
 
 ## Hard rules
 - **Never change `~/2068-Leap` or `~/Projects/2068-Hardware-IDE`** (build, edit, run tests in, or `git` write) without the
-  owner's approval. Read-only access is fine. Build from `vendor/hw-core` and `vendor/leap` (P0.1 copies of HW `51796b6`
-  and Leap `29356c7`).
+  owner's approval. Read-only access is fine. Build from `vendor/hw-core` and `vendor/leap` (copies of HW `3a7dc82`
+  and Leap `29356c7`; the pins are in `tools/pin.mjs`).
 - The only approved change there is **part H1** (LeapNext as a lab/Pi ROM choice, approved 2026-12-10): after P3.7,
   under HW's own `CLAUDE.md`, limited to PLAN 8's H1 row. H2, H3 and H4 are not approved.
 - **Do not commit or push** unless the owner has said so.
