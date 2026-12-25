@@ -1,6 +1,6 @@
 # Handoff: after the board test (written 2026-12-25)
 
-**Done 2026-12-25:** the owner tested on the board; `drawing` and `font` are merged to `main`. The smaller items below still stand.
+**Done 2026-12-25:** the owner tested on the board; `drawing` and `font` are merged to `main`; work on `main`. The table and steps below are as they were before the merge. The smaller items near the end still stand.
 
 Read `docs/STATUS.md` first, then this. Branch to start on: `drawing` (the main tree is checked out on it).
 
