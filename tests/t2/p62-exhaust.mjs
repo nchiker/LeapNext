@@ -1,5 +1,5 @@
 // P6.2 t2:p62-exhaust (note 6, plan review M5, D3, D14): the compile space runs out. Every bank above the floor but one is taken by a data claim; a program of 1,400 labels needs the second compile bank, which the
-// manager refuses (the floor is never taken): compile error 62 (OUT OF MEMORY), no bank below the floor taken, the failed compile gave its bank back (M5) so an immediate DIM a(10) works, the editor still stores a
+// manager refuses (the floor, the editor's share, is never taken): compile error 62 (OUT OF MEMORY), no bank below the floor taken, the failed compile gave its bank back (M5) so an immediate DIM a(10) works, the editor still stores a
 // line, FILL still claims its banks. Code 55 is now the code claim failing (P6.3; no 8,192 B limit); codes 5 and 6 are raised by no compiler site (grep). The compile stack's cap (910 frames since P6.3; the 911th gives carry, error 62, pointer unchanged) is checked on the rig in t1:p62-claims (L2: a
 // 911th frame is reached from source by 911 nested FORs: error 62); here the deepest nesting the bytecode allows compiles with no 62.
 import { pathToFileURL } from 'node:url';

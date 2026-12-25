@@ -26,14 +26,12 @@ export function rig(ctx, { memory = 'plus-512k' } = {}) {
   };
   const cell = (n) => peek(m, S(n))[0];
   const free = () => cell('MGR_FREE_CNT'), floor = () => cell('MGR_FLOOR'), nblk = () => cell('SRC_NBLK');
-  // data (and, below the floor, statement) claims take banks away until `n` are free (the count cell): the chain's own claims then run against what is left
-  let held = false;
+  // data claims take banks away until `n` are free (the count cell), or until the floor (the editor's share) is reached: the chain's own claims then run against what is left
   const takeTo = (n) => {
     const cnt = () => cell('MGR_FREE_CNT'), fl = () => cell('MGR_FLOOR');
     if (cnt() > Math.max(n, fl())) { const r = k.data(cnt() - Math.max(n, fl())); if (r.carry) throw new Error('takeTo: data claim refused'); }
-    if (cnt() > n) { const r = k.stmt(cnt() - n); if (r.carry) throw new Error('takeTo: statement claim refused'); held = true; }
   };
-  const giveBack = () => { k.release(S('MGR_H_STMT')); k.release(S('MGR_H_DATA')); held = false; };
+  const giveBack = () => { k.release(S('MGR_H_DATA')); };
   // the chain's invariants, as strings of faults
   const check = (model, { pair = true } = {}) => {
     const bad = [], c = ss.chain(m, S), lines = ss.readLines(m, S);
@@ -56,7 +54,7 @@ export function rig(ctx, { memory = 'plus-512k' } = {}) {
     });
     if (c.n && c.headers[0].prev !== 0xFF) bad.push('head has a previous block');
     if (c.n && (cell('SRC_HEAD') !== c.banks[0] || cell('SRC_TAIL') !== c.banks[c.banks.length - 1])) bad.push('SRC_HEAD or SRC_TAIL wrong');
-    if (c.n && floor() !== 5 && !held) bad.push(`floor ${floor()} with blocks held (want 5)`);
+    if (c.n && floor() !== 1) bad.push(`floor ${floor()} with blocks held (want 1)`);
     for (const w of k.rebuild()) bad.push(`rebuild: ${w}`);
     return { bad, bytes: sum, n: c.n };
   };
@@ -67,8 +65,8 @@ export function rig(ctx, { memory = 'plus-512k' } = {}) {
 export function lcg(seed) { let s = seed; return (n) => { s = (s * 1103515245 + 12345) & 0x7FFFFFFF; return (s >> 8) % n; }; }
 export const lineOf = (n, ch = 'a') => 'REM ' + String.fromCharCode(97 + (ch % 26)).repeat(Math.max(0, n - 4));
 
-// P6.1: a program that takes every block the manager will give (56 on the 512K machine, free count 4) with the first block exactly full (8,184 B), so that
+// P6.1: a program that takes every block the manager will give (60 on the 512K machine, P13.D 6b: no floor at boot) with the first block exactly full (8,184 B), so that
 // any edit of line 1 that makes it longer needs a split and is refused: PROGRAM FULL. (Replaces the pool tests' "110 + 70 x 127 leave 3 B".)
 export function fullProgram() {   // line 1 is 50 characters (one row on the screen, with five typed more); 53 + 133 + 31 x 258 = 8,184 B in the first block
-  return ['f'.repeat(50), 'e'.repeat(130), ...Array.from({ length: 31 + 55 * 31 }, () => 'g'.repeat(255)), 'h'.repeat(183)];   // the last line fills the last block exactly: an append needs a new block too
+  return ['f'.repeat(50), 'e'.repeat(130), ...Array.from({ length: 31 + 59 * 31 }, () => 'g'.repeat(255)), 'h'.repeat(183)];   // the last line fills the last block exactly: an append needs a new block too
 }

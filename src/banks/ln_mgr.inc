@@ -1,10 +1,10 @@
 ; LeapNext P5.1: the memory manager (docs/parts/P5.1.md; PLAN 1.6, OD19). Bank 0. One owner of every added-RAM bank that is not fixed: a bitmap (1 = free), the logical map, claims by holder, a floor.
-; Claims and releases happen in main code only (R1: the ISR reads no manager state). No owner table: a bank's owner is the structure that lists it (the WIN_* cells, the shim, MGR_STMT, the two ends of the map).
+; Claims and releases happen in main code only (R1: the ISR reads no manager state). No owner table: a bank's owner is the structure that lists it (the WIN_* cells, the shim, the two ends of the map).
 ; Every claim counts first and then commits: carry set = refused, nothing changed. The count cells are the authority (0 = nothing held), so zeroed cells release nothing.
     ASSERT $ <= MGR_E_INIT
     DS MGR_E_INIT - $, $FF
 E_MGR_INIT:       JP MGR_INIT
-E_MGR_CLAIM_STMT: JP MGR_CLAIM_STMT
+E_MGR_CLAIM_STMT: DB $C9,$C9,$C9        ; P13.D: free slot (was MGR_CLAIM_STMT; no statement claims banks)
 E_MGR_CLAIM_DATA: JP MGR_CLAIM_DATA
 E_MGR_CLAIM_CSP:  JP MGR_CLAIM_CSP
 E_MGR_RELEASE:    JP MGR_RELEASE
@@ -36,7 +36,7 @@ E_MGR_RELEASE_CODE: JP MGR_RELEASE_CODE ; P6.3: the code chain back
     ASSERT E_FMT == FMT_E_FLOAT && E_CHIME == CHIME_E
     ASSERT E_MGR_CLAIM_CSP == MGR_E_CLAIM_CSP && E_MGR_RELEASE == MGR_E_RELEASE && E_MGR_FREE == MGR_E_FREE && E_MGR_FILL == MGR_E_FILL
 
-    DS 38, $FF                               ; P13.D: MGR_FILL is gone; this keeps the code after it off the watched fetch addresses (t1:p33-banks-watched)
+    DS 20, $FF                               ; P13.D: MGR_FILL is gone; this keeps the code after it off the watched fetch addresses (t1:p33-banks-watched)
 ; MGR_INIT: cold start, after WIN_BOOT (WIN_FIT and the window cells set; never below 64 banks). Destroys AF, BC, DE, HL.
 ; Free = banks 0 .. fitted-1, less the shim's slot-0 copy (fitted-1, computed as the shim computes it: no cell holds it) and the three window banks (read from their cells).
 MGR_INIT:
@@ -52,12 +52,6 @@ MGR_INIT:
     ld bc,RAM_MGR_SIZE - 1
     ld (hl),0
     ldir
-    ld hl,MGR_STMT
-    ld b,4
-.stmt:
-    ld (hl),$FF
-    inc l
-    djnz .stmt
     ld a,MGR_FLOOR_BANKS
     ld (MGR_FLOOR),a
     ld a,$FE
@@ -135,22 +129,7 @@ MGR_TAKE:
     dec (hl)
     ret
 
-; MGR_HIGHEST / MGR_LOWEST: take the highest / lowest free bank -> A. The caller has checked the count: at least one bit is set. Keep B, D. Destroy F, C, E, HL.
-MGR_HIGHEST:
-    ld hl,MGR_BITMAP + MGR_BITMAP_SIZE - 1
-.byte:
-    ld a,(hl)
-    or a
-    jr nz,.found
-    dec l
-    jr .byte
-.found:
-    ld c,7
-.bit:
-    add a,a
-    jr c,MGR_GOT
-    dec c
-    jr .bit
+; MGR_LOWEST: take the lowest free bank -> A. The caller has checked the count: at least one bit is set. Keeps B, D. Destroys F, C, E, HL.
 MGR_LOWEST:
     ld hl,MGR_BITMAP
 .byte:
@@ -176,36 +155,6 @@ MGR_GOT:                            ; L = the byte, C = the bit
     ld c,a
     call MGR_TAKE
     ld a,c
-    ret
-
-; MGR_CLAIM_STMT: B = 1-4 banks for one statement, may use the floor -> MGR_STMT[0..B-1] (highest first), MGR_STMT_N = B, carry clear. Carry: B is 0 or over 4, a statement claim is held already, or fewer than B free.
-; Destroys AF, BC, DE, HL.
-MGR_CLAIM_STMT:
-    ld a,b
-    dec a
-    cp 4
-    ccf
-    ret c
-    ld a,(MGR_STMT_N)
-    or a
-    jr nz,MGR_REFUSE
-    ld a,(MGR_FREE_CNT)
-    cp b
-    ret c
-    ld a,b
-    ld (MGR_STMT_N),a
-    ld d,LOW MGR_STMT
-.one:
-    call MGR_HIGHEST
-    ld h,HIGH MGR_STMT
-    ld l,d
-    ld (hl),a
-    inc d
-    djnz .one
-    or a
-    ret
-MGR_REFUSE:
-    scf
     ret
 
 ; MGR_ROOM: B = banks wanted: carry = more than the free banks above the floor. Destroys AF.
@@ -255,13 +204,11 @@ MGR_CLAIM_CSP:
     or a
     ret
 
-; MGR_RELEASE: A = the holder (MGR_H_STMT, MGR_H_DATA, MGR_H_CSP): all its banks free, its entries $FF, its count 0. A count of 0 (or another A) does nothing. Keeps BC, DE, HL; carry clear.
+; MGR_RELEASE: A = the holder (MGR_H_DATA, MGR_H_CSP): all its banks free, its entries $FF, its count 0. A count of 0 (or another A) does nothing. Keeps BC, DE, HL; carry clear.
 MGR_RELEASE:
     push bc
     push de
     push hl
-    or a
-    jr z,.stmt
     cp MGR_H_DATA
     jr z,.data
     cp MGR_H_CSP
@@ -272,12 +219,6 @@ MGR_RELEASE:
     pop bc
     or a
     ret
-.stmt:
-    ld hl,MGR_STMT_N
-    ld a,MGR_STMT & $FF
-    ld d,HIGH MGR_STMT
-    ld c,1
-    jr .go
 .data:
     ld hl,MGR_DATA_N
     ld a,(MGR_DATA_BASE)
@@ -312,8 +253,8 @@ MGR_RELEASE:
     jr .out
 
 ; P6.1 (docs/parts/P6.1.md 2.7, plan review M2, L1): the source holder. The owner list is the chain (bank 4 walks it); here are the claim of one block and the release of one.
-; MGR_CLAIM_SRC: -> A = the lowest free bank (as data claims), carry clear; the editor may take the bank at the floor but never FILL's 4: carry (nothing changed) when 4 or fewer banks are free.
-; The first block raises the floor to 5 (the editor's share, 1). Destroys BC, DE, HL.
+; MGR_CLAIM_SRC: -> A = the lowest free bank (as data claims), carry clear; the editor may take the bank at the floor (its own share): carry (nothing changed) when no bank is free.
+; The first block raises the floor from 0 to 1 (the editor's share). Destroys BC, DE, HL.
 MGR_CLAIM_SRC:
     ld a,(MGR_FREE_CNT)
     cp MGR_FLOOR_BANKS + 1

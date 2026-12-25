@@ -1,5 +1,5 @@
 // P6.1 t1:p61-safety (docs/parts/P6.1.md 7; TEST_PLAN P6 row, memory safety of the part): the line store never writes a bank it does not own, never writes RAM outside its cells, and a refused edit leaves the store as it was.
-// (1) Every free bank is poisoned ($A5) before a seeded churn of puts, inserts and deletes with the free list squeezed to 5 or 6 banks, so most splits are refused: after each refused edit the chain, the cells and the free
+// (1) Every free bank is poisoned ($A5) before a seeded churn of puts, inserts and deletes with the free list squeezed to 1 or 2 banks, so most splits are refused: after each refused edit the chain, the cells and the free
 //     bitmap equal their images from before; after the churn no bank outside the chain (and no bank the data claims hold) has a byte but $A5. Control: one byte of a free bank poked is found by the same scan.
 // (2) The fixed RAM from $F4A8 (SRC_SCR) to the machine stack ($F800) and the gate cells and the hole at $F000-$F00F are the same after the churn as before (a canary of $A5 on the span the store must not write).
 // (3) A unary chain of 255 characters ("-" x 254 and "1") compiled by RUN: error 60 or none (the guard at .neg_expr, M3), no write to the canary span. (D17)
@@ -22,7 +22,7 @@ export default async function run(ctx) {
   poisonAddedRam(m, 0xA5, keep);   // every free bank $A5; the machine's own banks kept
   const guard = [[0xF000, 0xF00F], [0xF180, 0xF227], [0xF5C0, 0xF73F]];
   const g0 = guard.map(([a, z]) => Buffer.from(peek(m, a, z - a + 1)));
-  R.takeTo(6);   // squeeze: the chain may grow into the 6 - 5 above its floor only
+  R.takeTo(2);   // squeeze: room for the first block and one more
   const rnd = lcg(617);
   let model = [], refused = 0, accepted = 0;
   for (let i = 0; i < 500 && bad.length < 3; i++) {
@@ -57,7 +57,7 @@ export default async function run(ctx) {
   ss.setBankByte(m, victim, 1234, 0xA5);
   // the span the store must not write
   guard.forEach(([a, z], i) => { if (!g0[i].equals(Buffer.from(peek(m, a, z - a + 1)))) bad.push(`RAM $${a.toString(16)}-$${z.toString(16)} changed`); });
-  notes.push(`${accepted} edits accepted and ${refused} refused with the free list at 5-6 banks: a refused edit changes no cell and no block; no free bank written; $F000-$F00F, $F180-$F227 and F5_TCH $F5C0-$F73F unchanged`);
+  notes.push(`${accepted} edits accepted and ${refused} refused with the free list squeezed to 2 banks: a refused edit changes no cell and no block; no free bank written; $F000-$F00F, $F180-$F227 and F5_TCH $F5C0-$F73F unchanged`);
 
   // (3) the unary chain, through the compiler (D17)
   const e = ctx.machine('full', { images: 'build' }); const { fileKit } = await import('../../tools/machine.mjs');

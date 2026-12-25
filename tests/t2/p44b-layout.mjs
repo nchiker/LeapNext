@@ -47,8 +47,8 @@ export default async function run(ctx) {
   F.type('REM ' + 'y'.repeat(100));
   F.dismiss();
   eq('the store after a line that does not fit', F.end(), end);
-  if (peek(m, S('SRC_NBLK'))[0] !== blocks || blocks !== 56) bad.push(`blocks ${peek(m, S('SRC_NBLK'))[0]} (was ${blocks}, want 56)`);
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : `RT_LIMIT $A320 (RT_FLOOR) after a poisoned boot; VARS_START $8000 and RT_BOT in $A000-$DBFF after RUN and session statements; CLEAR and session values hold; a planted limit gives error 64 and keeps them; the program stops at the last block the manager gives (56 blocks, ${end} B)` };
+  if (peek(m, S('SRC_NBLK'))[0] !== blocks || blocks !== 60) bad.push(`blocks ${peek(m, S('SRC_NBLK'))[0]} (was ${blocks}, want 60)`);
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : `RT_LIMIT $A320 (RT_FLOOR) after a poisoned boot; VARS_START $8000 and RT_BOT in $A000-$DBFF after RUN and session statements; CLEAR and session values hold; a planted limit gives error 64 and keeps them; the program stops at the last block the manager gives (60 blocks, ${end} B)` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p44b-layout');

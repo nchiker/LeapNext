@@ -68,10 +68,10 @@ export default async function run(ctx) {
   // (5) floor and the other claimers
   const fl = R.k.byte('MGR_FLOOR');
   for (let i = 0; i < 700; i++) R.add(`lab${i}`, 4);
-  if (R.k.stmt(4).carry) bad.push('FILL\'s claim of 4 banks was refused after the compile claims');
-  R.k.release(R.S('MGR_H_STMT'));
+  if (R.k.data(4).carry) bad.push('a data claim of 4 banks was refused after the compile claims');
+  R.k.release(R.S('MGR_H_DATA'));
   if (R.k.byte('MGR_FREE_CNT') < fl) bad.push('a compile claim took the floor');
   for (const w of R.k.rebuild().slice(0, 1)) bad.push(w);
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `${notes.join('; ')}; NEW releases; SYM_RESET_RELEASE keeps carry set and clear, releases ${held} banks; FILL's claim still works; floor ${fl} kept` };
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `${notes.join('; ')}; NEW releases; SYM_RESET_RELEASE keeps carry set and clear, releases ${held} banks; a data claim still works; floor ${fl} kept` };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't1:p62-claims');

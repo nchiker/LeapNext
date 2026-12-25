@@ -12,7 +12,7 @@ export default async function run(ctx) {
   F.boot();
   const empty = (tag) => {
     const c = cells(m, S);
-    if (c.lines !== 0 || c.nblk !== 0 || c.floor !== 4) bad.push(`${tag}: ${c.lines} lines, ${c.nblk} blocks, floor ${c.floor}`);
+    if (c.lines !== 0 || c.nblk !== 0 || c.floor !== 0) bad.push(`${tag}: ${c.lines} lines, ${c.nblk} blocks, floor ${c.floor}`);
     if (F.row23().includes('PROGRAM KEPT')) bad.push(`${tag}: says PROGRAM KEPT`);
     if (signed(addedRamSave(m)).length) bad.push(`${tag}: signatures left in banks ${signed(addedRamSave(m))}`);
   };

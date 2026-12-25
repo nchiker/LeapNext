@@ -1,12 +1,12 @@
 // P6.1 (docs/parts/P6.1.md 2.1-2.4, plan review M6, D13): the test harness's one writer and reader of the program text in its source blocks.
 // It writes the chain exactly as the ROM's append does (SRC_E_PUT at the end of the chain, as LOAD does): a record is u16le(text + 1), the text, CR (3 to 258 B);
 // a block holds records up to 8,184 B after its 8 B header; a record that does not fit starts a new block (no split); a block is claimed like MGR_CLAIM_SRC
-// (the lowest free bank, only while more than 4 are free; the first block raises MGR_FLOOR by 1), and the cells SRC_NBLK, SRC_HEAD, SRC_TAIL, SRC_LINES are set.
+// (the lowest free bank while one is free; the first block raises MGR_FLOOR by 1), and the cells SRC_NBLK, SRC_HEAD, SRC_TAIL, SRC_LINES are set.
 // A chain already held is released first (as FP_RESET's SRC_E_FREE does). t2:p61-harness-equal checks it against the ROM's LOAD of the same text.
 // The test aid writes added RAM directly (the ROM would use the DMA); the result must pass t1:p51-rebuild's owner check (mgrKit.owners walks the chain).
 import { peek, poke } from './machine.mjs';
 
-export const SRC_CAP = 8184, SRC_FLOOR_BANKS = 4;
+export const SRC_CAP = 8184, SRC_FLOOR_BANKS = 0;
 export const SRC_SIG = 0x4C, SRC_SIG_XOR = 0xA5;   // P6.6: header bytes 6-7 of every block
 const sign = (r, b) => { r[b * 8192 + 6] = SRC_SIG; r[b * 8192 + 7] = b ^ SRC_SIG_XOR; };
 
@@ -61,7 +61,7 @@ function setFree(m, S, b, free) {
   put(m, a, free ? v | bit : v & ~bit & 255);
   put(m, S('MGR_FREE_CNT'), byte(m, S('MGR_FREE_CNT')) + (free ? 1 : -1));
 }
-// MGR_CLAIM_SRC: the lowest free bank while more than 4 are free; null = refused, nothing changed
+// MGR_CLAIM_SRC: the lowest free bank while one is free; null = refused, nothing changed
 export function claim(m, S) {
   if (byte(m, S('MGR_FREE_CNT')) <= SRC_FLOOR_BANKS) return null;
   let b = 0; while (!freeBit(m, S, b)) b++;

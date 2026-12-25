@@ -13,7 +13,7 @@ export default async function run(ctx) {
   const k2 = () => { F.type('RUN'); const out = lines().join(' '); if (byte('VM_ERROR_CODE') !== 0) bad.push(`error ${byte('VM_ERROR_CODE')}`); return out; };
   const check = (what, program, expect, leave = null) => {
     fresh(null);
-    F.setProgram(program);   // P6.1: the program's block first (a source claim never takes the floor): the floor is 5 and 2 banks are the program's
+    F.setProgram(program);   // P6.1: the program's block first (a source claim never takes the floor): the floor is 1 and 2 banks are the program's
     if (leave !== null) claim(leave);
     const got = k2();
     if (got !== expect) bad.push(`${what}: "${got}", want "${expect}"`);
@@ -26,8 +26,8 @@ export default async function run(ctx) {
     poke(m, 0xFEC0, stack); Object.assign(st, saved);
     if (r.f & 1) bad.push(`the claim of ${n} banks was refused`);
   };
-  check('a fresh machine', ['PRINT FREE()'], '442336');
-  check('after DIM, many banks free (505 B -> 512 B and the next descriptor 16 B)', ['DIM a(100)', 'PRINT FREE()'], '441808');
+  check('a fresh machine', ['PRINT FREE()'], '475104');
+  check('after DIM, many banks free (505 B -> 512 B and the next descriptor 16 B)', ['DIM a(100)', 'PRINT FREE()'], '474576');
   check('3 banks above the floor (3 x 8192 - 32)', ['PRINT FREE()'], '24544', 3);
   check('3 banks, DIM takes 528 B', ['DIM a(100)', 'PRINT FREE()'], String(3 * 8192 - 32 - 528), 3);
   check('1 bank', ['PRINT FREE()'], '8160', 1);
@@ -35,7 +35,7 @@ export default async function run(ctx) {
   check('only the floor', ['PRINT FREE()'], '0', 0);
   check('4 banks (INT: 32,736)', ['PRINT FREE()'], '32736', 4);
   check('5 banks (float: 40,928)', ['PRINT FREE()'], '40928', 5);
-  check('FREE(1) is FREE()', ['DIM a(100)', 'PRINT FREE(1)'], '441808');
+  check('FREE(1) is FREE()', ['DIM a(100)', 'PRINT FREE(1)'], '474576');
   check('FREE(1) is FREE() below the cap', ['PRINT FREE(1); " "; FREE()'], '24544 24544', 3);
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.slice(0, 4).join('; ') : 'FREE() equals the manager\'s figure before and after DIM, down to the floor, an INT up to 32,767 and a float above' };
 }

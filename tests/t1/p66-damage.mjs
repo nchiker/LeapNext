@@ -27,7 +27,7 @@ export default async function run(ctx) {
     const copy = Uint8Array.from(src); edit(copy);
     addedRamLoad(m, copy); reset(m, S);
     const got = cells(m, S);
-    if (got.lines !== 0 || got.nblk !== 0 || got.free !== free0 || got.floor !== 4) bad.push(`${name}: ${got.lines} lines, ${got.nblk} blocks, free ${got.free} (want ${free0}), floor ${got.floor}`);
+    if (got.lines !== 0 || got.nblk !== 0 || got.free !== free0 || got.floor !== 0) bad.push(`${name}: ${got.lines} lines, ${got.nblk} blocks, free ${got.free} (want ${free0}), floor ${got.floor}`);
     else if (signed(addedRamSave(m)).length) bad.push(`${name}: signatures left`);
     if (!usable()) bad.push(`${name}: a new line does not run`);
   };

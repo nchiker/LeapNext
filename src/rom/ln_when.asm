@@ -1,6 +1,6 @@
 ; LeapNext P12.3 (docs/parts/P12.3.md): WHEN ERROR, the HOME side (chunk 1). The control stack frame is T_WHEN [4][handler lo][hi][bank]; bank 0 (banks/ln_when.inc) edits it.
 
-; The error trap, called by VM_ERR_COMMON after the R6 steps (FS_UNWIND, CHIP_ERR_RESET, MGR_STMT_DROP). Returns when the error is not to be caught (no WHEN_ON ran, BREAK); else the SP goes back
+; The error trap, called by VM_ERR_COMMON after the R6 steps (FS_UNWIND, CHIP_ERR_RESET). Returns when the error is not to be caught (no WHEN_ON ran, BREAK); else the SP goes back
 ; to VM_RUN's first, and either a handler is found (the run resumes there) or today's path goes on at VM_ERR_STOP. VM_HALTED is never written.
 WHEN_TRAP:
     ld a,(WH_LIVE)

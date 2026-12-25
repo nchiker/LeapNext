@@ -67,7 +67,7 @@ export default async function run(ctx) {
 
   // 5. PROGRAM FULL keeps the typed line (every block taken and full)
   e = session(); e.F.setProgram(fullProgram(), { stay: true });
-  e.key(S('KEY_PAGE_DOWN')); for (let i = 0; i < 90; i++) e.key(S('KEY_PAGE_DOWN'));
+  e.key(S('KEY_PAGE_DOWN')); for (let i = 0; i < 100; i++) e.key(S('KEY_PAGE_DOWN'));
   text(e, 'x = 1'); e.key(13);
   if (!/PROGRAM FULL/.test(e.F.row23())) bad.push(`no PROGRAM FULL (row 23 ${JSON.stringify(e.F.row23())})`);
   e.F.dismiss(); same('the typed line is kept', e.buf(), 'x = 1'); same('the store is unchanged', e.lines().length, fullProgram().length);

@@ -1,4 +1,4 @@
-// P12.3 t2:p123-r6 (docs/parts/P12.3.md, acceptance tests): after a trap: AY 2 keeps its sound (P12.9, named change), DMA stopped, $08 as the user's, no statement claim, no statement-owned handle, the user's handle still usable, the pool mapped as before, the screen engine the ROM's. Control: no HW call at the trap.
+// P12.3 t2:p123-r6 (docs/parts/P12.3.md, acceptance tests): after a trap: AY 2 keeps its sound (P12.9, named change), DMA stopped, $08 as the user's, no bank taken or left by the trapped statement, no statement-owned handle, the user's handle still usable, the pool mapped as before, the screen engine the ROM's. Control: no HW call at the trap.
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { kit, diskHost, poke, chipReg } from '../lib/p123.mjs';
@@ -19,13 +19,13 @@ export default async function run(ctx) {
     if (!good) return { s, fail: `no picture file (ce ${s.ce()} ve ${s.ve()})` };
     d.put('CUT.TAP', good.subarray(0, good.length >> 1));
     s.prog(LINES); s.go();
-    const body = { sil: sil(s.m) };
+    const body = { sil: sil(s.m), free: s.byte('MGR_FREE_CNT') };
     // what CBEEP leaves half way: the speed saved in CB_SAVED, $08 at the ceiling
     poke(s.m, s.S('CB_SAVED'), [1]); chipPort(s.m, 0x08, 3);
     const dma = []; let sel = 0;
     watchOuts(s.m, (port, value) => { if ((port & 255) === 0x27) sel = value; else if ((port & 255) === 0x2F && sel === 0xF1) dma.push(value); });
     s.key(13);
-    const at = { slots: slotState(s.m).slots.slice(2, 4).join(), pool: [s.byte('WIN_POOL_LO'), s.byte('WIN_POOL_HI')].join(), sil: sil(s.m), dma: dma.join(), speed: chipReg(s.m, 8), cb: s.byte('CB_SAVED'), stmt: s.byte('MGR_STMT_N'), own: s.byte('FS_OWN'), user: s.byte('FS_USER'), link: chipState(s.m).link, ve: s.ve() };
+    const at = { slots: slotState(s.m).slots.slice(2, 4).join(), pool: [s.byte('WIN_POOL_LO'), s.byte('WIN_POOL_HI')].join(), sil: sil(s.m), dma: dma.join(), speed: chipReg(s.m, 8), cb: s.byte('CB_SAVED'), free: s.byte('MGR_FREE_CNT'), mgr: s.k.rebuild(), own: s.byte('FS_OWN'), user: s.byte('FS_USER'), link: chipState(s.m).link, ve: s.ve() };
     return { s, d, body, at };
   };
   const real = trip(null);
@@ -35,7 +35,8 @@ export default async function run(ctx) {
   if (at.sil !== body.sil) bad.push(`AY 2 R7-R10 in the handler: ${at.sil}, wanted the body's ${body.sil}`);
   if (at.dma !== '0') bad.push(`DMA control writes at the trap: "${at.dma}", wanted one write of 0`);
   if (at.speed !== 1 || at.cb !== 255) bad.push(`$08 = ${at.speed} (wanted 1, SPEED 2), CB_SAVED ${at.cb}`);
-  if (at.stmt !== 0) bad.push(`${at.stmt} statement claims in the handler`);
+  if (at.free !== body.free) bad.push(`${at.free} banks free in the handler, ${body.free} in the body`);
+  if (at.mgr.length) bad.push(`the manager in the handler: ${at.mgr[0]}`);
   if (at.own !== 0) bad.push(`a statement-owned handle is left: FS_OWN ${at.own}`);
   if (at.user === 0) bad.push("the user's handle is gone");
   if (at.slots !== at.pool) bad.push(`slots 2 and 3 in the handler show banks ${at.slots}, the pool is ${at.pool}`);
@@ -59,7 +60,7 @@ export default async function run(ctx) {
   };
   const ctl = trip(noSoft);
   if (ctl.at.dma !== '' || ctl.at.speed === 1) bad.push(`control: with the HW call answered by a return DMA writes "${ctl.at.dma}", $08 = ${ctl.at.speed}: the test cannot see the call`);
-  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.join(' | ') : 'after a trapped storage error: AY 2 keeps its sound, DMA stop written, $08 back, no statement claim or handle, the user file written and closed, the pool mapped, PLOT draws; control (no HW call) leaves DMA and the speed' };
+  return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.join(' | ') : 'after a trapped storage error: AY 2 keeps its sound, DMA stop written, $08 back, no bank taken or left, no statement handle, the user file written and closed, the pool mapped, PLOT draws; control (no HW call) leaves DMA and the speed' };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p123-r6');

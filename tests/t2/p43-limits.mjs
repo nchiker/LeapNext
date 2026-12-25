@@ -1,5 +1,5 @@
 // P4.3 t2:p43-limits (docs/parts/P4.3.md 8.1; the PLAN row's "pool 16K and code 8K limits"): (1) as changed by P5.2 (owner-approved: arrays live in the data space): FREE(1) = 7,168 before and
-// after DIM a(3000) and DIM b(3000), the pool and symbol cells are what they are with three 1-element arrays, a third DIM of 3000 runs, and (P5.5) FREE() is the real figure: 442,336 with a program stored (P6.1: its block and the floor's one are 16,384 B; 458,720 with none), then 15,024 B less after each DIM of 3,000 (3,000 x 5 B = 15,000 B -> 15,008 B and the next descriptor 16 B). (2) the bytecode limit:
+// after DIM a(3000) and DIM b(3000), the pool and symbol cells are what they are with three 1-element arrays, a third DIM of 3000 runs, and (P5.5) FREE() is the real figure: 475,104 with a program stored (P6.1: its block and the floor's one are 16,384 B; 491,488 with none), then 15,024 B less after each DIM of 3,000 (3,000 x 5 B = 15,000 B -> 15,008 B and the next descriptor 16 B). (2) the bytecode limit:
 // 40 long assignment lines compile to 7,001 B (over Leap's 4,011 B, under 8,192 B) and compile and run; (P6.3: 60 of them compile too, on a chain of code banks; the limit is the claim, t2:p62-exhaust). (3) the layout's own sizes from the symbols:
 // segment 2 7,168 B, pool 9,216 B, the pair 16,384 B, bytecode 8,192 B. The Array Store is empty here (no LeapNext statement fills it before P5.3: not checked) [U].
 import { pathToFileURL } from 'node:url';
@@ -20,7 +20,7 @@ export default async function run(ctx) {
   };
   const big = arrays('3000'), small = arrays('0001'), text = big.text.join('|');
   const nums = big.text.filter((r) => /^\d+ \d+$/.test(r));
-  const WANT = ['442336 442336', '427312 427312', '412288 412288'];
+  const WANT = ['475104 475104', '460080 460080', '445056 445056'];
   if (nums.join(',') !== WANT.join(',')) bad.push(`FREE() and FREE(1) around the DIMs: "${nums.join(',')}", wanted "${WANT.join(',')}"`);
   if (!big.text.includes('C 3000')) bad.push(`the third DIM did not run: ${text.slice(-80)}`);
   if (JSON.stringify(big.cells) !== JSON.stringify(small.cells)) bad.push(`pool and symbol cells ${JSON.stringify(big.cells)} with 3,000 elements, ${JSON.stringify(small.cells)} with 1`);
@@ -36,7 +36,7 @@ export default async function run(ctx) {
   if (run60.ce !== 0 || run60.ve !== 0 || run60.rows[0].trim() !== '58') bad.push(`the 60-line program did not run to PRINT 58: ce ${run60.ce} ve ${run60.ve} row0 "${run60.rows[0]}"`);
   const run40 = runCase(env, mk(40, ['PRINT a']), 'run').t3r;
   if (run40.ce !== 0 || run40.ve !== 0 || run40.rows.slice(0, 1)[0].trim() !== '58') bad.push(`the 40-line program did not run to PRINT 58: ce ${run40.ce} ve ${run40.ve} row0 "${run40.rows[0]}"`);
-  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `segment 2 ${seg} B, pool ${pool} B, pair ${seg + pool} B, bytecode ${code} B; FREE(1) and FREE() 442,336 / 427,312 / 412,288 across the DIMs of 3,000 (the real figure, a float); the pool and symbol cells do not move; 40 lines compile and run on ${c40.codeBanks} code banks and 60 lines on ${c60.codeBanks} (no compile error 55 any more: the limit is the claim)` };
+  return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 3).join(' | ') : `segment 2 ${seg} B, pool ${pool} B, pair ${seg + pool} B, bytecode ${code} B; FREE(1) and FREE() 475,104 / 460,080 / 445,056 across the DIMs of 3,000 (the real figure, a float); the pool and symbol cells do not move; 40 lines compile and run on ${c40.codeBanks} code banks and 60 lines on ${c60.codeBanks} (no compile error 55 any more: the limit is the claim)` };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p43-limits');

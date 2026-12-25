@@ -25,7 +25,7 @@ export default async function run(ctx) {
   F.dismiss();
   notes.push(`${bytes} B in ${c.n} blocks; RUN reads every block and prints its last lines`);
   F.type('NEW');
-  if (b('SRC_NBLK') !== 0 || b('MGR_FREE_CNT') !== free0 || b('MGR_FLOOR') !== 4) bad.push(`NEW: ${b('SRC_NBLK')} blocks, free ${b('MGR_FREE_CNT')}, floor ${b('MGR_FLOOR')}`);
+  if (b('SRC_NBLK') !== 0 || b('MGR_FREE_CNT') !== free0 || b('MGR_FLOOR') !== 0) bad.push(`NEW: ${b('SRC_NBLK')} blocks, free ${b('MGR_FREE_CNT')}, floor ${b('MGR_FLOOR')}`);
   notes.push('NEW gives every block back');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }

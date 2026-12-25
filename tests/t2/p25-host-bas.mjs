@@ -13,7 +13,7 @@ export default async function run(ctx) {
   const files = {
     'LF.BAS': enc(LINES.join('\n') + '\n'), 'CRLF.BAS': enc(LINES.join('\r\n') + '\r\n'), 'NOEND.BAS': enc(LINES.join('\r')), 'BLANKS.BAS': enc('\n\n' + LINES.join('\n\n') + '\n\n'),
     'LONG.BAS': enc('REM ' + 'a'.repeat(252) + '\n'), 'L128.BAS': enc('REM ' + 'a'.repeat(124) + '\n'), 'L255.BAS': enc('REM ' + 'a'.repeat(251) + '\n'), 'ZERO.BAS': Uint8Array.from([0x50, 0x52, 0x00, 0x0D]), 'EMPTY.BAS': new Uint8Array(0),
-    'HUGE.BAS': enc(Array.from({ length: 1800 }, () => 'REM ' + 'h'.repeat(251)).join('\n')), 'OK127.BAS': enc('REM ' + 'b'.repeat(123) + '\n'),
+    'HUGE.BAS': enc(Array.from({ length: 1900 }, () => 'REM ' + 'h'.repeat(251)).join('\n')), 'OK127.BAS': enc('REM ' + 'b'.repeat(123) + '\n'),
   };
   const d = diskHost({ files }), m = ctx.machine('full', { images: 'build', disk: d.host }), F = fileKit(m, SY);
   F.boot();
@@ -33,7 +33,7 @@ export default async function run(ctx) {
   let t = F.cmd('LOAD "c:ok127"'); if (t !== 'LOADED' || F.end() !== F.START + 130) bad.push(`a 127-character line: "${t}", store end $${F.end().toString(16)}`);
   F.type('NEW'); t = F.cmd('LOAD "c:l128"'); if (t !== 'LOADED' || F.end() !== F.START + 131) bad.push(`a 128-character line: "${t}", store end $${F.end().toString(16)}`);
   F.type('NEW'); t = F.cmd('LOAD "c:l255"'); if (t !== 'LOADED' || F.end() !== F.START + 258) bad.push(`a 255-character line: "${t}", store end $${F.end().toString(16)}`);
-  // the free banks: 1,800 lines of 255 characters (464,400 B) are more than the 56 blocks the manager gives (the floor keeps 4)
+  // the free banks: 1,900 lines of 255 characters are more than the 60 blocks the manager gives (31 such lines a block)
   for (const [f, want] of [['LONG', 'BAD FILE'], ['ZERO', 'BAD FILE'], ['HUGE', 'PROGRAM FULL']]) {
     F.type('NEW'); F.setProgram(['PRINT 9']);
     t = F.cmd(`LOAD "c:${f}"`);

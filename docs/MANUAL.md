@@ -1680,7 +1680,7 @@ Some messages are words: `STACK OVERFLOW`, `OUT OF MEMORY`, `ARRAY SIZE MISMATCH
 | string | 255 characters; a string-array element 254 |
 | different number names, string names | 4,032 each; arrays 4,095. The run area (about 14K) is shared with recursion: a program with a few thousand names may compile and then fail with `OUT OF MEMORY` at `RUN` |
 | array | 4 dimensions (string arrays 1); sizes to 65,535 |
-| free memory | about 450K with 512K fitted (`FREE()`) |
+| free memory | about 465K with 512K fitted (`FREE()`) |
 | nesting | brackets 105, block `IF` 317, `REPEAT` 317, `FOR` 819 (`FOR` and `REPEAT` share the 819) |
 | decimal values waiting in one expression | 8 (4 with 252 or more number names) |
 | parameters, locals | 8 and 8 |

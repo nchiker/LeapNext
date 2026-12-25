@@ -30,7 +30,7 @@ export default async function run(ctx) {
   s.k.csp(n);
   poke(s.m, 0xFEC0, stack); Object.assign(st, saved);
   const t = s.run(), rows = t.split('|');   // '?' rows of the drawn picture sit between the caught 64 and the message
-  if (rows[0] !== '64' || rows.at(-1) !== 'OUT OF MEMORY LINE 7' || s.byte('MGR_STMT_N') !== 0 || s.byte('MGR_CSP_N') !== n) bad.push(`DIM with no bank free: first row "${rows[0]}", last "${rows.at(-1)}", statement claims ${s.byte('MGR_STMT_N')}, compile claims ${s.byte('MGR_CSP_N')} (claimed ${n}), wanted 64 caught once, then uncaught at line 7`);
+  if (rows[0] !== '64' || rows.at(-1) !== 'OUT OF MEMORY LINE 7' || s.byte('MGR_FREE_CNT') !== 0 || s.k.rebuild().length || s.byte('MGR_CSP_N') !== n) bad.push(`DIM with no bank free: first row "${rows[0]}", last "${rows.at(-1)}", free ${s.byte('MGR_FREE_CNT')}, rebuild ${s.k.rebuild()[0] ?? 'clean'}, compile claims ${s.byte('MGR_CSP_N')} (claimed ${n}), wanted 64 caught once, then uncaught at line 7`);
   return { pass: bad.length === 0, detail: bad.length ? `${bad.length} problem(s): ` + bad.join(' | ') : 'after a failed DIM, a bad subscript, an error in a string expression, a string array, 200 errors in mid-expression, a sprite word, a refused string growth and a DIM refused a bank the same variables work' };
 }
 

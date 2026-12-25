@@ -7,7 +7,7 @@
     INCLUDE "include/ln_text.inc"
     DEFINE V2_COMPACT_SYSVARS
     INCLUDE "include/sysvars.inc"           ; UDG_TABLE (ln_ram.inc checks it)
-    INCLUDE "include/ln_ram.inc"            ; P5.1: the statement claim's cells
+    INCLUDE "include/ln_ram.inc"
     MACRO SELR r
         ld a,r
         out (CH_SEL),a

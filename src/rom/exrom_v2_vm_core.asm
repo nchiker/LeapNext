@@ -5262,7 +5262,6 @@ VM_ERR_COMMON:
         ld (VM_ERROR_CODE),a
         call CHIP_ERR_RESET          ; P3.1 (PLAN 1.8 R6 step 4): the chip's engine idle, the ROM's register set back; every error path comes here
     IFDEF V2_PRODUCTION
-        call MGR_STMT_DROP           ; P5.1: a statement's banks released (after the windows are back)
         call WHEN_TRAP               ; P12.3: WHEN ERROR (returns when the error is not caught)
     ENDIF
 VM_ERR_STOP:
