@@ -1,7 +1,7 @@
 // P1.1: the shim, one instruction at a time from reset to $0100, on 128K, 512K and 1,792K (PLAN 5.1 focus: the invariant / copy and protect order,
 // no watched fetch before step 3). At every step: no M1 fetch at a watched `fetch` address while slot 0 is stock; slot 0 mapped implies protected; the copy bank is
 // still all zero up to SHIM_COPY_START and equals HOME $0000-$1FFF from SHIM_COPY_END. At $0100: slot 0 = copy bank, $19 bit 0, slot 2 stock, register 0 selected,
-// stock RAM and the other added banks as at reset. Then on to IO_READ_KEY (row 23 shows LEAP V2); on the 128K machine (fewer than 64 banks) WIN_BOOT halts at WIN_HALT instead (P4.3).
+// stock RAM and the other added banks as at reset. Then on to IO_READ_KEY (row 23 shows the version 3.0.0 banner); on the 128K machine (fewer than 64 banks) WIN_BOOT halts at WIN_HALT instead (P4.3).
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { runUntil, chipText, instructions, slotState, watchFetches, addedRamHashExcept, bankDump, peek, readMapped } from '../../tools/machine.mjs';
@@ -47,7 +47,7 @@ export default async function run(ctx) {
     const instrKey = instructions(m);
     const rows = r.status === 'HIT' ? chipText(m) : [];   // P3.1: on the chip (row 23's banner is drawn by the status entry)
     if (below) { const hl = S('WIN_HALT'); if (r.status === 'HIT' || !st.halted || st.pc < hl + 5 || st.pc > hl + 8) problems.push(`${tag}: expected the halt at WIN_HALT $${hl.toString(16)}, got ${r.status} at $${st.pc.toString(16)}`); }
-    else if (r.status !== 'HIT' || !rows[23]?.includes('LEAP V2')) problems.push(`${tag}: IO_READ_KEY ${r.status}, row 23 ${JSON.stringify(rows[23])}`);
+    else if (r.status !== 'HIT' || rows[23] !== '2068 LEAP V3.0.0') problems.push(`${tag}: IO_READ_KEY ${r.status}, row 23 ${JSON.stringify(rows[23])}`);
     // readMapped costs bus time (196,608 ticks), so it runs after the IO_READ_KEY run: the logged counts are the real ones (P1.1 code review, finding 1)
     if (hex(readMapped(m, 0, 0x2000)) !== homeHex) problems.push(`${tag}: what the CPU sees at $0000-$1FFF is not HOME`);
     notes.push(`${tag}: bank ${bank}, ${instrShim} instructions to $0100, ${instrKey} to IO_READ_KEY, ${inShim} watched fetch(es) during the shim, ${wr} steps checked after the loop`);
