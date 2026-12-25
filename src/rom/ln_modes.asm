@@ -100,7 +100,7 @@ MOT_SET_DRAWN:
         pop af
         out (CH_DAT),a
         ret
-; P7.1: PICTURE d,s  FLIP  CAMERA x,y (the values as a graphics statement's; bank 5 checks and writes the chip). VM_SETX: a picture change in modes 1-2 sets MOT_WIDE.
+; P7.1: PICTURE d,s  FLIP  CAMERA x,y (the values as a graphics statement's; bank 5 checks and writes the chip).
 OP_PICTURE:
         ld b,2
         call GFX5_ARGS
@@ -323,7 +323,7 @@ VM_SETX:
         ld a,(TXT_PAPER8)
         or b
         and $F8
-        ld hl,MOT_WIDE                  ; P7.1: two pictures in modes 1-2 keep the wide path
+        ld hl,MOT_WIDE                  ; a picture file loaded in modes 1-2 keeps the wide path
         or (hl)
         ld b,a
         ld a,(TXT_MODE)
@@ -618,7 +618,7 @@ FW_PRINTLN:
         jp VM_ADVANCE_OUTPUT_ROW
 
 ; P8.2: SAVE s$ PICTURE; LOAD s$ PICTURE: part 1 (bank 6) returns B = the file's mode, C = the picture drawn on, D = the chip's mode; a different mode switches (owner 4) and the drawn picture is put back;
-; part 2 reads the rest. Modes 1-2: the cell records changed behind the shadow, so the wide path (MOT_WIDE) is taken until the next mode write.
+; part 2 reads the rest. Modes 1-2: a loaded picture takes the wide path (MOT_WIDE, set before part 2), so the colour rule is off on it until the next mode write.
 OP_PICSAVE:
         ld de,FW_NAMEA
         call FW_QUOTE
@@ -641,16 +641,16 @@ OP_PICLOAD:
         call MODE_APPLY
         ld a,(FW_I)
         call MOT_SET_DRAWN
-.same:  ld a,FW_O_PICL2
-        call FW_FAR
-        jp c,GATE_ERR
-        ld a,(FW_VOL)
+.same:  ld a,(FW_VOL)
         cp 3
-        jr nc,.done
-        ld a,1
+        jr nc,.part2
+        ld a,1                          ; before part 2: a load that fails partway has still changed cells
         ld (MOT_WIDE),a
         call VM_SETX
-.done:  jp (iy)
+.part2: ld a,FW_O_PICL2
+        call FW_FAR
+        jp c,GATE_ERR
+        jp (iy)
 
 ; P8.3: the user handles (docs/parts/P8.1.md 2). FW_H: HL = a handle number -> C (255 when it is over 255: error 27 in bank 6).
 FW_H:

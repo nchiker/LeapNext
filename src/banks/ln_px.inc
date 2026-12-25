@@ -87,7 +87,7 @@ PX_INKV:
     ret
 
 ; Window 0's record (ink, paper, flags|OVER, bytes 6-8: modes 1-2) and parameters 26 and 28 (ink, flags: modes 3-6) from PX_ATT, PX_OV, TXT_X: what commands 8 and 7 draw with. Polls first.
-; Both are always written (modes 1-2 ignore the parameters, modes 3-6 the record). The record's paper is not used by a point; B4_WINCOL rewrites it before every clear.
+; Both are always written (modes 1-2 ignore the parameters, modes 3-6 the record). The record's paper is a point's paper under the colour rule (PX_RULE); B4_WINCOL rewrites it before every clear.
 PX_INK:
     call PX_INKV
     ld e,a
@@ -127,7 +127,7 @@ PX_INK:
     ld a,e
     out (CH_DAT),a                          ; 26 ink
     ld a,d
-    out (CH_DAT),a                          ; 27 paper (unused by a point)
+    out (CH_DAT),a                          ; 27 paper (a point's paper under the colour rule)
     ld a,c
     out (CH_DAT),a                          ; 28 flags
     ret

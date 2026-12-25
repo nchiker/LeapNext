@@ -28,9 +28,11 @@ export async function run(ctx, id) {
   const STUB = 0xF940;
   const words = (a) => a.flatMap((v) => [v & 255, (v >> 8) & 255]);
   const draw = (K, m) => { poke(m, S('S5_A0'), words([60, 60, 76, 68])); K.call(STUB + 0x10, { a: 0x39, b: 0 }); };   // FRAME 60,60,76,68 (ink 1) drawn before the sampled statement
+  // shard fill2: the sampled FILL starts on set dots (the setup has already filled the frame, ink 1) and fills with ink 2, so the statement spreads over set dots and recolours them
+  const filled = (K, m) => { draw(K, m); poke(m, S('S5_A0'), words([66, 64])); K.call(STUB, { a: 0x39, b: 0 }); };
   const OPS = [
     ['FILL inside a frame (the chip\'s command 12)', (K, m) => { poke(m, S('S5_A0'), words([66, 64])); K.call(STUB, { a: 0x3A, b: 0 }, { iff: 1 }); }, 1, draw, 120, true],
-    ['FILL a second time over the drawn frame', (K, m) => { poke(m, S('S5_A0'), words([66, 64])); K.call(STUB, { a: 0x3A, b: 0 }, { iff: 1 }); }, 1, draw, 120, true],
+    ['FILL a second time over the filled frame', (K, m) => { poke(m, S('S5_A0'), words([66, 64])); K.call(STUB, { a: 0x3A, b: 0 }, { iff: 1 }); }, 1, filled, 120, true],
     ['BLOCK, INVERT, COPY in modes 2 (cells, shadow under the hold)', (K, m) => { poke(m, S('S5_A0'), words([10, 10, 50, 40])); K.call(STUB + 0x20, { a: 0x3A, b: 0 }, { iff: 1 }); poke(m, S('S5_A0'), words([20, 20, 70, 60])); K.call(STUB + 0x30, { a: 0x3A, b: 1 }, { iff: 1 }); poke(m, S('S5_A0'), words([0, 0, 40, 40, 100, 100])); K.call(STUB + 0x40, { a: 0x3A, b: 0 }, { iff: 1 }); }, 1, () => {}, 6],
   ];
   const fresh = (leave, setup) => {

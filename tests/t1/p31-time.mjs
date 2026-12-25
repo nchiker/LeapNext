@@ -1,4 +1,4 @@
-// P3.1 t1:p31-time (P3.2 code review H1: every timed call starts at frame phase 0, in the uncontended top border, so the cost cannot depend on how long the boot ran): bus-tick checks: the 1-, 5-, 8- and 31-character PRINT_STRING_ATTR cost at most Leap's measured figures (8 bus ticks to the T-state).
+// P3.1 t1:p31-time (P3.2 code review H1: every timed call starts at frame phase 0, in the uncontended top border, so the cost cannot depend on how long the boot ran): bus-tick checks: the 1-, 5-, 8- and 31-character PRINT_STRING_ATTR cost at most Leap's measured figures (8 bus ticks to the T-state). The one-character block (CHR$ 129, 1565 T) and UDG (CHR$ 150, 1239 T) limits are this build's own measured figures, not Leap's.
 import { pathToFileURL } from 'node:url';
 import { textKit, chipText, chipPicture, chipState, chipRecord, chipPort, peek, poke, ticks } from '../../tools/machine.mjs';
 import { standalone } from '../lib/standalone.mjs';

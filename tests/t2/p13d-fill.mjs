@@ -1,5 +1,5 @@
 // P13.D stage 1 t2:p13d-fill (docs/parts/P13.D_drawing.md 3): FILL by the chip's command 12 against a plain flood model on the picture as it was at FILL's entry (pixel colours and cell records), compared with the picture at its exit.
-// Rule A (modes 1-2: set or not set, the set-ness of the seed; with the colour rule a touched cell is recoloured); rule off (modes 1-2 with INK above 7 or after a window: only wholly painted cells take the colours); rule B
+// Rule A (modes 1-2: set or not set, the set-ness of the seed; with the colour rule a touched cell is recoloured, an open window or not); rule off (modes 1-2 with INK above 7: only wholly painted cells take the colours); rule B
 // (modes 3-6: the seed's colour number); open windows are walls; seeds off the screen; a region in the last cell row; INVERSE, BRIGHT. (P13.D 2b: the full-screen resync of the attribute copy and its mutant are gone.)
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
@@ -8,7 +8,7 @@ import { runFill, cellOf } from '../lib/p13d.mjs';
 const WALL = ['LINE 0,0 TO 255,0', 'LINE 255,0 TO 255,190', 'LINE 255,190 TO 0,190', 'LINE 0,190 TO 0,0'];
 const CIRCLES = ['CIRCLE 120,90,60', 'CIRCLE 120,90,40', 'CIRCLE 120,90,20'];
 const COMB = ['FOR x = 4 TO 250 STEP 4', 'LINE x,0 TO x,170', 'NEXT x'];
-// ink, paper, bright: the colours FILL paints in (after INVERSE); wide: modes 1-2 without the colour rule; win: [col, row, cols, rows]
+// ink, paper, bright: the colours FILL paints in (after INVERSE); wide: modes 1-2 without the colour rule; win: [col, row, cols, rows]; control: the model with the rule off must differ (the case catches a wrong rule)
 const CASES = [
   ['mode 1 outline', 1, WALL, [100, 100], {}],
   ['mode 2 empty screen', 2, [], [5, 5], {}],
@@ -22,7 +22,7 @@ const CASES = [
   ['mode 2 INVERSE', 2, ['CIRCLE 120,90,30', 'INVERSE 1'], [120, 90], { ink: 7, paper: 5 }],
   ['mode 2 BRIGHT', 2, ['CIRCLE 120,90,30', 'BRIGHT 1'], [120, 90], { bright: true }],
   ['mode 2 rule off, INK 200', 2, ['CIRCLE 120,90,45', 'INK 200'], [120, 90], { ink: 200, wide: true }],
-  ['mode 2 an open window is a wall', 2, ['WINDOW 1, 8, 0, 4, 24'], [8, 100], { wide: true, win: [8, 0, 4, 24] }],
+  ['mode 2 an open window is a wall, the colour rule on', 2, ['INK 2', 'CIRCLE 50,100,12', 'INK 5', 'WINDOW 1, 8, 0, 4, 24'], [8, 100], { wide: false, win: [8, 0, 4, 24], control: true }],
   ['mode 3 the ground among colours', 3, ['INK 2', 'BLOCK 100,100,200,150', 'INK 3', 'CIRCLE 150,120,90', 'INK 5'], [5, 5], {}],
   ['mode 3 one colour inside another', 3, ['INK 2', 'BLOCK 100,100,200,150', 'INK 3', 'CIRCLE 150,120,20', 'INK 5'], [105, 105], {}],
   ['mode 4 circles', 4, ['CIRCLE 300,100,90', 'CIRCLE 300,100,40', 'INK 5'], [300, 30], {}],
@@ -69,6 +69,11 @@ export default async function run(ctx) {
     if (r.ve !== 0 || dp || dr) bad.push(`${tag}: error ${r.ve}, ${dp} pixels and ${dr} records differ from the model (region ${m.region})`);
     if (!m.region) bad.push(`${tag}: the model's region is empty (the case tests nothing)`);
     total += m.region; cells += m.cells;
+    if (opts.control) {
+      const w = model(r.pre, mode, seed, { ...opts, wide: true });
+      let n = 0; for (let i = 0; i < w.px.length; i++) if (w.px[i] !== r.post.px[i]) n++;
+      if (!n) bad.push(`${tag}: control: the model with the rule off equals the picture too (the case cannot tell the rules apart)`); else notes.push(`${tag}: control, the rule-off model differs in ${n} pixels`);
+    }
     ctx.release?.(r.k.m);
   }
   notes.push(`${CASES.length} fills equal the model in every pixel and cell record (${total} region pixels, ${cells} cells)`);

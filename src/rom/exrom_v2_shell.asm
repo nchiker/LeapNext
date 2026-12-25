@@ -108,7 +108,7 @@ V2_COMMAND_LOOP:
     ld (KQ_R),a
     xor a
     ld (V2_SCR_OK),a             ; P4.7c: a command: the next redraw draws everything
-    ld (UNDO_OK),a               ; P4.7d: and the deleted-line copy is gone (FILL may have used its bytes)
+    ld (UNDO_OK),a               ; P4.7d: and the deleted-line copy is dropped after every command
     jr .loop
 .store:
     call V2_INDENT_ON            ; P4.12: not a command: the line keeps its indent

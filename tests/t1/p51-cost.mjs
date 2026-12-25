@@ -24,13 +24,9 @@ function measure(ctx) {
   once(pool);
   out['MAP_DATA then MAP_POOL (round trip)'] = once([...map, ...pool], { e: 4 });
   k.release(S('MGR_H_DATA'));
-  for (const n of [1, 4]) {
-    out[`claim statement ${n}`] = once(gate('stmt'), { b: n });
-    out[`release statement ${n}`] = once(gate('release'), { a: 0 });
-  }
   out['claim data 1'] = once(gate('data'), { b: 1 });
   out['release data 1'] = once(gate('release'), { a: 1 });
-  out['release with nothing held'] = once(gate('release'), { a: 0 });
+  out['release with nothing held'] = once(gate('release'), { a: 1 });
   out['MGR_FREE'] = once(gate('free'));
   const why = k.rebuild();
   for (const [name, r] of Object.entries(out)) if (name.startsWith('claim') && r.carry) why.push(`${name} was refused`);

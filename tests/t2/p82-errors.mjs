@@ -4,7 +4,7 @@
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 import { kit, diskHost } from '../lib/p81.mjs';
-import { partGet, peek } from '../../tools/machine.mjs';
+import { partGet, peek, chipWide } from '../../tools/machine.mjs';
 
 const split = (f) => { const l = []; for (let i = 0; i + 2 <= f.length;) { const n = f[i] | (f[i + 1] << 8); l.push([i, n]); i += 2 + n; } return l; };
 export default async function run(ctx) {
@@ -41,6 +41,13 @@ export default async function run(ctx) {
   }
   want('a good file after the bad ones', go('LOAD "GOOD" PICTURE'), 0);
   notes.push('empty, cut short twice, a flipped byte in the header and in the last block, a wrong type, mode and block count, and a text file: all 26, handle 3 closed, base 0');
+  // P13.D: a load that fails partway leaves part of the picture loaded; drawing after it (WHEN ERROR) must not apply the colour rule to it. The file: all cells INK 2 PAPER 6, cut inside the second picture block.
+  go('MODE 2', 'INK 2', 'PAPER 6', 'CLS', 'SAVE "REC" PICTURE'); const rec = d.get('REC.TAP'); if (!rec) return { pass: false, detail: 'no REC.TAP' };
+  mk('PART.TAP', rec.subarray(0, split(rec)[3][0] + 100));
+  go('MODE 2', 'INK 0', 'PAPER 7', 'CLS', 'WHEN ERROR c, n', 'LOAD "PART" PICTURE', 'ELSE', 'POKE 63472, c', 'PLOT 100, 20', 'END WHEN');
+  { const w = chipWide(k.m), cl = w.cell(2, 12); want('the failed load was caught', peek(k.m, 63472, 1)[0], 26);
+    want('the loaded cell after a PLOT: paper', cl.paper, 6); want('the loaded cell after a PLOT: the pixel beside the dot', w.pixel(101, 20), 6); want('the dot', w.pixel(100, 20), 0); }
+  notes.push('a load cut inside the picture under WHEN ERROR: a later PLOT in mode 2 changes its dot, not the loaded cell');
   // a full disk
   const d2 = diskHost({ capacity: 20000 }); const k2 = kit(ctx, { disk: d2 });
   k2.program(['MODE 2', 'SAVE "BIG" PICTURE']); k2.run();

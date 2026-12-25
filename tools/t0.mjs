@@ -332,11 +332,11 @@ export const R3_ALLOW = [
     listing: 'banks', label, count: label === 'FS_WRITE' ? 1 : 0, reason: 'the storage part registers $C0-$CF (select $27, data $2F); the only driver', part: 'none (P2.4 driver; P4.5 keeps the OUT guard)' })),
   // P3.1: the text driver's cold half (bank 4): one row per enclosing top-level label that selects or writes the video registers ($41-$57), by constant only (t1:p31-regs checks the numbers).
   // No OUT (C) or block-out site: the pattern bytes go out by `outi` only in slot 0 (exempt); bank 4 reads the answer with INIR, which is not an output.
-  ...['B4_INIT', 'B4_SETMODE', 'B4_WINCOL', 'B4_CLS', 'B4_SCROLL', 'PXL_CELL', 'B4_ROWFILL', 'B4_STATUS'].map((label) => ({
+  ...['B4_INIT', 'B4_SETMODE', 'B4_WINCOL', 'B4_CLS', 'B4_SCROLL', 'B4_ROWFILL', 'B4_STATUS'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 (select $27, data $2F); the text driver', part: 'none (P3.1 driver; P4.5 keeps the OUT guard)' })),
   // P3.3: the mode switch, the palette (registers $42/$43), the wide status bar and cell drawer (bank 4) and the wide print and PALETTE (bank 5): one row per enclosing label, no OUT (C) or block-out site (the pattern bytes go out by `ld a,(hl) / out`).
   // P3.4: the pixel code of bank 4: one row per enclosing label that selects or writes the video registers (no OUT (C) or block-out site; the coordinates go out by `ld a,(nn) / out`).
-  ...['PX_INK', 'PX_POINT', 'PX_SHADOWRC', 'PX_SHADOWCH', 'B4_POINT', 'B4_ATTR', 'B4_LINES'].map((label) => ({
+  ...['PX_INK', 'PX_POINT', 'B4_POINT', 'B4_ATTR', 'B4_LINES'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 (select $27, data $2F); the pixel driver (commands 7 and 8, questions $80 and $81)', part: 'none (P3.4; P4.5 keeps the OUT guard)' })),
   // P3.5: the graphics statements of bank 5 (and the shared pixel primitives, now in bank 5 too): one row per enclosing label, no OUT (C) or block-out site.
   ...['B5_WCOL', 'B5_COPY', 'B5_FILL', 'B5_CIRCLE'].map((label) => ({
