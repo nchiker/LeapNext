@@ -959,6 +959,30 @@ NEXT i
 PRINT CHR$(144); CHR$(137)
 ```
 
+### `FONT`
+
+```text
+FONT address
+```
+
+`FONT address` makes `PRINT` and `INPUT` use your own letters. The address holds 768 bytes: 8 for each code from 32 (space) to 127, top row first, the same layout as a ZX Spectrum or TS2068 font. `FONT 0` returns to the built-in font.
+
+The address is 0 or 16384 to 40192, else error 15, and the font in use stays as it was. The bytes are not checked. LeapNext takes a copy, so you may reuse the memory afterwards; after changing the bytes, use `FONT` again. `LOAD "name" CODE address` reads a font from a file:
+
+```text
+LOAD "thin" CODE 30000
+FONT 30000
+PRINT "Hello"
+FONT 0
+```
+
+- The editor and the bottom row always use the built-in font. Block graphics and your own characters do not change. Letters already on the screen stay as they are.
+- The font stays until `FONT 0`, `NEW` or Reset (`NEW` keeps your own characters, but turns the font off). It is not saved with a program: load it at the start of the program.
+- `FILES` listings use the font too. If the bytes at the address were not a font and the text cannot be read, type `:FONT 0`.
+- Keep the space (the first 8 bytes) blank: `DELETE` in `INPUT` prints it.
+- In modes 1 and 2 text prints more slowly while a font is set.
+- `font` is a reserved word: a program that used it as a name no longer compiles.
+
 ## 10. Reference: drawing
 
 x counts from the left and y **from the top**, from 0. The screen size depends on the mode. Keep coordinates on the screen: `PLOT` and `LINE` move a point that is off the screen to the nearest edge, but in the 256-wide modes `CIRCLE`, `FILL`, `BLOCK` and `FRAME` keep only the low 8 bits of x and the radius, so x = 300 draws at x = 44.
@@ -1666,7 +1690,7 @@ Some messages are words: `STACK OVERFLOW`, `OUT OF MEMORY`, `ARRAY SIZE MISMATCH
 | 10, 11 | index or size out of range; fraction where a whole number is needed |
 | 12 | bad `MODE` |
 | 14 | value out of range (windows, sprites, `SPEED`, `KEY`, `REG`, `MEMCOPY`, `SOUND` chip, file mode) |
-| 15 | bad argument (`SQR(-1)`, `LN(0)`, `CHR$(256)`, `PEEK` or `OUT` address, `STICK`, `CAMERA`, `BEEP`, `CBEEP`, `PLAY` string, refused register or port) |
+| 15 | bad argument (`SQR(-1)`, `LN(0)`, `CHR$(256)`, `PEEK`, `OUT` or `FONT` address, `STICK`, `CAMERA`, `BEEP`, `CBEEP`, `PLAY` string, refused register or port) |
 | 21, 22, 23 | no media; file not found; bad name or drive |
 | 24, 25, 26 | disk full; read only; read or write failed, or bad picture file |
 | 27 | no free handle, or bad handle number |
@@ -1775,6 +1799,7 @@ Known faults:
 | `FLINE$` | function | OPEN, CLOSE, FPRINT, FLINE$, FEOF (section 14) |
 | `FLIP` | keyword | FLIP (section 11) |
 | `FN` | keyword | DEF FN, FN (section 7) |
+| `FONT` | keyword | FONT (section 9) |
 | `FOR` | keyword | FOR, TO, STEP, NEXT (section 6); EXIT, EXIT FOR (section 6) |
 | `FPRINT` | keyword | OPEN, CLOSE, FPRINT, FLINE$, FEOF (section 14) |
 | `FRAME` | keyword | BLOCK, FRAME, INVERT (section 10) |

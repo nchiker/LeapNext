@@ -14,7 +14,7 @@
   {
    "id": "$E800-$EAFF",
    "supply": 768,
-   "use": "attribute copy"
+   "use": "the user font (FONT): a 768 B copy"
   },
   {
    "id": "$EB00-$EBFF",

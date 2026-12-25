@@ -55,7 +55,7 @@ B5_HW_RESET:
     ld (CB_SAVED),a
     inc a
     ld (WH_LIVE),a                          ; P12.3: cold start and NEW
-    call B5_HW_EXIT
+    call B5_FONT_OFF                        ; A = 0: FONT off (cold start and NEW), then B5_HW_EXIT
     ld a,$09
     out (CH_SEL),a
     in a,(CH_DAT)
@@ -201,7 +201,7 @@ B5_AY2_OFF:                                 ; the second AY: mixer off, the thre
 B5_HW_MORE:
     cp 4
     jr z,B5_CBEEP
-    jp nc,B5_HW_P103                        ; 5 and up: P10.3
+    jp nc,B5_HW_UP                          ; 5 and up: P10.3, and FONT (ln_font.inc)
 ; SPEED n: S5_A0 = n: 1, 2, 4, 8 write $08 = 0..3; a bigger n than the machine's ceiling ($09) gives the ceiling, silently; anything else is carry (error 14) and nothing is written.
     ld hl,(S5_A0)
     ld a,h

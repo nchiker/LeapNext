@@ -78,11 +78,13 @@ CB_SAVED            EQU RAM_HW
 MOT_SPRTOP          EQU RAM_HW + 2
 ; P12.7 (docs/parts/P12.7.md 5.1): user windows. UW_CUR: the current window 0-6 (0 = the screen). UW_OPEN: bit n-1 = window n is open. PR_COLS, PR_ROWS: the PRINT size (the current window's, else TXT_COLS/TXT_ROWS).
 RAM_UW              EQU $EBE5
-RAM_UW_SIZE         EQU 4
+RAM_UW_SIZE         EQU 5
 UW_CUR              EQU RAM_UW
 UW_OPEN             EQU RAM_UW + 1
 PR_COLS             EQU RAM_UW + 2
 PR_ROWS             EQU RAM_UW + 3
+; FONT (docs/parts/font.md): 1 = PRINT takes the codes 32-127 from RAM_FONT. A named cell of RAM_UW, so the T3 canary leaves it alone.
+TXT_FONT            EQU RAM_UW + 4
     ASSERT RAM_HW + RAM_HW_SIZE <= RAM_UW && RAM_UW + RAM_UW_SIZE <= RAM_VM
 ; P12.3 (docs/parts/P12.3.md 7): WHEN ERROR. WH_LIVE: 1 = a WHEN_ON ran in this program run, the error trap searches the control stack. Cleared by VM_INIT_REGS, every VM exit and HW_RESET.
 WH_LIVE             EQU RAM_HW + 1
@@ -185,7 +187,11 @@ HEAP_BUMP           EQU RAM_HEAP          ; 3
 HEAP_FREE           EQU RAM_HEAP + 3      ; 15: class 1 at +0, class 5 at +12
 STR_EMPTY           EQU RAM_HEAP + 18     ; 1: always 0
 ; +19..+24: bank 0's scratch (HEAP_BLK, HEAP_PTR, HEAP_CLS: banks/ln_heap.inc)
-    ASSERT RAM_HEAP == RAM_MGR + RAM_MGR_SIZE && RAM_HEAP + RAM_HEAP_SIZE <= RAM_WIN && RAM_STRTMP + RAM_STRTMP_SIZE == $E800   ; P13.D 6a: $E800-$EAFF (the old attribute copy) is free
+    ASSERT RAM_HEAP == RAM_MGR + RAM_MGR_SIZE && RAM_HEAP + RAM_HEAP_SIZE <= RAM_WIN && RAM_STRTMP + RAM_STRTMP_SIZE == RAM_FONT
+; FONT: the user font's copy, codes 32-127 in that order, 8 B each (the old attribute copy, free since P13.D 6a). B5_GLYPH builds an address as ($1D00 + code - 32) * 8.
+RAM_FONT            EQU $E800
+RAM_FONT_SIZE       EQU 768
+    ASSERT RAM_FONT + RAM_FONT_SIZE <= RAM_ACACHE && RAM_FONT + RAM_FONT_SIZE == $EB00 && RAM_FONT == $1D00 * 8
 ; ---- P5.2 (docs/parts/P5.2.md 1.2-1.4): arrays in the data space. A locator is the 24-bit data address of an array's descriptor (0 = not DIM'd); L = address >> 13.
 ; The descriptor cache: 8 entries of 16 B. +0 id, +1 flags (bits 0-1 kind 2/3, bits 4-5 dimensions-1, bit 7 = data of at most 8,192 B; 0 = empty), +2 dim 0,
 ; +4 L of the data, +5 the data's window address ($4000 + (address & $1FFF); large arrays too), +7 element bytes, +8 dims 1-3.

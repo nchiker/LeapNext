@@ -119,6 +119,20 @@
 
   See `Ahe7`. SPACE: in the program, `LEN(`, `ABS(`, `CHR$(` and `LEFT$(` are capitals in dark green and readable; `PRINT` is blue and bold.
 
+### FONT (branch `font`, on `drawing`; not in the build named above)
+
+- [ ] **F1 Your own letters**
+
+  ```
+  new
+  10 FOR i = 0 TO 767 : POKE 30000 + i, 85 : NEXT i
+  run
+  :FONT 30000 : PRINT "hello"
+  :FONT 0 : PRINT "hello"
+  ```
+
+  After the first typed line: five striped blocks, while the editor and the bottom row keep the normal letters. After the second: `hello`.
+
 ## Listen (sound on)
 
 - [ ] **8 A scale**

@@ -1,16 +1,16 @@
 // P2.3 t2:p23-registry: the registry of names and numbers, from the files and the built bank (no machine).
-//  (1) tools/names.json: 129 rows (127 words, WINDOW added by P12.7 with token 102, SPEED twice and, from P12.4, PLAY twice: keyword and function); the 76 built rows equal Leap's own two tables (vendor/leap source); tokens 68-99 (100-103 spare), fn_index 32-48
+//  (1) tools/names.json: 130 rows (128 words, WINDOW added by P12.7 with token 102, FONT with 103, SPEED twice and, from P12.4, PLAY twice: keyword and function); the 76 built rows equal Leap's own two tables (vendor/leap source); tokens 68-103, fn_index 32-48
 //      and opcodes 78-105 are present, each inside its range, with no duplicate value per class (rows of class KW: tokens; FN: indices, FREE's two built rows excepted; opcodes);
 //      the P12 words and every other new word are NY at P2.3 (the "built" list is the 76 rows of Leap).
 //  (2) src/include/ln_names.inc agrees (the NY rows only; a built word's TOK_KW_ EQU is in the compiler source): every EQU TOK_KW_*/FNI_*/OPC_* of a new word has the value of its row or opcode; the fixed constants are as the note says; OPC_POOL_FIRST is above every opcode.
-//  (3) the built bank 2 (out/build/banks/2): its rows, decoded through NAME_INDEX, are exactly the 127 rows of names.json (byte0 flags, text, payload).
+//  (3) the built bank 2 (out/build/banks/2): its rows, decoded through NAME_INDEX, are exactly the 130 rows of names.json (byte0 flags, text, payload).
 //  (4) VM_OP_TABLE has 78 slots (Leap's, pinned) and VM_OP_TABLE2 (P3.3) the opcodes from 78 up to the highest built one (P5.2: a number not built below it is the illegal-opcode stub; a part that builds one puts its handler there, or adds its `dw` and raises VM_OP_EXT_COUNT).
 //  (5) no instruction of bank 2 starts at, or has a prefix byte fetched at, a watched fetch address in $2000-$3FFF (tools/watched-addresses.json).
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
 
 // A reserved word that its part has built (ny false in tools/names.json). Each part adds its own words here, in its own note. P3.3: MODE and PALETTE.
-const BUILT_LATER = new Set(['WINDOW:P12.7', 'MODE:P3.3', 'PALETTE:P3.3', 'PIXEL:P3.4', 'INSTR:P5.4', ...['EXP', 'LN', 'ASN', 'ACS', 'ATN', 'BANKS'].map((w) => `${w}:P5.5`), ...['CIRCLE', 'FILL', 'BLOCK', 'FRAME', 'INVERT', 'CPLOT', 'COPY'].map((w) => `${w}:P3.5`), 'ELSEIF:P6.5', ...['FILES', 'DELETE', 'RAMDISK'].map((w) => `${w}:P8.1`), ...['SAVE', 'LOAD'].map((w) => `${w}:P8.2`), ...['CLOSE', 'FPRINT', 'OPEN', 'FLINE', 'FEOF'].map((w) => `${w}:P8.3`), 'NETID:P9.2', ...['SPEED', 'CBEEP', 'MAXSPEED'].map((w) => `${w}:P10.2`), ...['REG', 'MEMCOPY', 'KEY'].map((w) => `${w}:P10.3`), 'REPEAT:P12.1', 'SELECT:P12.2', 'WHEN:P12.3', 'PLAY:P12.4', ...['PICTURE', 'FLIP', 'CAMERA', 'FRAMES'].map((w) => `${w}:P7.1`), ...['SPRITE', 'MOVE', 'SHOW', 'HIDE', 'GRAB', 'TOUCH', 'HIT'].map((w) => `${w}:P7.2`)]);   // P6.5: ELSEIF   // P3.4: PIXEL (fn_index 32, its jump-table entry and its decompiler row)
+const BUILT_LATER = new Set(['FONT:FONT', 'WINDOW:P12.7', 'MODE:P3.3', 'PALETTE:P3.3', 'PIXEL:P3.4', 'INSTR:P5.4', ...['EXP', 'LN', 'ASN', 'ACS', 'ATN', 'BANKS'].map((w) => `${w}:P5.5`), ...['CIRCLE', 'FILL', 'BLOCK', 'FRAME', 'INVERT', 'CPLOT', 'COPY'].map((w) => `${w}:P3.5`), 'ELSEIF:P6.5', ...['FILES', 'DELETE', 'RAMDISK'].map((w) => `${w}:P8.1`), ...['SAVE', 'LOAD'].map((w) => `${w}:P8.2`), ...['CLOSE', 'FPRINT', 'OPEN', 'FLINE', 'FEOF'].map((w) => `${w}:P8.3`), 'NETID:P9.2', ...['SPEED', 'CBEEP', 'MAXSPEED'].map((w) => `${w}:P10.2`), ...['REG', 'MEMCOPY', 'KEY'].map((w) => `${w}:P10.3`), 'REPEAT:P12.1', 'SELECT:P12.2', 'WHEN:P12.3', 'PLAY:P12.4', ...['PICTURE', 'FLIP', 'CAMERA', 'FRAMES'].map((w) => `${w}:P7.1`), ...['SPRITE', 'MOVE', 'SHOW', 'HIDE', 'GRAB', 'TOUCH', 'HIT'].map((w) => `${w}:P7.2`)]);   // P6.5: ELSEIF   // P3.4: PIXEL (fn_index 32, its jump-table entry and its decompiler row)
 
 export default async function run(ctx) {
   const txt = (p) => Buffer.from(ctx.file(p)).toString('utf8'), problems = [];
@@ -18,7 +18,7 @@ export default async function run(ctx) {
   const d = JSON.parse(txt('tools/names.json')), rows = d.rows, inc = txt('src/include/ln_names.inc');
   const num = (x) => (x.startsWith('$') ? parseInt(x.slice(1), 16) : parseInt(x, 10));
   // (1)
-  if (rows.length !== 129) bad(`(1) ${rows.length} rows, not 129`);   // P12.7: WINDOW
+  if (rows.length !== 130) bad(`(1) ${rows.length} rows, not 130`);   // P12.7: WINDOW; FONT
   if (rows.filter((r) => r.name === 'SPEED').length !== 2) bad('(1) SPEED is not in two rows');
   // the 76 built rows are Leap's own two tables: tools/make-names.mjs checks them against vendor/leap (a unit may not read vendor/) and refuses otherwise; here only their number and shape
   const bk = rows.filter((r) => r.part === 'built' && r.cls === 'KW'), bf = rows.filter((r) => r.part === 'built' && r.cls === 'FN');
@@ -29,11 +29,11 @@ export default async function run(ctx) {
     if (set.has(v)) bad(`(1) ${r.cls} value ${v} is used twice`); set.add(v);
     if (r.part !== 'built') {
       if (!r.ny && !BUILT_LATER.has(`${r.name}:${r.part}`)) bad(`(1) ${r.name} (${r.part}) is not NY and no part has recorded building it`);   // P3.3: MODE and PALETTE
-      if (r.cls === 'KW' && (v < 68 || v > 102)) bad(`(1) ${r.name} token ${v} outside 68-102`);
+      if (r.cls === 'KW' && (v < 68 || v > 103)) bad(`(1) ${r.name} token ${v} outside 68-103`);
       if (r.cls === 'FN' && (v < 32 || v > 50 || v === 49)) bad(`(1) ${r.name} fn_index ${v} outside 32-48 and 50`);
     } else if (r.ny) bad(`(1) built row ${r.name} is NY`);
   }
-  for (let t = 68; t <= 102; t++) if (!seen.tok.has(t)) bad(`(1) token ${t} unused`);
+  for (let t = 68; t <= 103; t++) if (!seen.tok.has(t)) bad(`(1) token ${t} unused`);
   for (let i = 32; i <= 48; i++) if (!seen.fn.has(i)) bad(`(1) fn_index ${i} unused`);
   for (const o of d.opcodes) { if (seen.op.has(o.op)) bad(`(1) opcode ${o.op} twice`); seen.op.add(o.op); if (o.op < 78 || o.op >= d.opcode_pool_first) bad(`(1) opcode ${o.name} ${o.op} outside 78-${d.opcode_pool_first - 1}`); }
   for (let o = 78; o < d.opcode_pool_first; o++) if (!seen.op.has(o)) bad(`(1) opcode ${o} unused`);

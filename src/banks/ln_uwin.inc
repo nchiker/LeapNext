@@ -535,7 +535,7 @@ UW_PRINT:
     or a
     jr z,.end
     push hl
-    call TXT_GLYPH
+    call B5_GLYPH
     ld a,16
     call UW_PIDX
     REPT 8

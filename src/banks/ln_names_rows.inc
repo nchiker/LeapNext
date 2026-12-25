@@ -59,6 +59,7 @@ G_F:
     DB 4|$00, "FLIP", 79   ; P7.1
     DB 5|$00, "FILES", 86   ; P8.1
     DB 6|$00, "FPRINT", 90   ; P8.3
+    DB 4|$00, "FONT", 103   ; FONT
     DB 6|$20, "FRAMES", 0, 40, $00   ; P7.1
     DB 5|$20, "FLINE", 1, 44, $80   ; P8.3
     DB 4|$20, "FEOF", 1, 45, $00   ; P8.3

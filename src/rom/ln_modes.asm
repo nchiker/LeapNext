@@ -334,6 +334,8 @@ VM_SETX:
         ld (TXT_X),a
         ld hl,UW_OPEN                   ; P13.D 2b: an open window takes bank 5's print (it alone knows windows); TXT_X stays, so the colour rule stays on
         or (hl)
+        ld hl,TXT_FONT                  ; FONT: so does a user font (the narrow path has its own glyph lookups)
+        or (hl)
         ld hl,GFX_PRINT_STRING_ATTR
         jr z,.set
         ld hl,VM_PRINT_WIDE
@@ -384,6 +386,17 @@ OP_WINDOW:
         pop af
 .go:    call WIN_FAR
         jp c,VM_ERR_RANGE14
+        call VM_SETX
+        jp (iy)
+; FONT address (docs/parts/font.md): opcode 129. Bank 5 (B5_E_HW function 10) checks, copies and sets TXT_FONT; carry = a bad address, error 15, the font as it was.
+OP_FONT:
+        ld b,1
+        call GFX5_ARGS
+        ld a,10
+        rst $30
+        DB 5
+        DW B5_E_HW
+        jp c,VM_ERR_RANGE
         call VM_SETX
         jp (iy)
 ; OP_CLS's clear: A = the attribute. In a window bank 5 clears it (the caller homes the position).

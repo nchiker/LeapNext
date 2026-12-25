@@ -1,6 +1,7 @@
 ; LeapNext P12.7 (docs/parts/P12.7.md): the compiler's WINDOW, in the compile bank after ln_whencomp.asm.
 ; Bytecode [OPC_WINDOW][sub]: 0 WINDOW (no argument), 1 WINDOW n, 5 WINDOW n, left, top, width, height, 2 WINDOW SCROLL rows, 3 WINDOW PAN columns. SCROLL and PAN are matched as text: both stay free as names.
 OPC_WINDOW      EQU 128
+OPC_FONT        EQU 129          ; FONT address: one argument through COMPILE_NARG (STMT_TABLE), no routine of its own
 W_SCROLL:       DB "SCROLL"
 W_PAN:          DB "PAN"
 COMPILE_WINDOW:

@@ -125,6 +125,8 @@ VM_OP_EXT_W3:
 OP_COPY_PIC:
     cp 8
     jp z,OP_WINDOW                      ; P12.7: 128
+    cp 9
+    jp z,OP_FONT                        ; 129
     cp 7
     jp nz,VM_ERR_ILLEGAL_OPCODE
     ld b,7

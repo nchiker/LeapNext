@@ -82,7 +82,7 @@ B5_PRINT:
     push hl
     push bc
     ld a,(hl)
-    call TXT_GLYPH
+    call B5_GLYPH
     pop bc
     call B5_CELL
     pop hl
@@ -174,5 +174,6 @@ P13D_PAD5 EQU 44
     INCLUDE "banks/ln_motion.inc"
     INCLUDE "banks/ln_hw.inc"
     INCLUDE "banks/ln_uwin.inc"             ; P12.7: user windows
+    INCLUDE "banks/ln_font.inc"             ; FONT (after everything, so no other code moves)
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

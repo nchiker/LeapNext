@@ -1095,6 +1095,14 @@
    "part": "P12.7"
   },
   {
+   "name": "FONT",
+   "cls": "KW",
+   "tok": 103,
+   "sym": "TOK_KW_FONT",
+   "ny": false,
+   "part": "FONT"
+  },
+  {
    "name": "PIXEL",
    "cls": "FN",
    "argc": 2,

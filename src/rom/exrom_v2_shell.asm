@@ -717,6 +717,7 @@ V2_COMPILE_RUN:
     rst $30                      ; P4.7a: a program runs in 32 columns (mode 2, cleared)
     DB 4
     DW B4_E_ED_LEAVE
+    call VM_SETX                 ; FONT: the editor return left the narrow print path; a set font takes the wide one (typed statements come here too)
     call CHIP_IDLE
     ld a,(WIN_CODE)
     ld e,a

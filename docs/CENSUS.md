@@ -1916,7 +1916,7 @@ Counts [M, tool]: 985 definitions (file, name) in the 23 files of src/include/ (
 | $E2F8-$E2FF | 8 | `RAM_WIN` |
 | $E300-$E3FF | 256 | `RAM_MAP` |
 | $E400-$E7FF | 1024 | `RAM_STRTMP` |
-| $E800-$EAFF | 768 | **spare** |
+| $E800-$EAFF | 768 | `RAM_FONT` |
 | $EB00-$EB7F | 128 | `RAM_ACACHE` |
 | $EB80-$EB80 | 1 | `DEF_FN_NAME` |
 | $EB81-$EB81 | 1 | `DEF_FN_PARAM` |
