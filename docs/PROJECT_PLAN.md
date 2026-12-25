@@ -58,7 +58,9 @@ exist only because of memory.
   - C = Opus code review only;
   - L = a light check by a fresh Sonnet agent.
 - **Review columns:** `-` = not yet; later `ok`, `fix` or `n/a`.
-- **States:** P0 is closed (every part built, reviewed, fixes made; see `STATUS.md`); P1.1 is done (built, tested, Opus code review APPROVE WITH CHANGES, fix pass done); P1.2 is done (level-L check PASS WITH FIXES, fixed; committed); P2.1 is done (census, design note, Opus plan review APPROVE WITH CHANGES, build, tests, Opus code review APPROVE WITH CHANGES, fix pass; committed `62769de`); P2.2 is done (note, Opus plan review APPROVE WITH CHANGES, build, `--all`, Opus code review APPROVE WITH CHANGES, fix pass; uncommitted until the coordinator commits); P2.3 is done (note, Opus plan review APPROVE WITH CHANGES, build, `--all`, Opus code review APPROVE WITH CHANGES, fix pass; uncommitted until the coordinator commits); P2.4 is done (note, Opus plan review APPROVE WITH CHANGES, build, `--all`, Opus code review APPROVE WITH CHANGES, fix pass, `--all` pass=1954 fail=0; uncommitted until the coordinator commits); P2.5 is done (level-C note check PASS WITH FIXES, fixed; build; Opus code review APPROVE WITH CHANGES; fix pass: real stock interop both ways, `$F228-$FEFF` refusal, `--all` pass=1968 fail=0; uncommitted until the coordinator commits); P2.6 is done; P3.1 is done (note, Opus plan review APPROVE WITH CHANGES, build, `--all`, Opus code review APPROVE WITH CHANGES, fix pass, `--all` pass=1996 fail=0, T5 13/13; uncommitted until the coordinator commits); P3.2 is done (note, Opus plan review APPROVE WITH CHANGES, build, `--all`, Opus code review APPROVE WITH CHANGES, fix pass, `--all` pass=2 fail=0 skip=2054 after the first full run; T5 left to P3.7; uncommitted until the coordinator commits); P3.3 is done (note, Opus plan review APPROVE WITH CHANGES, build, `--all`, Opus code review APPROVE WITH CHANGES, fix pass; T5 left to P3.7; uncommitted until the coordinator commits); P3.4 is done (note, Opus plan review APPROVE WITH CHANGES, build, `--all`, Opus code review APPROVE WITH CHANGES, fix pass, `--all` pass=50 fail=0 skip=2029 after the fix; T5 and the graphics far-call question left to P3.7; uncommitted until the coordinator commits); P3.5 is done (note, Opus plan review APPROVE WITH CHANGES, build, `--all`, Opus code review APPROVE WITH CHANGES, fix pass, `--all` pass=2086 fail=0 skip=0 after the fix; T5 left to P3.7; one owner decision open: FILL write-back BREAK latency; uncommitted until the coordinator commits); P3.6 is done (note, Opus plan review APPROVE WITH CHANGES, build, `--all`, Opus code review APPROVE WITH CHANGES, fix pass, `--all` pass=2087 fail=0 skip=0; T5 left to P3.7; M1 decided: string temporaries capped at 4; committed `545c77f`); P3.7 is done (level L: note checked by a fresh Sonnet, built, T5 13/13 PASS, code check by a fresh Sonnet PASS WITH FIXES, fixed; selftest 15 PASS; the real loop-class margin is about 2 points, see `docs/parts/P3.7.md`; committed `ed11476`), so **phase P3 is done**; the rest are **not started**. H1 is built (HW commits `3c48019` and `a91a811`, local, not pushed; awaiting the owner's Pi 400 run). Next: P4.1.
+- **States (2026-12-25):** phases P0-P3 are done; steps 1-12 of PLAN 5.3 are closed; P13.D (drawing) is on branch
+  `drawing`, not merged; step 13 (final speed check, Pi 400 run, release) is not started. Details: `STATUS.md`,
+  `STATUS_HISTORY.md` and each part note. Review columns showing `-` were not all back-filled; the State column is newer.
 
 | Id | Name | Lvl | Depends on | Budget (ROM / RAM) | Plan rev | Code rev | State |
 |---|---|---|---|---|---|---|---|
@@ -83,13 +85,13 @@ exist only because of memory.
 | P3.5 | Built-in graphics | F | P3.4 | 3K bank 5 (measured: bank 5 +4.5K to `$333A`, accepted by the owner O4; slot 0 +15 B) | fix (done) | fix (done) | done |
 | P3.6 | Stock screen out | F | P3.5 | frees about 0.5K (measured 439 B, 57 B in slot 0) | fix (done) | fix (done) | done |
 | P3.7 | Speed check | L | P3.6 | none | check (done) | check (done) | done |
-| H1 | Lab ROM choice (in HW, **approved**) | F (HW process) | P3.7 | HW: one ROM choice, 3 files | - | - | built, awaiting owner's Pi 400 run |
-| P4.1 | Re-home census | F | H1 | none | - | - | built, Opus code review answered (fix pass done) |
-| P4.2 | Fixed RAM (Part A only) | F | P4.1 | slot 7 | - | - | done (build `b4af1a7a6904`); Part B moved to P4.4b by the owner ruling of 2026-12-12 |
-| P4.3 | Windows | F | P4.2 | about 0.13K slot 0 | - | - | code-reviewed (Opus APPROVE WITH CHANGES), fix pass done (id e4ef5f60fa04), not committed |
-| P4.4 | Code into banks | F | P4.3 | 0.3K RST rewrite | - | - | P4.4-1 committed `a51092c`; P4.4-2 (steps 4-5) built `e579239e6b13`, Opus code review answered, tests and speed pass, commit pending |
-| P4.4b | Run-time region and paged operand stack (Part B of P4.2) | F | P4.4 | slots 5-6, 1K | - | - | built 2026-12-13, build `2ccf954f89fd`, committed and merged; code review APPROVE WITH CHANGES; speed 13/13 within 0.1 |
-| P4.5 | Address view and 512K refusal screen | F | P4.4b | 0.2K | - | - | built 2026-12-13, build `5bba6f62fd90`, committed and merged; code review APPROVE WITH CHANGES; speed 13/13 within 0.1; 48K halts with no text and `$4000-$5AFF` zeroed at cold start (owner 2026-12-13) |
+| H1 | Lab ROM choice (in HW, **approved**) | F (HW process) | P3.7 | HW: one ROM choice, 3 files | - | - | built (HW `3c48019`, `a91a811`); owner's Pi 400 check of the P3.7 build, no issues (`b076c4b`) |
+| P4.1 | Re-home census | F | H1 | none | - | - | done (`f6552cb`) |
+| P4.2 | Fixed RAM (Part A only) | F | P4.1 | slot 7 | - | - | done, Part A (`85d68d6`); Part B became P4.4b |
+| P4.3 | Windows | F | P4.2 | about 0.13K slot 0 | - | - | done (`0f14dab`) |
+| P4.4 | Code into banks | F | P4.3 | 0.3K RST rewrite | - | - | done (`a51092c`, `437e012`) |
+| P4.4b | Run-time region and paged operand stack (Part B of P4.2) | F | P4.4 | slots 5-6, 1K | - | - | done (`c761f9a`) |
+| P4.5 | Address view and 512K refusal screen | F | P4.4b | 0.2K | - | - | done (`4bbae2d`) |
 | P4.6 | Speed check (then the first T6) | L | P4.5 | none | - | - | closed 2026-12-13: 13/13, +0 ticks against P4.5 (build `5bba6f62fd90`); ref-p45/p46 recorded |
 | P4.7 | 64-column editor (owner, 2026-12-12) | F | P4.6 | note | - | - | P4.7a, P4.7b built and reviewed; P4.7c (display: status row kept, scroll by copy, `COL`, colours, `LIST` page end) built 2026-12-14, build `96996ff36e24`, Opus code review APPROVE WITH CHANGES, fixes tested; P4.7d (Shift+EDIT undo of a line delete, Shift+F1 go to definition) built 2026-12-14, build `f1eb853f9515`, reviewed; auto-indent not built (owner decision) |
 | P4.8 | Run-time error cursor | F | P4.7 | - | - | - | built and reviewed 2026-12-14, build `50a5866b9646`: after a run-time error the cursor goes to the failing line |
@@ -97,7 +99,7 @@ exist only because of memory.
 | P4.10 | Compile error: jump at once, show `LINE n` (usability, owner 2026-12-14) | C | P4.9 | - | - | - | built and reviewed 2026-12-14, build `1c3e2d45a0d9`, committed `08fe79f` |
 | P4.11 | `LINE n` on run-time errors (usability) | C | P4.10 | - | - | - | built and reviewed 2026-12-14, build `49bba4a186ac` |
 | P4.12 | Auto-indent (usability; was P4.7d's K) | C | P4.11 | - | - | - | built and reviewed 2026-12-14, build `49bba4a186ac` |
-| P5.1 | Allocator | F | P4.5 | bank 0 about 0.4K, slot 0 about 20 B | ok | - | built; code review APPROVE WITH CHANGES; low findings fixed (not committed) |
+| P5.1 | Allocator | F | P4.5 | bank 0 about 0.4K, slot 0 about 20 B | ok | - | done (`8bdca2b`, `6838b8c`, review fixes `f0395db`) |
 | P5.2 | Arrays | F | P5.1 | bank 0 6,947 B free after, chunk 1 net -8 B | ok | ok | done; committed; not tried on a Pi 400 |
 | P5.3 | Elements and Array Store | F | P5.2 | about 2.1K (HOME 189, bank 0 1,137, bank 6 820; owner to accept) | ok | ok | done 2026-12-15, build `a6114b78d84e`; Opus code review answered; committed; not tried on a Pi 400 |
 | P5.3b | HOME room (size review H1-H3: shim to `$3FFF`, formatter and chime to bank 0) | L | P5.3 | +461 B HOME | ok | ok | done 2026-12-15, build `3913fa3426f5`; committed; not tried on a Pi 400 |
@@ -109,8 +111,8 @@ exist only because of memory.
 | P6.2 | Compile space (stage A) | F | P6.1, P6.0 go | 1.5K banks 2-3 (+620 B built; HOME net -4 B; bank 0 about +92 B) | HOME `c8acd3d5fd5b` | 2,203 pass, 0 fail, 16 skip; T3c 953/953; speed 13/13 (compile +0.108 / +0.167 points vs `ref-p61`, share 0.35) | **done 2026-12-16** (committed, pushed; reference `ref-p62`): Fable ruling lever (F1 + L1 + L2); Opus code review APPROVE WITH CHANGES (H1, CR-2, M1, L1-L7 applied); `docs/parts/P6.2.md` "As built" |
 | P6.3 | Code banks | F | P6.2 | HOME +233 of 260, bank 3 +419, bank 0 +88, slot 7 +6, slot 0 none | HOME `ee0fc3e57312` | 2,227 pass, 0 fail; speed: compile-long +0.422 / compile-sum +0.469 vs `ref-p62` (share 0.40, allowed by F-5) | **done 2026-12-16** (reference `ref-p63`): Opus plan review, straddle ruling, code review (fixes applied); block-IF nesting 212 -> 159 (class N); `docs/parts/P6.3.md` "As fixed"; next P6.4 |
 | P6.4 | Spill | F | P6.3 | HOME +64 of 120, bank 0 +338 of 360 | HOME `ae4b48366c62` | 2,236 units 0 fail; speed 13/13, compile rows tick-identical, run +216 ticks | **done 2026-12-16** (`3d07205`, ref `5590fe6` `ref-p64`): `docs/parts/P6.4.md`, plan review, code review APPROVE WITH FIXES applied (tests/docs only); class V; spill 587,500 T, runaway 12.7 s; **M-3 (spill entries to a top-down block at `$3FF7`) is the first step of the next bank-0 part** |
-| P6.2b | WIDE ids (4,032/4,095 capacity; ce1, ce39) | F | P6.4 | HOME cap 120 B | - | - | **in progress (step 1)**: stage 0 committed `3708aab`, stage A being built; split out of P6.2 by Opus (`P6.2_plan_review.md`); needs its own note and plan review; order: after P6.4, before P6.5; **`tools/prof-compile.mjs` and one retro profile of P6.3 come first** (Fable review item 3; tool done and retro profile in `docs/parts/P6.3.md`, 2026-12-16) |
-| P6.5 | `ELSEIF` | C | P6.4 | 0.2K bank 2 | - | - | not started (step 2); requirements (Fable review, followed): **at least 212 IF levels** (thread the open IF slots through the 3-byte placeholders, one head cell), `ELSEIF` arms in a loop (500-arm chain), class N ends here, one unit pinning all three nesting maxima; M-3 first if bank 0 changes |
+| P6.2b | WIDE ids (4,032/4,095 capacity; ce1, ce39) | F | P6.4 | HOME cap 120 B | - | - | done, step 1 (`3708aab`, `0e7103e`, `2403443`, fixes `77c57ac`) |
+| P6.5 | `ELSEIF` | C | P6.4 | 0.2K bank 2 | - | - | done, step 2 (`fe97873`, fixes `77595a6`, `ref-p65`) |
 | P6.6 | Session file, warm start | F | P6.5 | 1K | - | - | **11a warm start closed 2026-12-23** (`65f2fcf`..`ee6bb7b`, `parts/P6.6.md` section 12); **11b session file closed 2026-12-24** (`0306b73`..`6a1f950`, sections 13-14); requirements: boot at most 90 frames (owner, 2026-12-16); **done in step 2, not here:** `LOAD` fix at `FP_RESET` in bank 6 (code chain, compile banks, run data banks; about 12 B; one T2 unit); M-3 at the latest |
 | P6.7 | Speed check | L | P6.6 | none | - | - | dropped as a separate part (OD20): every step runs T5 |
 | P7.1 | Pictures | F | P6.7 | 0.4K bank 5 (as built: bank 5 330 B, HOME 225, bank 4 60, bank 3 11) | ok | - | **done 2026-12-17** (step 3; code review `P7.1_code_review.md`, fixes `8f81468`, faster FLIP wait `1b3bfcc`); `docs/parts/P7.1.md` |
@@ -132,13 +134,17 @@ exist only because of memory.
 | P12.1 | `REPEAT`, named `EXIT` | C | P11.2 | 0.2-0.5K | - | - | done (step 7), `4c4f421`, fixes `645be75` |
 | P12.2 | `SELECT ON` | C | P12.1 | 0.2-0.5K | - | - | done (step 7), `a796ffe`, fixes `645be75`, `ref-p122` |
 | P12.3 | `WHEN ERROR` | F | P12.2 | 0.2-0.5K | - | - | done (step 8), `6774544`..`d225b38`, fixes `01c9f97`, `ref-p123`; 1,011 B before fixes (accepted) |
-| P12.4 | `PLAY` | F | P12.3 | 0.2-0.5K | - | - | done (step 10), `3898ac0`..`792340b`, test fixes `86a5a88`, build `8d3694378e2e`; bank 1 free 5,423, HOME 704, `N_CAP` 10,043; `ref-p124`; not pushed |
+| P12.4 | `PLAY` | F | P12.3 | 0.2-0.5K | - | - | done (step 10), `3898ac0`..`792340b`, test fixes `86a5a88`, build `8d3694378e2e`; bank 1 free 5,423, HOME 704, `N_CAP` 10,043; `ref-p124` |
 | P12.5a | several numeric parameters and locals of `PROC`/`DEF FN` | F | P12.3 | 0.3K | - | - | done (step 9a), `74c6e9f`..`8937a0e`, review fixes `153c09e`; bank 3 288 B; `N_CAP` 10,584; `ref-p125` |
 | P12.5b | strings by value, arrays by reference, locals of both, `FN f$` results if room | F | P12.5a | 0.25-0.42K | ok | ok (APPROVE, fix pass done) | done (step 9b), `79d1421`..`54aa2bd`, expectations `1cf63fd`; free: bank 3 285 B, bank 0 1,590 B; pushed, `ref-p125b` |
-| P12.9 | Function colour in the editor, `SOUND` stop rules | C | P12.4 | small | ok | ok (M1 fixed) | done (short step), `256d408`..`8b494dd`, build `529648463a2b`; HOME 704, bank 0 1,590, bank 4 723, bank 5 1,467; `ref-p129`; not pushed |
+| P12.9 | Function colour in the editor, `SOUND` stop rules | C | P12.4 | small | ok | ok (M1 fixed) | done (short step), `256d408`..`8b494dd`, build `529648463a2b`; HOME 704, bank 0 1,590, bank 4 723, bank 5 1,467; `ref-p129` |
 | P12.6 | `INPUT "prompt"; v` | - | - | none | - | - | **nothing to build**: already in Leap and kept (found 2026-12-16; `corpus:input.prompt`) |
-| P12.7 | User windows (option, if room) | C | P12.5 | 0.5K | - | - | closed 2026-12-24 (step 12) |
-| P12.8 | Speed check and T6 | L | P12.7 | none | - | - | not started (step 13) |
+| P12.7 | User windows (option, if room) | C | P12.5 | 0.5K | - | - | done, step 12 (`880dbc0`..`a6b00b0`, merge `5863c05`, `ref-p127`) |
+| P12.8 | Speed check and T6 | L | P12.7 | none | - | - | not started (step 13); the owner's T6 passed 2026-12-24 on build `e041676ca8f1` |
+| P13.D | Drawing by the SCLD 2 chip's commands | - | P12.7 | frees HOME, bank 0, bank 5; 32K more for programs | ok | ok (fixed) | built on branch `drawing` (`0c4d22d`..`827e1a8`, build `d5b82110375a`); **not merged**: waits for the board's drawing commands |
+
+Outside the table: `FILES` runs at once on the append line (`8bce959`, on main, `parts/files-now.md`); branches `store-wait`
+(storage wait fix, `CAT`) and `font` (`FONT`) are in progress (`STATUS.md`, 2026-12-25).
 
 Notes:
 - **"Depends on"** is the single sequential order of PLAN 5.0. Two rules are explicit: P6.2 needs P6.0's "go", and
@@ -151,7 +157,7 @@ Notes:
 ## 5. Changes to the existing projects (PLAN 8)
 | # | Project | Change | State |
 |---|---|---|---|
-| H1 | HW | LeapNext as a dev ROM choice (`SLOTS.rom`/`ROM_LABELS`, 3 files in `roms/`, a "needs" rule, the Leap keyboard profile, no video ROM) | **APPROVED 2026-12-10.** Done as part H1 after P3.7, under HW's `CLAUDE.md` rules. Refreshing the 3 ROM files at later phase ends is part of H1 |
+| H1 | HW | LeapNext as a dev ROM choice (`SLOTS.rom`/`ROM_LABELS`, 3 files in `roms/`, a "needs" rule, the Leap keyboard profile, no video ROM) | **APPROVED 2026-12-10**; built (HW `3c48019`, `a91a811`). Done as part H1 after P3.7, under HW's `CLAUDE.md` rules. Refreshing the 3 ROM files at later phase ends is part of H1 |
 | H2 | HW | doors act only when the stock HOME is fitted | **not approved** (not needed) |
 | H3 | HW docs | FPGA command-ROM budget above 64K | **not approved**. LeapNext stays within 8 banks |
 | H4 | HW docs | fix "Leap V2: slot 5 safe" (`HARDWARE_CONTROL.md:129`) | **not approved**. LeapNext does not rely on it |
@@ -160,7 +166,7 @@ Notes:
 
 ## 6. Still needs the owner (PLAN 11)
 - [ ] The Pi 400 speed run, at P11.1 or earlier once H1 is in place.
-- [ ] T6 typed tests at the end of each phase from P4.
+- [ ] T6 typed tests at the end of each phase from P4 (last passed 2026-12-24, build `e041676ca8f1`).
 - [ ] Rulings on any speed-budget overrun, or on any later need for H2-H4.
 - [x] Whole-number display: the owner chose to add it (2026-12-16); built in step 2 (PLAN 2, 5.3).
 

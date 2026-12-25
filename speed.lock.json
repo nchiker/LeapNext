@@ -1,10 +1,10 @@
 {
  "version": 1,
- "date": "2026-12-17",
- "reason": "P6.5 c: number display trims trailing zeros; expected text of 4 T5 programs changed (expect_leap keeps the oracle text)",
+ "date": "2026-12-25",
+ "reason": "HW core re-pinned 51796b6 -> 3a7dc82 (drawing commands), P13.D",
  "pins": {
-  "content_sha": "7cb7e7348cf2f72db44c9576d9ed204f7b0786b360dc266a438f31643c674667",
-  "hw": "51796b6b888a65daea8bb76ee159a8d761de6c2c",
+  "content_sha": "1b9bd7ef85d4f249f690eb92a276dd4f31a04337f812b0078a0912416ffc993d",
+  "hw": "3a7dc82f1d292659560e25913303ee4ee03e8558",
   "lp": "29356c7144b38ad30769f8840b957fa1d976049a",
   "node": "v24.22.0"
  },
@@ -71,6 +71,12 @@
   {
    "date": "2026-12-17",
    "reason": "P6.5 c: number display trims trailing zeros; expected text of 4 T5 programs changed (expect_leap keeps the oracle text)",
+   "cause": null,
+   "changed": 0
+  },
+  {
+   "date": "2026-12-25",
+   "reason": "HW core re-pinned 51796b6 -> 3a7dc82 (drawing commands), P13.D",
    "cause": null,
    "changed": 0
   }

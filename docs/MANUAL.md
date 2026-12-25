@@ -58,7 +58,7 @@ A program is a list of lines. There are no line numbers.
 ### Not tried on real hardware
 
 - Arrays, strings and numbers have been tried on a Pi 400. Nothing added after them has: pictures, sprites, file words, network, `SPEED`, keys, `REG`, `MEMCOPY`, `REPEAT`, `SELECT ON`, `WHEN ERROR`, `PLAY`, string and array parameters, the program coming back after Reset, `SAVE ... ALL`, windows.
-- On the FPGA board (reported by the hardware project, not checked for this manual): LeapNext has run at 1x, 2x, 4x and 8x in picture modes 1 to 4. Not built on the board yet: storage (so no `SAVE`, `LOAD` or file words), the second sound chip (`PLAY` and `SOUND 2` are silent), the extra PC keys, sprites, modes 5 and 6, the network, and copying to video memory (`MEMCOPY` to banks 256-319 is error 15). Without sprites `TOUCH(n)` and `HIT(n, m)` are 0. An open window is not protected on the board yet. `COPY` from another picture may not work there. `FILL` needs a drawing command the board does not have yet: it draws nothing there.
+- On the FPGA board (reported by the hardware project, not checked for this manual): LeapNext has run at 1x, 2x, 4x and 8x in picture modes 1 to 4. Sprites, and saving, listing, loading, running and deleting files, have since passed there. Not built on the board yet: the second sound chip (`PLAY` and `SOUND 2` are silent), the extra PC keys, modes 5 and 6, the network, and copying to video memory (`MEMCOPY` to banks 256-319 is error 15). An open window is not protected on the board yet. `COPY` from another picture may not work there. `FILL` needs a drawing command the board does not have yet: it draws nothing there, and on a board without the new drawing commands `CIRCLE` also draws nothing and `INVERT` and `FRAME` draw full boxes.
 
 ## 3. The editor and the typed commands
 
@@ -1037,7 +1037,7 @@ CIRCLE 128, 96, 50
 FILL x, y
 ```
 
-Fills from that point outward over the pixels like the one it starts on: in modes 1 and 2 set (or not set) pixels, in modes 3-6 pixels of the same colour. The video chip does the work. An open window stops it, like a wall. BREAK stops it: whole text cells are left painted, possibly none.
+Fills from that point outward, in the print colours (`OVER` is ignored), over the pixels like the one it starts on: in modes 1 and 2 set (or not set) pixels, in modes 3-6 pixels of the same colour. The video chip does the work. An open window stops it, like a wall. BREAK stops it: whole text cells are left painted, possibly none.
 
 `FILL` uses video memory for its working data and overwrites banks 312-313 (modes 1, 2), 312-314 (modes 3, 4) or 312-317 (modes 5, 6): keep no `MEMCOPY` data there.
 
@@ -1635,7 +1635,7 @@ PRINT "done"
 MEMCOPY source_bank, source_address, target_bank, target_address, length
 ```
 
-A fast copy. Bank 255 is ordinary memory (addresses 16384-40959), 256-319 are video memory (8K each), and 254, as a source only, fills with the byte given as the address. Length 0 to 65,535. Added memory banks are refused. A copy into video memory moves bytes only, so colours or FLASH may not match.
+A fast copy. Bank 255 is ordinary memory (addresses 16384-40959), 256-319 are video memory (8K each), and 254, as a source only, fills with the byte given as the address. Length 0 to 65,535. Added memory banks are refused. A copy into video memory moves bytes only, so colours or FLASH may not match. `FILL` overwrites banks 312-317 (fewer in modes 1-4).
 
 Errors: compile 28; run 14 a bad bank number; 15 a bad address or length.
 
