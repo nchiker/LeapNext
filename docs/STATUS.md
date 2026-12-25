@@ -7,10 +7,10 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 | Item | Value |
 |---|---|
 | Last closed step | **Step 12, P12.7 user windows**, closed 2026-12-24: branch `windows` (`880dbc0`..`a6b00b0`), merged with main in `5863c05`, `42c7869` (a census renewal), build `e041676ca8f1`, `ref-p127`. Opus design and code review |
-| In progress | **P13.D drawing by the chip** (branch `drawing`, not merged): stages 1 (`FILL`), 2a, 2b (lines and points), 3 (boxes, `INVERT` = FLIP) and 4 (`CIRCLE`) built; on stage 4 (`266f8bf2e7db`) T3c + t3r 1,906 pass, 98 of 101 neighbouring units pass; code review and full run pending. Next: stage 5 (text string, only if it passes its measure) or 6 (writers of the copy, the RAM, FILL's bank floor). Bank 4 1,751 B, bank 5 3,647 B, HOME below the shim 960 |
+| In progress | **P13.D drawing by the chip** (branch `drawing`, not merged): stages 1 (`FILL`), 2a, 2b (lines and points), 3 (boxes, `INVERT` = FLIP), 4 (`CIRCLE`), 6a (colour copy removed) and 6b (`FILL`'s four banks released) built; stage 5 (text string) dropped by its measure (12.0%, bar 15%). On `e51ce1fced86`: T3c + t3r 1,906 pass; one unit left failing (`t1:p51-cost`, below). Code review and full run pending |
 | Version | **3.0.0** (owner, 2026-12-24), **full run pending**: only `leapnext-banks.bin` changed (same build id); p21-layout, p31-banner, p47a-status, p32-row23, p32-ex-guide.boot, p32-ex-native pass. `tests/lib/manual-ex.mjs` maps the oracle's V2.1.2 banner |
 | Full run | On `e041676ca8f1`: `--all` 453 pass, 1 fail (`t1:p62b-id-sites`: the census gained `VM_SCROLL_NL`, renewed), then `--all` 35 pass, 0 fail, 2,386 skip; t3c + t3r 1,906 pass. T5 `--part P12.7 --column Final` 13/13, boot 84.26 frames |
-| Size \(free\) | On `e041676ca8f1`: HOME below the shim 712 (floor 704), bank 0 1,542 (floor 1,500), bank 1 4,735, bank 2 2,572, bank 3 547 (floor 150), bank 4 579, bank 5 268 (under 200: move window open, select, `SCROLL`, `PAN` to bank 1), bank 6 1,063. Boot with a kept program 100 at 1,000 lines, 143 at 10,000 (measured at 11a) |
+| Size \(free\) | Branch `drawing` (`e51ce1fced86`): HOME below the shim 978, bank 0 1,639, bank 4 1,751, bank 5 3,647, others as main. On main `e041676ca8f1`: HOME below the shim 712 (floor 704), bank 0 1,542 (floor 1,500), bank 1 4,735, bank 2 2,572, bank 3 547 (floor 150), bank 4 579, bank 5 268 (under 200: move window open, select, `SCROLL`, `PAN` to bank 1), bank 6 1,063. Boot with a kept program 100 at 1,000 lines, 143 at 10,000 (measured at 11a) |
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 or later has been tried on a Pi 400 |
 
 ## Start here (next session)
@@ -34,12 +34,11 @@ Step 13 (final speed check, Pi 400 run, release), PLAN 5.3. Never touch `~/2068-
 - None.
 
 ## Owner decisions open
-- P13.D stages 3-4: three old units fail because what they check is gone; proposed replacements in `docs/parts/P13.D_drawing.md` 11 (`t1:p31-bold`, `t2:p34-clash`, `t1:p41-census`). To tell him: `INVERT` in modes 1-2 with a colour above 7 or on a loaded picture is now FLIP (Q5).
+- P13.D: `t1:p51-cost` fails because it times the removed statement claim; proposed replacement: delete its four statement rows (`docs/parts/P13.D_drawing.md` 11). To tell him: `FREE()` is now 32,768 more (475,104 with a program on 512K); `INVERT` in modes 1-2 with a colour above 7 or on a loaded picture is now FLIP (Q5); `FILL` stops at open windows (Q3).
 1. Offered improvements not yet picked: `docs/IMPROVEMENTS.md`.
 
 ## Owner decisions taken, not yet built
-- 2026-12-24: drawing moves to the video chip's commands and the old routines go, with no fallback (`docs/HANDOFF_DRAWING.md`).
-- 2026-12-22: `FILL` in modes 3-6 will spread only over the seed's colour. Recommended: switch when the chip command arrives (the timing is still open).
+- 2026-12-24: drawing by the video chip's commands is built on branch `drawing` (above), not merged; the merge waits for the board to have the commands (Q1).
 - 2026-12-23: step 11 variables also load after a ROM update (`P6.6.md`).
 
 ## For the owner to know
