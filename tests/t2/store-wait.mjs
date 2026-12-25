@@ -51,6 +51,18 @@ export default async function run(ctx) {
   if (k.user() !== 1 || partHandle(k.m, 0).state !== 'write') bad.push(`CLOSE, BREAK in FLUSH: FS_USER ${k.user()}, the part ${partHandle(k.m, 0).state} (the handle should stay the user's)`);
   k = go('close-all, time-out', diskHost({ hangAfter: { method: 'close', after: 0 } }), ['h = OPEN("E.TXT", "w")', 'FPRINT h, "data"'],
     (x) => part(x.m, 0xC2) === C_CLOSE && busy(x), { brk: false, err: 0 });
+  { // no end seen: the CLOSE never finishes (the part reads OPEN = 0 and BUSY = 1): the handle must stay the user's
+    const x = kit(ctx, { disk: diskHost({ hangAfter: { method: 'close', after: 0 } }) });
+    x.program(['h = OPEN("F.TXT", "w")', 'CLOSE h', 'PRINT 2']); x.go();
+    const closing = () => part(x.m, 0xC2) === C_CLOSE && busy(x);
+    for (let f = 0; f < 900 && !closing(); f++) runFrames(x.m, 1);
+    if (!closing()) bad.push('CLOSE, BREAK, hung: the CLOSE was never seen running');
+    else {
+      poke(x.m, x.S('VM_HALTED'), [1]); x.wait();
+      if (x.err() !== 66 || x.user() !== 1) bad.push(`CLOSE, BREAK, hung: error ${x.err()}, FS_USER ${x.user()} (want 66 and 1)`);
+      notes.push('CLOSE, BREAK, hung: the handle stays the user\'s');
+    }
+  }
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 5).join('; ') : notes.join('; ') };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:store-wait');

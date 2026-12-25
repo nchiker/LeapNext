@@ -7,7 +7,7 @@ are touched (read in that review). The lab finishes commands by itself. Owner ap
 | Path | Before | Now |
 |---|---|---|
 | `DELETE`, BREAK or time-out (`FS_ERASE`) | `FS_FAIL` returned at once (handle 3 is not owned there) | `FS_FAIL`, then `FS_WAITQ`; error and carry kept |
-| User `CLOSE`, BREAK (`FW_CLOSE` `.brk`) | selected the handle and read OPEN while the part could be busy | `FS_WAITQ` first; its status gives OPEN (the handle is still selected). Then the status is read again, also when no end was seen |
+| User `CLOSE`, BREAK (`FW_CLOSE` `.brk`) | selected the handle and read OPEN while the part could be busy | `FS_WAITQ` first; its status gives OPEN (the handle is still selected). Then the status is read again, also when no end was seen; the handle is freed only with BUSY = 0 and OPEN = 0 (the board reads OPEN = 0 while a CLOSE still runs) |
 | Close-all (`FW_CLOSE3` `.stop`), time-out | returned after the ABORT | `FS_WAITQ` first: the board's program sees the ABORT only after the running command finishes (code review) |
 
 Error codes are unchanged (66 BREAK, 31 time-out). BREAK after CLOSE was sent: the handle is freed. BREAK in the barrier or FLUSH wait: the handle stays the user's.

@@ -78,7 +78,7 @@ FW_CLOSE:
         jr .d
 .brk:   call FS_WAITQ                         ; store-wait: the CLOSE, FLUSH or INFO still runs: wait for its end. The handle is still selected (FS_CLOSE) and A = its status
         call FS_RD_STAT                       ; read again, also when no end was seen: a handle the part closed is not kept
-        and $20
+        and $21                               ; BUSY too: the board reads OPEN = 0 while a CLOSE still runs
         jr nz,.d
         call FS_CLEAR
 .d:     pop af
