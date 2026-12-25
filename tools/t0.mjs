@@ -339,7 +339,7 @@ export const R3_ALLOW = [
   ...['PX_INK', 'PX_POINT', 'PX_SHADOWRC', 'PX_SHADOWCH', 'B4_POINT', 'B4_ATTR', 'B4_LINES'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 (select $27, data $2F); the pixel driver (commands 7 and 8, questions $80 and $81)', part: 'none (P3.4; P4.5 keeps the OUT guard)' })),
   // P3.5: the graphics statements of bank 5 (and the shared pixel primitives, now in bank 5 too): one row per enclosing label, no OUT (C) or block-out site.
-  ...['B5_WCOL', 'B5_COPY', 'B5_FILL'].map((label) => ({
+  ...['B5_WCOL', 'B5_COPY', 'B5_FILL', 'B5_CIRCLE'].map((label) => ({
     listing: 'banks', label, count: 0, reason: 'the SCLD 2 video registers $41-$57 (select $27, data $2F); the graphics statements', part: 'none (P3.5; P4.5 keeps the OUT guard)' })),
   // P12.7: user windows (bank 5, banks/ln_uwin.inc): $50-$55 by constant; B5_BOX4A is B5_BOX4's body under its second label. No OUT (C) or block-out site.
   ...['UW_SEL', 'UW_IDX', 'UW_PIDX', 'UW_CMD', 'UW_PAINT', 'UW_KEEP', 'UW_SAVE', 'UW_OPENW', 'UW_CLOSE1', 'UW_LSCROLL', 'UW_SCROLL', 'UW_OUTX8', 'UW_PRINT', 'B5_BOX4A'].map((label) => ({

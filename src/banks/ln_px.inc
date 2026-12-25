@@ -1,4 +1,4 @@
-; LeapNext P3.5: the pixel primitives of P3.4 (PX_LIMITS .. PX_PLOT), ONE source assembled into both bank 4 and bank 5 (plan review M2: a bank cannot call another bank, and a second hand copy would drift).
+; LeapNext P3.5: the pixel primitives of P3.4 (PX_LIMITS .. PX_PLOT), ONE source assembled into both bank 4 and bank 5 (plan review M2: a bank cannot call another bank, and a second hand copy would drift). P13.D stage 4: bank 5 takes only the limits, the fit, the colours and the rule.
 ; The including bank defines, before the INCLUDE: the macros SELR, IDLE.
 ; P13.D 2b: the chip applies the colour rule itself (parameter 15 bit 1), so nothing here reads or writes the attribute copy. Every command 7 and 8 writes parameter 15 first (PX_RULE).
 PX_START:
@@ -43,6 +43,7 @@ PX_FIT:
     or a
     ret
 
+    IF BANK_NUMBER == 4                     ; P13.D stage 4: bank 5's CIRCLE is command 14, so the point routines are bank 4's alone
 ; PX_FIT, but the carry stays set only when the point must be dropped (outside, in clip mode PX_CL = 0). Destroys AF.
 PX_FITC:
     call PX_FIT
@@ -67,6 +68,8 @@ PX_FITM:
     inc hl
     ld (hl),d
     ret
+
+    ENDIF
 
 ; The ink the chip draws with: narrow = the attribute's INK (INVERSE is folded into it); wide (TXT_X) = TXT_INK8, or TXT_PAPER8 for INVERSE (the pair swapped as P3.3's CLS does). Out A. Destroys F.
 PX_INKV:
@@ -137,6 +140,7 @@ PX_RULE:
     and 2
     ret
 
+    IF BANK_NUMBER == 4
 ; Command 8 at (PX_X, PX_Y) (16 bits each). Polls first.
 PX_POINT:
     IDLE
@@ -200,3 +204,4 @@ PX_PLOT:
 .drop:
     pop de
     ret
+    ENDIF

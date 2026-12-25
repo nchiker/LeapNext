@@ -130,7 +130,7 @@ S5_BX       EQU $F587        ; 2: command 4's box: x, y, w, h
 S5_BY       EQU $F589        ; 2
 S5_BW       EQU $F58B        ; 2
 S5_BH       EQU $F58D        ; 2
-F5_XL       EQU $F599        ; 2: FRAME's and ROW1's scratch (named for FILL's state, where they lay)
+F5_XL       EQU $F599        ; 2: free since P13.D (was FILL's, then CIRCLE's)
 F5_XR       EQU $F59B        ; 2
 F5_Y        EQU $F59D        ; 2
 F5_TCH      EQU $F5C0        ; 384 bytes of fixed RAM to $F73F (FILL's touched-cell bits until P13.D; now the cells below)

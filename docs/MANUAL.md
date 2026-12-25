@@ -997,7 +997,8 @@ LINE 0, 191 TO 255, 0
 CIRCLE x, y, radius
 ```
 
-A circle outline; the part off the screen is not drawn. Radius 0 is one dot; a negative radius draws nothing. Errors: compile 28.
+A circle outline; the part off the screen is not drawn. Radius 0 is one dot. A negative radius is not an error: in modes 3-6 it draws the
+centre dot, and in modes 1-2 only its low byte counts (-5 is 251). Errors: compile 28.
 
 ```basic
 CIRCLE 128, 96, 50

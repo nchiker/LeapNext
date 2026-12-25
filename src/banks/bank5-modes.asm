@@ -188,7 +188,7 @@ B5_CELL:
     ld a,10
     out (CH_DAT),a
     ret
-P13D_PAD5 EQU 21
+P13D_PAD5 EQU 14
     IF P13D_PAD5 > 0
     DS P13D_PAD5,$FF                        ; P13.D 2b: keeps instruction starts off the fetch-watched addresses (t1:p33-banks-watched)
     ENDIF

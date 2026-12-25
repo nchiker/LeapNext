@@ -363,28 +363,9 @@ B5_BH:
 
 
 ; ---- CIRCLE --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-; Leap's midpoint loop (ext_v2_shapes_module.asm): d = 1 - r, the four poles, then x up, d < 0: d += 2x + 1, else y down, d += 2(x - y) + 1; stop when y < x; the eight points (four when x = y), each clipped.
-; Narrow modes: the centre and radius are the low bytes (y clamped to 191). Wide modes: signed 16-bit, the centre kept to -2048 .. 2559 / 2431 and r to 0 .. 2047, which cannot change the part on the screen.
-; The points are drawn here (PX_PLOT with the clip), never by a far call each. The loop's x, y, d live in the FILL cells (F5_XL, F5_Y, F5_XR): the two words never run together.
-C5_X EQU F5_XL
-C5_Y EQU F5_Y
-C5_D EQU F5_XR
-    MACRO NEGHL
-    xor a
-    sub l
-    ld l,a
-    sbc a,a
-    sub h
-    ld h,a
-    ENDM
-    MACRO NEGDE
-    xor a
-    sub e
-    ld e,a
-    sbc a,a
-    sub d
-    ld d,a
-    ENDM
+; P13.D stage 4: the chip's command 14 (parameters 0-3 the centre, 4-5 the radius, 15 the colour rule), which draws Leap's midpoint circle with no dot twice and clips it. The ROM keeps Leap's argument steps:
+; narrow modes: centre and radius are the low bytes (y clamped to 191). Wide modes: signed 16-bit, the centre kept to -2048 .. 2559 / 2431 and r to 0 .. 2047, which cannot change the part on the screen (so a negative
+; radius draws the centre dot). The command cannot be stopped.
 B5_CIRCLE:
     call B5_IN
     call PX_LIMITS
@@ -418,124 +399,28 @@ B5_CIRCLE:
     call B5_CLAMPH
     ld (S5_A0+4),hl
 .go:
-    ld hl,(S5_A0+4)
-    ld (C5_Y),hl                            ; y starts at r, x at 0
-    ld de,0
-    ld (C5_X),de
-    ld a,h
-    or l
-    jr nz,.nz
-    ld hl,0
-    jp B5_CPT                               ; r = 0: the centre only (DE = 0)
-.nz:
-    ex de,hl                                ; DE = r, HL = 0
-    ld hl,1
-    or a
-    sbc hl,de
-    ld (C5_D),hl                            ; d = 1 - r
-    ld hl,0
-    ld de,(C5_Y)
-    call B5_CPT                             ; (0, +r)
-    ld hl,(C5_Y)
-    ld de,0
-    call B5_CPT                             ; (+r, 0)
-    ld hl,(C5_Y)
-    NEGHL
-    ld de,0
-    call B5_CPT                             ; (-r, 0)
-    ld hl,0
-    ld de,(C5_Y)
-    NEGDE
-    call B5_CPT                             ; (0, -r)
-.loop:
-    ld hl,(C5_X)
+    call PX_INK                             ; the drawing colours and flags (polls)
+    IDLE
+    SELR CR_PIDX
+    xor a
+    out (CH_DAT),a
+    SELR CR_PDAT
+    ld hl,S5_A0
+    ld b,6
+.p: ld a,(hl)
+    out (CH_DAT),a
     inc hl
-    ld (C5_X),hl
-    ld hl,(C5_D)
-    bit 7,h
-    jr z,.dpos
-    ld de,(C5_X)
-    add hl,de
-    add hl,de
-    inc hl
-    ld (C5_D),hl
-    jr .step
-.dpos:
-    ld hl,(C5_Y)
-    dec hl
-    ld (C5_Y),hl
-    ld de,hl
-    ld hl,(C5_X)
-    or a
-    sbc hl,de
-    add hl,hl
-    inc hl
-    ld de,(C5_D)
-    add hl,de
-    ld (C5_D),hl
-.step:
-    ld hl,(C5_Y)
-    ld de,(C5_X)
-    or a
-    sbc hl,de
-    ret c                                   ; y < x: done
-    call B5_CGEN
-    jr .loop
-
-; the eight points of (x, y)
-    DS 45, $FF  ; pad, P13.D stage 3 (2 -> 45), as above (the loop above ends in jr .loop)
-B5_CGEN:
-    ld hl,(C5_X)
-    ld de,(C5_Y)
-    call B5_CPT
-    ld hl,(C5_X)
-    NEGHL
-    ld de,(C5_Y)
-    call B5_CPT
-    ld hl,(C5_X)
-    ld de,(C5_Y)
-    NEGDE
-    call B5_CPT
-    ld hl,(C5_X)
-    NEGHL
-    ld de,(C5_Y)
-    NEGDE
-    call B5_CPT
-    ld hl,(C5_X)
-    ld de,(C5_Y)
-    or a
-    sbc hl,de
-    ret z                                   ; x = y: the four are all
-    ld hl,(C5_Y)
-    ld de,(C5_X)
-    call B5_CPT
-    ld hl,(C5_Y)
-    ld de,(C5_X)
-    NEGDE
-    call B5_CPT
-    ld hl,(C5_Y)
-    NEGHL
-    ld de,(C5_X)
-    call B5_CPT
-    ld hl,(C5_Y)
-    NEGHL
-    ld de,(C5_X)
-    NEGDE
-; HL = dx, DE = dy: the point (xc + dx, yc + dy), drawn with the print attribute and OVER; a point off the screen draws nothing.
-B5_CPT:
-    push de
-    ld de,(S5_A0)
-    add hl,de
-    pop de
-    push hl
-    ld hl,(S5_A0+2)
-    add hl,de
-    ex de,hl
-    pop hl
-    ld a,(PX_OV)
-    ld b,a
-    ld a,(PX_ATT)
-    jp B4_PLOT
+    djnz .p
+    SELR CR_PIDX
+    ld a,15
+    out (CH_DAT),a
+    SELR CR_PDAT
+    call PX_RULE
+    out (CH_DAT),a
+    SELR CR_CMD
+    ld a,14
+    out (CH_DAT),a
+    ret
 
 ; HL = max(HL, DE) and min(HL, DE), signed. Destroys AF, B, DE.
 B5_CLAMPS:
