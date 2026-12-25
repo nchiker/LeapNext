@@ -230,6 +230,7 @@ Counts [M, tool]: 985 definitions (file, name) in the 23 files of src/include/ (
 | `CODE_HEAD` | include/ln_ram.inc | $E2FF | alias of RAM_WIN | - | - | home bank0 bank1 bank2 bank3 bank4 bank5 |
 | `RAM_MAP` | include/ln_ram.inc | $E300 | ram-fixed | 256 | data: the logical map [R ln_ram.inc, RAM_MAP_SIZE] | home bank0 bank1 bank2 bank3 bank4 bank5 |
 | `RAM_STRTMP` | include/ln_ram.inc | $E400 | ram-fixed | 1024 | comment | home bank0 bank1 bank2 bank3 bank4 bank5 |
+| `RAM_FONT` | include/ln_ram.inc | $E800 | ram-fixed | 768 | comment | home bank0 bank1 bank2 bank3 bank4 bank5 |
 | `RAM_ACACHE` | include/ln_ram.inc | $EB00 | ram-fixed | 128 | comment | home bank0 bank1 bank2 bank3 bank4 bank5 |
 | `DEF_FN_NAME` | include/sysvars.inc | $EB80 | ram-fixed | 1 | gap (upper bound) | home bank0 bank1 bank2 bank3 bank4 bank5 |
 | `DEF_FN_PARAM` | include/sysvars.inc | $EB81 | ram-fixed | 1 | gap (upper bound) | home bank0 bank1 bank2 bank3 bank4 bank5 |
@@ -1242,6 +1243,7 @@ Counts [M, tool]: 985 definitions (file, name) in the 23 files of src/include/ (
 | `HASH_BUCKETS` | include/ln_ram.inc | $0080 | rom-code |  |
 | `LABEL_TABLE_MAXLEN` | include/sysvars.inc | $0080 | rom-code |  |
 | `OPC_WINDOW` | rom/ln_wincomp.asm | $0080 | rom-code |  |
+| `RAM_FONT_SIZE` | include/ln_ram.inc | $0300 | rom-code |  |
 | `RAM_ACACHE_SIZE` | include/ln_ram.inc | $0080 | rom-code |  |
 | `SHIM_LEN` | rom/ln_shim.asm | $0081 | rom-code |  |
 | `ACACHE_NUM1` | include/ln_ram.inc | $0082 | rom-code |  |
