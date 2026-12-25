@@ -87,9 +87,10 @@ export function run(ctx, caseId) {
     const once = () => { const m = mk(); bootTo(m, S); const t = ticks(m), n = instructions(m); const rows = chipMachine(m) ? chipText(m) : screenText(m); return { ticks: t, instr: n, rows }; };   // P3.1: LeapNext's text is on the chip
     const a = once(), b = once();
     const same = a.ticks === b.ticks && a.instr === b.instr && sha(a.rows.join('\n')) === sha(b.rows.join('\n'));
-    const banner = (a.rows[23] ?? '').includes('LEAP V2');
+    const want = side === 'leap' ? 'LEAP V2' : 'LEAP V3';   // LeapNext's banner is its own version (3.0.0); Leap's stays V2
+    const banner = (a.rows[23] ?? '').includes(want);
     const rec = { side, id, ticks: a.ticks, instr: a.instr, screenSha: sha(a.rows.join('\n')) };
-    return { pass: same && banner, detail: JSON.stringify(rec) + (same ? '' : ' | two fresh machines DIFFER') + (banner ? '' : ' | LEAP V2 not on row 23') };
+    return { pass: same && banner, detail: JSON.stringify(rec) + (same ? '' : ' | two fresh machines DIFFER') + (banner ? '' : ` | ${want} not on row 23`) };
   }
   const prog = readProgram(ctx, id);
   const once = () => measure(mk(), S, prog);
