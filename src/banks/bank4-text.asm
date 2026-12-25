@@ -1334,8 +1334,60 @@ B4_ED_ENTKEY:
     cp   '"'
     jr   z, .yes
 .no:
+    pop  hl                            ; not FILES: CAT? (a typed shortcut, not a reserved word)
+    ld   d, h
+    ld   e, l                          ; DE = the first word's place
+    ld   a, (hl)
+    and  $DF
+    cp   'C'
+    ret  nz
+    inc  hl
+    ld   a, (hl)
+    and  $DF
+    cp   'A'
+    ret  nz
+    inc  hl
+    ld   a, (hl)
+    and  $DF
+    cp   'T'
+    ret  nz
+    inc  hl
+    ld   a, (hl)                       ; spaces (or none), then the end of the line or a quote
+.sp:
+    cp   ' '
+    jr   nz, .quote
+    inc  hl
+    ld   a, (hl)
+    jr   .sp
+.quote:
+    or   a
+    jr   z, .cat
+    cp   '"'
+    ret  nz
+.cat:                                  ; CAT becomes :FILES, three characters longer
+    push de
+    call EDITOR_SCAN_LEN               ; B = the line's length
     pop  hl
-    ret
+    ld   a, b
+    cp   EDIT_LINE_BUF_LEN - 3
+    ret  nc                            ; no room: stored as typed
+    push hl
+    ld   (hl), 'L'
+    inc  hl
+    ld   (hl), 'E'
+    inc  hl
+    ld   (hl), 'S'
+    pop  hl
+    ld   de, EDIT_LINE_BUF
+    or   a
+    sbc  hl, de
+    ld   (EDIT_BUF_OFFSET), hl
+    ld   a, ':'
+    call EDITOR_INSERT_CHAR            ; the room is checked above: the three go in
+    ld   a, 'F'
+    call EDITOR_INSERT_CHAR
+    ld   a, 'I'
+    jp   EDITOR_INSERT_CHAR
 .yes:
     pop  hl
     ld   de, EDIT_LINE_BUF

@@ -119,6 +119,36 @@ export default async function run(ctx) {
   e.stored('255 characters', long, [long]);
   notes.push('a 254-character line runs, a 255-character one is stored intact');
 
+  // CAT: the typed shortcut. It becomes :FILES on the append line; EDIT recalls :FILES
+  e = session();
+  e.k.ram(64);
+  const cats = ['cat', '  CAT', 'CaT "m:"', 'CAT"c:"', '  cat    "C:"', 'cat ', 'CAT    '];
+  for (const f of cats) e.now(f);
+  e.want('CAT: program stays empty', e.lines(), []);
+  e.k.type('cat'); e.dismiss(); e.press('KEY_EDIT'); e.want('EDIT after CAT recalls :FILES', e.buf(), ':FILES'); e.press('KEY_F5');
+  e.k.type('for i = 1 to 2'); e.k.type('  print i');
+  const catProg = e.lines();
+  e.now('CAT'); e.want('after CAT the append line is indented again', e.buf(), '  ');
+  // stored as typed: cat as a variable or a longer word, a second statement
+  e = session();
+  const kept = [];
+  for (const l of ['cat = 1', 'CATX = 2', 'cat : print 1', 'cat(3) = 4']) { kept.push(l); e.stored(l, l, [...kept]); }
+  e.k.type('DELETE "A.TXT"'); e.want('not run by the shortcut: the file is there', !!e.disk.get('A.TXT'), true);
+  // a variable called cat still works
+  e = session();
+  e.k.type('cat = 7'); e.k.type('print cat'); e.k.run(); e.want('a variable cat prints', rowsOf(e.k)[0], '7'); e.want('variable cat: error', e.k.err(), 0); e.dismiss();
+  e.k.type(':PRINT cat'); e.want(':PRINT cat', rowsOf(e.k)[0], '7'); e.dismiss();
+  // not inside a program: CAT on an existing or inserted line is stored
+  e = session();
+  e.k.type('PRINT 1'); e.press('KEY_CURSOR_UP', 'KEY_INSERT_LINE');
+  e.stored('CAT on an inserted line', 'CAT', ['CAT', 'PRINT 1']);
+  // three characters longer: a 252-character CAT line runs, a 253-character one is stored intact
+  e = session();
+  e.now(`CAT${' '.repeat(245)}"c:"`);
+  const longCat = `CAT${' '.repeat(246)}"c:"`;
+  e.stored('a 253-character CAT line', longCat, [longCat]);
+  notes.push('CAT runs as :FILES (any case, indent, "m:", trailing spaces); cat = 1, CATX, cat(3), cat : print 1 and an inserted line are stored; a variable cat works; 252 characters run, 253 stored');
+
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 6).join('; ') + (bad.length > 6 ? ` (+${bad.length - 6})` : '') : notes.join('; ') };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:files-now');
