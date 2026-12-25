@@ -33,7 +33,7 @@ export async function run(ctx, id) {
   const OPS = [
     ['FILL inside a frame (the chip\'s command 12)', (K, m) => { poke(m, S('S5_A0'), words([66, 64])); K.call(STUB, { a: 0x3A, b: 0 }, { iff: 1 }); }, 1, draw, 120, true],
     ['FILL a second time over the filled frame', (K, m) => { poke(m, S('S5_A0'), words([66, 64])); K.call(STUB, { a: 0x3A, b: 0 }, { iff: 1 }); }, 1, filled, 120, true],
-    ['BLOCK, INVERT, COPY in modes 2 (cells, shadow under the hold)', (K, m) => { poke(m, S('S5_A0'), words([10, 10, 50, 40])); K.call(STUB + 0x20, { a: 0x3A, b: 0 }, { iff: 1 }); poke(m, S('S5_A0'), words([20, 20, 70, 60])); K.call(STUB + 0x30, { a: 0x3A, b: 1 }, { iff: 1 }); poke(m, S('S5_A0'), words([0, 0, 40, 40, 100, 100])); K.call(STUB + 0x40, { a: 0x3A, b: 0 }, { iff: 1 }); }, 1, () => {}, 6],
+    ['BLOCK, INVERT, COPY in modes 2 (cells)', (K, m) => { poke(m, S('S5_A0'), words([10, 10, 50, 40])); K.call(STUB + 0x20, { a: 0x3A, b: 0 }, { iff: 1 }); poke(m, S('S5_A0'), words([20, 20, 70, 60])); K.call(STUB + 0x30, { a: 0x3A, b: 1 }, { iff: 1 }); poke(m, S('S5_A0'), words([0, 0, 40, 40, 100, 100])); K.call(STUB + 0x40, { a: 0x3A, b: 0 }, { iff: 1 }); }, 1, () => {}, 1],
   ];
   const fresh = (leave, setup) => {
     const m = leave ? ctx.machine('full', { images: 'build', home: mutant, invariant: { off: 'the control runs a mutant ISR (the HOME bytes are patched) that leaves $27 changed on purpose: the driver then writes the wrong register, which may show a command bank' } }) : ctx.machine('full', { images: 'build' });

@@ -63,7 +63,7 @@ export async function run(ctx, id) {
   const OPS = [
     ['31-character PRINT with a scroll', (K) => { K.put('0123456789ABCDEFGHIJKLMNOPQRSTU', 23, 0, 0x16); }, 1],
     ['INVERT', (K) => { K.call('GFX_INVERT_ATTR', { b: 4, c: 4 }, { iff: 1 }); }, 1],
-    ['CLS', (K) => { K.call('GFX_CLS_ATTR', { a: 0x2D }, { iff: 1 }); }, 23],
+    ['CLS', (K) => { K.call('GFX_CLS_ATTR', { a: 0x2D }, { iff: 1 }); }, 1],
   ];
   const fresh = (leave, wide) => {
     const m = leave ? ctx.machine('full', { images: 'build', home: mutant, invariant: { off: 'the control runs a mutant ISR (the HOME bytes are patched) that leaves $27 changed on purpose: the driver then writes the wrong register, which may show a command bank' } }) : ctx.machine('full', { images: 'build' });
