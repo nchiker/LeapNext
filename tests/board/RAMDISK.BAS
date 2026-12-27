@@ -1,4 +1,4 @@
-REM RAM disk m: -- only after the next board write (bitstream and STORAGE.BIN)
+REM RAM disk m: -- needs a board build with m: and its STORAGE.BIN
 MODE 4
 PAPER 7 : INK 0 : CLS
 bad = 0

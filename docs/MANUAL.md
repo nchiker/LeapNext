@@ -71,23 +71,25 @@ Tried on the board:
 - `FILL`, `CIRCLE`, the box commands and `FONT`. The ROM needs a board with these drawing commands.
 - Modes 5 and 6: circles drawn from LeapNext looked right. Little else has been looked at in these modes.
 - Sending files from a PC to the card over the USB cable, from the boot menu (hold S1 for 2 seconds), so the card need not be moved.
+- With test programs on a test build at 8x, the results read back from the machine without watching the monitor: `TOUCH` and moving sprites in modes 5 and 6 (how the sprites look was not checked), scrolling and panning windows, `MEMCOPY` to and from video memory (banks 256-319), and three files open for writing at once. An older storage program gives an error on the second one.
 
 Built, but not tried on the board (an older board build may lack them):
 
-- Sprites in modes 5 and 6.
-- `MEMCOPY` to and from video memory (banks 256-319).
-- The second sound chip (`PLAY`) and the extra keys (USB keyboard only).
+- The second sound chip (`PLAY`).
+- The extra keys on a real USB keyboard (the only kind that has them). Only key presses sent from a PC have been tried.
 - Faster scrolling and copying while a window is open.
-- Several files open for writing at once (LeapNext allows three). With an older storage program a second one gives an error.
 - Taking the card out while it is in use.
 - Saving the default ROM set and waiting time on the boot menu's Setup page.
 - `COPY` from another picture.
 
+In a newer board build, **not in the public download**:
+
+- `HIT(n, m)` and the RAM disk `m:` (`RAMDISK`). With the public download `HIT` always answers 0 and there is no RAM disk. The RAM disk also needs the matching storage program.
+- Test programs for both passed on a test build. No program has yet been run on the newer build itself.
+
 Not working or not there yet:
 
-- `HIT(n, m)` always answers 0.
 - The network: only a test with a stand-in helper that makes up its answers has run, with no real connection. With no helper the first network word waits about a second and gives error 41.
-- The RAM disk `m:` (`RAMDISK`) is written but not on the board; it needs a new board build and a new storage program.
 
 Differences from the simulator:
 
@@ -95,7 +97,8 @@ Differences from the simulator:
 - `FILL` takes much longer.
 - `FILES` on `c:` lists names in the card's own order, not sorted, and a new file appears only once it is closed.
 - `MAXSPEED()` is the ceiling set by the card's `SPEED.TXT`.
-- On the RAM disk, when it comes: at most 255 files, space is used in 256-byte steps, and `FILES` is not sorted.
+- On the RAM disk (newer build): at most 255 files (one more is error 4), space is used in 256-byte steps, and `FILES` is not sorted. Writing over a file needs room for the old and the new one until it is closed. A reset or `NEW` drops a file still open for writing.
+- `HIT` (newer build) can take longer: about 0.3 ms in a busy picture in a bench test, at most about 12 ms by calculation.
 
 ## 3. The editor and the typed commands
 
@@ -1293,7 +1296,7 @@ PAUSE 30 : SHOW 0
 TOUCH(n)   HIT(n, m)
 ```
 
-`TOUCH(n)`: what sprite n has touched since it was last asked: 0 nothing, 1 a sprite, 2 the picture, 3 both. `HIT(n, m)`: 1 if the two shown sprites overlap now. Numbers 0-63 (else run 14). On the FPGA board `HIT` is always 0 for now.
+`TOUCH(n)`: what sprite n has touched since it was last asked: 0 nothing, 1 a sprite, 2 the picture, 3 both. `HIT(n, m)`: 1 if the two shown sprites overlap now. Numbers 0-63 (else run 14). On the FPGA board `HIT` needs a newer build than the public download, where it is always 0.
 
 ```basic
 INK 2 : BLOCK 0, 0, 15, 15 : GRAB 0, 0, 0 : CLS
@@ -1553,7 +1556,7 @@ COPY "a.txt" TO "b.txt"
 RAMDISK kilobytes
 ```
 
-Makes the RAM disk `m:` (up to 1024). `RAMDISK 0` removes it, with its files. A size that is too large is run 24; using `m:` without a RAM disk is run 21. The FPGA board has no RAM disk yet.
+Makes the RAM disk `m:` (up to 1024). `RAMDISK 0` removes it, with its files. A size that is too large is run 24; using `m:` without a RAM disk is run 21. On the FPGA board the RAM disk is not in the public download yet (section 2).
 
 ```basic
 RAMDISK 64
@@ -1674,7 +1677,7 @@ PRINT "done"
 MEMCOPY source_bank, source_address, target_bank, target_address, length
 ```
 
-A fast copy. Bank 255 is ordinary memory (addresses 16384-40959), 256-319 are video memory (8K each), and 254, as a source only, fills with the byte given as the address. Length 0 to 65,535. Added memory banks are refused. A copy into video memory moves bytes only, so colours or FLASH may not match. On the FPGA board copies with banks 256-319 are not yet tried, and an older board build gives error 15. `FILL` overwrites banks 312-317 (fewer in modes 1-4).
+A fast copy. Bank 255 is ordinary memory (addresses 16384-40959), 256-319 are video memory (8K each), and 254, as a source only, fills with the byte given as the address. Length 0 to 65,535. Added memory banks are refused. A copy into video memory moves bytes only, so colours or FLASH may not match. On the FPGA board an older build gives error 15 for banks 256-319. `FILL` overwrites banks 312-317 (fewer in modes 1-4).
 
 Errors: compile 28; run 14 a bad bank number; 15 a bad address or length.
 
