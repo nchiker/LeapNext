@@ -1,4 +1,4 @@
-# LeapNext status (2026-12-25)
+# LeapNext status (2026-12-27)
 
 Keep this file to one page (OD20). At each close, replace what changed; do not add blocks. Everything older is in
 `docs/STATUS_HISTORY.md`, which also takes the part-log lines.
@@ -8,6 +8,7 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 |---|---|
 | Last closed step | **Step 12, P12.7 user windows**, closed 2026-12-24: branch `windows` (`880dbc0`..`a6b00b0`), merged with main in `5863c05`, `42c7869` (a census renewal), build `e041676ca8f1`, `ref-p127`. Opus design and code review |
 | In progress | Step 13 (final speed check, Pi 400 run, release), not started |
+| Board news (2026-12-27) | Manual brought up to the board state; test programs in `tests/board/` (FPGA session runs them on the board; results not in yet). `NEW` and cold start no longer touch the network when no handle is open (`docs/parts/board-1227.md`). New `leapnext-banks.bin` `0bef19cbe013`; full run 2,438 pass, 0 fail; bank 6 1,059 free. Opus review PASS |
 | Version | **3.0.0** (owner, 2026-12-24). `main` also has `FILES` running at once on the empty last line (`docs/parts/files-now.md`) |
 | Storage wait fix and `CAT` | Merged to `main` 2026-12-25 (`13c0f51`): a `DELETE` or `CLOSE` given up on BREAK or time-out waits for BUSY = 0; `CAT` is a typed shortcut for `FILES` |
 | Drawing and `FONT` | **Merged to `main`** 2026-12-25 after the owner's board test (`FONT`, `FILL`, `CIRCLE`, boxes). Build `925600560c4b`, banks SHA-256 `3fc228cb...`: `--all --jobs 3` 2,425 pass, 0 fail, 13 skip; T5 `--part FONT --column Final` 13/13, boot 84.26 frames. Opus design and code reviews (`docs/parts/P13.D_drawing.md`, `docs/parts/font.md`). A set font prints at 926 T a letter against 486 in mode 2. `LOAD ... CODE` is typed only |

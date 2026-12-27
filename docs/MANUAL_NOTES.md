@@ -15,7 +15,8 @@ The manual is now `docs/MANUAL.md` (full draft, 2026-12-24) and is what to corre
 Sprite shapes 0-255 read empty after a cold start [R: the simulator; not tried on the board or a Pi 400].
 - **Video memory is not all cleared.** `REG 65,n` sets a mode without clearing video memory, and memory outside the current mode's pictures is not cleared either (`MEMCOPY` can read it).
 - **Speed on the FPGA board.** Out of date: the picture-mode limit (SC18) was ended by the board project's decision F-181 (its notes, reported, not checked here).
-- **`MEMCOPY` on the FPGA board.** Banks 256-319 (video memory) give error 15 until the board's DMA to video memory is built.
+- **`MEMCOPY` on the FPGA board.** Banks 256-319 (video memory): the board's DMA to video memory is in its flash (2026-12-27), not tried; an older build gives error 15.
+- **Board state:** the list in the manual, section 2, "On the FPGA board" (2026-12-27; source Hardware-IDE `docs/LEAPNEXT_CHANGES.md` and the FPGA session's later report).
 
 ## Step 7 (P12.1, P12.2, OD21 a-g)
 - **One-line IF (OD21-a).** If the token after THEN is not a line end or `:`, the body runs to the end of the line (or to an `ELSE`, `ELSEIF` or `ENDIF` on it, which closes it as before): `IF x THEN PRINT 1 ELSE PRINT 2` needs no ENDIF. `IF c THEN GOTO l`, `IF c THEN PRINT "y" ENDIF` and `IF c THEN : ... : ENDIF` keep their meaning. **Changed meaning:** a program that had `IF c THEN PRINT 1` with more lines and an `ENDIF` after it now ends the IF at the end of the first line (the `ENDIF` is error 64); `IF c THEN NEXT i` inside a FOR no longer compiles (error 56: write it as a block IF). A one-line IF's body ends where its source line ends, also after `REM`, after a trailing `:`, and at a bare `ELSE` at a line end (an empty ELSE body). A block IF straight inside a one-line IF's body is error 9.
@@ -89,7 +90,7 @@ Supersedes "numbers only in 9a" above.
 - Music uses the second sound chip. `SOUND` and `BEEP` are free for effects. A voice you leave empty is free for `SOUND 2`.
 - A very complicated third string can give error 2.
 - `CBEEP` holds the music while it sounds.
-- On the FPGA board `PLAY` is silent until the board has the second sound chip.
+- On the FPGA board the second sound chip is built (2026-12-27) but `PLAY` has not been tried there.
 - Ties, dotted notes, triplets, brackets, envelope and noise are not in this version.
 - **T6 lines:** a three-voice looped tune at the prompt; type and list while it plays; BREAK; a tune at the end of a program.
 

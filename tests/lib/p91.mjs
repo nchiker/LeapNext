@@ -11,9 +11,10 @@ export const str = (b) => Buffer.from(b ?? []).toString('latin1');
 // What the network part holds for handle n (copied).
 export function netHandle(m, n) { const h = m.added.net.handles[n]; return { state: h.state, err: h.err, text: h.text, ended: h.ended }; }
 export const netStatus = (m) => m.added.net.read(0xD1, m.bus.ticks);
-export function kit(ctx, { disk = diskHost(), net = createPretendWeb({}), maxInstr = 400_000_000, extra = {} } = {}) {
+export function kit(ctx, { disk = diskHost(), net = createPretendWeb({}), maxInstr = 400_000_000, extra = {}, prep = null } = {}) {
   const SY = ctx.syms('build-exrom', 'build-home'), S = (n) => SY.get(n);
   const m = ctx.machine('full', { images: 'build', disk: disk.host, net, ...extra });
+  prep?.(m);                                    // before the cold start (board-1227: t2:p91-new logs the part's writes)
   if (runUntil(m, [S('IO_READ_KEY')], { maxInstr: 80_000_000 }).status !== 'HIT') throw new Error('boot did not reach IO_READ_KEY');
   const iok = S('IO_READ_KEY');
   const wait = () => { if (runUntil(m, [iok], { maxInstr }).status !== 'HIT') throw new Error('no key wait'); };

@@ -407,10 +407,13 @@ FN_CLOSEU: push hl
         scf
         ret
 
-; FN_ABORTALL: ABORT every net handle (the part present), clear the net handles' bits in FS_USER and FS_OWN, zero the net cells (NEW, and a closeall that timed out).
+; FN_ABORTALL: ABORT every net handle (the part present), clear the net handles' bits in FS_USER and FS_OWN, zero the net cells (NEW, and a closeall that timed out). Nothing is touched when no net handle is open.
 FN_ABORTALL: ld b,4
         ld c,15
-.go:    RDREG N_VER
+.go:    ld a,(FS_NETU)                        ; board-1227: no net handle among C's bits: no register is touched (a write makes the board's part wait for its helper at cold start and NEW)
+        and c
+        ret z
+        RDREG N_VER
         cp 1
         jr nz,.z
 .l:     ld a,N_HAND                           ; LOOP N4: B handles (4 at NEW, 3 from FN_ABORTU)

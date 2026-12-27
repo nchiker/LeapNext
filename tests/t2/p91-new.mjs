@@ -3,6 +3,7 @@
 // (a web CLOSE never waits: the 100-frame bound of the NEW sweep is for a link and is proven in P9.2).
 import { pathToFileURL } from 'node:url';
 import { standalone } from '../lib/standalone.mjs';
+import { poke } from '../../tools/machine.mjs';
 import { kit, diskHost, createPretendWeb, netHandle, latin, PENDING } from '../lib/p91.mjs';
 
 export default async function run(ctx) {
@@ -41,6 +42,17 @@ export default async function run(ctx) {
   closed('NEW over a stalled host');
   if (used > 80) bad.push(`NEW with three net handles on a stalled host: ${used} frames (including the typing)`);
   notes.push(`NEW with three open handles on a stalled host: ${used} frames including the typing`);
+  // board-1227: with no net handle open, neither the cold start nor NEW writes the handle or command register ($D4, $D2); with one still marked open, NEW ABORTs it
+  const log = [];
+  const k2 = kit(ctx, { net: createPretendWeb({}), prep: (m) => { const p = m.added.net, w = p.write.bind(p); p.write = (reg, v, t) => { if (reg === 0xD4 || reg === 0xD2) log.push([reg, v]); return w(reg, v, t); }; } });
+  if (log.length) bad.push(`cold start: ${log.length} writes to $D4/$D2`);
+  k2.type('NEW');
+  if (log.length) bad.push(`NEW with no net handle: ${log.length} writes to $D4/$D2`);
+  poke(k2.m, k2.S('FS_NETU'), [8]);             // the statements' handle left marked as a net handle
+  k2.type('NEW');
+  const aborts = log.filter(([r, v]) => r === 0xD2 && v === 7).length;
+  if (aborts !== 4 || k2.netu() !== 0) bad.push(`NEW with a net handle open: ${aborts} ABORTs (4 expected), FS_NETU ${k2.netu()}`);
+  notes.push('cold start and NEW with no net handle write no $D4/$D2; with one open NEW ABORTs');
   return { pass: bad.length === 0, detail: bad.length ? bad.slice(0, 4).join('; ') : notes.join('; ') };
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await standalone(run, 't2:p91-new');

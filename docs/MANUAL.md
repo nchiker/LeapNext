@@ -58,7 +58,44 @@ A program is a list of lines. There are no line numbers.
 ### Not tried on real hardware
 
 - Arrays, strings and numbers have been tried on a Pi 400. Nothing added after them has: pictures, sprites, file words, network, `SPEED`, keys, `REG`, `MEMCOPY`, `REPEAT`, `SELECT ON`, `WHEN ERROR`, `PLAY`, string and array parameters, the program coming back after Reset, `SAVE ... ALL`, windows.
-- On the FPGA board (as the hardware project reports it on 2026-12-25, not checked for this manual): LeapNext has run at 1x, 2x, 4x and 8x in picture modes 1 to 4. Sprites in those modes, windows, and saving, listing, loading, running and deleting files work there. `FILL`, `CIRCLE`, the box commands and `FONT` have been tried on it (owner); this ROM needs a board with the drawing commands, and `FILL` is slower there than in the simulator. The second sound chip and the extra PC keys (USB keyboard only) are built, but nobody is known to have listened to the one or tried the others. Not built on the board: modes 5 and 6, the network, the RAM disk `m:` (and `RAMDISK`), and copying to video memory (`MEMCOPY` to banks 256-319). `HIT(n, m)` always answers 0 there. `COPY` from another picture has not been checked there.
+
+### On the FPGA board
+
+State on 2026-12-27, as the hardware project reports it (not checked for this manual). The card needs the LeapNext ROM set and its storage program `STORAGE.BIN`; without the storage program there is no `c:` (error 21). The files of `c:` are in the card's `FILES` folder.
+
+Tried on the board:
+
+- LeapNext at 1x, 2x, 4x and 8x in picture modes 1 to 4, with sprites and windows.
+- The boot menu, where the set is listed as `LeapNext (BASIC)`. Starting ROM sets and the storage program from the card.
+- Saving, listing, loading, running and deleting files.
+- `FILL`, `CIRCLE`, the box commands and `FONT`. The ROM needs a board with these drawing commands.
+- Modes 5 and 6: circles drawn from LeapNext looked right. Little else has been looked at in these modes.
+- Sending files from a PC to the card over the USB cable, from the boot menu (hold S1 for 2 seconds), so the card need not be moved.
+
+Built, but not tried on the board (an older board build may lack them):
+
+- Sprites in modes 5 and 6.
+- `MEMCOPY` to and from video memory (banks 256-319).
+- The second sound chip (`PLAY`) and the extra keys (USB keyboard only).
+- Faster scrolling and copying while a window is open.
+- Several files open for writing at once (LeapNext allows three). With an older storage program a second one gives an error.
+- Taking the card out while it is in use.
+- Saving the default ROM set and waiting time on the boot menu's Setup page.
+- `COPY` from another picture.
+
+Not working or not there yet:
+
+- `HIT(n, m)` always answers 0.
+- The network: only a test with a stand-in helper that makes up its answers has run, with no real connection. With no helper the first network word waits about a second and gives error 41.
+- The RAM disk `m:` (`RAMDISK`) is written but not on the board; it needs a new board build and a new storage program.
+
+Differences from the simulator:
+
+- Above 1x the machine may wait for memory, so programs do not take exactly the simulator's time (reading video memory gains less at 8x). Pace moving things with `PAUSE` or `FRAMES`, not with empty loops.
+- `FILL` takes much longer.
+- `FILES` on `c:` lists names in the card's own order, not sorted, and a new file appears only once it is closed.
+- `MAXSPEED()` is the ceiling set by the card's `SPEED.TXT`.
+- On the RAM disk, when it comes: at most 255 files, space is used in 256-byte steps, and `FILES` is not sorted.
 
 ## 3. The editor and the typed commands
 
@@ -85,7 +122,7 @@ A program is a list of lines. There are no line numbers.
 | `[` `]` `\` | SYMBOL SHIFT + Y, U, D (or their own keys) |
 | `^` | SYMBOL SHIFT + H (on the simulator also Shift+6) |
 
-The F keys, EDIT and the Shift combinations on arrows and Backspace need the new keys (the PC or Pi keyboard). A bare 2068 keyboard has only the CAPS SHIFT forms.
+The F keys, EDIT and the Shift combinations on arrows and Backspace need the new keys (the PC or Pi keyboard; on the FPGA board a USB keyboard, not yet tried there). A bare 2068 keyboard has only the CAPS SHIFT forms.
 
 ### What you see
 - Keywords are bold and coloured. Strings and `REM` text have their own colours. Built-in function names before `(` show in dark green capitals. The line being typed stays plain.
@@ -237,6 +274,7 @@ h = OPEN("n:3", "w")
 - `SAVE "n:k"` and `LOAD "n:k"` move a program between two LeapNext machines. `LOAD "n:k"` waits, with no time limit, until the program arrives; BREAK ends the wait. They do not work with the stock Hardware-IDE ROM.
 - On the simulator a web request gives up after 15 seconds of silence or 60 seconds in all (error 45); if the host never answers at all, error 31 after about 60 seconds. BREAK works.
 - Without a network the network words give error 41.
+- On the FPGA board no real network connection is possible yet.
 
 The `FILES`, `DELETE`, `COPY`, `RAMDISK`, `OPEN` and `NETID` words are in section 14.
 
@@ -1038,7 +1076,7 @@ CIRCLE 128, 96, 50
 FILL x, y
 ```
 
-Fills from that point outward, in the print colours (`OVER` is ignored), over the pixels like the one it starts on: in modes 1 and 2 set (or not set) pixels, in modes 3-6 pixels of the same colour. The video chip does the work. An open window stops it, like a wall. BREAK stops it: whole text cells are left painted, possibly none.
+Fills from that point outward, in the print colours (`OVER` is ignored), over the pixels like the one it starts on: in modes 1 and 2 set (or not set) pixels, in modes 3-6 pixels of the same colour. The video chip does the work (on the FPGA board it takes much longer than in the simulator). An open window stops it, like a wall. BREAK stops it: whole text cells are left painted, possibly none.
 
 `FILL` uses video memory for its working data and overwrites banks 312-313 (modes 1, 2), 312-314 (modes 3, 4) or 312-317 (modes 5, 6): keep no `MEMCOPY` data there.
 
@@ -1255,7 +1293,7 @@ PAUSE 30 : SHOW 0
 TOUCH(n)   HIT(n, m)
 ```
 
-`TOUCH(n)`: what sprite n has touched since it was last asked: 0 nothing, 1 a sprite, 2 the picture, 3 both. `HIT(n, m)`: 1 if the two shown sprites overlap now. Numbers 0-63 (else run 14).
+`TOUCH(n)`: what sprite n has touched since it was last asked: 0 nothing, 1 a sprite, 2 the picture, 3 both. `HIT(n, m)`: 1 if the two shown sprites overlap now. Numbers 0-63 (else run 14). On the FPGA board `HIT` is always 0 for now.
 
 ```basic
 INK 2 : BLOCK 0, 0, 15, 15 : GRAB 0, 0, 0 : CLS
@@ -1333,7 +1371,7 @@ PLAY ""
 PLAY()
 ```
 
-Plays up to three voices on the second sound chip while the program goes on. `PLAY ""` stops the tune. `PLAY()` is 1 while a tune plays.
+Plays up to three voices on the second sound chip while the program goes on. `PLAY ""` stops the tune. `PLAY()` is 1 while a tune plays. The FPGA board has the chip, but `PLAY` has not been tried there.
 
 | In the string | Means |
 |---|---|
@@ -1449,7 +1487,7 @@ SPEED()
 MAXSPEED()
 ```
 
-`SPEED` runs the machine at 1, 2, 4 or 8 times speed; a value above the machine's top gives the top; other values are run 14. `SPEED()` is the current speed and `MAXSPEED()` the highest available.
+`SPEED` runs the machine at 1, 2, 4 or 8 times speed; a value above the machine's top gives the top; other values are run 14. `SPEED()` is the current speed and `MAXSPEED()` the highest available. On the FPGA board the card's `SPEED.TXT` sets the highest.
 
 ```basic
 SPEED 8
@@ -1515,7 +1553,7 @@ COPY "a.txt" TO "b.txt"
 RAMDISK kilobytes
 ```
 
-Makes the RAM disk `m:` (up to 1024). `RAMDISK 0` removes it, with its files. A size that is too large is run 24; using `m:` without a RAM disk is run 21.
+Makes the RAM disk `m:` (up to 1024). `RAMDISK 0` removes it, with its files. A size that is too large is run 24; using `m:` without a RAM disk is run 21. The FPGA board has no RAM disk yet.
 
 ```basic
 RAMDISK 64
@@ -1623,7 +1661,7 @@ PRINT IN(254)
 REG register, value
 ```
 
-Writes a hardware register; both 0 to 255 (else run 14). Registers $10-$1F, $30-$3F, $4A and $F0-$FF are refused (run 15). Other writes go straight to the hardware and can leave the screen, keyboard, files or network in a state the ROM does not expect, until `NEW` or a reset. `REG 65, n` sets a mode without clearing video memory.
+Writes a hardware register; both 0 to 255 (else run 14). Registers $10-$1F, $30-$3F, $4A and $F0-$FF are refused (run 15). Other writes go straight to the hardware and can leave the screen, keyboard, files or network in a state the ROM does not expect, until `NEW` or a reset. `NEW` does not close network handles opened with `REG`; a reset does. `REG 65, n` sets a mode without clearing video memory.
 
 ```basic
 REG 0, 0
@@ -1636,7 +1674,7 @@ PRINT "done"
 MEMCOPY source_bank, source_address, target_bank, target_address, length
 ```
 
-A fast copy. Bank 255 is ordinary memory (addresses 16384-40959), 256-319 are video memory (8K each), and 254, as a source only, fills with the byte given as the address. Length 0 to 65,535. Added memory banks are refused. A copy into video memory moves bytes only, so colours or FLASH may not match. `FILL` overwrites banks 312-317 (fewer in modes 1-4).
+A fast copy. Bank 255 is ordinary memory (addresses 16384-40959), 256-319 are video memory (8K each), and 254, as a source only, fills with the byte given as the address. Length 0 to 65,535. Added memory banks are refused. A copy into video memory moves bytes only, so colours or FLASH may not match. On the FPGA board copies with banks 256-319 are not yet tried, and an older board build gives error 15. `FILL` overwrites banks 312-317 (fewer in modes 1-4).
 
 Errors: compile 28; run 14 a bad bank number; 15 a bad address or length.
 
