@@ -16,8 +16,8 @@ Sprite shapes 0-255 read empty after a cold start [R: the simulator; not tried o
 - **Video memory is not all cleared.** `REG 65,n` sets a mode without clearing video memory, and memory outside the current mode's pictures is not cleared either (`MEMCOPY` can read it).
 - **Speed on the FPGA board.** Out of date: the picture-mode limit (SC18) was ended by the board project's decision F-181 (its notes, reported, not checked here).
 - **`MEMCOPY` on the FPGA board.** Banks 256-319 (video memory): the board's DMA to video memory is in its flash; VIDMEM.BAS passed on a debug build (2026-12-27, reported); an older build gives error 15.
-- **Board state:** the list in the manual, section 2, "On the FPGA board" (2026-12-27; source Hardware-IDE `docs/LEAPNEXT_CHANGES.md` and the FPGA session's later report).
-- **`HIT` and `m:` (2026-12-27).** The FPGA session reports: HIT.BAS passed on a debug build (`bad` = 0; printed lines not read back); a release build with `$84` (change row 43) and `m:` (row 42) is in the board's flash, with the matching `STORAGE.BIN` and LeapNext banks on the card. No program has been run on that release build; the monitor was not looked at. The public download lacks both: drop that wording when it is renewed. From row 42, not in the manual: the first `$CD` read after a reset or `NEW` reads as no `m:` until the storage program has been visited (effect on LeapNext not checked).
+- **Board state:** the list in the manual, section 2, "On the FPGA board" (2026-12-27; source Hardware-IDE `docs/LEAPNEXT_CHANGES.md` and the FPGA session's later reports).
+- **`HIT` and `m:` (2026-12-27).** The FPGA session reports: HIT.BAS passed on a debug build (`bad` = 0; printed lines not read back); a release build with `$84` (change row 43) and `m:` (row 42) is in the board's flash, with the matching `STORAGE.BIN` and LeapNext banks on the card. A LeapNext program (`c:checkln`) then passed on that release build (the owner's check, reported by the FPGA session, not checked here; items in `tests/board/README.md`). The public download lacks both: drop that wording when it is renewed. From row 42, not in the manual: the first `$CD` read after a reset or `NEW` reads as no `m:` until the storage program has been visited (effect on LeapNext not checked).
 
 ## Step 7 (P12.1, P12.2, OD21 a-g)
 - **One-line IF (OD21-a).** If the token after THEN is not a line end or `:`, the body runs to the end of the line (or to an `ELSE`, `ELSEIF` or `ENDIF` on it, which closes it as before): `IF x THEN PRINT 1 ELSE PRINT 2` needs no ENDIF. `IF c THEN GOTO l`, `IF c THEN PRINT "y" ENDIF` and `IF c THEN : ... : ENDIF` keep their meaning. **Changed meaning:** a program that had `IF c THEN PRINT 1` with more lines and an `ENDIF` after it now ends the IF at the end of the first line (the `ENDIF` is error 64); `IF c THEN NEXT i` inside a FOR no longer compiles (error 56: write it as a block IF). A one-line IF's body ends where its source line ends, also after `REM`, after a trailing `:`, and at a bare `ELSE` at a line end (an empty ELSE body). A block IF straight inside a one-line IF's body is error 9.
@@ -91,7 +91,7 @@ Supersedes "numbers only in 9a" above.
 - Music uses the second sound chip. `SOUND` and `BEEP` are free for effects. A voice you leave empty is free for `SOUND 2`.
 - A very complicated third string can give error 2.
 - `CBEEP` holds the music while it sounds.
-- On the FPGA board the second sound chip is built (2026-12-27) but `PLAY` has not been tried there.
+- On the FPGA board `PLAY` passed on the newer release build (2026-12-27, reported), not the public download.
 - Ties, dotted notes, triplets, brackets, envelope and noise are not in this version.
 - **T6 lines:** a three-voice looped tune at the prompt; type and list while it plays; BREAK; a tune at the end of a program.
 
@@ -128,7 +128,7 @@ Supersedes "numbers only in 9a" above.
 - `EXIT FOR` reached without its `FOR` (by `GOTO` into the loop) is `RUNTIME ERROR 7` in every case; before, a program whose first variable held a decimal ran on with a damaged stack.
 - `LOAD "x" ARRAY print` (a keyword as the array name) is `SYNTAX ERROR`, as is `SAVE`. A string array may still be called `print$`.
 - After a program stops inside a `PROC` whose own array has a stored array's name, typed statements read the stored array (they showed the PROC's elements).
-- On a board without sprites `TOUCH(n)` and `HIT(n,m)` are 0 (the chip refuses the question). The FPGA board itself was not tried.
+- On a board without sprites `TOUCH(n)` and `HIT(n,m)` are 0 (the chip refuses the question). On the FPGA board both were tried: see "Board state" above.
 - `COPY x0,y0,x1,y1 TO tx,ty,p` takes the box from picture `p` (0 or 1) and puts it on the drawn picture. Without `p` the drawn picture is the source. Another number is error 14. The FPGA board may not have this yet: not tried on it or on a Pi 400.
 
 ## P12.8b: many sprites from one array

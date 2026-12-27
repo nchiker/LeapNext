@@ -4,7 +4,7 @@ LeapNext is a BASIC ROM for the Hardware-IDE "full machine": SCLD 2 video, banke
 It grew from 2068 Leap V2. There is no tape, no printer, no packages and no ULAplus. All statements are built in.
 
 This manual describes what the ROM does in the simulator. It has not been checked line by line on real hardware
-(see "Not tried on real hardware").
+(see "Not tried on a Pi 400" and "On the FPGA board" in section 2).
 
 ## Contents
 
@@ -55,7 +55,7 @@ A program is a list of lines. There are no line numbers.
 - A long press or power off may lose the program. Save your work.
 - Reset closes open files and network links.
 
-### Not tried on real hardware
+### Not tried on a Pi 400
 
 - Arrays, strings and numbers have been tried on a Pi 400. Nothing added after them has: pictures, sprites, file words, network, `SPEED`, keys, `REG`, `MEMCOPY`, `REPEAT`, `SELECT ON`, `WHEN ERROR`, `PLAY`, string and array parameters, the program coming back after Reset, `SAVE ... ALL`, windows.
 
@@ -69,23 +69,31 @@ Tried on the board:
 - The boot menu, where the set is listed as `LeapNext (BASIC)`. Starting ROM sets and the storage program from the card.
 - Saving, listing, loading, running and deleting files.
 - `FILL`, `CIRCLE`, the box commands and `FONT`. The ROM needs a board with these drawing commands.
-- Modes 5 and 6: circles drawn from LeapNext looked right. Little else has been looked at in these modes.
+- Modes 5 and 6: circles drawn from LeapNext looked right.
 - Sending files from a PC to the card over the USB cable, from the boot menu (hold S1 for 2 seconds), so the card need not be moved.
-- With test programs on a test build at 8x, the results read back from the machine without watching the monitor: `TOUCH` and moving sprites in modes 5 and 6 (how the sprites look was not checked), scrolling and panning windows, `MEMCOPY` to and from video memory (banks 256-319), and three files open for writing at once. An older storage program gives an error on the second one.
+- With test programs on a test build at 8x, the results read back from the machine without watching the monitor: `TOUCH` and moving sprites in modes 5 and 6, scrolling and panning windows, `MEMCOPY` to and from video memory (banks 256-319), and three files open for writing at once. An older storage program gives an error on the second one.
 
 Built, but not tried on the board (an older board build may lack them):
 
-- The second sound chip (`PLAY`).
-- The extra keys on a real USB keyboard (the only kind that has them). Only key presses sent from a PC have been tried.
 - Faster scrolling and copying while a window is open.
 - Taking the card out while it is in use.
 - Saving the default ROM set and waiting time on the boot menu's Setup page.
 - `COPY` from another picture.
+- Saving a program on the RAM disk and loading it back.
+- Power off and on.
+- The tape and cartridge menus, and starting each ROM set in turn.
 
 In a newer board build, **not in the public download**:
 
 - `HIT(n, m)` and the RAM disk `m:` (`RAMDISK`). With the public download `HIT` always answers 0 and there is no RAM disk. The RAM disk also needs the matching storage program.
-- Test programs for both passed on a test build. No program has yet been run on the newer build itself.
+- A LeapNext test program passed on this newer build (not on the public download). It covered:
+  - top speed 8x, with printing and scrolling in mode 4;
+  - sprites in modes 5 and 6, including how they look;
+  - `HIT`, also while sprites move;
+  - scrolling windows;
+  - the RAM disk at 1x;
+  - sound and `PLAY`;
+  - the new keys with Shift on a USB keyboard.
 
 Not working or not there yet:
 
@@ -125,7 +133,7 @@ Differences from the simulator:
 | `[` `]` `\` | SYMBOL SHIFT + Y, U, D (or their own keys) |
 | `^` | SYMBOL SHIFT + H (on the simulator also Shift+6) |
 
-The F keys, EDIT and the Shift combinations on arrows and Backspace need the new keys (the PC or Pi keyboard; on the FPGA board a USB keyboard, not yet tried there). A bare 2068 keyboard has only the CAPS SHIFT forms.
+The F keys, EDIT and the Shift combinations on arrows and Backspace need the new keys (the PC or Pi keyboard; on the FPGA board a USB keyboard). A bare 2068 keyboard has only the CAPS SHIFT forms.
 
 ### What you see
 - Keywords are bold and coloured. Strings and `REM` text have their own colours. Built-in function names before `(` show in dark green capitals. The line being typed stays plain.
@@ -1374,7 +1382,7 @@ PLAY ""
 PLAY()
 ```
 
-Plays up to three voices on the second sound chip while the program goes on. `PLAY ""` stops the tune. `PLAY()` is 1 while a tune plays. The FPGA board has the chip, but `PLAY` has not been tried there.
+Plays up to three voices on the second sound chip while the program goes on. `PLAY ""` stops the tune. `PLAY()` is 1 while a tune plays. On the FPGA board `PLAY` has been tried on a newer build than the public download.
 
 | In the string | Means |
 |---|---|

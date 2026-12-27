@@ -6,6 +6,8 @@ Hardware-IDE `docs/LEAPNEXT_CHANGES.md` and the FPGA session's news of 2026-12-2
 
 ## Board results, 2026-12-27
 
+### Test build
+
 Reported by the FPGA session, not checked here: debug build at 8x, banks `0bef19cbe013`.
 
 | Program | Result |
@@ -23,8 +25,18 @@ SPR, WINDOWS, KEYS, VIDMEM and RAMDISK were typed in lowercased, without the REM
 the files here. Pictures were read from video memory; the monitor was not seen.
 
 Since then a release build with `$84` (change row 43) and `m:` (row 42) is in the board's flash, with the matching
-`STORAGE.BIN` and LeapNext banks on the card, so HIT and RAMDISK need no further board write. No program has been run
-on that release build, and the monitor was not looked at. The public download of the board build has neither.
+`STORAGE.BIN` and LeapNext banks on the card. The public download of the board build has neither.
+
+### Release build
+
+As the owner reported it to the FPGA session, not checked here: "all passed", no per-item remarks. The build was not read
+back during the run; card banks from commit `eb63508` (HOME/EXROM not re-checked that day). The program was `c:checkln`,
+not the files in this folder: top speed 8x; mode 4 printing and scrolling at 8x; sprites in modes 6 and 5, including
+how they look; `$84` (10 cases) and moving sprites while it is asked; scrolling windows; RAM disk `m:` at 1x; sound and
+`PLAY`; new keys with Shift on the USB keyboard.
+
+Not tried: card out and in; power-cycle, each ROM set, Setup-page saving, tape and cartridge menus; saving and loading
+a LeapNext program on `m:`.
 
 ## Loading
 
@@ -48,7 +60,7 @@ press it once more to return to the editor. CAPS SHIFT + SPACE stops a program.
 No keys. PASS: ten lines with `got` equal to `want`, then `ALL PASS`. The cases are overlapping, the same swapped, one
 shared dot, edge to edge, apart, boxes overlapping but dots not, dots meeting, a flipped sprite, hidden, shown again.
 
-Board: passed on a debug build. Needs a build with `$84` (change row 43). Without it every `HIT` is 0, so the six "want 1" lines fail:
+Board: passed on a debug build (the release build was checked with `c:checkln`, see above). Needs a build with `$84` (change row 43). Without it every `HIT` is 0, so the six "want 1" lines fail:
 `FAILURES: 6` (seen in the simulator with `$84` made to refuse).
 
 ## SPR5.BAS, SPR6.BAS: sprites in modes 5 and 6
@@ -102,8 +114,8 @@ Down, Backspace, EDIT and F1. PASS: `PART 2 PASS` (codes 1-4 and 17-29).
 
 Board: a matrix keyboard has none of these keys. Where EDIT is on the USB keyboard is as Hardware-IDE maps it (not
 checked here). Caps Lock may stay on afterwards; press it again. The simulator run set the key registers directly, so
-the USB mapping itself is what a run with the real
-keyboard tests (not done yet).
+this file has not been run with the real
+keyboard (see the release build results above).
 
 ## TWOFILES.BAS: several files open for writing on c:
 
