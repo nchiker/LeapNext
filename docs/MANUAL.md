@@ -86,6 +86,7 @@ Built, but not tried on the board (an older board build may lack them):
 In a newer board build, **not in the public download**:
 
 - `HIT(n, m)` and the RAM disk `m:` (`RAMDISK`). With the public download `HIT` always answers 0 and there is no RAM disk. The RAM disk also needs the matching storage program.
+- The typed replies `RAM DISK nK`, `RAM DISK REMOVED` and `OK`. The public download has an older LeapNext (build `925600560c4b`, as reported 2026-12-28) without them. They passed a typed test on a board with the newer LeapNext.
 - A LeapNext test program passed on this newer build (not on the public download). It covered:
   - top speed 8x, with printing and scrolling in mode 4;
   - sprites in modes 5 and 6, including how they look;

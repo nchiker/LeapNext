@@ -16,7 +16,7 @@ Keep this file to one page (OD20). At each close, replace what changed; do not a
 | Full run | `925600560c4b` (above). T5 of drawing alone: 13/13, all faster than P12.7 (`docs/SPEED.md`) |
 | Size \(free\) | Build `925600560c4b`: HOME below the shim 947 (floor 704), bank 3 544 (floor 150), bank 4 1,749 (largest run 1,601), bank 5 3,658, bank 6 1,064. Bank 0 (floor 1,500), 1 and 2: see the FONT part note and `docs/SPEED.md` |
 | Pi 400 | P5 build `f49b69681e3f` checked and typed on by the owner (2026-12-15). Nothing from P6 or later has been tried on a Pi 400 |
-| Typed `RAMDISK` (2026-12-27) | says `RAM DISK nK` / `RAM DISK REMOVED` (`docs/parts/ramdisk-msg.md`), a typed line that leaves the screen blank says `OK`; HOME +126 B, 821 free (floor 704); not committed; not tried on a Pi 400 or the board. Bank 6 `FW_END - FA_END` is at its 650 budget |
+| Typed `RAMDISK` (2026-12-27) | says `RAM DISK nK` / `RAM DISK REMOVED` (`docs/parts/ramdisk-msg.md`), a typed line that leaves the screen blank says `OK`; HOME +126 B, 821 free (floor 704); committed and pushed (`5da8aa8`); owner's typed test on the board passed (reported, 2026-12-28); not tried on a Pi 400. Bank 6 `FW_END - FA_END` is at its 650 budget |
 
 ## Start here (next session)
 Step 13 (final speed check, Pi 400 run, release), PLAN 5.3. Never touch `~/2068-Leap`; `examples/` stays untracked. Name the model on every subagent call.

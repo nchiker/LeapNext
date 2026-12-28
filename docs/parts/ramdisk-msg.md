@@ -33,4 +33,4 @@ A typed `:` line that ends without an error and leaves the screen blank shows `O
 - Expected differences from the oracle: row 23 of `guide.sess.1` step 3, `con.sess.1` step 3, `con.sess.2` steps 1 and 3, `con.sess.5` step 0 (`t2:p32-ex`, `t2:p32-row23`); `t2:p47a-modes` expects `OK` after `:a = 1`.
 - Test: `t2:typed-ok`.
 
-Not tried on a Pi 400 or the board.
+Owner's typed test on the board passed (reported, 2026-12-28). Not tried on a Pi 400.
