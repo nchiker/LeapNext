@@ -70,6 +70,7 @@ Tried on the board:
 - Saving, listing, loading, running and deleting files.
 - `FILL`, `CIRCLE`, the box commands and `FONT`. The ROM needs a board with these drawing commands.
 - Modes 5 and 6: circles drawn from LeapNext looked right.
+- Saving a program on the RAM disk and loading it back, on a newer build (see below).
 - Sending files from a PC to the card over the USB cable, from the boot menu (hold S1 for 2 seconds), so the card need not be moved.
 - With test programs on a test build at 8x, the results read back from the machine without watching the monitor: `TOUCH` and moving sprites in modes 5 and 6, scrolling and panning windows, `MEMCOPY` to and from video memory (banks 256-319), and three files open for writing at once. An older storage program gives an error on the second one.
 
@@ -79,7 +80,6 @@ Built, but not tried on the board (an older board build may lack them):
 - Taking the card out while it is in use.
 - Saving the default ROM set and waiting time on the boot menu's Setup page.
 - `COPY` from another picture.
-- Saving a program on the RAM disk and loading it back.
 - Power off and on.
 - The tape and cartridge menus, and starting each ROM set in turn.
 
@@ -150,6 +150,7 @@ dismisses the program's last screen as soon as the program ends.
 - On the empty line after the last one, ENTER on a line whose first word is `FILES` runs it at once, as `:FILES` does, with or without a drive (`FILES`, `FILES "m:"`). The word may be in either case and have spaces before it; after it comes the end of the line, a space or a `"`. So `FILES : PRINT 1` runs at once, and `FILES:PRINT 1` (no space) is stored. On a line that is already in the program, or on an inserted line, ENTER stores it. To put `FILES` into a program, see `FILES` in section 14.
 - `CAT` typed there is a short way to type `FILES` (`CAT`, `CAT "m:"`): it becomes `:FILES`, so EDIT recalls `:FILES`. After it comes the end of the line or a `"`, with or without spaces first; `CAT` is not a keyword, so `cat = 1` is an ordinary line, and `CAT` does nothing special inside a program or after `:`.
 - A line that starts with `:` is not stored: it runs at once. `:PRINT x` is an example.
+- If a `:` line runs without an error and leaves the screen blank, `OK` shows on the last row.
 - `RUN`, `LIST`, `NEW`, `SAVE`, `LOAD` and `VERIFY` are commands and are typed without the colon. Any other statement typed without a colon is stored in the program.
 - After a program stops, its variables stay. `:PRINT x` and `:GOTO label` use them. Any change to the program ends this.
 - A statement typed with `:` may not define a label, `PROC` or `DEF FN` (error 71).
@@ -266,7 +267,7 @@ CLS
 LOAD "shot" PICTURE
 ```
 
-Program statements. They save or load the picture being drawn on, with its colours. Loading a picture from another mode switches the mode. Typed without a colon, the line is stored in the program; `:SAVE "shot" PICTURE` does it at once. A missing file is error 22.
+Program statements. They save or load the picture being drawn on, with its colours. Loading a picture from another mode switches the mode. Typed without a colon, the line is stored in the program. Put `SAVE ... PICTURE` in the program that draws: a typed line starts with a cleared screen, so `:SAVE "shot" PICTURE` alone saves an empty picture. `:CIRCLE 128, 96, 50 : SAVE "shot" PICTURE` works. `:LOAD "shot" PICTURE` shows a saved picture at once. A missing file is error 22.
 
 ### Web and network
 
@@ -1564,13 +1565,13 @@ COPY "a.txt" TO "b.txt"
 RAMDISK kilobytes
 ```
 
-Makes the RAM disk `m:` (up to 1024). `RAMDISK 0` removes it, with its files. A size that is too large is run 24; using `m:` without a RAM disk is run 21. On the FPGA board the RAM disk is not in the public download yet (section 2).
+Makes the RAM disk `m:` (up to 1024). `RAMDISK 0` removes it, with its files. Typed (`:RAMDISK 64`), it says what it did: `RAM DISK 64K` (the size given), or `RAM DISK REMOVED`. Run by a program it gives no message, also in a `PROC` that a typed line calls or inside a typed `FOR` loop (a typed line that leaves the screen blank still shows `OK`). The exception: a typed `:GOTO` into a program outside any `PROC` or loop shows the message. A size that is too large is run 24; using `m:` without a RAM disk is run 21. On the FPGA board the RAM disk is not in the public download yet (section 2).
 
 ```basic
 RAMDISK 64
 ```
 
-`RUN` it, then type `FILES "m:"`: the RAM disk is empty, so only the free bytes show. `:RAMDISK 0` removes it.
+`RUN` it, then type `FILES "m:"`: the RAM disk is empty, so only the free bytes show. `:RAMDISK 0` removes it and shows `RAM DISK REMOVED`.
 
 ### `OPEN`, `CLOSE`, `FPRINT`, `FLINE$`, `FEOF`
 

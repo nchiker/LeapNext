@@ -1399,8 +1399,51 @@ B4_ED_ENTKEY:
 B4_KW_FILES:
     DB "FILES", 0
     ASSERT $ <= B4_E_EDSTAT
-    ASSERT $ <= B4_E_SETIDX
-    DS B4_E_SETIDX - $, $FF
+; A typed statement ended without an error: every cell blank (pattern 0) and of one paper: OK on the last row.
+B4_OK:
+    ld   a, (RAM_SHELL + $14)        ; V2_RUN_IS_STORED (the shell's name is not seen here; t2:typed-ok's silent RUN holds it)
+    or   a
+    ret  nz
+    ld   bc, 0
+    call B4_ASK_CELL
+    in   a, (CH_DAT)                 ; the ink
+    in   a, (CH_DAT)                 ; the paper
+    ld   (PX_ATT), a
+.cell:
+    call B4_ASK_CELL
+    in   a, (CH_DAT)
+    in   a, (CH_DAT)
+    ld   hl, PX_ATT
+    cp   (hl)
+    ret  nz
+    ld   hl, TXT_BUF
+    ld   d, 8
+    xor  a
+.byte:
+    or   (hl)
+    inc  hl
+    dec  d
+    jr   nz, .byte
+    or   a
+    ret  nz
+    inc  c
+    ld   a, (TXT_COLS)
+    cp   c
+    jr   nz, .cell
+    ld   c, d
+    inc  b
+    ld   a, (TXT_ROWS)
+    cp   b
+    jr   nz, .cell
+    ld   hl, B4_OK_TXT
+    jp   B4_STATUS
+B4_OK_TXT:
+    DB "OK", 0
+B4_OK_END:
+    ASSERT $ <= B4_E_OK
+    DS B4_E_OK - $, $FF
+    JP B4_OK                          ; B4_E_OK
+    ASSERT $ == B4_E_SETIDX
     JP V2_SET_EDIT_FROM_INDEX         ; B4_E_SETIDX (P6.1)
     ASSERT $ == B4_E_LOADEDIT
     JP V2_LOAD_EDIT                   ; B4_E_LOADEDIT (P6.1)

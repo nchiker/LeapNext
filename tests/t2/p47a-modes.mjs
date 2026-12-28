@@ -17,7 +17,7 @@ export default async function run(ctx) {
   type(':PRINT "run here"'); mode('immediate PRINT, waiting', 2); if (cells() !== '2/32/24') bad.push(`immediate PRINT: cells ${cells()}`);
   if (chipText(m)[0] !== 'run here') bad.push(`immediate PRINT: row 0 "${chipText(m)[0]}"`);
   key(); editor('after immediate PRINT');
-  type(':a = 1'); mode('an immediate statement that prints nothing', 2); if (chipText(m).join('') !== '') bad.push('its screen is not blank');
+  type(':a = 1'); mode('an immediate statement that prints nothing', 2); if (chipText(m).join('') !== 'OK' || chipText(m)[23] !== 'OK') bad.push(`its screen is not blank with OK on row 23: ${JSON.stringify(chipText(m).filter((x) => x))}`);
   key(); editor('after it');
   type('PRINT "p"'); editor('after a stored line');
   type('RUN'); mode('RUN', 2); if (chipText(m)[0] !== 'p') bad.push(`RUN: row 0 "${chipText(m)[0]}"`);

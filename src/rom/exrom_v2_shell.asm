@@ -740,6 +740,9 @@ V2_COMPILE_RUN:
     ld a,(V2_RUN_IS_STORED)      ; P8.3: the normal end of a stored program closes the user file handles (not after an error or BREAK)
     or a
     call nz,V2_CLOSE_USER
+    rst $30                      ; docs/parts/ramdisk-msg.md: a typed statement that left the screen blank shows OK (B4_OK asks which it was)
+    DB 4
+    DW B4_E_OK
     jp V2_WAIT_KEY
 ; V2_CLOSE_USER: bank 6 FW_CLOSEALL (the user handles 0-2 closed; a failed close is lost). Cheap test first: no handle open, no far call.
 V2_CLOSE_USER:

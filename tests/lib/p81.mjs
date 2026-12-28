@@ -1,5 +1,6 @@
 // P8.1 / P8.3 (docs/parts/P8.1.md 9): the shared kit of the p81 and p83 units: a full machine with a disk host, typed programs, the program's screen after a RUN, and the storage part's view.
-import { typeKeys, runUntil, runFrames, peek, screenRows, diskHost, part, partHandle } from '../../tools/machine.mjs';
+import { typeKeys, runUntil, runFrames, peek, screenRows, diskHost, part, partHandle, ROMS, chipText, chipWide, editorText, chipState } from '../../tools/machine.mjs';
+import { LEAP_FONT, LEAP_ORDER } from '../../vendor/hw-core/tests/lib.mjs';
 
 export { diskHost, part, partHandle };
 export function kit(ctx, { disk = diskHost(), maxInstr = 400_000_000 } = {}) {
@@ -42,3 +43,12 @@ export function kit(ctx, { disk = diskHost(), maxInstr = 400_000_000 } = {}) {
 }
 // A program that ran: the screen's non-empty rows.
 export const rowsOf = (k) => k.text().filter((r) => r.trim() !== '');
+
+// The rows of the screen as it is, in any mode (modes 5 and 6 through the chip's cells; a pattern that is no glyph is '?').
+export function screen(m) {
+  const mode = chipState(m).mode;
+  if (mode === 4) return editorText(m);
+  if (mode < 3) return chipText(m);
+  const w = chipWide(m), glyphs = new Map([...LEAP_ORDER].map((ch, i) => [Array.from(ROMS.leap.home.subarray(LEAP_FONT + i * 8, LEAP_FONT + (i + 1) * 8)).join(), ch]));
+  return Array.from({ length: w.shape.rows }, (_, r) => Array.from({ length: w.shape.cols }, (_, c) => { const b = w.cell(r, c).bytes.join(); return b === '0,0,0,0,0,0,0,0' ? ' ' : glyphs.get(b) ?? '?'; }).join('').trimEnd());
+}

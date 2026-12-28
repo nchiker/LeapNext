@@ -530,14 +530,6 @@ OP_COPY_FILE:
         call FW_QUOTE
         ld a,FW_O_COPY
         jr FW_RUN
-OP_RAMDISK:
-        call VM_POP_COERCE_INT          ; HL = kb, a fraction dropped
-        bit 7,h
-        jp nz,VM_ERR_RANGE14
-        ex de,hl
-        ld a,FW_O_RAMDISK
-        jp FW_RUN
-
 ; FILES [vol]: "", "c:" or "m:" (any case); anything else is error 23. The listing is 16 entries a page; BREAK is polled between lines.
 OP_FILES:
         rst $10
@@ -608,6 +600,76 @@ OP_FILES:
         jp c,GATE_ERR
         call FW_PRINTLN
         jp (iy)
+
+OP_RAMDISK:
+        call VM_POP_COERCE_INT          ; HL = kb, a fraction dropped
+        bit 7,h
+        jp nz,VM_ERR_RANGE14
+        ex de,hl
+        push de
+        ld a,FW_O_RAMDISK
+        call FW_FAR
+        pop hl                          ; HL = kb (the flags are kept)
+        jp c,GATE_ERR
+; docs/parts/ramdisk-msg.md: a typed RAMDISK says what it did. Typed = the shell's flag and an empty control stack (a PROC of the program that a typed line CALLs is silent).
+        ld a,(V2_RUN_IS_STORED)
+        or a
+        jr nz,.quiet
+        push hl
+        ld hl,(RT_BOT)
+        ld bc,(VM_CSP)
+        sbc hl,bc                       ; (carry is clear: the stack grows down from RT_BOT)
+        jr nz,.pop
+        ld hl,FW_RD_TXT
+        ld de,DETOK_BUF
+        ld bc,9                         ; "RAM DISK "
+        ldir
+        ex (sp),hl                      ; HL = kb; the text's "REMOVED" waits on the stack
+        ld a,h
+        or l
+        jr nz,.size
+        pop hl
+        ld c,FW_RD_REM
+        ldir
+        jr .say
+.size:  pop bc
+        ld bc,-1000
+        call FW_RD_DIG
+        ld bc,-100
+        call FW_RD_DIG
+        ld bc,-10
+        call FW_RD_DIG
+        ld a,l
+        add a,'0'
+        ld (de),a
+        inc de
+        ld a,'K'
+        ld (de),a
+        inc de
+        xor a
+        ld (de),a
+.say:   call FW_PRINTLN
+        jr .quiet
+.pop:   pop hl
+.quiet: jp (iy)
+; FW_RD_DIG: HL = the number, BC = -1000, -100 or -10: its digit at DE, leading zeros left out (DE still at the first digit's place).
+FW_RD_DIG:
+        ld a,'0' - 1
+.l:     inc a
+        add hl,bc
+        jr c,.l
+        sbc hl,bc
+        cp '0'
+        jr nz,.put
+        ld a,e
+        cp (DETOK_BUF + 9) & $FF
+        ret z
+        ld a,'0'
+.put:   ld (de),a
+        inc de
+        ret
+FW_RD_TXT: DB "RAM DISK REMOVED", 0
+FW_RD_REM EQU $ - FW_RD_TXT - 9
 
 ; FW_PRINTLN: DETOK_BUF = zero-ended text: printed at the output position as PRINT does, then a new line. Loses all but IY.
 FW_PRINTLN:

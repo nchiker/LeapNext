@@ -65,6 +65,7 @@ B4_E_KQINIT     EQU $3FD8
 ; P4.10: a compile error's view and line number (banks/ln_edview.inc).
 B4_E_ERRVIEW    EQU $3FC9
 ; P6.1 (bank-2 ruling): the cursor routines that moved from the shell (banks/ln_edview.inc): the entries grow down from B4_E_ERRVIEW.
+B4_E_OK         EQU $3FC0    ; a typed statement that left the screen blank shows OK on the last row
 B4_E_SETIDX     EQU $3FC3    ; V2_SET_EDIT_FROM_INDEX: the cursor to line CUR_EDIT_INDEX (clamped), its text into EDIT_LINE_BUF
 B4_E_LOADEDIT   EQU $3FC6    ; V2_LOAD_EDIT
 B4_E_ERRLINE    EQU $3FCC

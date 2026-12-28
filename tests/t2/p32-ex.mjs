@@ -5,7 +5,11 @@
 import { exampleIds, exampleUnit } from '../lib/manual-ex.mjs';
 
 // Owner, 2026-12-13 (docs/parts/P4.7b.md 15): ONE expected difference. expected_diffs.json is generated and these units do not read it, so it is named here.
-const EXPECTED = { 'con.break.2': [{ field: 's1.status', want: 'OK', got: 'WAIT',
+// And (docs/parts/ramdisk-msg.md) a typed line that leaves the screen blank shows OK on row 23: the steps (from 0) listed in ok().
+const ok = (...steps) => steps.flatMap((i) => [['rows[23]', '', 'OK'], ['attrs23', '38'.repeat(32), '07'.repeat(29) + '102008'],
+  ['pixels23', '5341e6b2646979a70e57653007a1f310169421ec9bdd9f1a5648f75ade005af1', 'bd5b4afbe83b0ffcbeaa64dd132de5c283e7072cc6af73fd3372b47cb87c1924']].map(([f, want, got]) => ({ field: `s${i}.${f}`, want, got, reason: 'typed OK' })));
+const EXPECTED = { 'guide.sess.1': ok(3), 'con.sess.1': ok(3), 'con.sess.2': ok(1, 3), 'con.sess.5': ok(0),
+  'con.break.2': [{ field: 's1.status', want: 'OK', got: 'WAIT',
   reason: 'a message waits for a fresh key, so the BREAK press is no longer latched after its message; the record reads OK only because that latch was consumed by the next step\'s final key wait' }] };
 
 // P4.10 (owner, 2026-12-14): the screens after a compile error from RUN, approved as expected differences (p410-screens.json; P4.12's indented lines: p412-screens.json names each field and both values).
