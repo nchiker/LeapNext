@@ -1736,7 +1736,11 @@ OP_INPUT_NUM:                   ; RC (Q-15/Q-16): the typed text ('-' first, dig
         xor a
         ld (VM_INPUT_COUNT),a
 .loop:
+        IFDEF LN_APP
+        call APP_INPUT_KEY      ; app/app-home.asm: BREAK ends the program at INPUT (same size: no HOME address moves)
+        ELSE
         call IO_READ_KEY        ; A = translated key code
+        ENDIF
         cp KEY_ENTER
         jr z,.done
         cp KEY_DELETE            ; OD21-f: DELETE removes the last typed character
@@ -1818,7 +1822,11 @@ OP_INPUT_STR:
         xor a
         ld (VM_INPUT_COUNT),a
 .loop:
-        call IO_READ_KEY
+        IFDEF LN_APP
+        call APP_INPUT_KEY      ; app/app-home.asm: BREAK ends the program at INPUT (same size: no HOME address moves)
+        ELSE
+        call IO_READ_KEY        ; A = translated key code
+        ENDIF
         cp KEY_ENTER
         jr z,.done
         cp KEY_DELETE                ; OD21-f: DELETE removes the last typed character

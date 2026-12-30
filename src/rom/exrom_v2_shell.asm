@@ -712,6 +712,7 @@ V2_COMPILE_RUN:
     ld hl,VM_CODE_BASE
     ld a,(CODE_HEAD)
 .go:                             ; HL = the start address, A = its bank
+                                 ; The app build has a copy of this from .base (app/app-home.asm APP_RUN): change both.
     ld (VM_IP),hl
     ld (WIN_CODE),a              ; P6.3 (plan review H1): while a program runs WIN_CODE is the bank it runs in, so every borrower of slot 4 puts that bank back
     rst $30                      ; P4.7a: a program runs in 32 columns (mode 2, cleared)

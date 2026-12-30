@@ -7,6 +7,7 @@ import { abs, rel, sha256, testsRoot, imageSet, symPath, readSym, inputNow, case
 
 // P1.1: HOME read from this file is LeapNext's; on a machine with added RAM it turns the end-of-unit invariant and the shim's copy-loop rule on by itself.
 export const BUILD_HOME = 'out/build/leapnext-0.rom';
+export const APP_HOME = 'out/app/build/leapnext-0.rom';   // the app set (docs/parts/APP.md): the same invariants, its own symbols
 const tag = (bytes, src) => { Object.defineProperty(bytes, 'src', { value: src }); return bytes; };
 
 // list: true for the discovery of a list module's cases(ctx): the ids it asks for are then the unit list itself, not an input of a unit.
@@ -51,19 +52,20 @@ export function makeCtx(unitId, { list = false } = {}) {
           : (() => { throw new Error(`unknown machine kind "${kind}"`); })();
       const imgs = {};
       for (const [role, bytes] of [['home', home], ['ex', ex], ['banks', banks]]) if (bytes) imgs[role] = { key: addImage(rec, role, bytes), bytes };
-      const armed = home?.src === BUILD_HOME && (m.added?.memory?.bankCount ?? 0) > 0;
-      const loop = copyLoop ?? (armed ? { start: ctx.sym('build-home', 'SHIM_COPY_START'), end: ctx.sym('build-home', 'SHIM_COPY_END') } : null);
+      const app = home?.src === APP_HOME, hs = app ? 'app-home' : 'build-home', bs = app ? 'app-bank3' : 'build-bank3';
+      const armed = (home?.src === BUILD_HOME || app) && (m.added?.memory?.bankCount ?? 0) > 0;
+      const loop = copyLoop ?? (armed ? { start: ctx.sym(hs, 'SHIM_COPY_START'), end: ctx.sym(hs, 'SHIM_COPY_END') } : null);
       // P2.3 (P2.2 code review L5, P2.3 code review M1): the gate's two RAM cells join the invariant when the build has them.
-      const gate = armed && off === null && readSym('build-home', 'GATE_JP') !== null && readSym('build-home', 'GATE_SHOWN') !== null
-        ? { jp: ctx.sym('build-home', 'GATE_JP'), shown: ctx.sym('build-home', 'GATE_SHOWN') } : null;
+      const gate = armed && off === null && readSym(hs, 'GATE_JP') !== null && readSym(hs, 'GATE_SHOWN') !== null
+        ? { jp: ctx.sym(hs, 'GATE_JP'), shown: ctx.sym(hs, 'GATE_SHOWN') } : null;
       // P4.3 (plan review L5): the three window shadows join the invariant once WIN_BOOT has run (WIN_FIT != 0): each must equal the slot register (or $FE, unknown, only if the unit ended inside a mapper: never).
-      const win = armed && off === null && readSym('build-home', 'WIN_SH') !== null && readSym('build-home', 'WIN_FIT') !== null
-        ? { sh: ctx.sym('build-home', 'WIN_SH'), fit: ctx.sym('build-home', 'WIN_FIT') } : null;
+      const win = armed && off === null && readSym(hs, 'WIN_SH') !== null && readSym(hs, 'WIN_FIT') !== null
+        ? { sh: ctx.sym(hs, 'WIN_SH'), fit: ctx.sym(hs, 'WIN_FIT') } : null;
       // P6.2: SYM_FIND is a compile-space reader (flag true): slot 2 may show the pool bank or a held compile bank. P5.2: the pool readers (footprint.mjs, the pool-shown invariant), when the build has arrays in the data space.
-      const readers = [['V2_ERR_CURSOR', 'build-home', null], ['SYM_FIND', 'build-bank3', 3, true], ['B3_E_CHUNK_REFILL', 'build-bank3', 3], ['B3_E_ERRLINE', 'build-bank3', 3]];
-      const pool = armed && off === null && readSym('build-home', 'ARR_RESET') !== null
-        ? { fit: ctx.sym('build-home', 'WIN_FIT'), lo: ctx.sym('build-home', 'WIN_POOL_LO'), hi: ctx.sym('build-home', 'WIN_POOL_HI'), at: readers.map(([n, set, cmd, cs]) => [n, ctx.sym(set, n), cmd, cs === true]), map: ctx.sym('build-home', 'RAM_MAP'), csn: ctx.sym('build-home', 'MGR_CSP_N'), csb: ctx.sym('build-home', 'MGR_CSP_BASE') } : null;
-      installHooks(rec, m, imgs, { copyLoop: loop, forceCopyBank, invariant: armed && off === null, gate, win, pool, fence: unfenced === null });
+      const readers = [['V2_ERR_CURSOR', hs, null], ['SYM_FIND', bs, 3, true], ['B3_E_CHUNK_REFILL', bs, 3], ['B3_E_ERRLINE', bs, 3]];
+      const pool = armed && off === null && readSym(hs, 'ARR_RESET') !== null
+        ? { fit: ctx.sym(hs, 'WIN_FIT'), lo: ctx.sym(hs, 'WIN_POOL_LO'), hi: ctx.sym(hs, 'WIN_POOL_HI'), at: readers.map(([n, set, cmd, cs]) => [n, ctx.sym(set, n), cmd, cs === true]), map: ctx.sym(hs, 'RAM_MAP'), csn: ctx.sym(hs, 'MGR_CSP_N'), csb: ctx.sym(hs, 'MGR_CSP_BASE') } : null;
+      installHooks(rec, m, imgs, { copyLoop: loop, forceCopyBank, invariant: armed && off === null, gate, win, pool, fence: unfenced === null, appBank: app ? 7 : null });
       return m;
     },
     // Ends the unit's use of a machine: its end-of-unit checks run now and it is freed. For a unit that builds hundreds of machines.

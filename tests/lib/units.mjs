@@ -33,7 +33,7 @@ export function pinsInfo() {
 // LN_LIB_DIR redirects the tests/lib part of the harness (the self-test plants a file in a COPY of tests/lib, never in the real one).
 export function harnessFiles() {
   const lib = process.env.LN_LIB_DIR ?? 'tests/lib';
-  return [...walk(abs(lib)).map(rel), 'tests/run.mjs', 'tools/machine.mjs', 'package.json'].filter((f) => existsSync(abs(f))).sort();
+  return [...walk(abs(lib)).map(rel), 'tests/run.mjs', 'tools/machine.mjs', 'tools/app-file.mjs', 'package.json'].filter((f) => existsSync(abs(f))).sort();
 }
 let harnessCache = null;
 export function harnessHash() {
@@ -49,7 +49,7 @@ export function resetCaches() { harnessCache = null; lintCache.clear(); resetInp
 // tests/lib/standalone.mjs, and node:crypto, node:url, node:path. A unit that needs more is named here (with the imports it may add). The lint
 // is enforced in processUnit: a hit is a FAIL. It reads text, so child.mjs checks the same list on every import the unit file makes at run
 // time [final fix pass N1c, N4].
-export const LINT_EXEMPT = { 'tests/t0/build-selftest.mjs': ['node:child_process'], 'tests/t1/p41-census.mjs': ['node:child_process'], 'tests/t2/p62b-wide-narrow.mjs': ['../lib/p62b.mjs'] };   // P6.2b: the helper that recompiles the corpus through t3.mjs (the unit holds no machine access itself)   // run tools/build.mjs and tools/census.mjs; declare their files with ctx.noMachine (P4.1 plan review H1)
+export const LINT_EXEMPT = { 'tests/t2/app-build.mjs': ['node:child_process'],'tests/t0/build-selftest.mjs': ['node:child_process'], 'tests/t1/p41-census.mjs': ['node:child_process'], 'tests/t2/p62b-wide-narrow.mjs': ['../lib/p62b.mjs'] };   // P6.2b: the helper that recompiles the corpus through t3.mjs (the unit holds no machine access itself)   // run tools/build.mjs and tools/census.mjs; declare their files with ctx.noMachine (P4.1 plan review H1)
 const STATIC_IMPORT = /\b(?:import|export)\b\s*(?:[\w*${},\s]*?\bfrom\s*)?(['"])([^'"\n]+)\1/g;
 const DYNAMIC_IMPORT = /\bimport\s*\(\s*([^)]*)\)/g;
 const BANNED = [

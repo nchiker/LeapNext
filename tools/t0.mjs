@@ -113,7 +113,7 @@ export function checkHeaders(b) {
     if (h[3] !== i) bad.push(`bank ${i}: bank number ${h[3]}`);
     if (h[4] !== id[0] || h[5] !== id[1]) bad.push(`bank ${i}: build id ${h[4].toString(16)}${h[5].toString(16)} != ${b.json.build_id.slice(0, 4)}`);
   }
-  const need = /^BANKS_NEEDED: EQU 0x([0-9A-Fa-f]+)/m.exec(b.homeSym ?? ''), nb = b.banks.length / BANK_SIZE;   // P2.3: the shim's bank-count floor is the number of bank sources
+  const need = /^APP_BANKS_NEEDED: EQU 0x([0-9A-Fa-f]+)/m.exec(b.homeSym ?? '') ?? /^BANKS_NEEDED: EQU 0x([0-9A-Fa-f]+)/m.exec(b.homeSym ?? ''), nb = b.banks.length / BANK_SIZE;   // P2.3: the shim's bank-count floor is the number of bank sources
   if (!need) bad.push('BANKS_NEEDED is missing from home.sym (the shim\'s bank-count floor, ln_names.inc)');   // P2.3 code review L5: a missing symbol fails, it does not pass
   else if (parseInt(need[1], 16) !== nb) bad.push(`BANKS_NEEDED is ${parseInt(need[1], 16)}, the build has ${nb} bank(s) (the shim's floor in ln_names.inc)`);
   return { name: 'bank headers', status: bad.length ? 'FAIL' : 'PASS', detail: bad.length ? bad.join('; ') : `${b.banks.length / BANK_SIZE} headers ok, build id ${b.json.build_id}` };

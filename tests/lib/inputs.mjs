@@ -28,14 +28,16 @@ export const SYM_FILES = {
   'build-exrom': 'out/build/home.sym',   // P4.4-2: the EXROM is retired and what it held is HOME code; the id stays for the units that name it (plan review L11)
   'build-bank3': 'out/build/banks/3/bank.sym',   // P4.4: the compiler's labels (bank 3)
   'build-bank4': 'out/build/banks/4/bank.sym',   // P4.4-2: the editor's (and text driver's) labels
+  'app-home': 'out/app/build/home.sym', 'app-bank3': 'out/app/build/banks/3/bank.sym', 'app-bank7': 'out/app/build/banks/7/bank.sym',   // the app set (docs/parts/APP.md)
 };
 export function symPath(id) {
   if (id.startsWith('file:')) return rel(id.slice(5));
-  if (!SYM_FILES[id]) throw new Error(`unknown symbol file id "${id}" (home, exrom, build-home, build-exrom, build-bank3, build-bank4, file:<path>)`);
+  if (!SYM_FILES[id]) throw new Error(`unknown symbol file id "${id}" (home, exrom, build-home, build-exrom, build-bank3, build-bank4, app-home, app-bank3, app-bank7, file:<path>)`);
   return SYM_FILES[id];
 }
 export const IMAGE_SETS = {
   build: { home: 'out/build/leapnext-0.rom', ex: 'out/build/leapnext-1.rom', banks: 'out/build/leapnext-banks.bin' },
+  'build-app': { home: 'out/app/build/leapnext-0.rom', ex: 'out/app/build/leapnext-1.rom', banks: 'out/app/build/leapnext-banks.bin' },
   leap: { home: 'vendor/hw-core/roms/leap-0.rom', ex: 'vendor/hw-core/roms/leap-1.rom' },
   stock: { home: 'vendor/hw-core/roms/ts2068-0.rom', ex: 'vendor/hw-core/roms/ts2068-1.rom' },
   commands: { banks: 'vendor/hw-core/roms/commands.bin' },

@@ -125,7 +125,7 @@ export function installHooks(rec, m, imgs, opts = {}) {
   // The $0055 fetch count (P1.1 review finding 7): a second watcher on a fetch address the doors already watch, on a machine that has doors. The
   // fetch wrapper above is not touched.
   if (m.added?.doors) bus.watchFetches([0x0055], () => { counts.f55++; });
-  rec.machines.push({ id: rec.made++, m, f, r, counts, inv: opts.invariant === true, gate: opts.gate ?? null, win: opts.win ?? null });
+  rec.machines.push({ id: rec.made++, m, f, r, counts, inv: opts.invariant === true, gate: opts.gate ?? null, win: opts.win ?? null, appBank: opts.appBank ?? null });
   // P5.2 (note section 8): the pool-shown invariant. An array access leaves a data pair in slots 2-3; whatever reads the program or the symbol table must see the pool pair.
   // At each fetch of the listed pool readers (address, the command bank that must be shown for an address above slot 0) the two slots equal WIN_POOL_LO/HI, once the windows are up (WIN_FIT != 0).
   const pool = opts.pool ?? null;
@@ -190,7 +190,7 @@ export function hookProblems(rec, list = rec.machines) {
 // -> [{ check, text }]; check is one of slot0, protect, startups, vectors, entries, errors, command.
 export function invariantFaults(rec, list = rec.machines) {
   const out = [];
-  list.forEach(({ id: i, m, inv, gate, win, counts }) => {
+  list.forEach(({ id: i, m, inv, gate, win, appBank, counts }) => {
     if (!inv) return;
     const mem = m.added.memory, d = m.added.doors, c = m.added.commands;
     const want = ramBank(Math.min(mem.bankCount, MOST_FIRST_BANKS) - 1), got = mem.slots[0];
@@ -203,7 +203,9 @@ export function invariantFaults(rec, list = rec.machines) {
     if (c && c.seen.errors !== 0) add('errors', `commands.seen.errors = ${c.seen.errors}`);
     // P4.1 (owner ruling 2026-12-11): the $0055 fetch count is a hard check, 0 in every unit since P1.1 (the count exists only on a machine with doors, line 124)
     if (d && counts.f55 !== 0) add('fetch55', `a fetch at $0055 (count ${counts.f55}): the door at $0055 saw an instruction fetch`);
-    if (mem.command !== null) add('command', `a command bank (${mem.command}) is shown over slot 1`);
+    // The app build waits for its keys inside its own bank 7 (docs/parts/APP.md): a unit may end there, with the gate's shadow saying so.
+    const inApp = appBank !== null && mem.command === appBank;
+    if (mem.command !== null && !inApp) add('command', `a command bank (${mem.command}) is shown over slot 1`);
     // P2.3 (P2.2 code review L5): the gate's RAM cells (addresses from the build's home.sym). No unit ends inside a far call, so at the end they are $C3 and $FF.
     if (win && m.memory.ram[win.fit] !== 0) {   // P4.3: shadow-agree (the shadows are slot-7 cells: stock RAM)
       for (let k = 0; k < 3; k++) { const sh = m.memory.ram[win.sh + k], reg = mem.slots[2 + k]; if (sh !== reg) add('winshadow', `window shadow ${k + 2} is $${sh.toString(16)} but the slot register shows $${reg.toString(16)}`); }
@@ -211,7 +213,7 @@ export function invariantFaults(rec, list = rec.machines) {
     if (gate) {
       const jp = m.memory.ram[gate.jp], shown = m.memory.ram[gate.shown];
       if (jp !== 0xC3) add('gatejp', `GATE_JP is $${jp.toString(16)}, not $C3`);
-      if (shown !== 0xFF) add('gateshown', `GATE_SHOWN is $${shown.toString(16)}, not $FF`);
+      if (shown !== (inApp ? appBank : 0xFF)) add('gateshown', `GATE_SHOWN is $${shown.toString(16)}, not $${(inApp ? appBank : 0xFF).toString(16)}`);
     }
   });
   return out;

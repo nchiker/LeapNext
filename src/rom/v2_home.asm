@@ -125,12 +125,19 @@ V2_SHELL_ENTRY:
     DW SRC_E_RECOVER
     call ARR_RESET               ; P5.2: the data space and the descriptor cache (RAM holds noise on hardware)
     call HW_RESET                ; P10.1: the banks are checked by now: CB_SAVED = $FF, AY 2 silent, DMA STOP
+    IFDEF LN_APP
+    jp APP_GO                    ; the app build (docs/parts/APP.md): same size as the jump below
+    ELSE
     jp V2_COMMAND_LOOP
+    ENDIF
     INCLUDE "rom/exrom_v2_shell.asm"
     INCLUDE "rom/exrom_files.asm"            ; P2.5: SAVE / LOAD / VERIFY
     INCLUDE "rom/ln_codebank.asm"            ; P6.3: the VM's code-bank bodies (the last HOME code: D-N8)
     INCLUDE "rom/ln_when.asm"                ; P12.3: WHEN ERROR's HOME side
     INCLUDE "rom/ln_play.asm"                ; P12.4: PLAY's HOME side
+    IFDEF LN_APP
+    INCLUDE "app/app-home.asm"              ; the app build only, in the free run: no earlier address moves
+    ENDIF
     INCLUDE "rom/ln_shim.asm"               ; P1.1: LeapNext's boot shim in the free run at $3EF2 (PLAN 1.3)
     IF $ < V2_HOME_IMAGE_END
     DS V2_HOME_IMAGE_END - $, $FF

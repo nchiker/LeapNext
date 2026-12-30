@@ -35,7 +35,12 @@ SHIM_SCRATCH:
     ld a,$35
     out ($27),a
     in a,($2F)               ; P2.3: command banks fitted (mapper.romBanks, a documented read-only register)
+    IFDEF LN_APP
+APP_BANKS_NEEDED EQU BANKS_NEEDED + 1   ; the app set has bank 7 (docs/parts/APP.md)
+    cp APP_BANKS_NEEDED
+    ELSE
     cp BANKS_NEEDED          ; HOME's far calls name bank 2 (the names): fewer than BANKS_NEEDED banks cannot run
+    ENDIF
     jr c,SHIM_HALT
     cp 9
     jr nc,SHIM_HALT          ; more than 8: not a bank count (an unclaimed register that reads high)
