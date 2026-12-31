@@ -1,7 +1,13 @@
 ; FONT (docs/parts/font.md, font_review.md): command bank 5's part. B5_E_HW function 10 = FONT, S5_A0 = the address.
 B5_HW_UP:
     cp 10
-    jp nz,B5_HW_P103
+    jr z,B5_FONT
+    jp c,B5_HW_P103
+    cp 11
+    jp z,B5_MENUQ                           ; the board's boot menu (ln_menu.inc)
+    cp 12
+    jp z,B5_MENUGO
+    jp B5_E14
 ; FONT a: a = 0 the ROM font; a = 16384-40192 copy 768 B from stock RAM to RAM_FONT; anything else is carry (error 15) with nothing changed. The range is tested before any slot is switched.
 B5_FONT:
     ld hl,(S5_A0)

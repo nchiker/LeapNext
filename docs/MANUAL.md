@@ -152,7 +152,7 @@ dismisses the program's last screen as soon as the program ends.
 - `CAT` typed there is a short way to type `FILES` (`CAT`, `CAT "m:"`): it becomes `:FILES`, so EDIT recalls `:FILES`. After it comes the end of the line or a `"`, with or without spaces first; `CAT` is not a keyword, so `cat = 1` is an ordinary line, and `CAT` does nothing special inside a program or after `:`.
 - A line that starts with `:` is not stored: it runs at once. `:PRINT x` is an example.
 - If a `:` line runs without an error and leaves the screen blank, `OK` shows on the last row.
-- `RUN`, `LIST`, `NEW`, `SAVE`, `LOAD` and `VERIFY` are commands and are typed without the colon. Any other statement typed without a colon is stored in the program.
+- `RUN`, `LIST`, `NEW`, `MENU`, `SAVE`, `LOAD` and `VERIFY` are commands and are typed without the colon. Any other statement typed without a colon is stored in the program.
 - After a program stops, its variables stay. `:PRINT x` and `:GOTO label` use them. Any change to the program ends this.
 - A statement typed with `:` may not define a label, `PROC` or `DEF FN` (error 71).
 - After a compile error the editor shows the bad line, with `LINE n`. A run-time error message ends with `LINE n`, for example `RUNTIME ERROR 5 LINE 3`.
@@ -180,6 +180,20 @@ NEW
 ```
 
 Erases the program, the variables and the stored arrays. It asks no question. It also closes files and windows, silences sound and restores the palette.
+
+### `MENU`
+
+```text
+MENU
+```
+
+Goes back to the FPGA board's boot menu, as holding S1 does. Type it alone on the line; it asks no question. Open files are closed first and sound stops; a file that cannot be written out then (card full or removed) is lost without a message. It goes once the keys are up (after about 5 seconds if one stays down). It is a typed command only: a program cannot use it, and `menu` stays free as a name (`menu = 1` is an ordinary line).
+
+A current lab (simulator) has no boot menu and resets the machine instead. Where the machine does not have this feature (a Pi 400 or lab, or a board build, from before it was added), nothing happens and row 23 says `HOLD S1 FOR MENU`.
+
+On the board a program was still there, and ran, after going to the menu with S1 and starting LeapNext again (owner, 2026-12-31). Starting **another** ROM set in between can lose the program: save it first. `MENU` itself has not been tried on the board or a Pi 400.
+
+**Compiled programs (`.APP`).** In the app ROM set, BREAK (Esc) on the list of programs, on `PUT .APP FILES ON C:` and on `CARD ERROR` goes to the board's menu; the bottom line says `BREAK: BOARD MENU`. From a running program the first BREAK goes to the list and a second one to the menu. Where there is no menu the bottom line says `Hold S1 2 seconds for menu` and BREAK does nothing there. A `.APP` file runs only on the ROM build that exported it: export it again after a ROM update.
 
 ## 4. Saving, loading and files
 
@@ -1883,6 +1897,7 @@ Known faults:
 | `LPRINT` | keyword | LPRINT (section 9) |
 | `MAXSPEED` | function | SPEED, MAXSPEED (section 13) |
 | `MEMCOPY` | keyword | MEMCOPY (section 15) |
+| `MENU` | command | MENU (section 3) |
 | `MID$` | function | LEFT$, RIGHT$, MID$ (section 8) |
 | `MOD` | function | DIV, MOD (section 8) |
 | `MODE` | keyword | MODE (section 9) |

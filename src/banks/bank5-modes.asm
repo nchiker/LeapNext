@@ -175,5 +175,6 @@ P13D_PAD5 EQU 44
     INCLUDE "banks/ln_hw.inc"
     INCLUDE "banks/ln_uwin.inc"             ; P12.7: user windows
     INCLUDE "banks/ln_font.inc"             ; FONT (after everything, so no other code moves)
+    INCLUDE "banks/ln_menu.inc"             ; MENU (after FONT)
     DS $4000 - $, $FF
     SAVEBIN "bank.bin", $2000, $2000

@@ -380,6 +380,8 @@ export const R3_ALLOW = [
   { listing: 'banks', label: 'B5_HW_P103', count: 1, reason: 'REG r,v: register r is a run-time value 0-255 outside the refused ranges $10-$1F, $30-$3F, $4A, $F0-$FF, so an OUT (C) select; the guard and the write are one routine', part: 'none (P10.3)' },
   { listing: 'banks', label: 'B5_MEMCOPY', count: 0, reason: 'MEMCOPY: the DMA registers $F1-$F3 by constant (SRC_DMA\'s loop and its descriptor)', part: 'none (P10.3)' },
   { listing: 'home', label: 'BUILTIN_FN_KEY', count: 1, reason: 'KEY(n): register $20 + (n >> 3) is a run-time value (n 0-30, checked), so an OUT (C) select; the data is read', part: 'none (P10.3)' },
+  // MENU (bank 5, banks/ln_menu.inc): the board's menu register $0A, by constant; no OUT (C) or block-out site.
+  ...['B5_MENUQ', 'B5_MENUGO'].map((label) => ({ listing: 'banks', label, count: 0, reason: 'the board menu register $0A (select $27, data $2F), by constant: MENU and BREAK on the app list', part: 'none (menu)' })),
   { listing: 'banks', label: 'SRC_DMA', count: 0, reason: 'the DMA registers $F1-$F3 (select $27, data $2F); the line store moves its tails and halves by place and address (DMA.md)', part: 'none (P6.1; the first and only user of the DMA)' },
 ];
 const OUT_C = new Set([0x41, 0x49, 0x51, 0x59, 0x61, 0x69, 0x71, 0x79]), OUT_BLK = new Set([0xA3, 0xB3, 0xAB, 0xBB]);

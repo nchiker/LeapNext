@@ -1,6 +1,10 @@
 // t2:app-behave (docs/parts/APP.md 5): none, one, several; the reruns; BREAK everywhere; a load broken off; Reset; app A leaves nothing to app B.
 import { appEnv, exportProg, loader, diskHost, runApp, runFrames, pressKeys, chipReg, resetMachine, peek, seen,same, ENTER, UP, DOWN, BREAK, SPACE } from '../lib/app.mjs';
 
+// the pinned core has no menu register: the list and the two message screens end with the S1 line (t2:app-menu has the rest)
+const FOOT = ' | Hold S1 2 seconds for menu';
+const lines = (k) => k.rows().split(' | ').filter((s) => !s.includes('Hold S1'));
+const flat = (k) => k.rows().split(' | ').map((s) => s.trim()).join(' | ');   // the rows without their left margins
 const fill = (n) => Array.from({ length: n }, () => 'f = f + 1');
 export default async function run(ctx) {
   const env = appEnv(ctx), bad = [], notes = [];
@@ -12,7 +16,7 @@ export default async function run(ctx) {
   // no file, then one put there; no card, then the card
   {
     const k = loader(ctx, env); k.wait();
-    exact('no file', k, 'PUT .APP FILES ON C:');
+    if (flat(k) !== 'PUT .APP FILES ON C:' + FOOT) bad.push(`no file: "${k.rows()}"`);
     k.disk.put('PROG.APP', A); k.key(SPACE);
     exact('a file put on c:, then a key', k, 'one 1');
     k.key(SPACE); exact('rerun 1', k, 'one 1');
@@ -86,12 +90,12 @@ export default async function run(ctx) {
     if (runApp(k.m, [env.S7('LOADFILE')]).status !== 'HIT') bad.push('LOADFILE not reached');
     runFrames(k.m, 10); d.setMedia(false);
     const r = runApp(k.m, [env.S7('COMMIT'), env.S('IO_READ_KEY')], 1_000_000_000);
-    if (r.pc !== env.S('IO_READ_KEY') || !/^CARD ERROR \d\d$/.test(k.rows().trim())) bad.push(`card removed during a load: "${k.rows()}"`);
+    if (r.pc !== env.S('IO_READ_KEY') || !/^CARD ERROR \d\d \| Hold S1 2 seconds for menu$/.test(flat(k))) bad.push(`card removed during a load: "${k.rows()}"`);
     ctx.release(k.m);
     const d2 = diskHost();
     const k2 = loader(ctx, env, { disk: d2, files: { 'PROG.APP': A } }); k2.wait();
     d2.setMedia(false); k2.key(SPACE);
-    if (!/^CARD ERROR \d\d$/.test(k2.rows().trim())) bad.push(`card removed before a rerun: "${k2.rows()}"`);
+    if (!/^CARD ERROR \d\d \| Hold S1 2 seconds for menu$/.test(flat(k2))) bad.push(`card removed before a rerun: "${k2.rows()}"`);
     d2.setMedia(true); k2.key(SPACE);
     expect('the card back', k2, 'CHOOSE A PROGRAM | ');
     ctx.release(k2.m);
@@ -118,7 +122,7 @@ export default async function run(ctx) {
     const files = { 'B.APP': file(['PRINT "bee"']), 'A.APP': file(['PRINT "ay"']), 'C.APP': file(['PRINT "see"']), 'NOTE.TXT': Buffer.from('x') };
     const k = loader(ctx, env, { files }); k.wait();
     const order = k.disk.names().filter((n) => n.endsWith('.APP'));
-    const shown = k.rows().split(' | ').slice(1).map((s) => s.trim());
+    const shown = lines(k).slice(1).map((s) => s.trim());
     if (shown.length !== 3 || [...shown].sort().join() !== 'A.APP,B.APP,C.APP') bad.push(`several: list "${k.rows()}" (host order ${order})`);
     const what = { 'A.APP': 'ay', 'B.APP': 'bee', 'C.APP': 'see' };
     k.key(DOWN); k.key(ENTER); exact('the second', k, what[shown[1]]);
@@ -132,13 +136,13 @@ export default async function run(ctx) {
     const files = {};
     for (let i = 1; i <= 20; i++) files[`P${String(i).padStart(2, '0')}.APP`] = i === 18 ? file(['PRINT "eighteen"']) : A;
     const k = loader(ctx, env, { files }); k.wait();
-    const first = k.rows().split(' | ').slice(1);
+    const first = lines(k).slice(1);
     for (let i = 0; i < 17; i++) k.key(DOWN);
-    const second = k.rows().split(' | ').slice(1);
+    const second = lines(k).slice(1);
     if (first.length !== 16 || second.length !== 4 || first.some((n) => second.includes(n))) bad.push(`pages: ${first.length} and ${second.length} names`);
     const pick = second[1].trim();
     k.key(UP); k.key(UP);
-    if (k.rows().split(' | ').length !== 17) bad.push(`back to page 1: "${k.rows()}"`);
+    if (lines(k).length !== 17) bad.push(`back to page 1: "${k.rows()}"`);
     k.key(DOWN); k.key(DOWN); k.key(ENTER);
     exact(`the 18th (${pick})`, k, pick === 'P18.APP' ? 'eighteen' : 'one 1');
     ctx.release(k.m);
@@ -155,7 +159,7 @@ export default async function run(ctx) {
     const alone = loader(ctx, env, { files: { 'B.APP': fb }, speed: 8 }); alone.wait();
     const want = state(alone); ctx.release(alone.m);
     const k = loader(ctx, env, { files: { 'A.APP': fa, 'B.APP': fb }, speed: 8 }); k.wait();
-    const names = k.rows().split(' | ').slice(1).map((s) => s.trim());
+    const names = lines(k).slice(1).map((s) => s.trim());
     if (names[0] !== 'A.APP') k.key(DOWN);
     k.key(ENTER); expect('app A', k, 'dirty');
     if (chipReg(k.m, 0x08) === want.speed) bad.push('app A did not change the speed: the case proves nothing');

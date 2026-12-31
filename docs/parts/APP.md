@@ -80,7 +80,7 @@ Then [S]: `VM_CARVE_TABLES` [exrom_v2_vm_core.asm:770] (the tables are not in th
 | Run-time error | Files closed; message with ` LINE n`, then the same key wait in bank 7 (not `V2_SHOW_MESSAGE` [S :1055], which drops the key) |
 | A key then | The file is loaded again and run: a rerun is exactly a first run. BREAK as that key: the list |
 | BREAK during the run or at INPUT | (`VM_ERROR_CODE` 66) no message, straight to the list |
-| BREAK in the list | Nothing. With one file the list shows that one (else BREAK would only rerun it) |
+| BREAK in the list, on "no files" or on `CARD ERROR` | With register `$0A` (the board): files closed, sound off, the board's menu (`docs/parts/menu.md`). Without it: nothing, as before. A footer says which. With one file the list shows that one (else BREAK would only rerun it) |
 | Reset | Cold start, so the first row. Hold S1 is the board's menu (FPGA, not ours) |
 
 List text must be copied to RAM before drawing if the driver can switch banks (wide print path, scroll); the list uses mode 2 to stay on the slot-0 path [NV].

@@ -19,7 +19,7 @@ for (const [, flags, name, rest] of read('src/banks/ln_names_rows.inc').matchAll
 }
 if (words.size < 100) throw new Error('the name table was not read');
 // Words matched outside the name table: commands and sub-words. Each must still be a string in the named source file.
-const OTHER = [['RUN', 'command', 'src/include'], ['LIST', 'command', 'src/include'], ['NEW', 'command', 'src/include'], ['VERIFY', 'command', 'src/rom/exrom_files.asm'],
+const OTHER = [['RUN', 'command', 'src/include'], ['LIST', 'command', 'src/include'], ['NEW', 'command', 'src/include'], ['MENU', 'command', 'src/rom/exrom_files.asm'], ['VERIFY', 'command', 'src/rom/exrom_files.asm'],
   ['ERROR', 'sub-word', 'src/rom/ln_whencomp.asm'], ['SCROLL', 'sub-word', 'src/rom/ln_wincomp.asm'], ['PAN', 'sub-word', 'src/rom/ln_wincomp.asm'],
   ['ON', 'sub-word', null], ['ALL', 'sub-word', 'src/banks/ln_sfile.inc'], ['ARRAY', 'sub-word', null], ['CODE', 'sub-word', null], ['PICTURE', 'sub-word', null]];
 for (const [w, kind, src] of OTHER) {

@@ -13,7 +13,11 @@ V2_FILE_CMD:
     inc c
     ld de,V2_FILE_KW_VERIFY
     call V2_FILE_TRY
-    jp c,V2_FILE_PLAIN
+    IFDEF LN_APP
+    jp c,V2_FILE_PLAIN                   ; no editor in the app build: MENU is not there (its BREAK on the list is, bank 7)
+    ELSE
+    jp c,V2_MENU_CMD
+    ENDIF
 .word:
     call V2_SKIP_SP                      ; A = the first character after the word and its spaces
     or a
@@ -107,6 +111,40 @@ V2_FILE_PLAIN:
     call V2_REC_IMM
     or a
     ret
+
+    IFNDEF LN_APP
+; MENU (docs/parts/menu.md): a typed line that is the one word goes back to the board's boot menu. Not a token: `menu = 1` is stored as before, and a program
+; cannot do it. Without the menu nothing is changed.
+V2_MENU_CMD:
+    ld hl,EDIT_LINE_BUF
+    ld de,V2_MENU_KW
+    call V2_MATCH_EXACT
+    jp c,V2_FILE_PLAIN
+    call V2_HIST_REC
+    ld a,11
+    rst $30
+    DB 5
+    DW B5_E_HW
+    jr c,.none
+    xor a
+    ld (VM_HALTED),a                     ; a BREAK flag left over would cut a CLOSE short
+    ld (VM_ERROR_CODE),a
+    rst $30
+    DB 6
+    DW FS_E_RESET                        ; user files flushed and closed, links aborted
+    ld a,12
+    rst $30
+    DB 5
+    DW B5_E_HW                           ; does not return
+.none:
+    ld hl,V2_MENU_MSG
+    call V2_SHOW_MESSAGE
+    or a
+    ret
+V2_MENU_KW: DB "MENU",0
+V2_MENU_MSG: DB "HOLD S1 FOR MENU",0
+    ASSERT $ - V2_MENU_MSG <= 20
+    ENDIF
 
 V2_FILE_KW_SAVE: DB "SAVE",0
 V2_FILE_KW_LOAD: DB "LOAD",0

@@ -139,7 +139,10 @@ DIRLOOP:
     ld bc,$0A06
     ld a,TXT_ATTR_DEFAULT
     call PRINT
+    call FOOTER
     call WAITKEY
+    cp KEY_BREAK
+    call z,APP_MENU
     jp DIRLOOP
 .some:
     cp 1
@@ -231,7 +234,44 @@ CARD_ERROR:
     ld bc,$0A00
     ld a,TXT_ATTR_DEFAULT
     call PRINT
-    jp WAITKEY
+    call FOOTER
+    call WAITKEY
+    cp KEY_BREAK
+    ret nz
+; falls into APP_MENU
+; ---------------------------------------------------------------------------- the board's boot menu (docs/parts/menu.md)
+; APP_MENU: files closed, sound off, to the menu; returns (nothing changed) where there is none.
+APP_MENU:
+    ld a,11
+    call FARCALL
+    DB 5
+    DW B5_E_HW
+    ret c
+    call CLEAN_FLAGS
+    call FARCALL
+    DB 6
+    DW FS_E_RESET
+    ld a,12
+    call FARCALL
+    DB 5
+    DW B5_E_HW                               ; does not return
+
+; FOOTER: what BREAK (or the board) does, on row 22 of the list, the "no files" screen and CARD ERROR.
+FOOTER:
+    ld a,11
+    call FARCALL
+    DB 5
+    DW B5_E_HW
+    ld hl,MSG_BOARD
+    ld bc,$1607
+    jr nc,.print
+    ld hl,MSG_HOLD
+    ld c,3
+.print:
+    ld a,TXT_ATTR_DEFAULT
+    jp PRINT
+MSG_BOARD: DB "BREAK: BOARD MENU",0
+MSG_HOLD:  DB "Hold S1 2 seconds for menu",0
 
 ; ---------------------------------------------------------------------------- the directory of c:
 ; SCAN: the *.APP names to NAMES, COUNT of them. Carry, A = code: the card's error.
@@ -373,7 +413,11 @@ LIST:
     cp KEY_CURSOR_UP
     jr z,.up
     cp KEY_CURSOR_DOWN
-    jr nz,.key                               ; BREAK and the rest: nothing
+    jr z,.down
+    cp KEY_BREAK                             ; the board's menu, where there is one; the rest: nothing
+    call z,APP_MENU                          ; (a BREAK still held from the run does not repeat: KBD_REPEAT = 0 above)
+    jr .key
+.down:
     ld a,(APP_SEL)
     inc a
     ld hl,COUNT
@@ -400,7 +444,8 @@ DRAWHEAD:
     ld hl,MSG_HEAD
     ld bc,$0108
     ld a,TXT_ATTR_DEFAULT
-    jp PRINT
+    call PRINT
+    jp FOOTER
 
 DRAWPAGE:
     ld a,(APP_SEL)
