@@ -3,7 +3,7 @@
 import { appEnv, exportProg, loader, diskHost, runFrames, pressKeys, resetMachine, BREAK, SPACE } from '../lib/app.mjs';
 import { menuModel, WANT_WRITES } from '../lib/menu.mjs';
 
-const HOLD = 'Hold S1 2 seconds for menu', BOARD = 'BREAK: BOARD MENU';
+const HOLD = 'Hold S1 2 seconds for menu', BOARD = 'ESC: BOARD MENU';
 export default async function run(ctx) {
   const env = appEnv(ctx), bad = [], notes = [];
   const A = exportProg(ctx, env, ['PRINT "one"']).file;

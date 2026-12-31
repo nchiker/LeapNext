@@ -193,7 +193,7 @@ A current lab (simulator) has no boot menu and resets the machine instead. Where
 
 On the board a program was still there, and ran, after going to the menu with S1 and starting LeapNext again (owner, 2026-12-31). Starting **another** ROM set in between can lose the program: save it first. `MENU` itself has not been tried on the board or a Pi 400.
 
-**Compiled programs (`.APP`).** In the app ROM set, BREAK (Esc) on the list of programs, on `PUT .APP FILES ON C:` and on `CARD ERROR` goes to the board's menu; the bottom line says `BREAK: BOARD MENU`. From a running program the first BREAK goes to the list and a second one to the menu. Where there is no menu the bottom line says `Hold S1 2 seconds for menu` and BREAK does nothing there. A `.APP` file runs only on the ROM build that exported it: export it again after a ROM update.
+**Compiled programs (`.APP`).** In the app ROM set, BREAK (Esc) on the list of programs, on `PUT .APP FILES ON C:` and on `CARD ERROR` goes to the board's menu; the bottom line says `ESC: BOARD MENU`. From a running program the first BREAK goes to the list and a second one to the menu. Where there is no menu the bottom line says `Hold S1 2 seconds for menu` and BREAK does nothing there. A `.APP` file runs only on the ROM build that exported it: export it again after a ROM update.
 
 ## 4. Saving, loading and files
 

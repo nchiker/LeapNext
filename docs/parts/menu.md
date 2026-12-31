@@ -10,7 +10,7 @@ Register `$0A` of the `$27`/`$2F` pair [S Hardware-IDE `core/hwregs.js`, `fpga/r
 - Bank 5 (`banks/ln_menu.inc`): `B5_E_HW` 11 = is it there (carry = no), 12 = silence and go.
 - Before the request, after silencing: wait until no matrix or native key is down for 3 frames, at most 250 frames. A held ENTER would be a new press in the menu and start the default ROM set (code review).
 - A file that cannot be flushed (card full or removed) is lost without a message.
-- App build (bank 7): BREAK on the list, "no files" and `CARD ERROR`; footer `BREAK: BOARD MENU` or `Hold S1 2 seconds for menu`. A BREAK held from a running program stops at the list: the list zeroes `KBD_REPEAT` and `KBD_KEYHIT`, so only a new press counts.
+- App build (bank 7): BREAK on the list, "no files" and `CARD ERROR`; footer `ESC: BOARD MENU` or `Hold S1 2 seconds for menu`. A BREAK held from a running program stops at the list: the list zeroes `KBD_REPEAT` and `KBD_KEYHIT`, so only a new press counts.
 - The app set has no editor, so the typed command is left out of it (`IFNDEF LN_APP`; with it the app HOME would have had 667 B free, floor 704).
 - The match sits in `rom/exrom_files.asm` at the end of the `V2_DISPATCH` chain (after `SAVE` / `LOAD` / `VERIFY`), so fewer addresses move.
 

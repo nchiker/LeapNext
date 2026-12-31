@@ -270,7 +270,7 @@ FOOTER:
 .print:
     ld a,TXT_ATTR_DEFAULT
     jp PRINT
-MSG_BOARD: DB "BREAK: BOARD MENU",0
+MSG_BOARD: DB "ESC: BOARD MENU",0
 MSG_HOLD:  DB "Hold S1 2 seconds for menu",0
 
 ; ---------------------------------------------------------------------------- the directory of c:
