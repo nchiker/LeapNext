@@ -132,7 +132,7 @@ HASH_BUCKETS        EQU 128               ; P6.2: buckets x 3 B at the start of 
 CS_LOG0             EQU CS_LOWIN + 3 * HASH_BUCKETS   ; where the log starts in bank 255
 ; bank 0's entry table (src/banks/ln_mgr.inc)
 MGR_E_INIT          EQU $207F
-MGR_E_CLAIM_STMT    EQU $2082
+MGR_E_TAKE          EQU $2082             ; A = a bank: taken in the map, counted in no holder (warm start reserves the other language's source blocks)
 MGR_E_CLAIM_DATA    EQU $2085
 MGR_E_CLAIM_CSP     EQU $2088
 MGR_E_RELEASE       EQU $208B
@@ -154,6 +154,7 @@ SRC_WIN             EQU $6000             ; slot 3: the block shown over it; the
 SRC_REC             EQU $6008
 ; P6.6 (docs/parts/P6.6.md 2.1): header bytes 6-7 are the block's signature: SRC_SIG, bank XOR SRC_SIG_XOR (the bank stops a copied block passing). SRC_SIG is also the block format's version: a later change of the format must use another value.
 SRC_SIG             EQU $4C
+SRC_SIG_OTHER       EQU $43               ; docs/parts/two-programs.md: LeapNext-C's mark (same block layout): its chain is reserved, never read as a program. A new format takes a new value for each language.
 SRC_SIG_XOR         EQU $A5
 SRC_CAP             EQU 8184              ; the record area of a block
 SRC_MERGE_MAX       EQU SRC_CAP - 258     ; plan review H1: adjacent blocks never sum to this or less

@@ -19,8 +19,8 @@ export default async function run(ctx) {
   const KEPT = [[S('IO_SCAN_TABLE'), 8], [S('FS_OWN'), S('FS_NETL') - S('FS_OWN') + 1], [S('RND_STATE'), 2], [S('KBD_LASTK'), S('KBD_REPEAT') - S('KBD_LASTK') + 1], [S('FRAMES'), 2],
     [S('GATE_SHOWN'), 5], [S('NK_NOW'), 7], [S('TXT_MODE'), S('TXT_PVEC') + 3 - S('TXT_MODE')], [S('UNDO_REC'), 16]];
   // written after the copy, by the loader's end or by APP_RUN: the window shadows, the saved SP, VM_IP and the running bank (the same values here), the text driver's and the
-  // mode write's cells (ED_LEAVE: motion, window and print-size cells)
-  const AFTER = [[S('WIN_SH'), 3], [S('VM_RUN_SP'), 2], [S('VM_IP'), 2], [S('WIN_CODE'), 1], [S('RAM_MOT'), S('RAM_MOT_SIZE')], [S('RAM_UW'), S('RAM_UW_SIZE')]];
+  // mode write's cells (ED_LEAVE: motion, window and print-size cells); the two head notes of the reservation's scan (line-store scratch, docs/parts/two-programs.md)
+  const AFTER = [[S('WIN_SH'), 3], [S('VM_RUN_SP'), 2], [S('VM_IP'), 2], [S('WIN_CODE'), 1], [S('RAM_MOT'), S('RAM_MOT_SIZE')], [S('RAM_UW'), S('RAM_UW_SIZE')], [S('SRC_SCR') + 3, 2]];
   const inside = (spans, a) => spans.some(([b, n]) => a >= b && a < b + n);
   const bad = [], after = new Set();
   let kept = 0, copied = 0;

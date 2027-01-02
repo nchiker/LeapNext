@@ -767,6 +767,9 @@ COMMIT:
     ld (KBD_KEYHIT),a
     ei
     call WIN_RESHOW                          ; marks the three window shadows unknown and maps the slots from the new cells
+    call FARCALL                             ; the copy replaced the manager's map: the other language's kept program is reserved again
+    DB BANK_SRC
+    DW SRC_E_RESERVE
     or a
     ret
 

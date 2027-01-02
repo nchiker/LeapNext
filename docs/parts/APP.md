@@ -87,7 +87,7 @@ List text must be copied to RAM before drawing if the driver can switch banks (w
 
 ## 6. Export tool: `tools/app-export.mjs` [D]
 
-`node tools/app-export.mjs PROG.BAS OUT.APP` (text file, one program line a line). It reads the app set only (`out/app/build/`), boots a 1,792K machine with `tools/machine.mjs`, and does section 1's steps. If the message routine is reached instead of `.base`, it prints the screen text and exits 1 (compile error). It then applies item 6 and writes section 4. The logic is in `tools/app-file.mjs` (no file access), so that test units can use it; it must be added to the units' allowed imports (`tests/lib/allow.mjs`) and to the harness hash [S tests/lib/units.mjs:65-90]. This is the trial's `save()` plus item 6, and is what the IDE (plan step 4) must reproduce.
+`node tools/app-export.mjs PROG.BAS OUT.APP` (text file, one program line a line). It reads the app set only (`out/app/build/`), boots a 1,792K machine with `tools/machine.mjs`, and does section 1's steps. If the message routine is reached instead of `.base`, it prints the screen text and exits 1 (compile error). It then applies item 6 and writes section 4. Before the program is stored, the lower half of the banks is held as taken (`docs/parts/two-programs.md` section 5), so extra code banks load high and a LeapNext-C program kept in low banks survives; the IDE's export must do the same. The logic is in `tools/app-file.mjs` (no file access), so that test units can use it; it must be added to the units' allowed imports (`tests/lib/allow.mjs`) and to the harness hash [S tests/lib/units.mjs:65-90]. This is the trial's `save()` plus item 6, and is what the IDE (plan step 4) must reproduce.
 
 ## 7. Tests and build order
 

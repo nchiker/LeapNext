@@ -35,8 +35,20 @@ export function parseFile(file) {
 
 export class ExportError extends Error {}
 
+// Two programs (docs/parts/two-programs.md 5): a loading machine may hold another language's program in its lowest banks, out of the cells' sight while the code banks are written. The exporter therefore takes the lower half of
+// its banks (0-111 of 224) before the program goes in, so that the code banks after CODE_HEAD are claimed above them; savedCells gives exactly these back. -> the banks taken.
+function holdLowBanks(ram, S) {
+  const held = [];
+  for (let bank = 0; bank < ram[S('WIN_FIT')] >> 1; bank++) {
+    const a = S('MGR_BITMAP') + (bank >> 3), bit = 1 << (bank & 7);
+    if (!(ram[a] & bit)) continue;
+    ram[a] &= ~bit; ram[S('MGR_FREE_CNT')]--; held.push(bank);
+  }
+  return held;
+}
+
 // Makes the saved cells describe what the loading machine holds (section 3 item 6). ram = the exporter's 64K, banks = its added memory.
-function savedCells(ram, added, S) {
+function savedCells(ram, added, S, held) {
   const cells = Uint8Array.from(ram.subarray(CELLS_AT, CELLS_AT + CELLS_LEN));
   const get = (a) => cells[a - CELLS_AT], put = (a, v) => { cells[a - CELLS_AT] = v & 255; };
   const give = (bank) => {
@@ -44,6 +56,7 @@ function savedCells(ram, added, S) {
     if (get(a) & bit) return;
     put(a, get(a) | bit); put(S('MGR_FREE_CNT'), get(S('MGR_FREE_CNT')) + 1);
   };
+  held.forEach(give);
   const nsrc = get(S('SRC_NBLK'));
   for (let i = 0, bank = get(S('SRC_HEAD')); i < nsrc; i++) { give(bank); bank = added[bank * BANK]; }   // byte 0 of a source block: the next one
   if (nsrc) put(S('MGR_FLOOR'), get(S('MGR_FLOOR')) - 1);
@@ -72,6 +85,7 @@ export function exportApp({ H, m, SY, info, banksImage, lines, atBoot = null, at
   st.pc = info.V2_COMMAND_LOOP; st.sp = S('V2_MACHINE_STACK_TOP');   // the editor, which no key on the board opens
   kit.boot();
   if (atBoot) atBoot(m, kit);   // (tests: what the machine did before this program)
+  const held = holdLowBanks(m.memory.ram, S);
   kit.setProgram(lines);
   H.typeKeys(m, SY, [...Buffer.from('RUN', 'latin1'), 13], { maxInstr: 300_000_000 });
   const r = H.runUntil(m, [info.BASE, S('IO_READ_KEY')], { maxInstr: 2_000_000_000, home: true });
@@ -95,7 +109,7 @@ export function exportApp({ H, m, SY, info, banksImage, lines, atBoot = null, at
     throw new Error(`exportApp: the program's end (bank ${ram[S('SESS_CODE_BANK')]}, $${end.toString(16)}) and the line map ($${map.toString(16)}) are not in the last code bank ${last.bank}`);
   }
   last.bytes.fill(0, end - 0x8000, map - 0x8000);
-  const cells = savedCells(ram, added, S);
+  const cells = savedCells(ram, added, S, held);
   const identity = banksImage.subarray(info.identity_at, info.identity_at + 8);
   return { file: buildFile({ fitted, identity, cells, banks }), cells, banks };
 }

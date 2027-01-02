@@ -4,12 +4,12 @@
     ASSERT $ <= MGR_E_INIT
     DS MGR_E_INIT - $, $FF
 E_MGR_INIT:       JP MGR_INIT
-E_MGR_CLAIM_STMT: DB $C9,$C9,$C9        ; P13.D: free slot (was MGR_CLAIM_STMT; no statement claims banks)
+E_MGR_TAKE:       JP MGR_TAKE           ; two programs: reserve a bank (was MGR_CLAIM_STMT's free slot, P13.D)
 E_MGR_CLAIM_DATA: JP MGR_CLAIM_DATA
 E_MGR_CLAIM_CSP:  JP MGR_CLAIM_CSP
 E_MGR_RELEASE:    JP MGR_RELEASE
 E_MGR_FREE:       JP MGR_FREE
-    ASSERT E_MGR_INIT == MGR_E_INIT && E_MGR_CLAIM_STMT == MGR_E_CLAIM_STMT && E_MGR_CLAIM_DATA == MGR_E_CLAIM_DATA
+    ASSERT E_MGR_INIT == MGR_E_INIT && E_MGR_TAKE == MGR_E_TAKE && E_MGR_CLAIM_DATA == MGR_E_CLAIM_DATA
 E_MGR_FILL:       DB $C9,$C9,$C9        ; P13.D: free slot (was MGR_FILL; FILL claims no banks)
 E_ARR_DIM:        JP ARR_B_DIMW        ; P5.2 (banks/ln_arr.inc)
 E_ARR_LOAD:       JP ARR_B_LOAD

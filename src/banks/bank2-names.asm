@@ -42,8 +42,10 @@ E_ERRLINE: JP B3_ERRLINE_X                              ; P6.5 e: bank 3's B3_ER
     INCLUDE "banks/ln_fmsg.inc"                          ; P6.6b S0: the file commands' messages
     INCLUDE "banks/ln_sess.inc"                          ; P6.6b: the session file's variables
     INCLUDE "banks/ln_symadd.inc"                        ; P12.5b pick 6: adding a symbol
-    ASSERT $ <= CC_SYMADD_ADDR
-    DS CC_SYMADD_ADDR - $, $FF                           ; the free room is $FF
+    ASSERT $ <= SRC_E_RESERVE
+    DS SRC_E_RESERVE - $, $FF                            ; the free room is $FF
+E_SRC_RESERVE: JP SRC_X_RESERVE                          ; two programs (the app build)
+    ASSERT E_SRC_RESERVE == SRC_E_RESERVE && $ == CC_SYMADD_ADDR
 E_CC_SYMADD: JP SYM_ADD_X                                ; P12.5b pick 6
     ASSERT E_CC_SYMADD == CC_SYMADD_ADDR && $ == CC_REPAIR_ADDR
 E_CC_REPAIR: JP CS_REPAIR_X

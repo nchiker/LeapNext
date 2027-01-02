@@ -49,11 +49,25 @@ A program is a list of lines. There are no line numbers.
 
 ### Reset
 - After Reset your program comes back, and row 23 says `PROGRAM KEPT`. Variables and the screen do not come back. `NEW` removes the program.
-- Hold `N` during Reset, until the picture appears, to start with an empty program.
+- Hold `N` during Reset, until the picture appears, to start with an empty program. It does not remove a program kept for the other language (below).
 - A Reset during `LOAD` gives an empty program.
 - A Reset at the very moment a line is being stored or deleted can also give an empty program.
 - A long press or power off may lose the program. Save your work.
 - Reset closes open files and network links.
+
+### LeapNext and LeapNext-C: two kept programs
+LeapNext (BASIC) and LeapNext-C each keep their own program when you switch between them with `MENU` or Reset. A ROM never shows the other's program, and except as below does not write over it or remove it. Power off loses both.
+
+The protection needs both ROMs to have it. LeapNext has it; LeapNext-C does not yet, so until it does, starting LeapNext-C can overwrite a kept LeapNext program.
+
+- While the other language's program is kept, its memory is not available: `FREE()` is smaller.
+- `NEW` removes only the program of the language you are in, and so does holding `N`. To remove the other one and get its memory back: `MENU` across, `NEW`, then `MENU` back. Or power off.
+- An older ROM can overwrite the other language's program, and an older LeapNext-C's program can be shown as BASIC once. `SAVE` your programs before updating.
+- Starting the app ROM set (the one that runs `.APP` files) always removes a kept LeapNext program, as `NEW` does. `SAVE` first.
+- The other language's program is kept while a `.APP` runs. It can be lost only if the `.APP`'s code lands on it: when that program is very large (over about 800K), or the `.APP` was exported by a tool without this change.
+- Starting any other ROM set can lose either program.
+
+Not tried on the board or a Pi 400.
 
 ### Not tried on a Pi 400
 
@@ -191,7 +205,7 @@ Goes back to the FPGA board's boot menu, as holding S1 does. Type it alone on th
 
 A current lab (simulator) has no boot menu and resets the machine instead. Where the machine does not have this feature (a Pi 400 or lab, or a board build, from before it was added), nothing happens and row 23 says `HOLD S1 FOR MENU`.
 
-On the board a program was still there, and ran, after going to the menu with S1 and starting LeapNext again (owner, 2026-12-31). Starting **another** ROM set in between can lose the program: save it first. `MENU` itself has not been tried on the board or a Pi 400.
+On the board a program was still there, and ran, after going to the menu with S1 and starting LeapNext again (owner, 2026-12-31). Starting a ROM set other than LeapNext or LeapNext-C in between can lose the program: save it first (LeapNext-C: see section 2). `MENU` itself has not been tried on the board or a Pi 400.
 
 **Compiled programs (`.APP`).** In the app ROM set, BREAK (Esc) on the list of programs, on `PUT .APP FILES ON C:` and on `CARD ERROR` goes to the board's menu; the bottom line says `ESC: BOARD MENU`. From a running program the first BREAK goes to the list and a second one to the menu. Where there is no menu the bottom line says `Hold S1 2 seconds for menu` and BREAK does nothing there. A `.APP` file runs only on the ROM build that exported it: export it again after a ROM update.
 
